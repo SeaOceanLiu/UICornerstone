@@ -287,11 +287,11 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 
 ### 11.2 验证结果
 
-- `test_cr_slot_controls`：SDL3 / SFML / raylib 均 **52/52**（树 editor/行列槽/挂树/抑制/列删除/深度；Menu 槽；legacy 单次派发/不抑制；1.5×/2× 缩放与命中；槽析构）。
+- `test_cr_slot_controls`：SDL3 / SFML / raylib 均 **73/73**（树 editor/行列槽/挂树/抑制/列删除/深度；Menu 槽点击；legacy 单次派发/不抑制；1.5×/2× 宽度、文字 x 与命中；宿主 Pressed 复位；槽析构）。
 - 既有回归：`test_tabcontrol` 45/45、`test_statusbar` 34/34、`test_listview` 55/64、`test_treeview` 全通过、`test_cr_treeview_editor` 29/29；SDL3 全量回归仅 4 项历史失败，无新增。
 - `validate_layout --strict` PASS。
 - 影响：Tab/Status 槽挂树改变 children/绘制顺序；旧 icon legacy 视觉/点击回归通过；无新增公开 C ABI/Binding。
-- Release DLL SHA256：`c6bf5ca1b598f50b2d2c5df7d0672430de4d940880c070758bd93ccfd5926cf1`；已同步设计器 `subModules/UICornerstone`。
+- Release DLL SHA256：`4ad2843516a5e92eb0064b08f3e6db3cab8d878dd485358fd07165de6bd3478e`；已同步设计器 `subModules/UICornerstone`。
 
 ### 11.3 设计器检视修复（2026-11-25）
 
@@ -301,6 +301,15 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 - **P0 预派发残留/双派发**：槽路径统一 `dispatchToChild(event)`，只派发一次；交互槽命中后 MouseUp 先 `applyPressState(false)` 再返回；`slotDispatched` 标志禁止末尾基类二次派发。legacy 槽“派发但不抑制”，CheckBox 单次切换、页签/段行为正常。
 - **P1 替换槽未复位**：`setTabLeadingControl` / `setStatusItemLeadingControl` 替换或清空槽时统一 `leadingInteractive=false`，由 parser 对声明式槽显式置 true；CABI 覆盖声明式槽后回到 legacy 语义。
 - **P1 schema 缺口**：`list-view.columns[].leadingControl` 已补（`additionalProperties:false` 下可被外部校验器接受）。
-- **测试补齐**：`test_cr_slot_controls` 扩到 52 项，新增 Menu 槽、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 宽度与命中、`setMaxParseDepth` 持久/JSON 单次恢复/非法值、行/列/页签/段槽析构；三后端 52/52。
+- **测试补齐**：`test_cr_slot_controls` 扩到 73 项，新增 Menu 槽点击、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 宽度/文字 x/命中、`setMaxParseDepth` 持久/JSON 单次恢复/非法值、`caption-label` 不占深度、宿主 Pressed 复位、行/列/页签/段槽析构；三后端 73/73。
 - **样本/Golden**：采用设计器样本 `layouts/cr_slot_controls.json`（5 宿主含 menu-bar）；设计器导出 golden `cr_slot_controls_designer_export.json` 通过引擎 `validate_layout --strict`。
 - **手册截图**：新增 `treeview-slot.png`、`listview-slot.png`、`tabcontrol-slot.png`、`statusbar-slot.png`（由设计器样本实际渲染裁剪），并刷新 `slot-controls.png`。
+
+### 11.4 非阻塞项补测（2026-11-25 联调前）
+
+- 宿主 `getState()`：声明式槽按下/抬起不残留 `Pressed`；legacy 槽按下置位、抬起复位；页签/段内按下、槽上抬起也能复位。
+- Tab/Status 文字 x 直接断言：通过测试用 `TextRenderer` 代理记录实际 `drawText` 的 x；1× 与 2× 槽在同一 1.5× 宿主下的文字 x 差 = 槽宽 × 宿主 scale，证明只乘一次槽自身 scale。
+- Menu 前置槽：打开菜单后点击槽只派发子控件，不触发 `MenuItem::onClick`、不关闭菜单。
+- `caption-label`：作为属性对象不占控件递归深度，深度上限处仍可解析。
+- 测试总数 **73/73**（SDL3 / SFML / raylib）。
+- 交付交接：引擎源码提交 `fa74a70`；`subModules/UICornerstone` 由引擎按发布通道同步，但该镜像仓库提交及设计器子模块指针更新必须由设计器会话完成（引擎不写设计器仓库）。

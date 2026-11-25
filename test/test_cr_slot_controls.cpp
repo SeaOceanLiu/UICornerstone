@@ -18,6 +18,7 @@
 #include "TabControl.h"
 #include "TestInstance.h"
 #include "TestUtils.h"
+#include "TextRenderer.h"
 #include "TreeView.h"
 #include "UICornerstoneAPI.h"
 
@@ -33,18 +34,82 @@ bool g_done = false;
 int g_frame = 0;
 int g_statusClicks = 0;
 
-void sendClick(Control* ctl, float x, float y) {
+void sendMouseEvent(Control* ctl, EventType type, float x, float y) {
     if (!ctl) return;
-    auto down = make_shared<Event>(EventType::MouseDown);
-    down->mouseButton.button = MouseButton::Left;
-    down->mouseButton.x = x;
-    down->mouseButton.y = y;
-    ctl->handleEvent(down);
-    auto up = make_shared<Event>(EventType::MouseUp);
-    up->mouseButton.button = MouseButton::Left;
-    up->mouseButton.x = x;
-    up->mouseButton.y = y;
-    ctl->handleEvent(up);
+    auto ev = make_shared<Event>(type);
+    if (type == EventType::MouseMove) {
+        ev->mousePos.x = x;
+        ev->mousePos.y = y;
+    } else {
+        ev->mouseButton.button = MouseButton::Left;
+        ev->mouseButton.x = x;
+        ev->mouseButton.y = y;
+    }
+    ctl->handleEvent(ev);
+}
+
+void sendClick(Control* ctl, float x, float y) {
+    sendMouseEvent(ctl, EventType::MouseDown, x, y);
+    sendMouseEvent(ctl, EventType::MouseUp, x, y);
+}
+
+// 测试用 TextRenderer 代理：记录指定文本的绘制 x（其余调用全部转发真实 renderer）
+class RecordingTextRenderer : public TextRenderer {
+public:
+    TextRenderer* real = nullptr;
+    std::string target;
+    std::vector<float> xs;
+
+    SharedFont loadFont(const std::string& path, int size) override {
+        return real ? real->loadFont(path, size) : SharedFont();
+    }
+    SharedFont loadFontFromMemory(const void* data, size_t len, int size) override {
+        return real ? real->loadFontFromMemory(data, len, size) : SharedFont();
+    }
+    SharedFont loadFontWithText(const std::string& path, int size, const std::string& text) override {
+        return real ? real->loadFontWithText(path, size, text) : SharedFont();
+    }
+    SharedFont loadFontFromMemoryWithText(const void* data, size_t len, int size, const std::string& text) override {
+        return real ? real->loadFontFromMemoryWithText(data, len, size, text) : SharedFont();
+    }
+    int getFontCacheEntryCount() override { return real ? real->getFontCacheEntryCount() : 0; }
+    int getFontHeight(Font* font) override { return real ? real->getFontHeight(font) : 0; }
+    void* createText(Font* font, const std::string& text) override {
+        return real ? real->createText(font, text) : nullptr;
+    }
+    void destroyText(void* text) override { if (real) real->destroyText(text); }
+    SSize measureText(void* text) override { return real ? real->measureText(text) : SSize(); }
+    void drawText(void* text, float x, float y, SColor color) override {
+        if (real) real->drawText(text, x, y, color);
+    }
+    void setFontStyle(Font* font, int style) override { if (real) real->setFontStyle(font, style); }
+    void drawText(void* text, float x, float y, float wrapWidth, SColor color) override {
+        if (real) real->drawText(text, x, y, wrapWidth, color);
+    }
+    SSize measureText(Font* font, const std::string& text) override {
+        return real ? real->measureText(font, text) : SSize();
+    }
+    void drawText(Font* font, const std::string& text, float x, float y, SColor color) override {
+        if (text == target) xs.push_back(x);
+        if (real) real->drawText(font, text, x, y, color);
+    }
+    void drawText(Font* font, const std::string& text, float x, float y, float wrapWidth, SColor color) override {
+        if (text == target) xs.push_back(x);
+        if (real) real->drawText(font, text, x, y, wrapWidth, color);
+    }
+};
+
+float captureTextX(Control* host, const std::string& text) {
+    if (!host) return -1.0f;
+    TextRenderer* real = host->getTextRenderer();
+    if (!real) return -1.0f;
+    RecordingTextRenderer rec;
+    rec.real = real;
+    rec.target = text;
+    host->setTextRenderer(&rec);
+    host->draw();
+    host->setTextRenderer(real);
+    return rec.xs.empty() ? -1.0f : rec.xs.back();
 }
 
 void clickControlCenter(Control* host, Control* child) {
@@ -54,6 +119,13 @@ void clickControlCenter(Control* host, Control* child) {
 }
 
 // 设备坐标：宿主绘制原点 + 宿主本地坐标 × 宿主缩放
+void sendHostLocalDown(Control* host, float lx, float ly) {
+    if (!host) return;
+    const SRect dr = host->getDrawRect();
+    sendMouseEvent(host, EventType::MouseDown,
+                   dr.left + lx * host->getScaleXX(), dr.top + ly * host->getScaleYY());
+}
+
 void clickHostLocal(Control* host, float lx, float ly) {
     if (!host) return;
     const SRect dr = host->getDrawRect();
@@ -78,12 +150,14 @@ void runChecks() {
     auto* tabLead = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "tabLead")));
     auto* barLead = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "barLead")));
     auto* menuLead = dynamic_cast<Label*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "menuLead")));
+    auto* menuBar = dynamic_cast<MenuBar*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "slotMenu")));
 
     CHECK(tree && list && tab && bar, "host types");
     CHECK(treeEdit && treeLead, "tree slots found");
     CHECK(rowLead && colLead, "list row/column slots found");
     CHECK(tabLead && barLead, "tab/status slots found");
     CHECK(menuLead != nullptr, "menu leading slot found");
+    CHECK(menuBar != nullptr, "menu bar loaded");
     CHECK(menuLead && dynamic_cast<MenuItem*>(menuLead->getParent()) != nullptr,
           "menu leading parented to menu item");
     if (list) CHECK(UICornerstone_FindControl(g_uiInstance, "cellCtl") != nullptr, "list cell control found");
@@ -108,17 +182,32 @@ void runChecks() {
         CHECK(barLead->getRect().width > 0.0f, "status leading rect");
     }
 
-    // Status：声明式槽抑制段 onClick；槽外点击触发
+    // Status：声明式槽抑制段 onClick、宿主不残留 Pressed；槽外点击触发
     if (bar && barLead) {
         g_statusClicks = 0;
         bar->setStatusItemOnClick("s1", [](shared_ptr<StatusItem>) { ++g_statusClicks; });
         auto* item = bar->getStatusItem("s1");
         if (item) {
-            clickControlCenter(bar, barLead);
+            const SRect sr = barLead->getDrawRect();
+            const float sx = sr.left + sr.width * 0.5f;
+            const float sy = sr.top + sr.height * 0.5f;
+            sendMouseEvent(bar, EventType::MouseDown, sx, sy);
+            CHECK(bar->getState() != ControlState::Pressed, "status declarative slot does not press host");
             CHECK(g_statusClicks == 0, "status declarative slot suppresses item click");
+            sendMouseEvent(bar, EventType::MouseUp, sx, sy);
+            CHECK(bar->getState() != ControlState::Pressed, "status declarative slot releases host press");
+            CHECK(g_statusClicks == 0, "status declarative slot suppresses item click on release");
+
             clickHostLocal(bar, item->hitRect.left + item->hitRect.width - 2.0f,
                            item->hitRect.top + item->hitRect.height * 0.5f);
             CHECK(g_statusClicks == 1, "status non-slot click triggers item onClick");
+
+            // 段内按下、槽上抬起：宿主按下态必须复位
+            sendHostLocalDown(bar, item->hitRect.left + item->hitRect.width - 2.0f,
+                              item->hitRect.top + item->hitRect.height * 0.5f);
+            CHECK(bar->getState() == ControlState::Pressed, "status non-slot press sets host Pressed");
+            sendMouseEvent(bar, EventType::MouseUp, sx, sy);
+            CHECK(bar->getState() != ControlState::Pressed, "status press released on slot MouseUp");
         }
     }
 
@@ -130,14 +219,21 @@ void runChecks() {
         CHECK(colWeak.expired(), "list column slot destroyed on removeColumn");
     }
 
-    // 点击声明式 tab 槽：先把当前页切到第 2 页，确保“未切换”不是同值假象
+    // 点击声明式 tab 槽：先把当前页切到第 2 页，确保“未切换”不是同值假象；宿主不残留 Pressed
     if (tab && tabLead && tab->getTabCount() >= 2) {
         tab->setCurrentIndex(1);
-        clickControlCenter(tab, tabLead);
+        const SRect sr = tabLead->getDrawRect();
+        const float sx = sr.left + sr.width * 0.5f;
+        const float sy = sr.top + sr.height * 0.5f;
+        sendMouseEvent(tab, EventType::MouseDown, sx, sy);
+        CHECK(tab->getState() != ControlState::Pressed, "tab declarative slot does not press host");
         CHECK(tab->getCurrentIndex() == 1, "tab declarative slot suppresses tab switch");
+        sendMouseEvent(tab, EventType::MouseUp, sx, sy);
+        CHECK(tab->getState() != ControlState::Pressed, "tab declarative slot releases host press");
+        CHECK(tab->getCurrentIndex() == 1, "tab declarative slot suppresses switch on release");
     }
 
-    // legacy CABI 槽：派发但不抑制，且只派发一次
+    // legacy CABI 槽：派发但不抑制，且只派发一次；宿主 Pressed 正常置位/复位
     if (tab && tab->getTabCount() >= 2) {
         auto tabSlot = tab->getTabs()[0].leadingControl;
         auto cb = dynamic_pointer_cast<CheckBox>(tabSlot);
@@ -147,15 +243,32 @@ void runChecks() {
             cb->setOnCheckChanged([&](shared_ptr<CheckBox>, CheckState, CheckState) { ++changes; });
             CheckState beforeState = cb->getCheckState();
             tab->setCurrentIndex(1);
-            clickControlCenter(tab, cb.get());
+            const SRect sr = cb->getDrawRect();
+            const float sx = sr.left + sr.width * 0.5f;
+            const float sy = sr.top + sr.height * 0.5f;
+            sendMouseEvent(tab, EventType::MouseDown, sx, sy);
+            CHECK(tab->getState() == ControlState::Pressed, "legacy tab slot presses host");
             CHECK(tab->getCurrentIndex() == 0, "legacy tab slot does not suppress switch");
+            sendMouseEvent(tab, EventType::MouseUp, sx, sy);
+            CHECK(tab->getState() != ControlState::Pressed, "legacy tab slot releases host press");
             CHECK(changes == 1, "legacy tab slot dispatched once");
             CHECK(cb->getCheckState() != beforeState, "legacy tab slot toggles once");
             cb->setOnCheckChanged(nullptr);
+
+            // 页签上按下、槽上抬起：宿主按下态必须复位
+            const SRect tr = tab->getTabs()[0].tabRect;
+            const SRect dr = tab->getDrawRect();
+            tab->setCurrentIndex(1);
+            sendMouseEvent(tab, EventType::MouseDown,
+                           dr.left + (tr.left + tr.width - 6.0f) * tab->getScaleXX(),
+                           dr.top + (tr.top + tr.height * 0.5f) * tab->getScaleYY());
+            CHECK(tab->getState() == ControlState::Pressed, "tab non-slot press sets host Pressed");
+            sendMouseEvent(tab, EventType::MouseUp, sx, sy);
+            CHECK(tab->getState() != ControlState::Pressed, "tab press released on slot MouseUp");
         }
     }
 
-    // legacy Status 槽：段点击照常触发，槽只派发一次
+    // legacy Status 槽：段点击照常触发，槽只派发一次；宿主 Pressed 正常置位/复位
     if (bar) {
         auto* item = bar->getStatusItem("s1");
         auto barSlot = item ? item->leadingControl : shared_ptr<Control>();
@@ -166,11 +279,36 @@ void runChecks() {
             cb->setOnCheckChanged([&](shared_ptr<CheckBox>, CheckState, CheckState) { ++changes; });
             CheckState beforeState = cb->getCheckState();
             g_statusClicks = 0;
-            clickControlCenter(bar, cb.get());
+            const SRect sr = cb->getDrawRect();
+            const float sx = sr.left + sr.width * 0.5f;
+            const float sy = sr.top + sr.height * 0.5f;
+            sendMouseEvent(bar, EventType::MouseDown, sx, sy);
+            CHECK(bar->getState() == ControlState::Pressed, "legacy status slot presses host");
             CHECK(g_statusClicks == 1, "legacy status slot does not suppress item click");
+            sendMouseEvent(bar, EventType::MouseUp, sx, sy);
+            CHECK(bar->getState() != ControlState::Pressed, "legacy status slot releases host press");
             CHECK(changes == 1, "legacy status slot dispatched once");
             CHECK(cb->getCheckState() != beforeState, "legacy status slot toggles once");
             cb->setOnCheckChanged(nullptr);
+        }
+    }
+
+    // Menu 前置槽：点击槽只派发子控件，不触发 item onClick / 不关闭菜单
+    if (menuBar && menuLead) {
+        auto* menuItem = dynamic_cast<MenuItem*>(menuLead->getParent());
+        if (menuItem) {
+            int clicks = 0;
+            menuItem->setOnClick([&](shared_ptr<MenuItem>) { ++clicks; });
+            menuBar->enterMenuMode(0);
+            auto panel = menuBar->getMenuPanel(0);
+            if (panel) panel->recalculateSize();
+            menuItem->draw();
+            CHECK(menuLead->getRect().width > 0.0f, "menu slot laid out when menu open");
+            clickControlCenter(menuItem, menuLead);
+            CHECK(clicks == 0, "menu slot click does not fire item onClick");
+            CHECK(menuBar->isInMenuMode(), "menu slot click keeps menu open");
+            menuItem->setOnClick(nullptr);
+            menuBar->exitMenuMode();
         }
     }
 
@@ -201,12 +339,16 @@ void runChecks() {
         auto* la = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "scaleSlotA")));
         float w1 = ta ? ta->getTabs()[0].tabRect.width : 0.0f;
         float slotW = la ? la->getRect().width : 0.0f;
+        float textA = captureTextX(ta, "T");
 
         CHECK(UICornerstone_LoadLayout(g_uiInstance, tabB) == 1, "scale tab layout B");
         auto* tb = dynamic_cast<TabControl*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "scaleTabB")));
         float w2 = tb ? tb->getTabs()[0].tabRect.width : 0.0f;
+        float textB = captureTextX(tb, "T");
         CHECK(slotW > 0.0f && std::fabs((w2 - w1) - slotW) < 1.0f,
               "tab width uses slot own scale once (no host double scale)");
+        CHECK(textA > 0.0f && textB > 0.0f && std::fabs((textB - textA) - slotW * 1.5f) < 1.0f,
+              "tab text x uses slot own scale once (no host double scale)");
 
         CHECK(UICornerstone_LoadLayout(g_uiInstance, tabHit) == 1, "scale tab hit layout");
         auto* th = dynamic_cast<TabControl*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "scaleTabHit")));
@@ -230,13 +372,17 @@ void runChecks() {
         auto* sa = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "scaleBarSlotA")));
         float bw1 = (ba && ba->getStatusItem("s")) ? ba->getStatusItem("s")->hitRect.width : 0.0f;
         float bslotW = sa ? sa->getRect().width : 0.0f;
+        float btextA = captureTextX(ba, "S");
 
         CHECK(UICornerstone_LoadLayout(g_uiInstance, barB) == 1, "scale status layout B");
         auto* bb = dynamic_cast<StatusBar*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "scaleBarB")));
         auto* sb = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "scaleBarSlotB")));
         float bw2 = (bb && bb->getStatusItem("s")) ? bb->getStatusItem("s")->hitRect.width : 0.0f;
+        float btextB = captureTextX(bb, "S");
         CHECK(bslotW > 0.0f && std::fabs((bw2 - bw1) - bslotW) < 1.0f,
               "status width uses slot own scale once (no host double scale)");
+        CHECK(btextA > 0.0f && btextB > 0.0f && std::fabs((btextB - btextA) - bslotW * 1.5f) < 1.0f,
+              "status text x uses slot own scale once (no host double scale)");
         if (bb && sb && bb->getStatusItem("s")) {
             g_statusClicks = 0;
             bb->setStatusItemOnClick("s", [](shared_ptr<StatusItem>) { ++g_statusClicks; });
@@ -274,6 +420,12 @@ void runChecks() {
         p.parseLayout(R"({"controls":[{"type":"panel","id":"jd1","rect":{"x":0,"y":0,"w":10,"h":10},"children":[{"type":"panel","id":"jd2","rect":{"x":0,"y":0,"w":10,"h":10},"children":[{"type":"panel","id":"jd3","rect":{"x":0,"y":0,"w":10,"h":10},"children":[{"type":"panel","id":"jd4","rect":{"x":0,"y":0,"w":10,"h":10}}]}]}]}]})");
         CHECK(p.findControlById("jd3") && !p.findControlById("jd4"),
               "invalid setMaxParseDepth ignored");
+
+        // caption-label 是属性对象，不占控件递归深度（深度上限处仍可解析）
+        p.setMaxParseDepth(2);
+        p.parseLayout(R"({"controls":[{"type":"panel","id":"cd1","rect":{"x":0,"y":0,"w":10,"h":10},"children":[{"type":"label","id":"cd2","rect":{"x":0,"y":0,"w":10,"h":10},"caption":"x","caption-label":{"alignment":"mid-left","line-height":20,"shadow":{"blur":8}}}]}]})");
+        CHECK(p.findControlById("cd2") != nullptr,
+              "caption-label does not consume parse depth");
     }
 
     // 端到端：根级 max-nest-depth 3，第 4 层跳过
