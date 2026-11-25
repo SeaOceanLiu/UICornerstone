@@ -99,14 +99,16 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
   "row-height": 28, "header-height": 28, "gridlines": true, "hover": true,
   "columns": [
     { "title": "名称", "width": 180, "sortable": true, "icon": "provider:icons/name" },
-    { "title": "大小", "width": 80, "sortable": true }
+    { "title": "大小", "width": 80, "sortable": true },
+    { "title": "操作", "width": 80 }
   ],
   "rows": [
-    { "id": "f1", "cells": ["main.cpp", "2.1 KB"], "icon": "provider:icons/file",
-      "cellControls": [ { "col": 1, "control": { "type": "check-box" } } ] }
+    { "id": "f1", "cells": ["main.cpp", "2.1 KB", ""], "icon": "provider:icons/file",
+      "cellControls": [ { "col": 2, "layout": "fill", "control": { "type": "button", "caption": "编辑" } } ] }
   ],
   "events": { "onSelectionChanged": "onSel", "onColumnSort": "onSort" }
 }</code></pre>
+<p><code>cellControls[].layout</code>：缺省 <code>leading</code>（图标槽，控件按行高定位并只偏移该单元格文本）；<code>fill</code> 让控件填满单元格（适合按钮/编辑框，不偏移单元格文本）。新增于 CR20261121001 联调补充。</p>
 
 <h2>4.12.6 C++ Binding 样例</h2>
 

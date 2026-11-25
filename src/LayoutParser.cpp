@@ -879,15 +879,34 @@ shared_ptr<Control> LayoutParser::parseListView(const json& j, Control* parent) 
                         !cc.contains(PropertyNames::kJsonControl) || !cc[PropertyNames::kJsonControl].is_object())
                         continue;
                     json lcJson = cc[PropertyNames::kJsonControl];
+                    const int col = cc[PropertyNames::kJsonCol].get<int>();
+                    const std::string layout = cc.value(PropertyNames::kLayout, PropertyNames::kCellLayoutLeading);
+                    const bool fill = (layout == PropertyNames::kCellLayoutFill);
+                    // 占位 rect 直接给最终槽尺寸：解析期 DeferRecreate 会跳过后续 setRect 的
+                    // Label 重排，0×0 占位会让内嵌 caption 的居中偏移残留。
                     if (!lcJson.contains(PropertyNames::kJsonRect)) {
+                        const float rowH = lv->getRowHeight();
+                        float colW = lv->getRect().width;
+                        if (lv->getMode() == ListView::Mode::Multi && col >= 0 && col < lv->getColumnCount())
+                            colW = lv->getColumns()[col].width;
+                        const float slot = rowH - 8.0f;
+                        const float w = fill ? std::max(0.0f, colW - 4.0f) : std::min(slot, std::max(0.0f, colW - 8.0f));
+                        const float h = fill ? std::max(0.0f, rowH - 2.0f) : std::max(0.0f, slot);
                         lcJson[PropertyNames::kJsonRect] = {
                             {PropertyNames::kJsonX, 0}, {PropertyNames::kJsonY, 0},
-                            {PropertyNames::kJsonW, 0}, {PropertyNames::kJsonH, 0}
+                            {PropertyNames::kJsonW, w}, {PropertyNames::kJsonH, h}
                         };
                     }
                     auto lc = parseControl(lcJson, nullptr, 0);
-                    if (lc) lv->setCellLeadingControl(rowIdx, cc[PropertyNames::kJsonCol].get<int>(), lc);
-                    else logWarn("list-view cellControl parse failed, skipped");
+                    if (!lc) { logWarn("list-view cellControl parse failed, skipped"); continue; }
+                    if (layout == PropertyNames::kCellLayoutFill) {
+                        if (!lv->setCellControl(rowIdx, col, lc, ListView::CellControlLayout::Fill))
+                            logWarn("list-view cellControl fill layout rejected (col out of range?)");
+                    } else {
+                        if (layout != PropertyNames::kCellLayoutLeading)
+                            logWarn("list-view cellControl unknown layout \"" + layout + "\", using leading");
+                        lv->setCellLeadingControl(rowIdx, col, lc);
+                    }
                 }
             }
         }
@@ -3060,6 +3079,22 @@ shared_ptr<ContextMenu> LayoutParser::parseContextMenu(const json& j, Control* p
             item->setCaption(caption);
             if (ij.contains(PropertyNames::kShortcut) && ij[PropertyNames::kShortcut].is_string())
                 item->setShortcut(ij[PropertyNames::kShortcut].get<string>());
+
+            // CR20261121001 联调补充：独立 context-menu 也复用 MenuItem 前置槽
+            if (ij.contains(PropertyNames::kJsonLeadingControl) && ij[PropertyNames::kJsonLeadingControl].is_object()) {
+                json lcJson = ij[PropertyNames::kJsonLeadingControl];
+                if (!lcJson.contains(PropertyNames::kJsonRect)) {
+                    lcJson[PropertyNames::kJsonRect] = {
+                        {PropertyNames::kJsonX, 0}, {PropertyNames::kJsonY, 0},
+                        {PropertyNames::kJsonW, 0}, {PropertyNames::kJsonH, 0}
+                    };
+                }
+                auto lc = parseControl(lcJson, nullptr, 0);
+                if (lc) item->setLeadingControl(lc);
+                else logWarn("context-menu item \"" + caption + "\" leadingControl parse failed, skipped");
+            }
+            if (ij.contains(PropertyNames::kJsonLeadingGap) && ij[PropertyNames::kJsonLeadingGap].is_number())
+                item->setLeadingGap(ij[PropertyNames::kJsonLeadingGap].get<float>());
 
             string action;
             bool actionFromEvents = false;

@@ -225,6 +225,9 @@ void ListView::syncChildControls() {
             if (!ctl) return;
             if (m_attachedChildren.find(ctl.get()) == m_attachedChildren.end()) {
                 addControl(ctl);
+                // 先落最终 rect 再 setContext/create：内嵌 caption Label 在 create 时
+                // 用最终宽度计算居中偏移（否则占位 0×0 的 text offset 会残留）。
+                ctl->setRect(SRect(x, y2, w, h));
                 ctl->setContext(getContext());
                 ctl->create();
                 m_attachedChildren.insert(ctl.get());

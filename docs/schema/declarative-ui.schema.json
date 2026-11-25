@@ -1068,11 +1068,25 @@
         },
         "rows": {
           "type": "array",
-          "description": "行定义 [{id,cells[],cellControls:[{col,control}]}]（元素宽松；P0-66②：cells 元素支持字符串或对象 {text,background-color(串/对象四态 normal+hover),hover-background-color,text-color,font-size,font-name,text-shadow,text-shadow-offset-x/y}）",
+          "description": "行定义 [{id,cells[],cellControls:[{col,layout,control}]}]（元素宽松；P0-66②：cells 元素支持字符串或对象 {text,background-color(串/对象四态 normal+hover),hover-background-color,text-color,font-size,font-name,text-shadow,text-shadow-offset-x/y}；cellControls[].layout 缺省 leading）",
           "items": {
             "type": "object",
             "properties": {
-              "leadingControl": { "type": "object", "description": "CR20261121001：行前置槽控件（递归控件；宿主拥有）" }
+              "leadingControl": { "type": "object", "description": "CR20261121001：行前置槽控件（递归控件；宿主拥有）" },
+              "cellControls": {
+                "type": "array",
+                "description": "单元格控件；layout=leading（缺省，图标槽）或 fill（填满单元格）",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "col": { "type": "integer", "minimum": 0 },
+                    "layout": { "type": "string", "enum": ["leading", "fill"], "x-default": "leading" },
+                    "control": { "type": "object" }
+                  },
+                  "required": ["col", "control"],
+                  "additionalProperties": false
+                }
+              }
             }
           }
         },
@@ -1567,13 +1581,15 @@
         },
         "items": {
           "type": "array",
-          "description": "CR20261109003：独立右键菜单项；V1 仅支持 caption/shortcut/type:separator/events.onClick（兼容 items[].onClick）；不支持嵌套子菜单/icon",
+          "description": "CR20261109003：独立右键菜单项；V1 支持 caption/shortcut/type:separator/events.onClick（兼容 items[].onClick）；CR20261121001 补 leadingControl/leadingGap；不支持嵌套子菜单/icon",
           "items": {
             "type": "object",
             "properties": {
               "caption": { "type": "string" },
               "shortcut": { "type": "string" },
               "type": { "type": "string", "enum": ["separator"] },
+              "leadingControl": { "type": "object", "description": "CR20261121001：菜单项前置槽控件（递归控件 JSON）" },
+              "leadingGap": { "type": "number", "minimum": 0, "x-default": "6" },
               "events": {
                 "type": "object",
                 "properties": { "onClick": { "type": "string" } },

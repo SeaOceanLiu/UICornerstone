@@ -287,11 +287,11 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 
 ### 11.2 验证结果
 
-- `test_cr_slot_controls`：SDL3 / SFML / raylib 均 **73/73**（树 editor/行列槽/挂树/抑制/列删除/深度；Menu 槽点击；legacy 单次派发/不抑制；1.5×/2× 宽度、文字 x 与命中；宿主 Pressed 复位；槽析构）。
+- `test_cr_slot_controls`：SDL3 / SFML / raylib 均 **79/79**（树 editor/行列槽/挂树/抑制/列删除/深度；Menu 槽点击；ContextMenu 独立槽；cellControls fill；legacy 单次派发/不抑制；1.5×/2× 宽度、文字 x 与命中；宿主 Pressed 复位；槽析构）。
 - 既有回归：`test_tabcontrol` 45/45、`test_statusbar` 34/34、`test_listview` 55/64、`test_treeview` 全通过、`test_cr_treeview_editor` 29/29；SDL3 全量回归仅 4 项历史失败，无新增。
 - `validate_layout --strict` PASS。
 - 影响：Tab/Status 槽挂树改变 children/绘制顺序；旧 icon legacy 视觉/点击回归通过；无新增公开 C ABI/Binding。
-- Release DLL SHA256：`4ad2843516a5e92eb0064b08f3e6db3cab8d878dd485358fd07165de6bd3478e`；已同步设计器 `subModules/UICornerstone`。
+- Release DLL SHA256：`70c8454f977832b552cf4c15f3e7204bab5b85b84d6f2c77930f5d95b37f7c42`；已同步设计器 `subModules/UICornerstone`。
 
 ### 11.3 设计器检视修复（2026-11-25）
 
@@ -301,7 +301,7 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 - **P0 预派发残留/双派发**：槽路径统一 `dispatchToChild(event)`，只派发一次；交互槽命中后 MouseUp 先 `applyPressState(false)` 再返回；`slotDispatched` 标志禁止末尾基类二次派发。legacy 槽“派发但不抑制”，CheckBox 单次切换、页签/段行为正常。
 - **P1 替换槽未复位**：`setTabLeadingControl` / `setStatusItemLeadingControl` 替换或清空槽时统一 `leadingInteractive=false`，由 parser 对声明式槽显式置 true；CABI 覆盖声明式槽后回到 legacy 语义。
 - **P1 schema 缺口**：`list-view.columns[].leadingControl` 已补（`additionalProperties:false` 下可被外部校验器接受）。
-- **测试补齐**：`test_cr_slot_controls` 扩到 73 项，新增 Menu 槽点击、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 宽度/文字 x/命中、`setMaxParseDepth` 持久/JSON 单次恢复/非法值、`caption-label` 不占深度、宿主 Pressed 复位、行/列/页签/段槽析构；三后端 73/73。
+- **测试补齐**：`test_cr_slot_controls` 扩到 79 项，新增 Menu 槽点击、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 宽度/文字 x/命中、`setMaxParseDepth` 持久/JSON 单次恢复/非法值、`caption-label` 不占深度、宿主 Pressed 复位、行/列/页签/段槽析构、cellControls fill、独立 ContextMenu 槽；三后端 79/79。
 - **样本/Golden**：采用设计器样本 `layouts/cr_slot_controls.json`（5 宿主含 menu-bar）；设计器导出 golden `cr_slot_controls_designer_export.json` 通过引擎 `validate_layout --strict`。
 - **手册截图**：新增 `treeview-slot.png`、`listview-slot.png`、`tabcontrol-slot.png`、`statusbar-slot.png`（由设计器样本实际渲染裁剪），并刷新 `slot-controls.png`。
 
@@ -313,3 +313,11 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 - `caption-label`：作为属性对象不占控件递归深度，深度上限处仍可解析。
 - 测试总数 **73/73**（SDL3 / SFML / raylib）。
 - 交付交接：引擎源码提交 `fa74a70`；`subModules/UICornerstone` 由引擎按发布通道同步，但该镜像仓库提交及设计器子模块指针更新必须由设计器会话完成（引擎不写设计器仓库）。
+
+### 11.5 联调补充：cellControls.layout 与独立 ContextMenu 槽（2026-11-25）
+
+- **ListView 截图错位根因**：`cellControls` 既有语义是 LEADING（图标槽），示例把宽文本按钮放进值列，导致该单元格文本右移、按钮文字溢出。列本身并未错位。
+- **`cellControls[].layout`**：新增 `leading`（缺省，向后兼容）与 `fill`（复用 `ListView::setCellControl(..., Fill)`）。示例 `cellCtl` 改为 `layout:"fill"`，按钮填满“值”列，截图恢复列对齐。
+- **解析期占位 rect**：cellControl 的占位 rect 直接按最终槽尺寸给出，避免 `DeferRecreate` 跳过 `Label::setRect` 导致内嵌 caption 居中偏移残留；`ListView::attach` 也改为先落 rect 再 `setContext/create`。
+- **独立 `type:"context-menu"` 槽**：items 补 `leadingControl` / `leadingGap`（复用 MenuItem 槽）；MenuBar 与控件级 `context-menu` 原本已支持。独立 context-menu 的 schema 从 closed 集合中补字段，点击槽不触发 item onClick/不关闭菜单。
+- **验证**：`test_cr_slot_controls` 三后端 **79/79**；新增 cellControls fill 宽度、独立 ContextMenu 槽父级/布局断言；strict PASS。

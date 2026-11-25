@@ -117,7 +117,7 @@
   "context-menu": { "items": [
     { "caption":"Open", "shortcut":"Ctrl+O", "events":{"onClick":"onOpen"} },
     { "type":"separator" }, { "caption":"Delete", "onClick":"onDelete" } ] } }</code></pre>
-<p>控件级 <code>context-menu</code> 键：<code>items[]</code> 字段复用 MenuPanel 解析（caption / shortcut / type:separator / icon / leading 等）。独立 <code>type:"context-menu"</code> 自 CR20261109003 起支持 <code>items[]</code> 的 caption/shortcut/separator/onClick（events 优先）；嵌套子菜单 V1 不支持。CR20261112002：独立类型可选 <code>rect</code> 持久化位置，items 非空时外框 w/h 自动等于内容尺寸、x/y 保持；空菜单保留 rect。CR20261113001：写 <code>rect</code> 后为绝对定位，设计态 <code>visible=1</code> / 重复显隐 / items 增删都不会被视口居中重置；未写 <code>rect</code> 时保留旧默认居中。</p>
+<p>控件级 <code>context-menu</code> 键：<code>items[]</code> 字段复用 MenuPanel 解析（caption / shortcut / type:separator / icon / leading 等）。独立 <code>type:"context-menu"</code> 自 CR20261109003 起支持 <code>items[]</code> 的 caption/shortcut/separator/onClick（events 优先），CR20261121001 起补 <code>leadingControl</code>/<code>leadingGap</code>；嵌套子菜单 V1 不支持。CR20261112002：独立类型可选 <code>rect</code> 持久化位置，items 非空时外框 w/h 自动等于内容尺寸、x/y 保持；空菜单保留 rect。CR20261113001：写 <code>rect</code> 后为绝对定位，设计态 <code>visible=1</code> / 重复显隐 / items 增删都不会被视口居中重置；未写 <code>rect</code> 时保留旧默认居中。</p>
 
 <h3>edit-box</h3>
 <pre><code>{ "type":"edit-box", "id":"nameEdit",
@@ -149,11 +149,12 @@
   "multi-select":true, "selected-index":0, "row-height":28, "header-height":28,
   "gridlines":true, "hover":true, "min-column-width":20, "cycle-navigation":true,
   "sort-column":0, "sort-ascending":true,
-  "columns": [ { "title":"名称", "width":180, "sortable":true, "icon":"provider:icons/name" } ],
-  "rows": [ { "id":"f1", "cells":["main.cpp","2.1 KB"], "icon":"provider:icons/file",
-              "cellControls":[ { "col":1, "control":{ "type":"check-box" } } ] } ],
+  "columns": [ { "title":"名称", "width":180, "sortable":true, "icon":"provider:icons/name" },
+               { "title":"大小", "width":80 }, { "title":"操作", "width":80 } ],
+  "rows": [ { "id":"f1", "cells":["main.cpp","2.1 KB",""], "icon":"provider:icons/file",
+              "cellControls":[ { "col":2, "layout":"fill", "control":{ "type":"button", "caption":"编辑" } } ] } ],
   "events": { "onSelectionChanged":"onSel", "onColumnSort":"onSort" } }</code></pre>
- <p>属性键：<code>mode</code>（multi/single）/ <code>multi-select</code> / <code>selected-index</code> / <code>row-height</code> / <code>header-height</code> / <code>gridlines</code> / <code>horizontal-gridlines</code> / <code>hover</code> / <code>min-column-width</code> / <code>cycle-navigation</code> / <code>sort-column</code> / <code>sort-ascending</code> / <code>font</code>（<code>{name,size,style}</code>）/ <code>font-size</code>；<code>columns[]</code>/<code>rows[]</code> 见样例（<code>c</code>… <code>columns.icon</code> / <code>rows.icon</code> / <code>rows.cellControls[]</code>）。</p>
+ <p>属性键：<code>mode</code>（multi/single）/ <code>multi-select</code> / <code>selected-index</code> / <code>row-height</code> / <code>header-height</code> / <code>gridlines</code> / <code>horizontal-gridlines</code> / <code>hover</code> / <code>min-column-width</code> / <code>cycle-navigation</code> / <code>sort-column</code> / <code>sort-ascending</code> / <code>font</code>（<code>{name,size,style}</code>）/ <code>font-size</code>；<code>columns[]</code>/<code>rows[]</code> 见样例（<code>c</code>… <code>columns.icon</code> / <code>rows.icon</code> / <code>rows.cellControls[]</code>）。<code>cellControls[].layout</code>：<code>leading</code>（缺省，图标槽）或 <code>fill</code>（填满单元格）。</p>
 
 <h3>menu-bar（默认顶层独立；v1.1.1 起支持挂入布局容器作为普通子项）</h3>
 <p>顶层用法（缺省）：菜单栏全宽贴顶（挂到 Bench 时自动布置）。容器内用法（v1.1.1）：作为 panel / v-flow 子项时挂入即自动切换手动定位、参与引擎重排，无需 <code>manual-position</code>。</p>

@@ -237,6 +237,7 @@
 <tr><td><code>row-height</code></td><td><code>kRowHeight</code></td><td>Float</td><td>24 / 28</td></tr>
 <tr><td><code>label-width</code></td><td><code>kLabelWidth</code></td><td>Float</td><td>CR20261117002：标签文本列宽（逻辑 px；0=逐行自适应；>0 固定编辑列）</td></tr>
 <tr><td><code>rows[].leadingControl</code> / <code>columns[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>CR20261121001：行/列前置槽控件（递归控件 JSON；宿主拥有并挂树）。删除行/列、setColumns 重建、setter 覆盖时统一摘除旧槽</td></tr>
+<tr><td><code>rows[].cellControls[].layout</code></td><td><code>kLayout</code></td><td>Enum</td><td>CR20261121001：<code>leading</code>（缺省，图标槽）或 <code>fill</code>（填满单元格；复用既有权衡 API <code>setCellControl</code>）</td></tr>
 <tr><td><code>item-editor-control</code> / <code>item-editor-width</code> / <code>item-editor-gap</code> / <code>item-editor-align</code> / <code>item-row-height</code></td><td>同名</td><td>Ptr / Float / Enum</td><td>CR20261117002：TreeView 行内编辑器槽与逐节点行高（运行时别名，不进入声明式 schema）</td></tr>
 <tr><td><code>header-height</code></td><td><code>kHeaderHeight</code></td><td>Float</td><td>24 / 28</td></tr>
 <tr><td><code>gridlines</code></td><td><code>kGridlines</code></td><td>Bool</td><td>true / false</td></tr>

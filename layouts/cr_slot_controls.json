@@ -1,4 +1,4 @@
-{
+﻿{
   "viewport": {
     "width": 960,
     "height": 600,
@@ -112,6 +112,7 @@
           "cellControls": [
             {
               "col": 1,
+              "layout": "fill",
               "control": {
                 "type": "button",
                 "caption": "编辑",

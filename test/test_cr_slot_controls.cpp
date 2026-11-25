@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "Bench.h"
+#include "Button.h"
 #include "CheckBox.h"
+#include "ContextMenu.h"
 #include "PlatformUtils.h"
 #include "EditBox.h"
 #include "Label.h"
@@ -150,6 +152,7 @@ void runChecks() {
     auto* tabLead = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "tabLead")));
     auto* barLead = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "barLead")));
     auto* menuLead = dynamic_cast<Label*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "menuLead")));
+    auto* cellCtl = dynamic_cast<Button*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "cellCtl")));
     auto* menuBar = dynamic_cast<MenuBar*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "slotMenu")));
 
     CHECK(tree && list && tab && bar, "host types");
@@ -160,7 +163,11 @@ void runChecks() {
     CHECK(menuBar != nullptr, "menu bar loaded");
     CHECK(menuLead && dynamic_cast<MenuItem*>(menuLead->getParent()) != nullptr,
           "menu leading parented to menu item");
-    if (list) CHECK(UICornerstone_FindControl(g_uiInstance, "cellCtl") != nullptr, "list cell control found");
+    if (list) {
+        CHECK(cellCtl != nullptr, "list cell control found");
+        CHECK(cellCtl && cellCtl->getParent() == list, "list fill cell control parented");
+        CHECK(cellCtl && cellCtl->getRect().width > 60.0f, "list cellControls fill layout");
+    }
 
     if (tree && treeEdit) {
         CHECK(treeEdit->getParent() == tree, "tree editor parented to tree");
@@ -327,6 +334,25 @@ void runChecks() {
         weak_ptr<Control> barWeak = bar->getStatusItem("s1")->leadingControl;
         bar->removeStatusItem("s1");
         CHECK(barWeak.expired(), "status slot destroyed on removeStatusItem");
+    }
+
+    // 独立 context-menu 前置槽（CR20261121001 联调补充）
+    {
+        const char* cmJson = R"({"controls":[{"type":"context-menu","id":"cmSlot","items":[{"caption":"Item","leadingControl":{"type":"check-box","id":"cmLead","checked":true}}]}]})";
+        CHECK(UICornerstone_LoadLayout(g_uiInstance, cmJson) == 1, "context menu slot layout");
+        auto* cm = dynamic_cast<ContextMenu*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "cmSlot")));
+        auto* cmLead = dynamic_cast<CheckBox*>(static_cast<Control*>(UICornerstone_FindControl(g_uiInstance, "cmLead")));
+        CHECK(cm && cmLead, "context menu slot found");
+        CHECK(cmLead && dynamic_cast<MenuItem*>(cmLead->getParent()) != nullptr,
+              "context menu slot parented to item");
+        if (cm && cmLead) {
+            auto panel = cm->getMenuPanel();
+            if (panel && !panel->getItems().empty()) {
+                panel->recalculateSize();
+                panel->getItems()[0]->draw();
+                CHECK(cmLead->getRect().width > 0.0f, "context menu slot laid out");
+            }
+        }
     }
 
     // 缩放：tab/status 宽度与槽自身显示宽一致，不重复乘宿主 scale；缩放后命中正确
