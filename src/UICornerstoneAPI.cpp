@@ -412,7 +412,8 @@ static bool tryViewportScopeSwitch(UIInstance owner, Event& keyEvent) {
     if (owner->children.size() <= 1) return false;  // 单视口：交给视口内处理
 
     UIInstance cur = owner->activeViewport;
-    if (cur && cur->focusManager->getVisibleBoundaryCount() >= 1) return false;
+    // 视口根 bench 本身常驻可见且注册为 boundary，不能作为“视口内有可聚焦边界”的依据
+    if (cur && cur->focusManager->getVisibleBoundaryCountExcluding(cur->bench) >= 1) return false;
 
     if (cur) cur->focusManager->clearFocus();
     bool shift = isModSet(mod, KeyMod::Shift);

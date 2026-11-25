@@ -288,10 +288,10 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 ### 11.2 验证结果
 
 - `test_cr_slot_controls`：SDL3 / SFML / raylib 均 **79/79**（树 editor/行列槽/挂树/抑制/列删除/深度；Menu 槽点击；ContextMenu 独立槽；cellControls fill；legacy 单次派发/不抑制；1.5×/2× 宽度、文字 x 与命中；宿主 Pressed 复位；槽析构）。
-- 既有回归：`test_tabcontrol` 45/45、`test_statusbar` 34/34、`test_listview` 55/64、`test_treeview` 全通过、`test_cr_treeview_editor` 29/29；SDL3 全量回归仅 4 项历史失败，无新增。
+- 既有回归：`test_tabcontrol` 45/45、`test_statusbar` 34/34、`test_listview` 55/64、`test_treeview` 全通过、`test_cr_treeview_editor` 29/29；SDL3 全量回归全部通过（历史 4 项失败已于同日清零，见 history.md）。
 - `validate_layout --strict` PASS。
 - 影响：Tab/Status 槽挂树改变 children/绘制顺序；旧 icon legacy 视觉/点击回归通过；无新增公开 C ABI/Binding。
-- Release DLL SHA256：`1bdbf464c6653d560bda5ed94884e219bcd0468be2b1b75f52c3b3b12f5b3bc7`；已同步设计器 `subModules/UICornerstone`。
+- Release DLL SHA256：`26a4f9318198576c8699a3a72c94718c932d010ba1c067b1fb992f80548bdcbb`；已同步设计器 `subModules/UICornerstone`。
 
 ### 11.3 设计器检视修复（2026-11-25）
 

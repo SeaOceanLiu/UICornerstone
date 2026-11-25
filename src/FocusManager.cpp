@@ -52,9 +52,14 @@ void FocusManager::unregisterBoundary(Control* boundary)
 
 int FocusManager::getVisibleBoundaryCount() const
 {
+    return getVisibleBoundaryCountExcluding(nullptr);
+}
+
+int FocusManager::getVisibleBoundaryCountExcluding(const Control* exclude) const
+{
     int count = 0;
     for (Control* b : m_boundaries) {
-        if (b && b->getVisible()) count++;
+        if (b && b != exclude && b->getVisible()) count++;
     }
     return count;
 }

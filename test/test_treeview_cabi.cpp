@@ -133,7 +133,7 @@ static const char* LAYOUT_JSON =
 "          { \"id\": \"n2\",  \"label\": \"EEE - Root level 2\",            \"expanded\": true,  \"userData\": \"root2 data\"," 
             "          \"leadingControl\": { \"type\": \"check-box\", \"checkState\": \"checked\" } },"
             "          { \"id\": \"n3\",  \"label\": \"FFF - Root level 3\",            \"expanded\": false, \"userData\": \"root3 data\"," 
-            "          \"font\": \"harmonyos-sans-sc-bold\", \"size\": 18, \"leadingGap\": 8,  \"children\": ["
+            "          \"font\": \"asul-bold\", \"size\": 18, \"leadingGap\": 8,  \"children\": ["
             "            { \"id\": \"n3a\", \"label\": \"GGG - collapsed child\" }"
             "          ]},"
     "          { \"id\": \"n4\",  \"label\": \"HHH - More items for vertical scroll testing\", \"expanded\": true, \"userData\": \"scroll test\", \"children\": ["
@@ -302,7 +302,7 @@ int main(int argc, char* argv[]) {
     if (!uiSetString(g_inst, g_treeHandle, "item-id", "n3")) { printf("FAIL: SetString(item-id n3)\n"); return 1; }
     char fbuf[64] = {0};
     if (!uiGetEnum || !uiGetEnum(g_inst, g_treeHandle, "item-font", fbuf, (int)sizeof(fbuf)) ||
-        strcmp(fbuf, "harmonyos-sans-sc-bold") != 0) { printf("FAIL: GetEnum(item-font)\n"); return 1; }
+        strcmp(fbuf, "asul-bold") != 0) { printf("FAIL: GetEnum(item-font)\n"); return 1; }
     int fs = 0;
     if (!uiGetInt || !uiGetInt(g_inst, g_treeHandle, "item-font-size", &fs) || fs != 18) { printf("FAIL: GetInt(item-font-size)\n"); return 1; }
     if (!uiSetInt(g_inst, g_treeHandle, "item-font-size", 20) ||

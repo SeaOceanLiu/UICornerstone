@@ -2663,3 +2663,26 @@ Done, 180 frames                        # 帧循环正常完成
 **验证**：三后端各两轮全量回归——全部 test `auto=3` exit=0；4 样例（各树 `backend=对应后端` + sdl3 树缺省）UICORN_AUTO=1 exit=0；test_aniviewer 三后端路径任意位置 / 缺省路径均自动退出。
 
 **相关文件**：design/guidelines/testing.md、test/TestInstance.h、test/test_aniviewer.cpp、test/test_api.c、test/test_multi_instance_cabi.cpp、test/test_multiviewport_cabi.cpp、test/test_image.cpp、binding/samples/sample_cpp_embed.cpp、binding/samples/sample_cpp_hosted.cpp、binding/samples/sample_cpp_multiinstance.cpp、binding/samples/sample_cpp_multiview.cpp、include/UIContext.h（queuedEventsMutex）、src/UICornerstoneAPI.cpp（Push 加锁）、src/MainWindow.cpp（帧循环消费加锁）、src/UIContext.cpp（destroy 加锁）。
+
+### 2026-11-25（晚）: SDL3 历史 4 项失败清零
+
+**背景**：长期回归基线保留 `test_menu_cabi`、`test_treeview_cabi`、`test_multiviewport`、`test_multiviewport_cabi` 四项失败；本次逐项定位并清零。
+
+**1. test_menu_cabi / bar-height**
+- 根因：测试 JSON 用 camelCase `barHeight` / `checkState`，不是标准 JSON 键；解析器按 `font.size*1.6=25.6` 自动计算，测试却期望 30。
+- 修复：测试夹具改用标准 `bar-height` / `check-state`。
+
+**2. test_treeview_cabi / item-font**
+- 根因：测试 JSON 使用不存在的字体名 `harmonyos-sans-sc-bold`，`FontNameFromString` 回退 regular；测试却期望 bold 字符串。
+- 修复：改用存在的 `asul-bold`，断言同步。
+
+**3. test_multiviewport / test_multiviewport_cabi / Ctrl+Tab 跨视口**
+- 根因：视口根 `Bench` 注册为 focus boundary 且常驻可见；`getVisibleBoundaryCount()` 恒 ≥1，导致 Ctrl+Tab 永远认为“视口内仍有可聚焦边界”，隐藏 WinFrame 后无法跨视口。
+- 修复：新增 `FocusManager::getVisibleBoundaryCountExcluding(const Control*)`；`tryViewportScopeSwitch` 统计时排除 `cur->bench`，bench 本身仍保留 boundary 导航语义。
+
+**验证**：
+- SDL3 全量回归：**全部通过**（含上述 4 项；历史失败清零）。
+- SFML/raylib：`test_multiviewport` / `test_multiviewport_cabi`、`test_menu_cabi`、`test_treeview_cabi` 通过；SFML 其余后端专属失败（handlecontrol/luotiani/overlay/window_visibility）与本次改动无关，另行跟踪。
+- `test_cr_slot_controls` 三后端 79/79；`validate_layout --strict` PASS。
+
+**相关文件**：test/test_menu_cabi.cpp、test/test_treeview_cabi.cpp、include/FocusManager.h、src/FocusManager.cpp、src/UICornerstoneAPI.cpp。

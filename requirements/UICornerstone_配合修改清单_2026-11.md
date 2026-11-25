@@ -2344,9 +2344,10 @@ Shape 的单图元绘制（rect/round-rect/circle/ellipse/polyline/polygon 的 f
 - 修复 P0：Tab/Status 槽宽/文字偏移按槽自身 scale（不再重复乘宿主）；槽路径 `dispatchToChild` 单次派发，MouseUp 先复位宿主 press，禁止末尾二次派发。
 - 修复 P1：替换/清空槽复位 `leadingInteractive`；`list-view.columns[].leadingControl` 补入 closed schema。
 - 补测：Menu 槽点击、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 宽度/文字 x/命中、深度持久/单次恢复/非法值、`caption-label` 不占深度、宿主 Pressed 复位、行列页签段槽析构；`test_cr_slot_controls` 三后端 79/79；设计器导出 golden strict PASS。
-- 交付：Release DLL SHA256 `1bdbf464c6653d560bda5ed94884e219bcd0468be2b1b75f52c3b3b12f5b3bc7`；已同步 `subModules/UICornerstone`。
+- 交付：Release DLL SHA256 `26a4f9318198576c8699a3a72c94718c932d010ba1c067b1fb992f80548bdcbb`；已同步 `subModules/UICornerstone`。
 - 联调补充：`cellControls[].layout`（leading 缺省 / fill；示例 `cellCtl` 改 fill，修复 ListView 截图错位）；独立 `type:"context-menu"` 补 `leadingControl`/`leadingGap`（MenuBar 与控件级 context-menu 原本已支持）；check-box JSON 补 `checked` 布尔别名；行/列前置槽占位 rect 用最终槽尺寸，修复 Label caption 居中残留。
 - 手册截图：新增 MenuBar / ContextMenu 槽效果图（实际引擎渲染，shot 布局在 `testing_scripts/shot_layouts/`）。
+- 2026-11-25 晚：SDL3 历史 4 项失败清零（`test_menu_cabi`、`test_treeview_cabi`、`test_multiviewport`、`test_multiviewport_cabi`）；SDL3 全量回归全部通过。根因/修复见 `design/guidelines/history.md`。
 - 引擎源码提交：`fa74a70`（CR20261121001）。
 - 交付交接：`subModules/UICornerstone` 已由引擎按发布通道同步；该镜像仓库提交与设计器子模块指针更新由设计器会话负责（引擎不写设计器仓库）。
 - 设计器：open（待联调复核）；引擎：closed。
