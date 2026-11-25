@@ -778,7 +778,17 @@ shared_ptr<Control> LayoutParser::parseListView(const json& j, Control* parent) 
             const bool sortable = cj.value(PropertyNames::kJsonSortable, false);
             const int ci = lv->addColumn(title, width, sortable);
             if (cj.contains(PropertyNames::kJsonLeadingControl) && cj[PropertyNames::kJsonLeadingControl].is_object()) {
-                auto slot = parseSlotControl(cj[PropertyNames::kJsonLeadingControl], "list-view column leadingControl");
+                json lcJson = cj[PropertyNames::kJsonLeadingControl];
+                // 占位 rect 用最终槽尺寸，避免 DeferRecreate 跳过 Label 的居中重排
+                if (!lcJson.contains(PropertyNames::kJsonRect)) {
+                    const float slot = std::max(0.0f, lv->getHeaderHeight() -
+                        2.0f * ConstDef::LIST_ICON_SLOT_INSET);
+                    lcJson[PropertyNames::kJsonRect] = {
+                        {PropertyNames::kJsonX, 0}, {PropertyNames::kJsonY, 0},
+                        {PropertyNames::kJsonW, slot}, {PropertyNames::kJsonH, slot}
+                    };
+                }
+                auto slot = parseSlotControl(lcJson, "list-view column leadingControl");
                 if (slot) lv->setColumnLeadingControl(ci, slot);
             }
             if (cj.contains(PropertyNames::kJsonIcon))
@@ -832,7 +842,16 @@ shared_ptr<Control> LayoutParser::parseListView(const json& j, Control* parent) 
             lv->addRow(id, cells);
             const int rowIdx0 = lv->getRowCount() - 1;
             if (rj.contains(PropertyNames::kJsonLeadingControl) && rj[PropertyNames::kJsonLeadingControl].is_object()) {
-                auto slot = parseSlotControl(rj[PropertyNames::kJsonLeadingControl], "list-view row leadingControl");
+                json lcJson = rj[PropertyNames::kJsonLeadingControl];
+                if (!lcJson.contains(PropertyNames::kJsonRect)) {
+                    const float slot = std::max(0.0f, lv->getRowHeight() -
+                        2.0f * ConstDef::LIST_ICON_SLOT_INSET);
+                    lcJson[PropertyNames::kJsonRect] = {
+                        {PropertyNames::kJsonX, 0}, {PropertyNames::kJsonY, 0},
+                        {PropertyNames::kJsonW, slot}, {PropertyNames::kJsonH, slot}
+                    };
+                }
+                auto slot = parseSlotControl(lcJson, "list-view row leadingControl");
                 if (slot) lv->setRowLeadingControl(rowIdx0, slot);
             }
 
@@ -2320,6 +2339,9 @@ shared_ptr<CheckBox> LayoutParser::parseCheckBox(const json& j, Control* parent)
         checkBox->setCaptionSize(j[PropertyNames::kFontSize].get<float>());   // #15：经宿主字段
     }
 
+    // 兼容别名：checked 布尔（运行时 kChecked 同义；check-state 显式优先）
+    if (j.contains(PropertyNames::kChecked) && j[PropertyNames::kChecked].is_boolean())
+        checkBox->setBoolProperty(PropertyNames::kChecked, j[PropertyNames::kChecked].get<bool>() ? 1 : 0);
     if (j.contains(PropertyNames::kCheckState) && j[PropertyNames::kCheckState].is_string()) {
         checkBox->setCheckState(parseCheckState(j[PropertyNames::kCheckState].get<string>()));
     }

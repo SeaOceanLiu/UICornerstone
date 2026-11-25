@@ -112,6 +112,7 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 <p class="note"><b>CR20261109003 V1</b>：独立 <code>context-menu</code> 的 items 支持 caption/shortcut/separator/onClick；CR20261121001 起补 <code>leadingControl</code>/<code>leadingGap</code>（复用 MenuItem 槽，与 MenuBar 一致）。嵌套 <code>items</code> 按叶子项降级并输出单次 warning，逐项 icon/样式仍不纳入。控件点击后的 action 先执行、再自动关闭菜单。</p>
 
 <h2>4.7.4.1 前置槽控件（CR20261121001）</h2>
+<p style="text-align:center"><img src="../assets/controls/contextmenu-slot.png" alt="ContextMenu 菜单项前置槽控件（CheckBox / Label，实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p>MenuBar 菜单项、控件级 <code>context-menu</code> 与独立 <code>type:"context-menu"</code> 共用 <code>MenuItem</code> 前置槽：<code>leadingControl</code> 接受任意递归控件 JSON，<code>leadingGap</code> 控制槽与文本间距。槽点击只派发子控件，不触发菜单项 onClick、不关闭菜单。</p>
 
 <h2>4.7.5 C++ Binding 样例</h2>

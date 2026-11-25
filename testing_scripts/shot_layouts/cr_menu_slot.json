@@ -1,0 +1,68 @@
+{
+  "_clicks": [
+    {
+      "x": 30,
+      "y": 16
+    }
+  ],
+  "controls": [
+    {
+      "type": "menu-bar",
+      "id": "shotMenu",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 480,
+        "h": 32
+      },
+      "bar-height": 32,
+      "font": {
+        "size": 16
+      },
+      "menus": [
+        {
+          "caption": "文件",
+          "items": [
+            {
+              "caption": "新建",
+              "leadingControl": {
+                "type": "check-box",
+                "id": "menuSlotCheck",
+                "checked": true
+              }
+            },
+            {
+              "caption": "打开",
+              "leadingControl": {
+                "type": "label",
+                "id": "menuSlotLabel",
+                "caption": "O",
+                "alignment": "center"
+              }
+            },
+            {
+              "type": "separator"
+            },
+            {
+              "caption": "退出"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "label",
+      "id": "menuHint",
+      "rect": {
+        "x": 16,
+        "y": 64,
+        "w": 300,
+        "h": 24
+      },
+      "caption": "MenuBar leadingControl",
+      "font": {
+        "size": 14
+      }
+    }
+  ]
+}

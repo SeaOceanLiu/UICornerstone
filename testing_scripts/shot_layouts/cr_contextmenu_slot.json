@@ -1,0 +1,22 @@
+{
+  "_contextMenus": [ { "id": "shotCtx", "x": 40, "y": 40 } ],
+  "controls": [
+    {
+      "type": "context-menu",
+      "id": "shotCtx",
+      "items": [
+        {
+          "caption": "复制",
+          "shortcut": "Ctrl+C",
+          "leadingControl": { "type": "check-box", "id": "ctxSlotCheck", "checked": true }
+        },
+        {
+          "caption": "打开",
+          "leadingControl": { "type": "label", "id": "ctxSlotLabel", "caption": "O", "alignment": "center" }
+        },
+        { "type": "separator" },
+        { "caption": "删除" }
+      ]
+    }
+  ]
+}

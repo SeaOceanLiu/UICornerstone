@@ -89,7 +89,8 @@
           "leadingControl": {
             "type": "label",
             "id": "colLead",
-            "caption": "C"
+            "caption": "C",
+            "alignment": "center"
           }
         },
         {

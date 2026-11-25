@@ -178,8 +178,7 @@ void runChecks() {
     if (treeLead) CHECK(treeLead->getParent() != nullptr, "tree leading parented");
     if (list && rowLead && colLead) {
         CHECK(rowLead->getParent() == list, "list row leading parented");
-        CHECK(colLead->getParent() == list, "list column leading parented");
-    }
+        CHECK(colLead->getParent() == list, "list column leading parented");    }
     if (tab && tabLead) {
         CHECK(tabLead->getParent() == tab, "tab leading parented");
         CHECK(tabLead->getRect().width > 0.0f, "tab leading rect");

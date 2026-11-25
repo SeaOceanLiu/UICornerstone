@@ -291,7 +291,7 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 - 既有回归：`test_tabcontrol` 45/45、`test_statusbar` 34/34、`test_listview` 55/64、`test_treeview` 全通过、`test_cr_treeview_editor` 29/29；SDL3 全量回归仅 4 项历史失败，无新增。
 - `validate_layout --strict` PASS。
 - 影响：Tab/Status 槽挂树改变 children/绘制顺序；旧 icon legacy 视觉/点击回归通过；无新增公开 C ABI/Binding。
-- Release DLL SHA256：`70c8454f977832b552cf4c15f3e7204bab5b85b84d6f2c77930f5d95b37f7c42`；已同步设计器 `subModules/UICornerstone`。
+- Release DLL SHA256：`1bdbf464c6653d560bda5ed94884e219bcd0468be2b1b75f52c3b3b12f5b3bc7`；已同步设计器 `subModules/UICornerstone`。
 
 ### 11.3 设计器检视修复（2026-11-25）
 
@@ -318,6 +318,8 @@ RAII 守卫 + 可配置上限（默认 8；JSON 根级 1..64 单次覆盖 + 解�
 
 - **ListView 截图错位根因**：`cellControls` 既有语义是 LEADING（图标槽），示例把宽文本按钮放进值列，导致该单元格文本右移、按钮文字溢出。列本身并未错位。
 - **`cellControls[].layout`**：新增 `leading`（缺省，向后兼容）与 `fill`（复用 `ListView::setCellControl(..., Fill)`）。示例 `cellCtl` 改为 `layout:"fill"`，按钮填满“值”列，截图恢复列对齐。
-- **解析期占位 rect**：cellControl 的占位 rect 直接按最终槽尺寸给出，避免 `DeferRecreate` 跳过 `Label::setRect` 导致内嵌 caption 居中偏移残留；`ListView::attach` 也改为先落 rect 再 `setContext/create`。
+- **解析期占位 rect**：cellControl、ListView 行/列 leadingControl 的占位 rect 直接按最终槽尺寸给出，避免 `DeferRecreate` 跳过 `Label::setRect` 导致内嵌 caption 居中偏移残留；`ListView::attach` 也改为先落 rect 再 `setContext/create`。截图左上角“C”即第一列表头前置槽（表头左侧图标区，不是独立列），已居中。
 - **独立 `type:"context-menu"` 槽**：items 补 `leadingControl` / `leadingGap`（复用 MenuItem 槽）；MenuBar 与控件级 `context-menu` 原本已支持。独立 context-menu 的 schema 从 closed 集合中补字段，点击槽不触发 item onClick/不关闭菜单。
+- **check-box JSON 别名**：支持 `checked: true/false`（运行时 `kChecked` 同义；显式 `check-state` 优先），声明式样本/截图无需改键即可显示勾选态；schema 已补该别名。
+- **手册截图**：新增 `menu-slot.png`、`contextmenu-slot.png`（实际引擎渲染，shot 布局与命令见 `testing_scripts/shot_layouts/README.md`）。
 - **验证**：`test_cr_slot_controls` 三后端 **79/79**；新增 cellControls fill 宽度、独立 ContextMenu 槽父级/布局断言；strict PASS。

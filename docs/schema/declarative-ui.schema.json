@@ -291,6 +291,10 @@
           ],
           "x-default": "unchecked"
         },
+        "checked": {
+          "type": "boolean",
+          "description": "兼容别名：true=checked / false=unchecked；显式 check-state 优先"
+        },
         "cross-color": {
           "$ref": "#/$defs/color"
         },

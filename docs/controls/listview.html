@@ -76,6 +76,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 <tr><td><code>onColumnSort</code></td><td><code>kEventColumnSort</code>（<code>"column-sort"</code>）</td><td>列头排序点击（可排序列）</td><td>grid{row=列索引, col=升序 1 / 降序 0}</td></tr>
 </table>
 <h2>4.12.4 leadingControl</h2><p>列头图标（<code>setColumnLeadingControl</code>）、行首图标（<code>setRowLeadingControl</code>）、单元格控件（<code>setCellLeadingControl</code>）——任意控件，自动挂树定位。</p>
+<p class="note">列 <code>leadingControl</code> 位于表头左侧图标区（<code>columnX + kTextLeftPad</code>，槽宽 = <code>header-height - 8</code>），不是独立列；列标题文本会为它让位。截图中第一列左上角的“C”就是该列的表头前置槽。</p>
 
 
 

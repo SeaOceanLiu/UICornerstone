@@ -61,6 +61,8 @@ public:
 
     // CR20261121001：标准加载器默认递归深度上限（可配置 1..64）
     static constexpr int MAX_PARSE_DEPTH = 8;
+    // ListView 行/列前置槽内缩（槽尺寸 = 行高/表头高 - 2×inset）
+    static constexpr float LIST_ICON_SLOT_INSET = 4.0f;
 
     // 缺省彩色定义
     static const SColor DEFAULT_DISABLED_COLOR;
