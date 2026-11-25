@@ -34,6 +34,14 @@ LayoutParser::LayoutParser(DataContext* dataContext)
 
 // ==================== 布局加载 ====================
 
+void LayoutParser::setMaxParseDepth(int depth) {
+    if (depth < 1 || depth > 64) {
+        logWarn("max-nest-depth out of range (1..64), ignored");
+        return;
+    }
+    m_maxParseDepth = depth;
+}
+
 shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
     m_rawJsonContent = jsonContent;
     m_currentLineNo = 1;
@@ -48,6 +56,22 @@ shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
         Platform::Log("[LayoutParser] [Line %d] [root] ERROR: JSON parse error: %s",
             lineNo, e.what());
         return nullptr;
+    }
+
+    // CR20261121001：根级 max-nest-depth 单次覆盖（RAII 恢复）
+    struct DepthCfgGuard {
+        int& target; int saved;
+        DepthCfgGuard(int& t) : target(t), saved(t) {}
+        ~DepthCfgGuard() { target = saved; }
+    } depthCfg(m_maxParseDepth);
+    if (j.contains("max-nest-depth")) {
+        if (j["max-nest-depth"].is_number_integer()) {
+            int d = j["max-nest-depth"].get<int>();
+            if (d >= 1 && d <= 64) m_maxParseDepth = d;
+            else logWarn("invalid max-nest-depth (1..64), ignored");
+        } else {
+            logWarn("invalid max-nest-depth type, ignored");
+        }
     }
 
     if (j.contains(PropertyNames::kJsonTheme) && j[PropertyNames::kJsonTheme].is_object()) {
@@ -279,7 +303,36 @@ int LayoutParser::byteOffsetToLineNo(const string& content, size_t byteOffset) c
 
 // ==================== 控件工厂 ====================
 
+shared_ptr<Control> LayoutParser::parseSlotControl(const json& slotJson, const std::string& ownerDesc) {
+    if (!slotJson.is_object()) {
+        logWarn(ownerDesc + ": slot must be an object, skipped");
+        return nullptr;
+    }
+    json sj = slotJson;
+    if (!sj.contains(PropertyNames::kJsonRect)) {
+        sj[PropertyNames::kJsonRect] = {
+            {PropertyNames::kJsonX, 0}, {PropertyNames::kJsonY, 0},
+            {PropertyNames::kJsonW, 0}, {PropertyNames::kJsonH, 0}
+        };
+    }
+    auto ctl = parseControl(sj, nullptr, 0);
+    if (!ctl) {
+        logWarn(ownerDesc + ": slot parse failed, skipped");
+        return nullptr;
+    }
+    return ctl;
+}
+
 shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, int index) {
+    struct DepthGuard {
+        int& d;
+        explicit DepthGuard(int& v) : d(v) { ++d; }
+        ~DepthGuard() { --d; }
+    } depthGuard(m_parseDepth);
+    if (m_parseDepth > m_maxParseDepth) {
+        logWarn("max-nest-depth exceeded, control skipped");
+        return nullptr;
+    }
     struct DeferRecreate {
         DeferRecreate() { ControlImpl::beginDeferredRecreate(); }
         ~DeferRecreate() { ControlImpl::endDeferredRecreate(); }
@@ -724,6 +777,10 @@ shared_ptr<Control> LayoutParser::parseListView(const json& j, Control* parent) 
             const float width = cj.value(PropertyNames::kJsonWidth, 100.0f);
             const bool sortable = cj.value(PropertyNames::kJsonSortable, false);
             const int ci = lv->addColumn(title, width, sortable);
+            if (cj.contains(PropertyNames::kJsonLeadingControl) && cj[PropertyNames::kJsonLeadingControl].is_object()) {
+                auto slot = parseSlotControl(cj[PropertyNames::kJsonLeadingControl], "list-view column leadingControl");
+                if (slot) lv->setColumnLeadingControl(ci, slot);
+            }
             if (cj.contains(PropertyNames::kJsonIcon))
                 logWarn("list-view: column icon deferred (StatusBar icon mechanism pending), skipped");
             // P0-56：per-column 表头样式（与控件级同名同义，作用域=该列）
@@ -773,6 +830,11 @@ shared_ptr<Control> LayoutParser::parseListView(const json& j, Control* parent) 
             }
             if (cells.empty() && !id.empty()) cells.push_back(id);   // 单列兜底
             lv->addRow(id, cells);
+            const int rowIdx0 = lv->getRowCount() - 1;
+            if (rj.contains(PropertyNames::kJsonLeadingControl) && rj[PropertyNames::kJsonLeadingControl].is_object()) {
+                auto slot = parseSlotControl(rj[PropertyNames::kJsonLeadingControl], "list-view row leadingControl");
+                if (slot) lv->setRowLeadingControl(rowIdx0, slot);
+            }
 
             // P0-66②：对象 cell 样式解析（粒度组合式写入；行已存在后应用）
             if (cellsJson) {
@@ -929,6 +991,16 @@ shared_ptr<Control> LayoutParser::parseTabControl(const json& j, Control* parent
                     adoptContext(actor);   // P0-81：构造即绑定目标实例上下文
                 }
                 if (actor) { actor->create(); tc->setTabLeadingControl(idx, actor); }
+            }
+            // CR20261121001：声明式 leadingControl 优先于 legacy icon
+            if (tj.contains(PropertyNames::kJsonLeadingControl) && tj[PropertyNames::kJsonLeadingControl].is_object()) {
+                if (tj.contains(PropertyNames::kJsonIcon))
+                    logWarn("tab: leadingControl overrides legacy icon");
+                auto slot = parseSlotControl(tj[PropertyNames::kJsonLeadingControl], "tab-control leadingControl");
+                if (slot) {
+                    tc->setTabLeadingControl(idx, slot);
+                    tc->setTabLeadingInteractive(idx, true);
+                }
             }
         }
         popJsonPath();
@@ -1629,6 +1701,16 @@ shared_ptr<Control> LayoutParser::parseStatusBar(const json& j, Control* parent)
                 if (actor) {
                     actor->create();
                     bar->setStatusItemLeadingControl(id, actor);
+                }
+            }
+            // CR20261121001：声明式 leadingControl 优先于 legacy icon
+            if (ij.contains(PropertyNames::kJsonLeadingControl) && ij[PropertyNames::kJsonLeadingControl].is_object()) {
+                if (ij.contains(PropertyNames::kItemIcon))
+                    logWarn("status-bar: leadingControl overrides legacy icon");
+                auto slot = parseSlotControl(ij[PropertyNames::kJsonLeadingControl], "status-bar leadingControl");
+                if (slot) {
+                    bar->setStatusItemLeadingControl(id, slot);
+                    bar->setStatusItemLeadingInteractive(id, true);
                 }
             }
 
@@ -2784,6 +2866,20 @@ shared_ptr<TreeView> LayoutParser::parseTreeView(const json& j, Control* parent)
                     if (lc) node->leadingControl = lc;
                     else logWarn("treeview item \"" + node->id + "\" leadingControl parse failed, skipped");
                 }
+                // CR20261121001：行内编辑器声明式字段（直接写 public 字段，树拥有）
+                if (item.contains(PropertyNames::kJsonEditorControl) && item[PropertyNames::kJsonEditorControl].is_object()) {
+                    auto ec = parseSlotControl(item[PropertyNames::kJsonEditorControl],
+                                               "treeview item editorControl");
+                    if (ec) node->editorControl = ec;
+                }
+                if (item.contains(PropertyNames::kJsonEditorWidth) && item[PropertyNames::kJsonEditorWidth].is_number())
+                    node->editorWidth = item[PropertyNames::kJsonEditorWidth].get<float>();
+                if (item.contains(PropertyNames::kJsonEditorGap) && item[PropertyNames::kJsonEditorGap].is_number())
+                    node->editorGap = item[PropertyNames::kJsonEditorGap].get<float>();
+                if (item.contains(PropertyNames::kJsonEditorAlign) && item[PropertyNames::kJsonEditorAlign].is_string())
+                    node->editorAlign = parseAlignment(item[PropertyNames::kJsonEditorAlign].get<std::string>());
+                if (item.contains(PropertyNames::kJsonNodeRowHeight) && item[PropertyNames::kJsonNodeRowHeight].is_number())
+                    node->rowHeight = item[PropertyNames::kJsonNodeRowHeight].get<float>();
                 if (item.contains(PropertyNames::kJsonUserData) && item[PropertyNames::kJsonUserData].is_string()) {
                     node->userData = static_cast<void*>(new std::string(item[PropertyNames::kJsonUserData].get<string>()));
                     node->userDataOwned = true;

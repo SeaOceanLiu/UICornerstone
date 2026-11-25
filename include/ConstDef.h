@@ -59,6 +59,9 @@ public:
 
     static const std::unordered_map<FontName, std::string> fontFiles;
 
+    // CR20261121001：标准加载器默认递归深度上限（可配置 1..64）
+    static constexpr int MAX_PARSE_DEPTH = 8;
+
     // 缺省彩色定义
     static const SColor DEFAULT_DISABLED_COLOR;
     static const SColor DEFAULT_NORMAL_COLOR;

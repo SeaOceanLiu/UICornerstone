@@ -534,3 +534,4 @@
 | CR20261117001 | Shape 图元绘制裁剪 | `shape.clip`（默认 true） | `kClipShape` | 复用 `SetBool/GetBool` | 复用 `SetBool/GetBool` | ✅（无新增 C ABI/Binding；Shape 类布局/vtable 变化需同批重编译） |
 | CR20261116001 | 内嵌控件 Schema 指引与递归属性行 | `button/check-box.caption-label`（内嵌 Label） | — | — | — | ✅（schema 注解 + parser/持久化；无新增 C ABI/Binding；CheckBox 类布局/vtable 变化需同批重编译） |
 | CR20261117002 | TreeView 行内编辑器控件 | `tree-view.label-width` | `kLabelWidth` / `kItemEditor*` / `kItemRowHeight` | `TreeViewSetNodeEditorControl/Layout/Align` / `SetNodeRowHeight` / `SetLabelWidth` / `GetNodeRect` | 同名封装 | ✅（新增 6 个 C ABI + Binding；TreeNode/TreeView 布局变化需同批重编译） |
+| CR20261121001 | 声明式槽控件标准加载器 | `tree-view.items[].editorControl/editorWidth/editorGap/editorAlign/rowHeight`；`list-view.rows/columns[].leadingControl`；`tab-control.tabs[].leadingControl`；`status-bar.items[].leadingControl`；根级 `max-nest-depth` | — | 复用既有 setter/C ABI（无新增） | 复用既有 | ✅（无新增公开 C ABI/Binding；Tab/Status 声明式槽挂树交互） |

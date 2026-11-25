@@ -273,6 +273,7 @@ private:
     void cancelColumnResizeInternal(bool fire);
     // P0-114：单元格控件
     void removeCellControlAt(int row, int col, bool destroy);
+    void detachSlotControl(std::shared_ptr<Control>& slot);   // CR20261121001：行/列 leading 统一摘除
     void removeCellControlsForColumn(int col);
     void focusHandoffFromChild(Control* ctl);
     bool isFocusWithin(Control* ctl) const;

@@ -24,6 +24,7 @@ struct StatusItem {
     std::string text;
     bool rightAlign = false;
     std::shared_ptr<Control> leadingControl;
+    bool leadingInteractive = false;   // CR20261121001：声明式槽=true（抑制段点击/菜单）；CABI legacy=false
     std::function<void(std::shared_ptr<StatusItem>)> onClick;
     std::shared_ptr<MenuPanel> menuPanel;
     SRect hitRect;
@@ -64,6 +65,7 @@ public:
     void removeStatusItem(const string& id);
     void setStatusItemMenu(const string& id, shared_ptr<class MenuPanel> panel);
     void setStatusItemLeadingControl(const string& id, shared_ptr<Control> ctl);
+    void setStatusItemLeadingInteractive(const string& id, bool interactive);
     void setStatusItemOnClick(const string& id, function<void(shared_ptr<StatusItem>)> cb);
 
     StatusItem* getStatusItem(const string& id);

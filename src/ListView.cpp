@@ -298,7 +298,7 @@ void ListView::removeRow(int index) {
     cancelColumnResizeInternal(m_apiResizeActive);
     if (index < 0 || index >= getRowCount()) return;
     ListRow& row = m_rows[index];
-    if (row.leadingControl) { removeControl(row.leadingControl); m_attachedChildren.erase(row.leadingControl.get()); }
+    detachSlotControl(row.leadingControl);
     for (auto& [c, ctl] : row.cellControls) { removeControl(ctl); m_attachedChildren.erase(ctl.get()); }
     m_rows.erase(m_rows.begin() + index);
     clampSelectionToCount();
@@ -342,8 +342,18 @@ shared_ptr<Control> ListView::getRowLeadingControl(int index) {
     if (index < 0 || index >= getRowCount()) return nullptr;
     return m_rows[index].leadingControl;
 }
+void ListView::detachSlotControl(shared_ptr<Control>& slot) {
+    if (!slot) return;
+    focusHandoffFromChild(slot.get());
+    if (getMouseCapturedChild() == slot.get()) clearMouseCapture(true);
+    removeControl(slot);
+    m_attachedChildren.erase(slot.get());
+    slot.reset();
+}
+
 void ListView::setRowLeadingControl(int index, shared_ptr<Control> ctl) {
     if (index < 0 || index >= getRowCount()) return;
+    detachSlotControl(m_rows[index].leadingControl);
     m_rows[index].leadingControl = std::move(ctl);
     syncChildControls();
 }
@@ -353,6 +363,7 @@ ListColumn& ListView::getColumn(int index) { return m_columns[index]; }
 void ListView::setColumns(const vector<ListColumn>& columns) {
     cancelEditForMutation();
     cancelColumnResizeInternal(m_apiResizeActive);
+    for (auto& col : m_columns) detachSlotControl(col.leadingControl);
     m_columns = columns;
     for (auto& r : m_rows) r.cells = normalizeCells(r.cells, getColumnCount());
     for (int i = 0; i < getRowCount(); ++i) {
@@ -377,6 +388,7 @@ void ListView::setColumnWidth(int index, float width) {
 }
 void ListView::setColumnLeadingControl(int index, shared_ptr<Control> ctl) {
     if (index < 0 || index >= getColumnCount()) return;
+    detachSlotControl(m_columns[index].leadingControl);
     m_columns[index].leadingControl = std::move(ctl);
     syncChildControls();
 }
@@ -433,6 +445,7 @@ void ListView::removeColumn(int index) {
     cancelEditForMutation();
     cancelColumnResizeInternal(m_apiResizeActive);
     if (index < 0 || index >= getColumnCount()) return;
+    detachSlotControl(m_columns[index].leadingControl);
     m_columns.erase(m_columns.begin() + index);
     for (int i = 0; i < getRowCount(); ++i) {
         ListRow& r = m_rows[i];

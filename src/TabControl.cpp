@@ -26,6 +26,12 @@ static constexpr float kTextEstRatio     = 0.6f;   // 字体未就绪字宽估�
 static constexpr float kIndicatorH       = 3.0f;   // 指示条厚（×scale）
 static constexpr float kIconTextGap      = 4.0f;   // 图标→文字间距
 
+static float slotOwnScaleX(Control* host, Control* slot) {
+    float hs = host ? host->getScaleXX() : 1.0f;
+    float cs = slot ? slot->getScaleXX() : 1.0f;
+    return hs > 0.0f ? cs / hs : cs;
+}
+
 TabControl::TabControl(Control* parent, const SRect& rect, float xScale, float yScale)
     : ControlImpl(parent, xScale, yScale)
     , m_normTabColor(kNormTabColor)          // P0-90：默认=原硬编码常量
@@ -112,6 +118,11 @@ bool TabControl::moveTab(int from, int to) {
 void TabControl::removeTab(int index) {
     if (index < 0 || index >= static_cast<int>(m_tabs.size())) return;
     if (m_tabs[index].page) removeControl(m_tabs[index].page);
+    if (m_tabs[index].leadingControl) {
+        m_tabs[index].leadingControl->setFocused(false);
+        removeControl(m_tabs[index].leadingControl);
+        m_tabs[index].leadingControl.reset();
+    }
     m_tabs.erase(m_tabs.begin() + index);
     if (m_currentIndex > index) --m_currentIndex;
     else if (m_currentIndex == index) {
@@ -160,8 +171,23 @@ void TabControl::setTabPage(int index, shared_ptr<Control> page) {
 
 void TabControl::setTabLeadingControl(int index, shared_ptr<Control> ctl) {
     if (index < 0 || index >= static_cast<int>(m_tabs.size())) return;
-    m_tabs[index].leadingControl = ctl;
+    auto& old = m_tabs[index].leadingControl;
+    if (old && old != ctl) {
+        old->setFocused(false);
+        removeControl(old);
+    }
+    old = ctl;
+    m_tabs[index].leadingInteractive = false;   // 新槽默认 legacy，parser 随后显式置 true
+    if (ctl) {
+        addControl(ctl);
+        ctl->setContext(getContext());
+        if (getContext()) ctl->create();
+    }
     relayout();
+}
+
+void TabControl::setTabLeadingInteractive(int index, bool interactive) {
+    if (index >= 0 && index < (int)m_tabs.size()) m_tabs[index].leadingInteractive = interactive;
 }
 
 void TabControl::setPosition(TabPosition pos) {
@@ -203,7 +229,7 @@ void TabControl::relayout() {
         for (auto& tp : m_tabs) {
             float w = r && m_font ? r->measureText(m_font.get(), tp.title).width : tp.title.length() * m_fontSize * kTextEstRatio;
             w += 2.f * m_padding;
-            if (tp.leadingControl) w += m_fontSize * kBarFontRatio + kIconTextGap;
+            if (tp.leadingControl) w += m_fontSize * kBarFontRatio * slotOwnScaleX(this, tp.leadingControl.get()) + kIconTextGap;
             if (w > maxW) maxW = w;
         }
         const float tabH = m_fontSize * kBarFontRatio + 2.f * m_padding;
@@ -218,6 +244,13 @@ void TabControl::relayout() {
         float y = m_padding;
         for (auto& tp : m_tabs) {
             tp.tabRect = SRect(bar.left, y, bar.width, tabH);
+            if (tp.leadingControl) {
+                float slot = m_fontSize * kBarFontRatio;
+                tp.leadingControl->setRect(SRect(
+                    tp.tabRect.left + m_padding,
+                    tp.tabRect.top + (tabH - slot) / 2.f,
+                    slot, slot));
+            }
             y += tabH;
         }
     } else {
@@ -228,8 +261,15 @@ void TabControl::relayout() {
         for (auto& tp : m_tabs) {
             float w = r && m_font ? r->measureText(m_font.get(), tp.title).width : tp.title.length() * m_fontSize * kTextEstRatio;
             w += 2.f * m_padding;
-            if (tp.leadingControl) w += m_fontSize * kBarFontRatio + kIconTextGap;
+            if (tp.leadingControl) w += m_fontSize * kBarFontRatio * slotOwnScaleX(this, tp.leadingControl.get()) + kIconTextGap;
             tp.tabRect = SRect(x, bar.top, w, bar.height);
+            if (tp.leadingControl) {
+                float slot = m_fontSize * kBarFontRatio;
+                tp.leadingControl->setRect(SRect(
+                    tp.tabRect.left + m_padding,
+                    tp.tabRect.top + (bar.height - slot) / 2.f,
+                    slot, slot));
+            }
             x += w;
         }
     }
@@ -298,19 +338,11 @@ void TabControl::drawTabBar() {
                 dev->fillRect(SRect(rx, ry, ind, rh));
         }
 
-        // 图标（leadingControl 未挂 tab 子树 → 无父复合）→【绝对坐标】
-        if (tp.leadingControl) {
-            float isz = m_fontSize * kBarFontRatio;
-            tp.leadingControl->setRect(SRect(
-                ox + (tr.left + m_padding) * sx,
-                oy + (tr.top + (tr.height - isz) / 2.f) * sy,
-                isz * sx, isz * sy));
-            tp.leadingControl->draw();
-        }
+        // leadingControl 挂树后由 ControlImpl::draw 统一绘制（CR20261121001）
         // 文字（字体已随 scale 加载，位置按本地 × scale）
         if (r && m_font) {
             const float tx = ox + (tr.left + m_padding
-                                   + (tp.leadingControl ? m_fontSize * kBarFontRatio + kIconTextGap : 0.f)) * sx;
+                                   + (tp.leadingControl ? m_fontSize * kBarFontRatio * slotOwnScaleX(this, tp.leadingControl.get()) + kIconTextGap : 0.f)) * sx;
             const float ty = oy + (tr.top + (tr.height - m_fontSize) / 2.f) * sy;
             SColor tabTextColor = sel ? m_selectedTextColor
                                       : ControlImpl::resolveStateColor(m_textColor, getState());   // P0-26：常态四态 + selected-text
@@ -343,8 +375,32 @@ void TabControl::draw(void) {
 bool TabControl::handleEvent(shared_ptr<Event> event) {
     if (!m_enable || !m_visible) return false;
 
+    // CR20261121001：声明式槽命中 → 派发子控件并抑制页签切换（不依赖子控件返回值）；
+    // legacy CABI 槽（leadingInteractive=false）派发但继续宿主行为。
+    float px = 0, py = 0; bool hasPos = false;
+    if (event->m_type == EventType::MouseMove) { px = event->mousePos.x; py = event->mousePos.y; hasPos = true; }
+    else if (event->m_type == EventType::MouseDown || event->m_type == EventType::MouseUp) {
+        px = event->mouseButton.x; py = event->mouseButton.y; hasPos = true;
+    } else if (event->m_type == EventType::MouseWheel) {
+        px = event->mouseWheel.x; py = event->mouseWheel.y; hasPos = true;
+    }
+    if (event->m_type == EventType::MouseMove) m_hoveredTab = hitTestTab(event->mousePos.x, event->mousePos.y);
+    bool slotDispatched = false;
+    if (hasPos) {
+        for (auto& tp : m_tabs) {
+            if (!tp.leadingControl || !tp.leadingControl->isContainsPoint(px, py)) continue;
+            dispatchToChild(event);   // 定向派发一次，避免末尾基类再次派发
+            slotDispatched = true;
+            if (tp.leadingInteractive) {
+                if (event->m_type == EventType::MouseUp) applyPressState(false);
+                return true;
+            }
+            break;   // legacy：派发但不抑制，继续宿主行为
+        }
+    }
+
     if (event->m_type == EventType::MouseMove) {
-        m_hoveredTab = hitTestTab(event->mousePos.x, event->mousePos.y);
+        if (slotDispatched) return true;
         return ControlImpl::handleEvent(event);
     }
 
@@ -386,6 +442,10 @@ bool TabControl::handleEvent(shared_ptr<Event> event) {
         }
     }
 
+    if (slotDispatched) {
+        if (event->m_type == EventType::MouseUp) applyPressState(false);
+        return true;   // 已派发一次，禁止末尾二次派发
+    }
     return ControlImpl::handleEvent(event);
 }
 

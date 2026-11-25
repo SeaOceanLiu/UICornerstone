@@ -464,6 +464,9 @@ reloader.poll();                 // 每帧调用（默认 30 帧检查一次）
 reloader.setPollInterval(15);    // 调整间隔
 reloader.reload();               // 手动触发</code></pre>
 
+<h3>槽控件（CR20261121001）</h3>
+<p style="text-align:center"><img src="../assets/controls/slot-controls.png" alt="声明式槽控件示例：TreeView 编辑器、ListView 行列、Tab/Status 前置槽" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>tree-view.items[]</code> 支持 <code>editorControl/editorWidth/editorGap/editorAlign/rowHeight</code>；<code>list-view.rows[]/columns[]</code>、<code>tab-control.tabs[]</code>、<code>status-bar.items[]</code> 支持 <code>leadingControl</code>（递归控件对象）。根级可选 <code>max-nest-depth</code>（1..64，默认 8，单次解析生效）。Tab/Status 声明式槽挂树可交互并抑制宿主点击；CABI legacy 槽不抑制。</p>
 <div class="chapter-nav">
   <a href="../integration.html">← 5.11 嵌入到你的逻辑回路中</a>
   <a href="properties.html">下一节：7 属性速查表 →</a>

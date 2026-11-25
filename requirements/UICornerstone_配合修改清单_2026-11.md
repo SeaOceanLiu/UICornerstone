@@ -2237,3 +2237,116 @@ Shape 的单图元绘制（rect/round-rect/circle/ellipse/polyline/polygon 的 f
 ### CR状态
 #### 设计器：closed（单父点击回归通过）
 #### 引擎：closed
+
+## CR20261121001 统一声明式槽控件（标准加载器）
+
+### 现状
+
+- TreeView `editorControl`、ListView 行/列 leading、Tab/StatusBar 任意 leading 目前只有 runtime API，未进入声明式布局 JSON。
+- 其他项目用标准 `LayoutParser` 加载设计器导出的布局时，这些槽控件不会生成；`icon` 只能表达资源串，不能表达任意控件。
+- 设计器若用私有 `x-designer-slots` 承载运行时 UI，其他项目不实现该扩展就会丢 UI。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-21 初次设计（v1，已被 2026-11-24 v2 修订）
+
+- 设计文档：`design/12_槽控件标准加载器设计.md`；兼容性缺口：`design/13_标准加载器兼容性缺口.md`。
+- 目标：槽控件写入标准 JSON，标准加载器可直接创建/显示，不依赖设计器运行时；不包含 trailingControl 与 ContextMenu V1。
+- 引擎侧要求（v2 修正后）：
+  1. tree-view `items[]` 新增 `editorControl`、`editorWidth`、`editorGap`、`editorAlign`、`rowHeight`；`leadingControl` 保持，`alignment` 仅表示 leading。
+  2. list-view `rows[]`/`columns[]` 新增 `leadingControl`；`columns[].icon` 当前为 deferred（解析跳过），不是兼容回退；导出时迁移为 `leadingControl` 图片；`cellControls` 保持。
+  3. tab-control/status-bar `tabs[]`/`items[]` 新增 `leadingControl`；icon 资源串可回退；**Tab/Status 均挂树可交互**（`addControl`，普通控件级任意事件/焦点/键盘）；Tab 槽命中抑制页签切换，Status 槽命中抑制段 onClick/菜单；交互标记统一为 `bool leadingInteractive`（parser true / CABI false）。CABI legacy 槽事件照常派发但不抑制宿主行为（点击会同时触发页签切换/段点击，手册注明）。缩放/命中统一走 `getDrawRect`（宿主 scale × 槽 scale），`setRect` 只传局部逻辑尺寸。status-bar `icon` 解析已支持但 schema 未声明，本 CR 补声明。
+  4. 所有权：LayoutParser 直接写 `TreeNode` public 字段或使用 C++ `shared_ptr` setter 注入；声明式槽控件由宿主拥有。tree-view editor **不新增 setter/重载**（`editorControl`/`editorWidth`/`editorGap`/`editorAlign`/`rowHeight` 直接写字段）；list-view 行/列/cell、menu-bar 使用现有 shared_ptr setter；tab/status 需 `addControl`/`removeControl` 挂树并管理 capture/focus。CABI 借用语义不变。
+  5. 槽控件 JSON 复用普通控件工厂/属性/事件；id 可选并注册；递归深度默认上限 8、可配置 1..64（根 JSON `max-nest-depth` > setter > 默认）；重复槽/非法类型 warning 后跳过。
+  6. `icon`/`leadingControl` 并存：Tab/Status `leadingControl` 优先 + warning；ListView 无 icon 回退。
+  7. 不新增 C ABI；parser 内部使用 C++ setter/布局函数；如需新增辅助函数，保持 ABI/类布局不变。
+- 测试要求：schema/存量 strict；5 宿主槽创建/几何/裁剪/滚动/id；所有权/删除/重复 id/深度；TreeView editor 行高/列宽（直接字段）；ListView 行/列；Tab/Status 挂树事件/焦点/键盘/页签切换与段点击抑制；CABI legacy 事件派发但不抑制；缩放/命中：1.5×/2×、槽 `scale=1/1.5/2`、`getDrawRect` 映射、文字偏移、旧 icon 回归；三后端；旧布局回归。
+- 设计器侧：能力注册表 + “槽控件”组；导出原生字段，不使用 `x-designer-slots` 作为运行时数据源；item 行式编辑器改结构化/read-modify-write；补标准加载端到端验收。
+- 关联缺口：G1~G3 本 CR；G4 ContextMenu 目标绑定、G5 item 编辑器字段保留、G6 事件 sidecar、G7 标题见 `design/13_标准加载器兼容性缺口.md`，另立 CR/任务。
+- 状态：设计器 open（v1 待评审）；引擎 open。
+
+#### 2026-11-24 评审修订 v2（B1~B6/N1~N5）
+
+- 评审：引擎 `CR20261121001_评审意见_2026-11-24.md`，结论有条件通过；B1~B6 已按下列修订：
+  - **B1**：ListView 行/列 `icon` 实际为 deferred（LayoutParser 显式跳过，`columns[].icon` schema 允许但无视觉）；设计/缺口文档改为“无 icon 回退，`leadingControl` 是首个图标机制”；icon 标 deprecated，导出迁移为 `leadingControl` 图片。
+  - **B2**：补宿主能力矩阵；tab-control/status-bar leading **仅展示**（未挂子树，无事件/焦点/父缩放继承），设计器限制为展示型控件并警告；交互需求另立“leading 挂树化”CR。（2026-11-25 用户更正：Tab/Status 均挂树接收任意事件）
+  - **B3**：补所有权矩阵；LayoutParser 以 C++ shared_ptr setter 注入，声明式槽由宿主拥有；tree-view editor 新增 parser-only shared_ptr 重载（2026-11-25 D1 修订：改为直接写 public 字段，不新增重载）；CABI 借用语义保持。禁止走 CABI 空 deleter 路径。
+  - **B4**：补 JSON↔CABI↔C++ 四层映射；明确 `alignment`=leading、`editorAlign`=editor；`rowHeight` 为新增节点 JSON；运行时仍走现有 setter/CABI。
+  - **B5**：schema 策略明确——tree-view.items/list-view.rows/menu-bar.menus/tab-control.tabs 维持宽松、新增显式 properties 不收紧；list-view.columns 保持 closed，新增 leadingControl、icon 标 deprecated；status-bar.items 补 icon 声明 + leadingControl；存量 strict 回归。
+  - **B6**：递归深度默认 8、可配置 1..64（根 JSON `max-nest-depth` > setter > 默认）为新增实现，LayoutParser 增加 RAII 深度计数，覆盖槽、components、内嵌控件 children 等创建控件树的路径；caption-label 为属性对象不占深度；超限 warning 跳过。
+- **N1**：文档/CR 统一使用 `menu-bar`。
+- **N2**：Tab/Status 槽缩放由 LayoutParser 注入/宿主同步，纳入 1.5×/2× 验收。（已由 2026-11-25 用户更正：缩放/命中走 `getDrawRect`，宿主 scale × 槽 scale，见下）
+- **N3**：G4 ContextMenu 另立 CR，补解析时序/缺失 id/多目标/销毁解绑/与内嵌 contextMenu 优先级边界。
+- **N4**：设计器侧能力注册表/行式编辑器改造不作为引擎 closed 条件；引擎以字段/解析/schema/测试为准。
+- **N5**：status-bar `icon` 与 `leadingControl` 并存时 leading 优先 + warning。
+- 文档已更新为 v2：`design/12_槽控件标准加载器设计.md`、`design/13_标准加载器兼容性缺口.md`。
+- 结论：设计器侧 v2 已提交复核；CR 保持 open，待引擎复核。
+
+#### 2026-11-24 引擎复核通过（v2.1）
+
+- 复核意见：引擎 `CR20261121001_复核意见_v2_2026-11-24.md`；结论 **通过**，B1~B6/N1~N5 全部闭合。
+- 技术可行性确认：TreeView editor parser-only shared_ptr 重载不改变类布局/vtable（2026-11-25 D1 修订：改为直接写 public 字段，不新增重载）；ListView/Tab/Status/Menu setter 现签名即 shared_ptr；禁止 CABI 空 deleter 约束正确。
+- N-a：设计 6.4/6.5 示例已注明“迁移/新建后仅保留 leadingControl”；N-b：宽松 items 新字段补“仅文档/生成器声明，运行时 LayoutParser warning 兜底”。
+- 后续：引擎按 schema + LayoutParser（深度/所有权/visual-only 缩放）→ 测试 → 文档实施；设计器侧能力注册表/行式编辑器/端到端联调独立验证，不作为引擎 closed 条件。
+- CR 设计器项保持 open 待实施/联调；引擎项待实施验证后置 closed。
+
+#### 2026-11-24 引擎实施设计评审（设计器侧）
+
+- 状态：历史评审记录；S1~S4 已由 2026-11-25 引擎设计 v2 修订闭合，见下。
+- 评审对象：引擎 `design/CR20261121001_Declarative_Slot_Controls_Design.md`；结论 **有条件通过**，S1/S2/S3/S4 为实施前阻塞项。
+- **S1** Tab/Status 槽要求：用户已明确要“和普通控件一样接收任意事件”，不是 mouse-only。仅手动转发鼠标无法覆盖焦点/键盘/IME/滚轮/右键等；需 `addControl` 挂宿主树，`handleEvent` 先派发子控件，焦点/键盘走 FocusManager；声明式槽命中抑制页签切换/段 onClick/菜单（不依赖 handleEvent 返回值）；删除/替换清 capture/focus；旧 icon 不吞。
+- **S2** 坐标/缩放/命中契约更正：`setRect` 只传局部逻辑尺寸；最终位置/尺寸由 `getDrawRect` 叠加宿主 scale × 槽 scale（Tab/Status 均 `addControl` 父复合）；绘制/命中/手动转发统一用 `getDrawRect`；页签/段宽度与文字偏移按实际显示宽；旧 icon 保持原缩放并回归。
+- **S3** `max-nest-depth` 成员需在解析入口保存/恢复，避免单次覆盖泄漏到下一次；补优先级回归；非法类型/越界 warning；设计器 v2.6/CR 已同步为默认 8、可配置 1..64（JSON > setter > 默认）。
+- **S4** ListView 行/列 leading 替换、`removeColumn`、`setColumns` 未摘除旧 attached 控件（仅 removeRow 正确），也未清理 capture/focus；需统一 detach，补删除列/重建/替换测试。
+- **S5（已闭合）**：引擎 v2 修订为不新增重载——`TreeNode` 字段 public，parser 直接赋值即拥有，`syncRowControls` 自动挂树；CABI 借用不变。S5 的重载命名/歧义问题消除。
+- **S6** caption-label 为属性对象不占深度，设计器 `design/12` 已同步修正为 v2.6；**S7** Tab 槽事件/页签切换抑制；**S8** 测试补强（Tab/Status 挂树事件/焦点/键盘/页签切换与段点击抑制、TreeView 折叠展开、id/深度/缩放/列生命周期）。
+- 评审意见：`Temp/CR20261121001_Declarative_Slot_Controls_Design_评审意见.md`。
+- 后续：引擎已按 S1~S4 修订（2026-11-25 设计评审闭环）；S5/S6 已同步；CR 状态不变（设计器 open / 引擎 open）。
+
+#### 2026-11-25 用户更正：Tab/Status 任意事件/挂树与缩放/命中契约
+
+- **Tab/Status**：槽控件要像普通控件一样接收任意事件，不是 mouse-only。用 `addControl` 挂入宿主子树，rect 用宿主局部坐标；绘制由 `ControlImpl::draw`（移除手动槽绘制），事件走 `dispatchToChild`，焦点/键盘走 FocusManager；Tab 槽命中抑制页签切换，Status 抑制段 onClick/菜单（不依赖 handleEvent 返回值）；删除/替换清 capture/focus。
+- **缩放**：`setRect` 只传局部逻辑尺寸；最终位置/尺寸由 `getDrawRect` 叠加宿主 scale × 槽 scale（Tab/Status 均 `addControl` 父复合自动叠加，无需手写 `refreshScaleWith` override）。槽 `scale` 复用普通控件字段，默认 1。保留父复合 scale，去掉 `setRect` 尺寸里的 `sx/sy`，二者只做一处叠加。
+- **命中**：Tab/Status 走标准 `dispatchToChild`/`isContainsPoint`；任何手动转发必须使用同一 `getDrawRect` 映射，不能直接拿宿主坐标或未缩放 rect。
+- **布局**：页签/段宽度与文字偏移按槽实际显示宽（`getDrawRect().width` 或逻辑宽 × effective scale），不能再用 `fontSize * ratio * sx` 估算。
+- **兼容**：旧 icon 保持原缩放与页签切换/段点击行为；交互标记统一 `leadingInteractive`（CABI false/parser true）；CABI legacy 交互槽事件派发但不抑制（双行为）手册注明；旧布局回归。
+- 测试：1.5×/2×、槽 `scale=1/1.5/2`、Tab/Status `addControl`、点击命中、页签切换/段点击抑制、文字偏移、焦点/键盘、Tab/Status 删除/替换、旧 icon 回归。
+- 评审意见：`Temp/CR20261121001_Declarative_Slot_Controls_Design_评审意见.md`（2026-11-25 修订版）。
+
+#### 2026-11-25 D1/D2 同步（设计器侧）
+
+- **引擎设计 v2**：已按 S1~S8 修订（挂树任意事件、`getDrawRect` 缩放/命中、深度单次覆盖、ListView 生命周期、直接字段、测试 19 项）；设计器复核通过。
+- **D1 TreeView editor 注入路径**：同步为 parser 直接写 `TreeNode` public 字段（`editorControl`/`editorWidth`/`editorGap`/`editorAlign`/`rowHeight`），不新增 setter/重载；`syncRowControls` 自动挂树；CABI 借用不变。设计 12 §5.2/§6.1/风险表、设计 13、评审 S5 已更新。
+- **D2 交互标记**：统一为单一 `bool leadingInteractive`（`TabPage`/`StatusItem`），移除 `leadingFromIcon` 双字段；声明式 parser `true`，CABI legacy `false`。明确 CABI legacy 槽“事件照常派发但不抑制宿主行为”（点击会同时触发页签切换/段点击），设计 12/13 与手册计划已注明。
+- **N1**：设计 12 §5.3 补非法类型/越界值 warning 忽略、不 clamp。
+- **N2**：ListView 生命周期为引擎实现层修复，设计器文档不展开。
+- **N3**：设计 12 §7 加载流程改为“挂树后父复合自动继承上下文/缩放（`getDrawRect`）”。
+- 结论：D1/D2 已闭环；设计器侧设计完成，待引擎实施/联调；CR 保持 open。
+
+#### 2026-11-25 设计评审闭环
+
+- 引擎设计 v2 核对通过：S1~S8 全部闭合（挂树任意事件、`getDrawRect` 缩放/命中、深度单次覆盖、ListView 生命周期、直接字段、测试 19 项）。
+- 设计器 v2.6 核对通过：D1（直接字段，不新增 setter/重载）、D2（单一 `leadingInteractive` + CABI legacy 语义）、N1（非法深度 warning 忽略不 clamp）、N3（挂树父复合继承）全部落地；N2 确认为引擎实现层。
+- 无剩余阻塞项，可进入实施。
+- CR 状态不变：设计器 open（设计评审闭环，待实施/联调）；引擎 open（待实施验证）。
+
+#### 2026-11-25 引擎实施完成
+
+- 实现：`parseSlotControl` + 深度 RAII/可配置；tree editor 字段；list 行/列 leading 生命周期；tab/status 槽挂树 + `leadingInteractive` 抑制/legacy 语义；schema/文档/测试。
+- 验证：`test_cr_slot_controls` 三后端 20/20；既有 tab/status/list/treeview 回归通过；SDL3 全量回归仅 4 项历史失败；strict PASS。
+- 交付：Release DLL SHA256 `a385387535a449e42c75435fac26ce05547e713055c351c54cf60df30fbeae97`；已同步 `subModules/UICornerstone`。
+- 设计器：open（待联调）；引擎：closed。
+
+#### 2026-11-25 检视修复完成
+
+- 修复 P0：Tab/Status 槽宽/文字偏移按槽自身 scale（不再重复乘宿主）；槽路径 `dispatchToChild` 单次派发，MouseUp 先复位宿主 press，禁止末尾二次派发。
+- 修复 P1：替换/清空槽复位 `leadingInteractive`；`list-view.columns[].leadingControl` 补入 closed schema。
+- 补测：Menu 槽、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 缩放与命中、深度持久/单次恢复/非法值、行列页签段槽析构；`test_cr_slot_controls` 三后端 52/52；设计器导出 golden strict PASS。
+- 交付：Release DLL SHA256 `c6bf5ca1b598f50b2d2c5df7d0672430de4d940880c070758bd93ccfd5926cf1`；已同步 `subModules/UICornerstone`。
+- 设计器：open（待联调复核）；引擎：closed。
+
+### CR状态
+#### 设计器：open（待联调复核）
+#### 引擎：closed

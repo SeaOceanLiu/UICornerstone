@@ -118,6 +118,7 @@ set(UI_TEST_EXECUTABLES
     test_cr_shape_clip
     test_cr_embedded_label
     test_cr_treeview_editor
+    test_cr_slot_controls
     test_window_visibility
     test_slider
     test_shape
@@ -202,7 +203,8 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
                ${test_name} STREQUAL "test_cr_shadow_state" OR
                ${test_name} STREQUAL "test_cr_shape_clip" OR
                ${test_name} STREQUAL "test_cr_embedded_label" OR
-               ${test_name} STREQUAL "test_cr_treeview_editor")
+               ${test_name} STREQUAL "test_cr_treeview_editor" OR
+               ${test_name} STREQUAL "test_cr_slot_controls")
                 add_custom_command(TARGET ${test_name} POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_directory
                         "${CMAKE_SOURCE_DIR}/layouts"

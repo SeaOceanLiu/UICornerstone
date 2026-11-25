@@ -236,6 +236,7 @@
 <tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td></tr>
 <tr><td><code>row-height</code></td><td><code>kRowHeight</code></td><td>Float</td><td>24 / 28</td></tr>
 <tr><td><code>label-width</code></td><td><code>kLabelWidth</code></td><td>Float</td><td>CR20261117002：标签文本列宽（逻辑 px；0=逐行自适应；>0 固定编辑列）</td></tr>
+<tr><td><code>rows[].leadingControl</code> / <code>columns[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>CR20261121001：行/列前置槽控件（递归控件 JSON；宿主拥有并挂树）。删除行/列、setColumns 重建、setter 覆盖时统一摘除旧槽</td></tr>
 <tr><td><code>item-editor-control</code> / <code>item-editor-width</code> / <code>item-editor-gap</code> / <code>item-editor-align</code> / <code>item-row-height</code></td><td>同名</td><td>Ptr / Float / Enum</td><td>CR20261117002：TreeView 行内编辑器槽与逐节点行高（运行时别名，不进入声明式 schema）</td></tr>
 <tr><td><code>header-height</code></td><td><code>kHeaderHeight</code></td><td>Float</td><td>24 / 28</td></tr>
 <tr><td><code>gridlines</code></td><td><code>kGridlines</code></td><td>Bool</td><td>true / false</td></tr>
@@ -414,6 +415,7 @@
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>13 / rect 高</td></tr>
 <tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum</td><td>HarmonyOS_Sans_SC_Regular（P0-26）</td></tr>
 <tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>13 / rect 高</td></tr>
+<tr><td><code>items[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>CR20261121001：段前置槽控件（递归控件 JSON；挂树可交互）。声明式槽命中抑制段 onClick/菜单；legacy <code>icon</code> 槽照常派发但不抑制</td></tr>
 </table>
 <p>段数据经 JSON <code>items[]</code>（id / text / align / icon / menu / events.onClick / onClick）；<code>events.onClick</code> 优先于兼容键 <code>onClick</code>；C ABI 专用函数 <code>StatusBarAddItem</code> 等见 8.3.1。</p>
 <h3>TabControl（类型 <code>tab-control</code>）</h3>
@@ -426,6 +428,7 @@
 <tr><td><code>selected-text</code></td><td><code>kSelectedText</code></td><td>Color</td><td>选中页签文字色（常态页签用 <code>colors.text</code> 四态；P0-26）</td></tr>
 <tr><td><code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-indicator-color</code> / <code>tab-content-background</code></td><td><code>kTabBackground</code> … <code>kTabContentBackground</code></td><td>Color</td><td>页签条配色（P0-90，单色；默认=原硬编码常量）</td></tr>
 <tr><td><code>hovered-tab</code></td><td><code>kHoveredTab</code></td><td>Int</td><td>悬停页签索引只读读回（P0-91；-1=空白）</td></tr>
+<tr><td><code>tabs[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>CR20261121001：页签前置槽控件（递归控件 JSON；挂树可交互）。声明式槽命中抑制页签切换；CABI legacy 槽不抑制</td></tr>
 </table>
 <p>页数据经 JSON <code>tabs[]</code>（title / icon / page）；C ABI 专用函数 <code>TabAddPage / TabSetPage</code> 等见 8.3.1。</p>
 <h3>TextArea（类型 <code>text-area</code>）</h3>
@@ -464,6 +467,7 @@
 <tr><td><code>item-leading-control</code></td><td><code>kTreeItemLeadingControl</code></td><td>Ptr</td><td>行前置控件容器句柄（借用语义，可再经通用属性系统操作；运行时 SetPtr 立即挂树，传 NULL 解除并摘树）</td></tr>
 <tr><td><code>item-leading-gap</code></td><td><code>kTreeItemLeadingGap</code></td><td>Float</td><td>行前置控件容器与文本间隔（默认 6）</td></tr>
 <tr><td><code>item-leading-align</code></td><td><code>kTreeItemLeadingAlign</code></td><td>Enum</td><td>槽位对齐（Label 9 宫格：<code>kAlignLowerTopLeft</code>/<code>kAlignLowerMidLeft</code>/<code>kAlignLowerBottomLeft</code> ...，默认 <code>kAlignLowerMidLeft</code>；水平分量忽略，槽位贴文本起点）</td></tr>
+<tr><td><code>items[].editorControl</code> / <code>editorWidth</code> / <code>editorGap</code> / <code>editorAlign</code> / <code>rowHeight</code></td><td><code>kJsonEditorControl</code> / <code>kJsonEditorWidth</code> / <code>kJsonEditorGap</code> / <code>kJsonEditorAlign</code> / <code>kRowHeight</code></td><td>Object / Number / Enum</td><td>CR20261121001：声明式行内编辑器槽与逐节点行高（editorWidth 0=占满剩余宽；rowHeight 0=继承树级）</td></tr>
 <tr><td><code>line-spacing</code></td><td><code>kLineSpacing</code></td><td>Int</td><td>行距（默认 0 = 继承字体行高）</td></tr>
 <tr><td><code>row-height</code></td><td><code>kRowHeight</code></td><td>Float</td><td>行高</td></tr>
 <tr><td><code>selected-id</code></td><td><code>kSelectedId</code></td><td>String（只读）</td><td>当前选中节点 id</td></tr>

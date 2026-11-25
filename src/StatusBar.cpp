@@ -134,6 +134,13 @@ void StatusBar::updateStatusItemText(const string& id, const string& text) {
     }
 }
 void StatusBar::removeStatusItem(const string& id) {
+    for (auto& item : m_items) {
+        if (item.id == id && item.leadingControl) {
+            item.leadingControl->setFocused(false);
+            removeControl(item.leadingControl);
+            item.leadingControl.reset();
+        }
+    }
     m_items.erase(std::remove_if(m_items.begin(), m_items.end(),
         [&](const StatusItem& it) { return it.id == id; }), m_items.end());
     relayout();
@@ -148,8 +155,26 @@ bool StatusBar::isPopupOpen() const {
 }
 void StatusBar::setStatusItemLeadingControl(const string& id, shared_ptr<Control> ctl) {
     for (auto& item : m_items) {
-        if (item.id == id) { item.leadingControl = std::move(ctl); relayout(); return; }
+        if (item.id == id) {
+            if (item.leadingControl && item.leadingControl != ctl) {
+                item.leadingControl->setFocused(false);
+                removeControl(item.leadingControl);
+            }
+            item.leadingControl = std::move(ctl);
+            item.leadingInteractive = false;   // 新槽默认 legacy，parser 随后显式置 true
+            if (item.leadingControl) {
+                addControl(item.leadingControl);
+                item.leadingControl->setContext(getContext());
+                if (getContext()) item.leadingControl->create();
+            }
+            relayout();
+            return;
+        }
     }
+}
+
+void StatusBar::setStatusItemLeadingInteractive(const string& id, bool interactive) {
+    for (auto& item : m_items) if (item.id == id) { item.leadingInteractive = interactive; return; }
 }
 void StatusBar::setStatusItemOnClick(const string& id, function<void(shared_ptr<StatusItem>)> cb) {
     for (auto& item : m_items) {
@@ -213,6 +238,12 @@ SharedFont StatusBar::fontForSize(const StatusItem& item) {
 }
 
 // ── 布局 ──
+static float slotOwnScaleX(Control* host, Control* slot) {
+    float hs = host ? host->getScaleXX() : 1.0f;
+    float cs = slot ? slot->getScaleXX() : 1.0f;
+    return hs > 0.0f ? cs / hs : cs;
+}
+
 void StatusBar::relayout() {
     if (m_items.empty()) return;
     ensureFont();
@@ -224,11 +255,16 @@ void StatusBar::relayout() {
     for (auto& item : m_items) {
         if (item.rightAlign) continue;
         float w = m_itemHeight;
-        if (item.leadingControl) w += m_fontSize * kIconFontRatio;
+        if (item.leadingControl) w += m_fontSize * kIconFontRatio * slotOwnScaleX(this, item.leadingControl.get());
         SharedFont f = fontForSize(item);   // P0-58/63⑤：按段级字体测量
         if (renderer && f) w += renderer->measureText(f.get(), item.text).width;
         else w += item.text.length() * (item.fontSize > 0.0f ? item.fontSize : m_fontSize) * kTextEstRatio;
         item.hitRect = SRect(leftX, cy, w + m_spacing, m_itemHeight);
+        if (item.leadingControl) {
+            float slot = m_fontSize * kIconFontRatio;
+            item.leadingControl->setRect(SRect(item.hitRect.left + kIconLeftPad,
+                item.hitRect.top + (m_itemHeight - slot) / 2.f, slot, slot));
+        }
         leftX += w + m_spacing;
     }
 
@@ -238,11 +274,16 @@ void StatusBar::relayout() {
         auto& item = m_items[i];
         if (!item.rightAlign) continue;
         float w = m_itemHeight;
-        if (item.leadingControl) w += m_fontSize * kIconFontRatio;
+        if (item.leadingControl) w += m_fontSize * kIconFontRatio * slotOwnScaleX(this, item.leadingControl.get());
         SharedFont f = fontForSize(item);   // P0-58/63⑤：按段级字体测量
         if (renderer && f) w += renderer->measureText(f.get(), item.text).width;
         else w += item.text.length() * (item.fontSize > 0.0f ? item.fontSize : m_fontSize) * kTextEstRatio;
         item.hitRect = SRect(rightX - w, cy, w + m_spacing, m_itemHeight);
+        if (item.leadingControl) {
+            float slot = m_fontSize * kIconFontRatio;
+            item.leadingControl->setRect(SRect(item.hitRect.left + kIconLeftPad,
+                item.hitRect.top + (m_itemHeight - slot) / 2.f, slot, slot));
+        }
         rightX -= w + m_spacing;
     }
 }
@@ -303,22 +344,11 @@ void StatusBar::draw(void) {
                 }
             }
             ++hoverIdx;
-            // leadingControl 未挂 bar 子树（无父复合）→ setRect 用【绝对坐标】
-            // = drawRect 原点 + 本地布局 × scale
-            if (item.leadingControl) {
-                // 图标框：槽内几何居中（(itemHeight-isz)/2），内容无关基准；
-                // 文字型图标内容的基线偏移属内容自身特性（Label 行偏移为常量）
-                const float isz = m_fontSize * kIconFontRatio;
-                item.leadingControl->setRect(SRect(
-                    ox + (item.hitRect.left + kIconLeftPad) * sx,
-                    oy + (item.hitRect.top + (m_itemHeight - isz) / 2.f) * sy,
-                    isz * sx, isz * sy));
-                item.leadingControl->draw();
-            }
+            // CR20261121001：leadingControl 挂树后由 ControlImpl::draw 统一绘制
             SharedFont itemFont = fontForSize(item);   // P0-58/63⑤：段级字体
             if (renderer && itemFont) {
                 const float tx = ox + (item.hitRect.left + kIconLeftPad
-                                       + (item.leadingControl ? m_fontSize * kIconFontRatio + kIconTextGap : 0.f)) * sx;
+                                       + (item.leadingControl ? m_fontSize * kIconFontRatio * slotOwnScaleX(this, item.leadingControl.get()) + kIconTextGap : 0.f)) * sx;
                 const float hfh = static_cast<float>(renderer->getFontHeight(itemFont.get()));
                 const float ty = oy + (item.hitRect.top + (m_itemHeight - hfh) / 2.f) * sy;   // P0-58：按段字体居中
                 SColor itemTextColor = resolveItemTextColor(item, m_textColor, getState());   // P0-55：段色回退链
@@ -383,9 +413,32 @@ void StatusBar::closePopup() {
 bool StatusBar::handleEvent(shared_ptr<Event> event) {
     if (!m_enable || !m_visible) return false;
 
-    if (event->m_type == EventType::MouseMove) {
-        m_hoveredItem = hitTestIndex(event->mousePos.x, event->mousePos.y);
+    // CR20261121001：声明式槽命中 → 派发子控件并抑制段 onClick/菜单；legacy 槽派发但不抑制。
+    float px = 0, py = 0; bool hasPos = false;
+    if (event->m_type == EventType::MouseMove) { px = event->mousePos.x; py = event->mousePos.y; hasPos = true; }
+    else if (event->m_type == EventType::MouseDown || event->m_type == EventType::MouseUp) {
+        px = event->mouseButton.x; py = event->mouseButton.y; hasPos = true;
+    } else if (event->m_type == EventType::MouseWheel) {
+        px = event->mouseWheel.x; py = event->mouseWheel.y; hasPos = true;
     }
+    if (event->m_type == EventType::MouseMove) m_hoveredItem = hitTestIndex(event->mousePos.x, event->mousePos.y);
+    bool slotDispatched = false;
+    if (hasPos) {
+        const int idx = hitTestIndex(px, py);
+        if (idx >= 0) {
+            auto& item = m_items[idx];
+            if (item.leadingControl && item.leadingControl->isContainsPoint(px, py)) {
+                dispatchToChild(event);   // 定向派发一次
+                slotDispatched = true;
+                if (item.leadingInteractive) {
+                    if (event->m_type == EventType::MouseUp) applyPressState(false);
+                    return true;
+                }
+            }
+        }
+    }
+
+    if (event->m_type == EventType::MouseMove && slotDispatched) return true;
 
     if (event->m_type == EventType::MouseDown &&
         event->mouseButton.button == MouseButton::Left) {
@@ -412,6 +465,10 @@ bool StatusBar::handleEvent(shared_ptr<Event> event) {
         applyPressState(false);      // P032：抬起复位
     }
 
+    if (slotDispatched) {
+        if (event->m_type == EventType::MouseUp) applyPressState(false);
+        return true;   // 已派发一次，禁止末尾二次派发
+    }
     return ControlImpl::handleEvent(event);
 }
 

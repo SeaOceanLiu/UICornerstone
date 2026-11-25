@@ -281,6 +281,13 @@ float x,y,w,h; UICornerstone_TreeViewGetNodeRect(g_inst, tv, "field", &amp;x,&am
 <li>逐节点行高参与绘制、命中、滚动与 <code>ensureSelectedVisible</code>。</li>
 <li>属性别名：<code>item-editor-control/width/gap/align</code>、<code>item-row-height</code>、<code>label-width</code>（运行时键，不进入声明式持久化）。</li>
 </ul>
+<h2>4.25.9 声明式编辑器槽（CR20261121001）</h2>
+<p style="text-align:center"><img src="../assets/controls/treeview-slot.png" alt="TreeView 声明式编辑器槽与行前置槽（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>items[]</code> 新增 <code>editorControl</code>（对象，递归控件）、<code>editorWidth</code>/<code>editorGap</code>（number）、<code>editorAlign</code>（align9）、<code>rowHeight</code>（number，0=继承）。编辑器由树拥有并在 <code>setItems</code> 后挂树；CABI <code>item-editor-control</code> 仍为借用语义。</p>
+<pre><code>{ "id": "n1", "label": "Node", "rowHeight": 30,
+  "editorWidth": 160, "editorGap": 6, "editorAlign": "mid-left",
+  "editorControl": { "type": "edit-box", "textContent": "value" },
+  "leadingControl": { "type": "check-box" } }</code></pre>
 <div class="chapter-nav">
   <a href="textarea.html">← 4.24 TextArea</a>
   <a href="winframe.html">下一节：4.26 WinFrame →</a>

@@ -17,7 +17,8 @@ enum class TabPosition {
 struct TabPage {
     std::string title;
     std::shared_ptr<Control> page;            // 页面控件（任意 Control）
-    std::shared_ptr<Control> leadingControl;  // 可选：页签图标
+    std::shared_ptr<Control> leadingControl;  // 可选：页签图标/槽控件（宿主拥有，挂树）
+    bool leadingInteractive = false;          // CR20261121001：声明式槽=true（命中抑制页签切换）；CABI legacy=false
     SRect tabRect;                            // 页签命中/绘制区（相对控件原点）
 };
 
@@ -43,6 +44,7 @@ public:
     void setTabText(int index, const std::string& title);
     void setTabPage(int index, std::shared_ptr<Control> page);
     void setTabLeadingControl(int index, std::shared_ptr<Control> ctl);
+    void setTabLeadingInteractive(int index, bool interactive);
 
     // ── 外观 ──
     void setPosition(TabPosition pos);

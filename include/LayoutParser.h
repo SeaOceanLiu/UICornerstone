@@ -51,6 +51,8 @@ public:
     // 视口缩放目标实例（顶层 viewport 键的应用落点；nullptr = 忽略该键）
     void setViewportTarget(UIContext* ctx) { m_viewportTarget = ctx; }
     void setThemeRuntime(ThemeRuntime* rt) { m_themeRuntime = rt; }
+    // CR20261121001：持久设置最大递归深度（非法值 warning 后忽略；JSON 根级单次覆盖优先）
+    void setMaxParseDepth(int depth);
 
     shared_ptr<Control> parseLayout(const string& jsonContent);
     shared_ptr<Control> parseLayoutFile(const fs::path& jsonPath);
@@ -97,6 +99,8 @@ private:
     int m_currentLineNo;
     string m_currentJsonPath;
     string m_rawJsonContent;
+    int m_parseDepth = 0;
+    int m_maxParseDepth = ConstDef::MAX_PARSE_DEPTH;
 
     void logError(const string& message) const;
     void logWarn(const string& message) const;
@@ -108,6 +112,7 @@ private:
     int byteOffsetToLineNo(const string& content, size_t byteOffset) const;
 
     shared_ptr<Control> parseControl(const json& j, Control* parent, int index);
+    shared_ptr<Control> parseSlotControl(const json& slotJson, const std::string& ownerDesc);
 
     shared_ptr<Label>       parseLabel(const json& j, Control* parent);
     shared_ptr<Button>      parseButton(const json& j, Control* parent);

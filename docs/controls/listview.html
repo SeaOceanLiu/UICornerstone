@@ -218,6 +218,9 @@ ui->RemoveChild(ui->Root(), panel);   // Set 仅接受无父控件；先摘除�
 ui->ListViewSetCellControl(lv, 0, 0, panel, UI_LIST_CELL_LAYOUT_FILL);
 ui->ListViewClearCellControl(lv, 0, 0);</code></pre>
 
+<h2>4.12.11 行/列前置槽（CR20261121001）</h2>
+<p style="text-align:center"><img src="../assets/controls/listview-slot.png" alt="ListView 列头槽、行前置槽与单元格控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。</p>
 <div class="chapter-nav">
   <a href="label.html">← 4.11 Label</a>
   <a href="luotiani.html">下一节：4.13 LuotiAni（动画） →</a>

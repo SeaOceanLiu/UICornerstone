@@ -665,6 +665,13 @@ PROP_CONSTEXPR const char* kJsonExpanded            = "expanded";
 PROP_CONSTEXPR const char* kJsonUserData            = "userData";
 // TreeView item 级增强（二期）：前置控件容器 + 逐 Item 字体/间隔
 PROP_CONSTEXPR const char* kJsonLeadingControl      = "leadingControl";   // 前置控件描述（复用控件 JSON：type/checked/image 等）
+// CR20261121001：标准加载器槽控件 JSON 键
+PROP_CONSTEXPR const char* kJsonEditorControl     = "editorControl";
+PROP_CONSTEXPR const char* kJsonEditorWidth       = "editorWidth";
+PROP_CONSTEXPR const char* kJsonEditorGap         = "editorGap";
+PROP_CONSTEXPR const char* kJsonEditorAlign       = "editorAlign";
+PROP_CONSTEXPR const char* kJsonNodeRowHeight     = "rowHeight";
+PROP_CONSTEXPR const char* kJsonMaxNestDepth      = "max-nest-depth";
 PROP_CONSTEXPR const char* kJsonLeadingGap          = "leadingGap";       // 控件容器与文本之间的间隔（局部 px）
 PROP_CONSTEXPR const char* kJsonItemFont            = "font";             // 逐 Item 字体枚举（如 "maplemono-nf-cn-regular"）
 PROP_CONSTEXPR const char* kJsonItemFontSize        = "size";             // 逐 Item 字号（0 = 继承 TreeView 级）

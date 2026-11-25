@@ -126,6 +126,9 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 
 
 
+<h2>4.23.8 页签槽控件（CR20261121001）</h2>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-slot.png" alt="TabControl 页签前置槽控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>tabs[]</code> 支持 <code>leadingControl</code>：挂树后可交互（任意事件/焦点/键盘）。声明式槽命中会抑制页签切换（即使子控件 MouseDown 返回 false）；旧 <code>icon</code>（legacy）命中不抑制，点击图标仍切换页签。CABI 运行时槽为 legacy 语义：事件照常派发但不抑制宿主行为。</p>
 <div class="chapter-nav">
   <a href="statusbar.html">← 4.22 StatusBar（状态栏）</a>
   <a href="textarea.html">下一节：4.24 TextArea →</a>
