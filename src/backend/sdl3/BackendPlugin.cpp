@@ -30,7 +30,7 @@ static Window* sdl3CreateWindow(const char* title, int w, int h, uint32_t flags)
 }
 static bool sdl3Init() {
     if (g_reuseWindow && g_reuseRenderer) return true;
-    SDL_SetAppMetadata("UICornerstone", "1.2.0", "com.uicornerstone.app");
+    SDL_SetAppMetadata("UICornerstone", "1.3.0", "com.uicornerstone.app");
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         printf("SDL_Init failed: %s\n", SDL_GetError());
         return false;

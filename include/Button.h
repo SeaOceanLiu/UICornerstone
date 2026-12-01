@@ -25,6 +25,7 @@ private:
     shared_ptr<Label> m_caption;
     bool m_enableTextShadow;
     SPoint m_shadowOffset{1.0f, 1.0f};   // 宿主存储：caption 重建/替换后仍生效（#12）
+    float  m_textShadowBlur = 0.0f;      // CR20261130003：caption 柔光宿主存储（0..64）
     shared_ptr<LuotiAni>m_luotiAni;
 
     string m_captionText;
@@ -32,6 +33,10 @@ private:
     FontName m_fontName = FontName::HarmonyOS_Sans_SC_Regular;   // P032：标题字体名（读回）
 
     OnClickHandler m_onClick;
+
+    // CR20261127003：内部 caption Label 懒创建与内容区矩形
+    void ensureCaptionLabel(void);
+    SRect captionRect(void) const;
 public:
     Button(Control *parent, SRect rect, float xScale=1.0f, float yScale=1.0f);
     void update(void) override;

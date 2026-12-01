@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.3 Button - UICornerstone v1.2.0 用户手册</title>
+<title>4.3 Button - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/button.html"></script>
 </head>
@@ -124,7 +124,7 @@ UICornerstone_DestroyControl(g_inst, btn);   // 不再需要时销毁</code></pr
 <table>
 <tr><th>方法</th><th>参数</th></tr>
 <tr><td><code>setBoolProperty / setStringProperty</code>（override）</td><td>属性分发</td></tr>
-<tr><td><code>setCaption(string)</code> / <code>getCaption()</code></td><td>标题文本（自动创建内部 Label）</td></tr>
+<tr><td><code>setCaption(string)</code> / <code>getCaption()</code></td><td>标题文本；非空首次创建内部 Label，后续复用同一 Label（不重建；<code>setCaption("")</code> 保留 Label）</td></tr>
 <tr><td><code>setCaptionLabel(shared_ptr&lt;Label&gt;) / getCaptionLabel()</code></td><td>嵌入自定义 Label（布局解析器用）</td></tr>
 <tr><td><code>setCaptionSize(float) / getCaptionSize() / getCaptionRect()</code></td><td>标题字号 / 热区</td></tr>
 <tr><td><code>setLuotiAni(shared_ptr&lt;LuotiAni&gt;)</code></td><td>挂载洛蒂动画</td></tr>
@@ -157,8 +157,11 @@ cap.SetInt(PropertyNames::kFontSize, 18);
 </code></pre>
 
 <p class="note">各态色（<code>text.hover</code>/<code>.pressed</code>/<code>.disabled</code>、<code>text-shadow.*</code>）随 Button 状态自动生效（hover/按下/禁用时 caption 跟随取色）。句柄约定：<code>GetPtr</code> 返回控件句柄（可直接用于任一控件属性 API）；非 Button 控件无此键（返回 0）。JSON 布局键 <code>caption-label</code> 与运行时属性键同键（同常量 <code>kCaptionLabel</code>）。</p>
-<p><b>CR20261116001 支持字段</b>：<code>caption</code>、<code>font{name,size,style}</code>、<code>alignment</code>、<code>colors{text,text-shadow}</code>、<code>shadow{enabled,offset,blur}</code>、<code>line-height</code>、<code>line-spacing-ratio</code>。其中 <code>shadow.blur</code> 是内嵌文字柔光规范键（运行时写 <code>text-shadow-blur</code>）；内嵌组不提供顶层 <code>text-shadow-blur</code> 别名。内嵌显式值优先于顶层同名字段（inner wins）；<code>shadow.blur&gt;0</code> 不自动启用阴影，仍需 <code>shadow.enabled=true</code>。</p>
+<p class="note"><b>CR20261127003 空 caption</b>：空 caption Button 首次调用 <code>GetPtr("caption-label")</code> 会懒创建一个空文本 Label；重复调用返回同一句柄；未触达前 C++ <code>getCaptionLabel()</code> 仍为 null（纯查询）。<code>setCaption("")</code> 只清文本、不销毁 Label；<code>setCaption(text)</code> 复用同一 Label，直设的 font/alignment/line-height/colors 保留；<code>setCaptionLabel(nullptr)</code> 才显式移除，之后可再经 <code>GetPtr</code> 懒创建。空文本 <code>getCaptionRect()</code> 返回零矩形；Label 矩形使用 content-padding 内容区。</p>
+<p class="note"><b>JSON 回退</b>：<code>caption-label</code> 未写 <code>caption</code> 时沿用顶层 <code>caption</code>；顶层 <code>font</code>/<code>font-size</code>/<code>colors</code> 会转发到内嵌 Label；<code>caption-label</code> 显式字段仍优先（inner wins）。Button 顶层 <code>alignment</code> 不是受支持键（另立 CR）；如需对齐 caption，请写 <code>caption-label.alignment</code> 或经句柄设置 <code>align</code>。</p>
+<p><b>CR20261116001 支持字段</b>：<code>caption</code>、<code>font{name,size,style}</code>、<code>alignment</code>、<code>colors{text,text-shadow}</code>、<code>shadow{enabled,offset,blur}</code>、<code>line-height</code>、<code>line-spacing-ratio</code>。其中 <code>shadow.blur</code> 是内嵌文字柔光的规范键（运行时写 <code>text-shadow-blur</code>）；内嵌组不提供名为 <code>text-shadow-blur</code> 的字段别名。CR20261130003：Button 顶层属性 <code>text-shadow-blur</code>（0~64）走宿主通道并转发 caption，重建保留；与内嵌 <code>shadow.blur</code> 并存时内嵌优先。内嵌显式值优先于顶层同名字段（inner wins）；<code>shadow.blur&gt;0</code> 不自动启用阴影，仍需 <code>shadow.enabled=true</code>。</p>
 
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
   <a href="bench.html">← 4.2 Bench（测试台/根）</a>
   <a href="checkbox.html">下一节：4.4 CheckBox →</a>

@@ -64,8 +64,8 @@ public:
     float textStartX(float slotStartXPx, float scaleX, float fontH) const;
 
     // ── 挂载管理（宿主树） ──
-    void attachTo(Control* host);      // 未挂载则 addControl 到宿主
-    void detachFrom(Control* host);    // 已挂载则 removeControl 摘除
+    bool attachTo(Control* host);      // 未挂载则 addControl；parent==host 直接成功
+    void detachFrom(Control* host);    // parent==host 时摘除并清 parent；焦点清理独立
     bool isAttached() const { return m_attached; }
 
     // ── 事件命中（绘制坐标，槽位内） ──

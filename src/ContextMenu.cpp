@@ -1,6 +1,7 @@
 ﻿// ============================================================================
 // ContextMenu.cpp -- 右键上下文菜单（Popup 浮层 + MenuPanel 内容）
 // ============================================================================
+#include "Tooltip.h"
 #include "ContextMenu.h"
 #include "MainWindow.h"
 #include "Bench.h"   // P0-71①：BENCH 宏类型完整（getDrawRect/getScaleXX 换算）
@@ -93,6 +94,9 @@ void ContextMenu::beforeDraw() {
 
 void ContextMenu::draw() {
     if (!getVisible()) return;
+    if (m_context && m_context->tooltip)
+        m_context->tooltip->addOccluder(getDrawRect());
+    registerTooltipCandidate();   // CR20261129003：occluder 之后登记容器显式提示
     // Panel::draw 内部是限定调用 ControlImpl::beforeDraw()，不会走本类 override；
     // 这里显式跳过 Popup 背景/阴影，只绘制内容（MenuPanel）。
     m_frameDrawRect = getDrawRect();

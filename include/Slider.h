@@ -73,6 +73,8 @@ private:
     SColor        m_labelColor;
     float         m_shadowOffsetX;   // P0-39①：valueLabel 阴影偏移独立存储（缺省 2.0，label 有无均可读写）
     float         m_shadowOffsetY;
+    bool          m_shadowEnabled = false;   // CR20261130003：宿主持久化
+    float         m_shadowBlur = 0.0f;
     string        m_labelFormat;
     float         m_labelGap;
 

@@ -80,7 +80,7 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>CreateAnimation(jsoncPath, x, y, w, h, xScale, yScale)</code></td><td>Animation</td></tr>
 <tr><td><code>CreateButton(text, x, y, w, h, xScale, yScale)</code></td><td>Button</td></tr>
 <tr><td><code>CreateCheckBox(text, x, y, w, h, xScale, yScale)</code></td><td>CheckBox</td></tr>
-<tr><td><code>CreateColorPicker(x, y, w, h, color, xScale, yScale)</code></td><td>ColorPicker</td></tr>
+<tr><td><code>CreateColorPicker(x, y, w, h, color, xScale, yScale)</code></td><td>ColorPicker（<code>color</code> 可 GetColor/GetString 读回）</td></tr>
 <tr><td><code>CreateComboBox(x, y, w, h, xScale, yScale)</code></td><td>ComboBox</td></tr>
 <tr><td><code>CreateContextMenu(x, y, w, h, xScale, yScale)</code></td><td>ContextMenu（项经实例方法 <code>ContextMenuAddItem</code>，绑定经 <code>SetPtr("context-menu")</code>）</td></tr>
 <tr><td><code>CreateDialog(confirmText, cancelText, x, y, w, h, xScale, yScale)</code></td><td>Dialog</td></tr>
@@ -110,10 +110,12 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>MenuBarAddMenu(bar, caption, panel)</code></td><td>组装菜单栏</td></tr>
 <tr><td><code>MenuBarRemoveMenu(bar, caption)</code></td><td>移除菜单（面板保活可再挂载）</td></tr>
 <tr><td><code>MenuItemSetSubMenu(item, panel)</code></td><td>挂子菜单</td></tr>
+<tr><td><code>MenuItemSetLeadingControl(item, leadingControl*)</code> / <code>MenuItemSetLeadingGap(item, gap)</code></td><td>CR20261126001：MenuItem 前置槽（借用，nullptr=解除）与间距；通用 <code>SetPtr/GetPtr/SetFloat/GetFloat</code> 等价</td></tr>
 <tr><td><code>MenuPanelAddItem(panel, item) / MenuPanelAddSeparator(panel) / MenuPanelRemoveItem(panel, item)</code></td><td>组装/移除菜单面板项（P0-98②：RemoveItem 完整移除，1=成功 0=非法；移除后句柄失效）</td></tr>
 <tr><td><code>Control ContextMenuAddItemEx(menu, caption, shortcut = "")</code></td><td>右键菜单条目（P0-105）：返回条目句柄（空 Control=失败）；随后 <code>item.SetCallback("click", ...)</code> 绑定动作（延迟一帧）</td></tr>
 <tr><td><code>TreeViewSetNodeEditorControl / TreeViewSetNodeEditorLayout / TreeViewSetNodeEditorAlign / TreeViewSetNodeRowHeight / TreeViewSetLabelWidth / TreeViewGetNodeRect</code></td><td>CR20261117002：行内编辑器、逐节点行高、标签文本列宽（GetNodeRect 逻辑坐标）</td></tr>
 <tr><td><code>bool ContextMenuSyncSize(menu)</code> / <code>bool ContextMenuGetMenuPanelRect(menu, x&amp;, y&amp;, w&amp;, h&amp;)</code></td><td>CR20261112002：外框随 MenuPanel 内容同步；读取面板局部尺寸（空菜单 0,0,0,0）</td></tr>
+<tr><td><code>bool IsPointInVisiblePopup(float x, float y)</code></td><td>CR20261127002：窗口坐标点是否在可见 Popup 族浮层内（递归子视口；MenuPanel 除外），供宿主原始轮询</td></tr>
 <tr><td><code>menu.SetRect(...)</code> / <code>menu.SetBool("visible", 1)</code> / <code>menu.GetRect(...)</code></td><td>CR20261113001：显式 SetRect 后 ContextMenu 为<b>绝对定位</b>，<code>visible=1</code> 不再被视口居中覆盖；重复显隐/items 增删保持 x/y。<code>CreateContextMenu</code> 创建时总会 SetRect，故 Binding 创建路径不存在默认居中场景</td></tr>
 <tr><td>拖拽事件访问器：<code>Event.IsDragStart/IsDragOver/IsDrop/IsDragEnd/IsReordered/IsTabReordered</code>；<code>GetDragKind/Id/Index/Text/UserData/Source</code>；<code>GetHintKind/Index/TargetId</code>；<code>GetDropped</code></td><td>P0-105：拖拽/内置换序事件负载（binding 访问器；<code>GetNodeId()</code> 仅 tree 事件有效，drag 请用 <code>GetDragId()</code>）</td></tr>
 </table>
@@ -142,6 +144,10 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>void SetCallback(const char* event, EventCallback)</code></td><td>类型安全事件回调（lambda）；空 <code>EventCallback</code>=解绑（P0-86，传 nullptr 给引擎 erase）</td></tr>
 <tr><td><code>void SetRect(float x, float y, float w, float h)</code></td><td>调整布局矩形</td></tr>
 </table>
+
+<p class="note"><b>CR20261127003 GetPtr 懒创建</b>：Button 的 <code>Control::GetPtr("caption-label")</code> 首次调用会创建空文本内嵌 Label（若尚不存在），重复返回同一原始句柄；不要在每帧/批量遍历中无条件调用。<code>setCaption("")</code> 不会销毁；之后仍可用 <code>FromHandle</code> + 通用 <code>Set*/Get*</code> 操作。C++ <code>getCaptionLabel()</code> 为纯查询（未创建时 null）。</p>
+
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：默认开启；<code>UICornerstone</code> 实例方法 <code>SetTooltipEnabled/GetTooltipEnabled</code>、<code>SetTooltipDelay/GetTooltipDelay</code>、<code>SetTooltipMaxWidth/GetTooltipMaxWidth</code>、<code>DismissTooltip</code> 与 C ABI 一一对应。浮层不参与命中/焦点；主题类 <code>.tooltip</code>。<b>CR20261129003</b>：控件级显式提示是通用属性 <code>tooltip</code>（<code>SetString/GetString</code>）；显示前 Provider 用 <code>SetTooltipProvider(TooltipProvider)</code>（<code>TooltipContext</code>：control/key/defaultText；<code>TooltipResult</code>：Keep/Replace/Suppress）。</p>
 
 <h3>11.5.1 TreeView item 级属性（与 C ABI 同键名，通用方法直达）</h3>
 
@@ -298,6 +304,7 @@ ui->ShapeSetPrimitiveColor(sh, p, "fill", color);
 auto menu = ui->CreateContextMenu(0, 0, 10, 10);
 ui->ContextMenuAddItem(menu, u8"复制", "Ctrl+C");
 lbl.SetPtr(PropertyNames::kPropContextMenu, menu.Handle());</code></pre>
+<p class="note"><b>CR20261126002 槽交互标志</b>：<code>TabSetTabLeadingInteractive(tab, index, interactive)</code> / <code>StatusBarSetItemLeadingInteractive(bar, id, interactive)</code>；<code>true</code>=声明式抑制（Tab 命中不切页、Status 命中不触发段事件），<code>false</code>=legacy；仅对已挂载槽生效；替换槽后复位 legacy；函数缺失/句柄无效时 Binding 返回 false。</p>
 
 <h2>11.6 事件访问器（Event 类）</h2>
 

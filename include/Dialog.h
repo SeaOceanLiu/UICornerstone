@@ -30,6 +30,7 @@ protected:
     bool m_closeOnClickOutside = true;
     bool m_closeOnEsc = true;
     bool m_watcherRegistered = false;
+    bool m_absorbGesture = false;   // CR20261127002：浮层内按下后的 Move/Up 捕获
     DialogResult m_result = DialogResult::None;
     float m_padding = 10.0f;
     OnCloseHandler m_onClose;
@@ -56,6 +57,7 @@ public:
           float xScale = 1.0f, float yScale = 1.0f);
     ~Popup();
     void create() override;
+    void draw() override;
 
     virtual void open();
     virtual void close(DialogResult result = DialogResult::Cancelled);
@@ -64,6 +66,7 @@ public:
 
     void setRect(SRect rect) override;
     void setParent(Control* parent) override;
+    void setVisible(bool visible) override;   // CR20261127002：隐藏时复位捕获手势
 
     void setContent(shared_ptr<ControlImpl> content);
     shared_ptr<ControlImpl> getContent() const { return m_content; }

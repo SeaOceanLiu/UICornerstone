@@ -1192,6 +1192,10 @@ void Splitter::applySplitRatio(float ratio) {
 - 三类模式互斥优先级：**引擎模式**（父容器有布局引擎）> **linked 自动模式**（引擎外且有面板）
   > **手柄模式**（其余）。所有模式拖拽均 1:1 跟手（坐标经 mapViewportToCanvas
   换算，含根/视口缩放（zoom/fit/stretch/DPI）全链）。
+- **CR20261127006 手柄模式公式**：`L = clamp(m_dragStartLocalPos + delta, 0, parentSize - thickness)`；
+  `delta` 为从按下点起的累计逻辑位移。不得写成 `m_rect.left += delta`（累计量重复累加，
+  会随 MouseMove 次数二次加速）。应用侧拖拽期间只维护两侧布局；若同步 Splitter 位置，
+  必须与 ratio 一致（幂等校准），不要移动到冲突位置。
 - **跟手换算修复**：`updateDrag` 由"鼠标 delta ÷ 父 scale"改为
   `mapViewportToCanvas(当前)-mapViewportToCanvas(起点)` 差值（视口像素 → 画布逻辑），
   消除缩放模式下的比例偏差（CornerstoneDesigner zoom 25%~200% 场景）。

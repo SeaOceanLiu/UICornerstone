@@ -18,7 +18,7 @@ using json = nlohmann::json;
 // CR20261102001/003：CSS-like 主题样式表 + 运行时层（选择器/变量/状态/变体/媒体/容器查询）。
 class ThemeStyleSheet {
 public:
-    struct Decl { std::string key; std::string value; int specificity = 0; int order = 0; };
+    struct Decl { std::string key; std::string value; bool isBool = false; int specificity = 0; int order = 0; };
     struct Rule {
         std::string type;
         std::vector<std::string> classes;
@@ -78,6 +78,7 @@ public:
     void setTheme(const json& themeJson);
     void clear();
     bool hasTheme() const { return !m_raw.empty(); }
+    uint32_t generation() const { return m_generation; }   // CR20261129002：主题变更代际（Tooltip 重排检测）
     void applyAll(Control* root);
     void applyAll(Control* root, const ActiveConditions& active);
     void applyControl(Control* ctl);
@@ -113,7 +114,7 @@ private:
     bool matchRule(const ThemeStyleSheet::Rule& r, Control* ctl, const std::string& type,
                    const std::vector<std::string>& classes, const std::string& id) const;
     bool matchContainerSelector(const std::string& sel, Control* ctl) const;
-    void applyValue(Control* ctl, const std::string& key, const std::string& value);
+    void applyValue(Control* ctl, const std::string& key, const std::string& value, bool isBool = false);
     void replayExplicit(Control* ctl);
     void clearThemeShadowStates(Control* root);   // CR20261116002：清主题写入的阴影状态槽
     bool explicitValueMatches(Control* ctl, const std::string& key, const json& value);
@@ -126,6 +127,7 @@ private:
     json m_raw;
     std::string m_variant;
     bool m_responsiveDirty = false;
+    uint32_t m_generation = 1;   // CR20261129002：主题变更代际
     float m_lastViewportW = 0, m_lastViewportH = 0;
     std::string m_activeMedia;
     ActiveConditions m_benchActive;

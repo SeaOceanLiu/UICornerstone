@@ -53,6 +53,9 @@ private:
     SColor m_textColor;
     StateColor m_textStateColor{StateColor::Type::Text};             // P0-35②：文本三态快照（重建不丢）
     StateColor m_textShadowStateColor{StateColor::Type::TextShadow}; // P0-35③：阴影三态快照
+    bool   m_textShadowEnabled = false;                 // CR20261130003：宿主持久化
+    SPoint m_textShadowOffset{2.0f, 2.0f};
+    float  m_textShadowBlur = 0.0f;
     float m_animationSpeed;
 
     FontName m_fontName;

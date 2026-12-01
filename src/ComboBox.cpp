@@ -5,6 +5,7 @@
 #include "EventQueue.h"
 #include "PropertyNames.h"
 #include "Bench.h"
+#include "Tooltip.h"
 #include "nlohmann/json.hpp"
 #include <algorithm>
 
@@ -118,6 +119,17 @@ void ComboBox::draw()
 
     SRect dr = getDrawRect();
     float sx = getScaleXX();
+
+    // CR20261127004：闭合文本截断 → Tooltip（编辑/聚焦态跳过）
+    if (m_context && m_context->tooltip && !getFocused() && !m_text.empty() && m_font) {
+        float textX = dr.left + 8.0f * sx;
+        float availPx = std::max(0.0f, (dr.right() - ConstDef::COMBOBOX_ARROW_MARGIN * sx - m_arrowWidth * sx) - textX);
+        float textWpx = (float)getTextRenderer()->measureText(m_font.get(), m_text).width;
+        if (textWpx > availPx + 0.01f && !hasTooltip()) {
+            m_context->tooltip->addCandidate(this, "closed", m_text,
+                SRect(textX, dr.top, std::min(textWpx, availPx), dr.height));
+        }
+    }
 
     float arrowRight  = dr.right() - ConstDef::COMBOBOX_ARROW_MARGIN * sx;
     float arrowLeft   = arrowRight - m_arrowWidth * sx;
@@ -820,6 +832,8 @@ int ComboBoxListPanel::getVisibleItemCount() const
 void ComboBoxListPanel::draw()
 {
     if (!m_visible || !m_owner) return;
+    if (m_context && m_context->tooltip)
+        m_context->tooltip->addOccluder(getDrawRect());
 
     ControlImpl::beforeDraw();
     SRect dr = getDrawRect();
@@ -873,6 +887,16 @@ void ComboBoxListPanel::draw()
         float textY = dr.top + itemY + (itemH - fontSize * sy) / 2.0f;
         renderer->drawText(m_owner->getItemFont(), displayText,
             dr.left + ConstDef::COMBOBOX_LIST_PADDING * sx, textY, textColor);
+
+        // CR20261127004：下拉项截断 → Tooltip
+        if (m_context && m_context->tooltip && !items[i].label.empty()) {
+            float textW = (float)renderer->measureText(m_owner->getItemFont(), items[i].label).width;
+            if (textW > textMaxWidth + 0.01f) {
+                m_context->tooltip->addCandidate(this, "item:" + std::to_string(i), items[i].label,
+                    SRect(dr.left + ConstDef::COMBOBOX_LIST_PADDING * sx, dr.top + itemY,
+                          std::min(textW, textMaxWidth), itemH));
+            }
+        }
 
         if (needScroll) {
             device->popClipRect();
@@ -955,19 +979,19 @@ int ComboBox::setColorProperty(const char* prop, SColor color) {
 int ComboBox::setBoolProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kCycleEnabled) == 0) { setCycleEnabled(value != 0); return 1; }
     if (strcmp(prop, PropertyNames::kEditable) == 0)                   { setEditable(value != 0); return 1; }
-    return ControlImpl::setBoolProperty(prop, value);
+    return EditBox::setBoolProperty(prop, value);
 }
 
 int ComboBox::setIntProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kMaxVisibleItems) == 0) { setMaxVisibleItems(value); return 1; }
     if (strcmp(prop, PropertyNames::kSelectedIndex) == 0)   { setSelectedIndex(value);   return 1; }
-    return ControlImpl::setIntProperty(prop, value);
+    return EditBox::setIntProperty(prop, value);
 }
 
 int ComboBox::setFloatProperty(const char* prop, float value) {
     if (strcmp(prop, PropertyNames::kArrowWidth) == 0) { setArrowWidth(value); return 1; }
     if (strcmp(prop, PropertyNames::kItemHeight) == 0) { setItemHeight(value); return 1; }
-    return ControlImpl::setFloatProperty(prop, value);
+    return EditBox::setFloatProperty(prop, value);
 }
 
 int ComboBox::setStringProperty(const char* prop, const char* value) {
@@ -996,7 +1020,7 @@ int ComboBox::setStringProperty(const char* prop, const char* value) {
         if (value) setPlaceholder(value);
         return 1;
     }
-    return ControlImpl::setStringProperty(prop, value);
+    return EditBox::setStringProperty(prop, value);
 }
 
 int ComboBox::getColorProperty(const char* prop, SColor& out) {
@@ -1013,19 +1037,19 @@ int ComboBox::getColorProperty(const char* prop, SColor& out) {
 int ComboBox::getBoolProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kCycleEnabled) == 0) { out = m_cycleEnabled ? 1 : 0; return 1; }
     if (strcmp(prop, PropertyNames::kEditable) == 0)                   { out = m_editable ? 1 : 0; return 1; }
-    return ControlImpl::getBoolProperty(prop, out);
+    return EditBox::getBoolProperty(prop, out);
 }
 
 int ComboBox::getIntProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kMaxVisibleItems) == 0) { out = m_maxVisibleItems; return 1; }
     if (strcmp(prop, PropertyNames::kSelectedIndex) == 0)   { out = m_selectedIndex;   return 1; }
-    return ControlImpl::getIntProperty(prop, out);
+    return EditBox::getIntProperty(prop, out);
 }
 
 int ComboBox::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kArrowWidth) == 0) { out = m_arrowWidth; return 1; }
     if (strcmp(prop, PropertyNames::kItemHeight) == 0) { out = m_itemHeight; return 1; }
-    return ControlImpl::getFloatProperty(prop, out);
+    return EditBox::getFloatProperty(prop, out);
 }
 
 int ComboBox::getStringProperty(const char* prop, const char*& out) {
@@ -1056,7 +1080,7 @@ int ComboBox::getStringProperty(const char* prop, const char*& out) {
         out = m_placeholder.c_str();
         return 1;
     }
-    return ControlImpl::getStringProperty(prop, out);
+    return EditBox::getStringProperty(prop, out);
 }
 
 int ComboBox::getPtrProperty(const char* prop, void*& out) {

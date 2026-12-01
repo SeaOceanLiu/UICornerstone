@@ -30,7 +30,8 @@ int main(int argc, char** argv) {
     json expands = doc.value("_expandAll", json::array());
     json contextMenus = doc.value("_contextMenus", json::array());
     json clicks = doc.value("_clicks", json::array());
-    doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks");
+    json hovers = doc.value("_hover", json::array());
+    doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks"); doc.erase("_hover");
     int w = atoi(argv[3]), h = atoi(argv[4]);
 #ifndef UICORNERSTONE_BACKEND_NAME
 #define UICORNERSTONE_BACKEND_NAME "sdl3"
@@ -88,6 +89,12 @@ int main(int argc, char** argv) {
         up.type = UI_EVENT_MOUSE_UP;
         UICornerstone_PushUIEvent(g, &up);
         UICornerstone_ProcessEvents(g);
+    }
+    // CR20261127004：可选 hover 注入（Debug），用于 Tooltip 截图
+    for (const auto& h : hovers) {
+        if (!h.is_object()) continue;
+        UICornerstone_SetTooltipDelay(g, 0);
+        UICornerstone_Debug_SetMousePosition(g, h.value("x", 0.0f), h.value("y", 0.0f));
     }
     for (int i = 0; i < 6; ++i) {
         UICornerstone_ProcessEvents(g);

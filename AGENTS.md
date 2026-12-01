@@ -88,6 +88,7 @@
 
 - 提交（commit）和推送（push）必须经过用户的明确指示，**未经同意不得自行 push**，也不得自行执行 git add/commit。
 - 用户未明确要求时，代码修改仅限于工作区内的文件变更，不创建任何提交。
+- **设计器仓库只读检视，不得 commit/push**：`D:\GitSpace\CornerstoneDesigner`（含其 `subModules/UICornerstone` 交付镜像仓库）**仅允许只读检视**；引擎会话**严禁**对其执行 `git add`/`commit`/`push` 或任何写操作——即使收到笼统的"提交/push"指示，范围也**仅限引擎仓库 `UIControls`**；设计器仓的提交与推送一律由设计器会话执行。
 
 ## Quick Links
 

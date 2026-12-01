@@ -15,6 +15,8 @@ void ControlImpl::endDeferredRecreate() { if (s_deferRecreateDepth > 0) --s_defe
 bool ControlImpl::isDeferredRecreate() { return s_deferRecreateDepth > 0; }
 #include "DragDrop.h"
 #include "ContextMenu.h"
+#include "Tooltip.h"
+#include "UIContext.h"
 #include "UICornerstoneAPI.h"
 #include "PlatformUtils.h"
 #include "MainWindow.h"
@@ -231,7 +233,13 @@ void ControlImpl::beforeDraw() {
 
     m_frameDrawRect = getDrawRect();
     m_frameDrawRectValid = true;
+    registerTooltipCandidate();          // CR20261129003：显式 tooltip 候选（绘制序登记）
     drawBackground(&m_frameDrawRect);
+}
+
+void ControlImpl::registerTooltipCandidate() {
+    if (!m_context || !m_context->tooltip || !hasTooltip()) return;
+    m_context->tooltip->addCandidate(this, PropertyNames::kTooltip, m_tooltipText, getDrawRect());
 }
 
 void ControlImpl::afterDraw() {
@@ -1277,6 +1285,10 @@ int ControlImpl::setStringProperty(const char* prop, const char* value) {
     if (strcmp(prop, PropertyNames::kFont) == 0) {   // P0-46：font 字体名 string 通道 → Enum 通道别名（全控件受益）
         return setEnumProperty(prop, value);
     }
+    if (strcmp(prop, PropertyNames::kTooltip) == 0) {   // CR20261129003：控件级显式提示
+        m_tooltipText = value ? value : "";
+        return 1;
+    }
     if (strcmp(prop, PropertyNames::kContentPadding) == 0 || strcmp(prop, PropertyNames::kPadding) == 0) {
         float v[4] = {0,0,0,0}; int n = 0; const char* p = value;
         while (*p && n < 4) { while (*p == ' ' || *p == ',') ++p; if (!*p) break;
@@ -1491,6 +1503,10 @@ int ControlImpl::getStringProperty(const char* prop, const char*& out) {
         s = buf; out = s.c_str(); return 1;
     }
     if (strcmp(prop, PropertyNames::kId) == 0) { out = m_jsonId.c_str(); return 1; }
+    if (strcmp(prop, PropertyNames::kTooltip) == 0) {
+        static thread_local std::string s;
+        s = m_tooltipText; out = s.c_str(); return 1;
+    }
     if (strcmp(prop, PropertyNames::kClasses) == 0) {
         static thread_local std::string s;
         s.clear(); for (size_t i = 0; i < m_themeClasses.size(); ++i) { if (i) s += ' '; s += m_themeClasses[i]; }
@@ -1560,6 +1576,8 @@ void TopControl::eventLoopEntry(void){
     shared_ptr<Event> eventInQueue = m_eventQueueInstance->popEventFromQueue();
     while(eventInQueue != nullptr){
         evCount++;
+        if (m_context && m_context->tooltip)
+            m_context->tooltip->onEvent(*eventInQueue);
         if (eventInQueue->m_type == EventType::DropFile) {
             // P0-100：内部队列拖放（OS 文件/文本）→ 实例级回调（不经控件树分发）
             DispatchDropFileEvent(m_context, *eventInQueue);

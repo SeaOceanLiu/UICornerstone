@@ -72,6 +72,9 @@ private:
     float m_swatchSize = ConstDef::COLORPICKER_SWATCH_SIZE;
     int   m_closedFontSize = ConstDef::COLORPICKER_HEX_FONT_SIZE;
     SColor m_closedTextColor = SColor(219, 219, 219, 255);
+    bool   m_closedShadowEnabled = false;   // CR20261130003：关闭态阴影宿主持久化
+    SPoint m_closedShadowOffset{2.0f, 2.0f};
+    float  m_closedShadowBlur = 0.0f;
     FontName m_closedFontName = FontName::HarmonyOS_Sans_SC_Regular;   // 关闭态字体名（P0-26）
     SColor m_popupBGColor = ConstDef::COLORPICKER_POPUP_BG;
 

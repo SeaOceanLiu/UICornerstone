@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.14 Menu - UICornerstone v1.2.0 用户手册</title>
+<title>4.14 Menu - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/menu.html"></script>
 </head>
@@ -77,7 +77,7 @@ UICornerstone_MenuBarAddMenu(g_inst, bar, "File", panel);</code></pre>
 <tr><td><code>item-id</code></td><td><code>kTreeItemId</code></td><td>String</td><td>—</td><td>定位目标菜单项（在 MenuPanel 上设置后，后续 item 级属性作用于该菜单项）。注：JSON items 的 <code>id</code> 另注册进实例 id 表——<code>FindControl(id)</code> 可达（P0-87；与控件 id 同表，重名后注册覆盖；ContextMenu items 经同一解析覆盖）</td></tr>
 <tr><td><code>item-font</code></td><td><code>kTreeItemFont</code></td><td>Enum</td><td>继承 MenuPanel</td><td>逐项字体枚举（如 <code>maplemono-nf-cn-regular</code> 粗体）</td></tr>
 <tr><td><code>item-font-size</code></td><td><code>kTreeItemFontSize</code></td><td>Int</td><td>0</td><td>逐项字号（0 = 继承面板字号；&gt;0 时该行行高 = 字号×item-height-ratio，独立于面板其余行）</td></tr>
-<tr><td><code>item-leading-gap</code></td><td><code>kTreeItemLeadingGap</code></td><td>Float</td><td>8</td><td>行前置控件容器与文本之间的间隔（局部 px）</td></tr>
+<tr><td><code>item-leading-gap</code></td><td><code>kTreeItemLeadingGap</code></td><td>Float</td><td>6</td><td>行前置控件容器与文本之间的间隔（局部 px；&gt;=0；无槽 item 的 gap 仍参与面板 maxGap 计算）</td></tr>
 <tr><td><code>item-text</code></td><td><code>kItemText</code></td><td>Color / StateColor</td><td>继承 MenuPanel</td><td>逐项文本色（单态=normal / SetStateColor 四态；P0-72④）</td></tr>
 <tr><td><code>item-background</code></td><td><code>kItemBackground</code></td><td>Color</td><td>—</td><td>逐项背景色（P0-72④）</td></tr>
 <tr><td><code>item-hover-background</code></td><td><code>kItemHoverBackground</code></td><td>Color</td><td>—</td><td>逐项悬停背景（P0-72④）</td></tr>
@@ -143,6 +143,14 @@ UICornerstone_SetFloat(g_inst, panel, "item-leading-gap", 10);      // 逐项 ga
 <h3>前置槽控件（CR20261121001）</h3>
 <p style="text-align:center"><img src="../assets/controls/menu-slot.png" alt="MenuBar 菜单项前置槽控件（CheckBox / Label，实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p>菜单项 <code>leadingControl</code> 接受任意递归控件 JSON，<code>leadingGap</code> 控制槽与文本间距。点击槽只派发子控件，不触发菜单项 onClick、不关闭菜单。MenuBar 与控件级 <code>context-menu</code> 原本已支持；独立 <code>type:"context-menu"</code> 已于 CR20261121001 补齐。</p>
+
+<h3>MenuItem 运行期槽（CR20261126001）</h3>
+<pre><code>UICornerstone_MenuItemSetLeadingControl(g_inst, item, leading); // leading=NULL 解除
+UICornerstone_MenuItemSetLeadingGap(g_inst, item, 10.0f);      // 1=成功 0=非法
+// 通用属性等价：SetPtr(item, "item-leading-control", leading)
+//                SetFloat(item, "item-leading-gap", 10.0f)
+//                GetPtr/GetFloat 读回</code></pre>
+<p>借用语义：调用方保证槽控件生命周期；替换/解除会摘树并清 focus/capture。MenuPanel 的 <code>item-id</code> + <code>item-leading-control</code> 属性路径保留，并与 MenuItem 共用同一校验。</p>
 
 <h2>4.14.5 C++ Binding / 核心库样例</h2>
 
@@ -260,6 +268,7 @@ UICornerstone_MenuPanelRemoveItem(g_inst, file, open);</code></pre>
 </details>
 
 
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
   <a href="luotiani.html">← 4.13 LuotiAni（动画）</a>
   <a href="numericupdown.html">下一节：4.15 NumericUpDown →</a>

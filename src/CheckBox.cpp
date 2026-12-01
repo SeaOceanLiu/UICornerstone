@@ -141,6 +141,7 @@ void CheckBox::createCaption(void){
         .build();
     if (m_caption) {
         m_caption->setThemeEligible(false);
+        m_caption->setTooltipHost(this);   // CR20261129003：内部 caption 归宿主
         m_caption->setState(getState());
         // CR20261116001：caption-label 宿主快照应用（create/recreate 稳定）
         if (m_captionFontStyleSet) m_caption->SetFontStyle(m_captionFontStyle);
@@ -809,6 +810,10 @@ int CheckBox::setFloatProperty(const char* prop, float value) {
         if (m_caption) m_caption->setShadowOffset(m_shadowOffset);
         return 1;
     }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) {   // CR20261130003：caption 柔光（已有宿主字段）
+        setCaptionTextShadowBlur(value);
+        return 1;
+    }
     return ControlImpl::setFloatProperty(prop, value);
 }
 
@@ -842,7 +847,7 @@ void CheckBox::setCaptionLineSpacingRatio(float ratio) {
     if (m_caption) m_caption->setLineSpacingRatio(ratio);
 }
 void CheckBox::setCaptionTextShadowBlur(float blur) {
-    m_captionShadowBlur = blur;
+    m_captionShadowBlur = std::max(0.0f, std::min(64.0f, blur));
     if (m_caption) m_caption->setFloatProperty(PropertyNames::kTextShadowBlur, blur);
 }
 
@@ -896,6 +901,7 @@ int CheckBox::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kSizeRatio) == 0) { out = m_sizeRatio; return 1; }
     if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) { out = m_shadowOffset.x; return 1; }
     if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) { out = m_shadowOffset.y; return 1; }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) { out = m_captionShadowBlur; return 1; }
     return ControlImpl::getFloatProperty(prop, out);
 }
 

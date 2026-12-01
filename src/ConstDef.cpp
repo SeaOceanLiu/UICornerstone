@@ -211,6 +211,20 @@ const SColor  ConstDef::TREEVIEW_SELECTED_COLOR(58, 128, 201, 255);
 const SColor  ConstDef::TREEVIEW_HOVER_COLOR(48, 48, 48, 255);
 const SColor  ConstDef::TREEVIEW_TEXT_COLOR(220, 220, 220, 255);
 const int     ConstDef::TREEVIEW_SCROLL_STEP_LINES  = 3;
+const float   ConstDef::TREEVIEW_LABEL_LINE_GAP = 3.0f;
+const float   ConstDef::TREEVIEW_LABEL_VPAD = 3.0f;
+
+const int     ConstDef::TOOLTIP_DELAY_MS = 500;
+const float   ConstDef::TOOLTIP_MAX_WIDTH = 420.0f;
+const int     ConstDef::TOOLTIP_FONT_SIZE = 13;
+const float   ConstDef::TOOLTIP_PADDING_X = 8.0f;
+const float   ConstDef::TOOLTIP_PADDING_Y = 6.0f;
+const float   ConstDef::TOOLTIP_CORNER_RADIUS = 4.0f;
+const float   ConstDef::TOOLTIP_OFFSET_X = 12.0f;
+const float   ConstDef::TOOLTIP_OFFSET_Y = 18.0f;
+const SColor  ConstDef::TOOLTIP_BG_COLOR(32, 36, 44, 245);
+const SColor  ConstDef::TOOLTIP_BORDER_COLOR(90, 100, 117, 255);
+const SColor  ConstDef::TOOLTIP_TEXT_COLOR(245, 248, 255, 255);
 
 FontName FontNameFromString(const char* s) {
     if (_stricmp(s, PropertyNames::kFontAsulBold) == 0) return FontName::Asul_Bold;

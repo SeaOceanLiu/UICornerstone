@@ -53,6 +53,7 @@ public:
     // 点击回调
     void setOnClick(OnClickHandler handler) { m_onClick = handler; }
     OnClickHandler getOnClick() const { return m_onClick; }
+    void setPanelIndex(int i) { m_panelIndex = i; }   // CR20261129003：Tooltip 候选 key item:<i>
 
     // 子菜单
     void setSubMenu(shared_ptr<MenuPanel> panel);
@@ -67,12 +68,16 @@ public:
     float getFontSize() const { return m_fontSize; }
 
     // Menu 增强：前置控件容器 + 逐 Item 字体
-    void setLeadingControl(shared_ptr<Control> ctl);
+    // CR20261126001：统一校验/挂载入口；shared_ptr=宿主持有，borrowed=借用（no-op deleter）
+    bool trySetLeadingControl(const shared_ptr<Control>& ctl, UIContext* instanceOrNull = nullptr);
+    bool trySetBorrowedLeadingControl(Control* raw, UIContext* instanceOrNull);
+    void setLeadingControl(shared_ptr<Control> ctl);   // 兼容 wrapper：调用 try 并记录失败
     shared_ptr<Control> getLeadingControl() const {
         return (leading && leading->hasControl()) ? leading->getControl() : nullptr;
     }
-    void setLeadingGap(float gap) { ensureLeading(); leading->setGap(gap); }
-    float getLeadingGap() const { return leading ? leading->getGap() : 8.0f; }
+    bool trySetLeadingGap(float gap);
+    void setLeadingGap(float gap);                     // 兼容 wrapper
+    float getLeadingGap() const;
     void setFontName(FontName fn) { fontName = fn; }
     FontName getFontName() const { return fontName; }
     void setOwnFontSize(int size) { fontSize = size; }
@@ -103,14 +108,23 @@ public:
     int setStringProperty(const char* prop, const char* value) override;
     int setColorProperty(const char* prop, SColor color) override;
     int setFloatProperty(const char* prop, float value) override;
+    int getFloatProperty(const char* prop, float& out) override;
+    int setPtrProperty(const char* prop, void* value) override;
+    int getPtrProperty(const char* prop, void*& out) override;
     int getBoolProperty(const char* prop, int& out) override;
     int getStringProperty(const char* prop, const char*& out) override;
     int setCallbackProperty(const char* event, void (*cb)(void*, const void*, void*), void* userData) override;
 
 private:
+    friend struct CR26001TestAccess;   // 测试构造 dirty state（m_attached=false + parent==item）
+    bool applyLeadingControl(const shared_ptr<Control>& ctl, UIContext* instanceOrNull);
+    void notifyOwnerPanelSize();
+    bool rejectLeading(const char* reason);
+
     MenuItemType m_type;
     string m_caption;
     string m_shortcut;
+    int m_panelIndex = -1;   // CR20261129003：由 MenuPanel 每帧分配（Tooltip 候选 item:<i>）
     bool m_checked;
     OnClickHandler m_onClick;
     shared_ptr<MenuPanel> m_subMenu;

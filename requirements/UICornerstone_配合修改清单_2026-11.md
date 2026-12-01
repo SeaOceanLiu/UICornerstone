@@ -59,7 +59,7 @@ ListView 单元格仅文本渲染，没有提供控件内编辑的机制，宿�
 
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261101002 TreeView 节点标签双击编辑——引擎清单
 
@@ -112,7 +112,7 @@ TreeView 节点标签仅文本渲染，没有提供控件内编辑的机制，�
 
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261101003 ListView 列宽拖拽（设计态 API + 运行时体验）——引擎清单
 
@@ -204,7 +204,7 @@ ListView multi 视图运行时已支持拖拽列头分隔线调整列宽（`setC
 
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261101004 ListView 通用单元格控件（cell control）——引擎清单
 
@@ -265,9 +265,11 @@ ListView 内部已有稀疏的 `cellControls` 与 leadingControl 定位机制，
 
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261102001 主题样式表（CSS-like style sheet / 类与角色）——引擎清单
+
+> 2026-11-11 设计器侧确认关闭；引擎列待引擎方同步。
 
 ### 现状
 引擎 `theme` 仅支持按**控件类型**的 `fonts` / `colors`（button/label/…），不支持“确认按钮/取消按钮”这类**语义样式组**；控件无法声明所属角色，导出后也不能运行时切换角色风格。设计器当前只有 JSON 编辑，没有主题 UI，也不能把一组控件批量分配到同一角色。
@@ -386,8 +388,8 @@ ListView 内部已有稀疏的 `cellControls` 与 leadingControl 定位机制，
 - content-padding 基座/委托/测试已对齐；仅需把 `ThemeStyleState` 的 `padding` 位改名为 `content-padding` 位，§10 Q4 标为已确认。
 
 ### CR状态
-#### 设计器：closed
-#### 引擎：closed（引擎实施完成；2026-11-11 用户确认）
+#### 设计器：closed（2026-11-11 用户确认）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 #### 2026-11-02 兼容性补充：增量可选、版本标记、旧引擎行为
 
 - **旧布局/旧主题不受影响**：未使用 `classes`/`.class`/后代/属性选择器/`!important` 的现有布局，在新引擎中解析与视觉必须保持现状；类型/类/ID/状态与显式属性的既有优先级不变。
@@ -399,8 +401,16 @@ ListView 内部已有稀疏的 `cellControls` 与 leadingControl 定位机制，
 - **验收补充**：旧主题回归（无新语法→视觉/显式覆盖不变）；旧引擎加载新主题不崩溃并告警；新引擎加载 v1 主题行为不变；含后代/属性/`!important` 的主题仅在声明版本/特性时启用。
 - **实现约束**：`!important` 不得改变默认层叠；仅作为显式 opt-in 覆盖；新增选择器必须保证同优先级 source order 与状态优先级不漂移。
 
+### CR状态
+#### 设计器：closed（2026-11-11 用户确认）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
+### CR状态
+#### 设计器：closed（2026-11-11 用户确认）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261102002 通用控件内边距（generic padding）——引擎清单
+
+> 2026-11-11 设计器侧确认关闭；引擎列待引擎方同步。
 
 ### 现状
 引擎目前只有**容器布局 padding**（HFlow/VFlow/Grid/Anchor 的 Margin）和 Dialog/ColorPicker 的局部 padding；没有面向所有控件的通用内容内边距。CR20261102001 本批仅支持 Label/Button/CheckBox 的文本内缩，Panel/List/Tree/Tab/EditBox/ComboBox/NumericUpDown 等无法统一设置 `padding`。
@@ -454,11 +464,12 @@ ListView 内部已有稀疏的 `cellControls` 与 leadingControl 定位机制，
 - 小修：“Dashboard 新键”改为通用新键；补 Dialog 双 padding 回归；API 名称固定 SetContentPadding/GetContentPadding。
 
 ### CR状态
-#### 设计器：closed
-#### 引擎：closed（引擎实施完成；2026-11-11 用户确认）
-- 实施落地：通用键 `content-padding`（Dialog 旧 `padding` 不变）；JSON number/string/object；C ABI/Binding `SetContentPadding/GetContentPadding`；CSS `padding` 映射；文档 `docs/theme.html`。
+#### 设计器：closed（2026-11-11 用户确认）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261102003 响应式主题（media queries / 响应式变量）——引擎清单
+
+> 2026-11-11 设计器侧确认关闭；引擎列待引擎方同步。
 
 ### 现状
 CSS-like 主题目前是静态样式表：规则随主题变体切换，但不会根据窗口尺寸、方向、DPI/缩放等条件重新匹配；没有 `@media` / media condition 语法，也没有“主题随窗口变化自动重算”的机制。设计器预览/导出应用在不同窗口尺寸下无法使用同一套响应式主题。
@@ -547,9 +558,11 @@ CSS-like 主题目前是静态样式表：规则随主题变体切换，但不�
 - 小修：§4.7 API 表的 SetPadding/GetPadding 改为 SetContentPadding/GetContentPadding；补 Splitter 连续拖动/嵌套容器实测。
 
 ### CR状态
-#### 设计器：closed
-#### 引擎：closed（引擎实施完成；2026-11-11 用户确认）
-- 实施落地：`theme.media/containerQueries`、dirty 帧内合并、`RefreshResponsiveTheme/GetActiveMedia`；层序含变体最后（Q3）。
+#### 设计器：closed（2026-11-11 用户确认）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
+### CR状态
+#### 设计器：closed（2026-11-11 用户确认）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261105001 启动性能：LoadLayout / ApplyTheme 耗时与初始化资源日志
 
@@ -579,15 +592,50 @@ CornerstoneDesigner 当前启动到首帧约 10.7s（Debug/Release 相近）。�
 - 空主题、空布局、单控件布局基线；主题规则数量递增（0/10/100/1000）对比；旧主题/旧布局零回归。
 - 验证 `auto=2`（含 272 项 IO 自测）、`auto=3`、`validate_layout --strict`；两条初始化日志语义明确，不出现宿主误判。
 
+#### 2026-11-05 设计评审：有条件通过
+
+- 评审对象：`design/CR20261105001_StartupPerformance_Design.md`；评审意见见 `Temp/CR20261105001_StartupPerformance_Design_评审意见.md`。
+- 结论：分析方向正确，P0/P1 分层合理；但 P0 3.1.3 不能直接跳过 themeRuntime/显式采集，否则设计器 `LoadLayout → ApplyTheme` 会丢失显式颜色/字体；空主题语义、popup/menu 覆盖、有效主题数据判定需先闭合。
+- 放行条件：保留 runtime/显式采集（或先实现等价稀疏存储），明确 `ApplyTheme({})` 语义，补 popup/menu 与“无主题布局后 ApplyTheme”回归，并先做阶段计时再承诺 LoadLayout 收益。
+
+#### 2026-11-05 修订版二次评审：有条件通过
+
+- 评审对象：修订版 `design/CR20261105001_StartupPerformance_Design.md`；意见见 `Temp/CR20261105001_StartupPerformance_Design_评审意见_v2.md`。
+- 已闭合：B1 保留 runtime/显式采集；B3 多根 popup/menu；B4 有效主题数据判定。
+- 仍阻塞：B2 空主题 baseline 只引用 CR20261102001 设计，但当前源码未发现 ThemeStyleState/themeBaseline 实现，缺数据结构、生命周期、属性和性能预算；建议本 CR 将空主题定义为无操作，或另立 baseline CR。B5 多根容器条件不能共享单个 `m_activeMedia`，需 per-root active 状态并定义 `GetActiveMedia` 多根语义。
+- 待补：阶段计时后替换 LoadLayout 估算；补 per-root container、legacy/CSS 旧主题、空主题双路径测试。
+
+#### 2026-11-05 三次评审：有条件通过
+
+- 评审对象：三次修订版 `design/CR20261105001_StartupPerformance_Design.md`；意见见 `Temp/CR20261105001_StartupPerformance_Design_评审意见_v3.md`。
+- 已闭合：B1 保留 runtime/采集；B2 空主题 no-op；B3/B4 多根应用与有效数据判定；B5 已给出 per-root ActiveConditions 方向。
+- 实施前条件：空主题判定必须在 setTheme 前，no-op 时保留旧 themeRawJson/variant/active；所有重应用入口（ApplyTheme/SetThemeVariant/RefreshResponsiveTheme/Update/ClearThemeOverrides/classes）使用 per-root 条件；定义 GetActiveMedia 格式；补增量加载、variant 响应式、全部显式采集键与阶段计时测试。
+
+#### 2026-11-05 四次评审：通过
+
+- 评审对象：四次修订版；意见见 `Temp/CR20261105001_StartupPerformance_Design_评审意见_v4.md`。
+- 结论：通过；B1~B5 已闭合，可进入 P0 实施。
+- 实施前文字修正：§3.1.3 与 §3.1.5 对 `themeRawJson` no-op 语义矛盾，统一为 no-op 保留旧值；明确 `LoadLayout` 为整树替换或增量语义，建议直接选整树替换。
+
+#### 2026-11-05 同步验证
+
+- 同步 DLL：`UICornerstone.dll` SHA256 `d83ce0b689a87f73d8b656ce54a031cea08df0fc5a14487b3e1e7fc141c6d3e9`（Debug/Release 均已复制）。
+- 构建/回归：Debug/Release `auto=2` 272/0、Debug `auto=3` REPORT-OK、`validate_layout --strict` PASS；引擎 `test_cr_theme` RESULT OK。
+- Release 启动实测（临时探针，已移除）：主实例 305ms、LoadLayout 3.9s、最近菜单 4.08s、ApplyTheme 0.90s、首帧前约 5.0s；空 `designer_theme.json` no-op 时约 3.83s。相较基线约 10.7s 明显改善。
+- 未闭合实现项：`UICornerstoneAPI.cpp:3688` 的 classes/theme-role 变更仍调用 `applyControl(c)`（`ThemeStyle.cpp:616` 使用 `m_benchActive`），popup/menu 控制未按 per-root 条件重算；`hasResponsiveData` 当前未被 `applyThemeAllRoots` 使用，设计中的无响应式跳过尚未落地。
+- 子模块：目录当前未初始化（`git submodule status` 为 `-dbef739`），DLL 已同步但无新子模块提交/父仓 gitlink 更新。
+
+#### 2026-11-05 二次同步验证（f48f）
+
+- 同步 DLL：`UICornerstone.dll` SHA256 `f48fcf553a3d5ae2a5ea6b84efbbcce13116bb45cbcd725234256f14ead59830`（Debug/Release 均已复制）。
+- 已确认修复：classes/theme-role 走 `applyThemeControlInRoot`；`applyThemeAllRoots` 在无响应式数据时跳过条件扫描；空主题 no-op / 显式覆盖 / per-root container 行为由 `test_cr_theme` 覆盖。
+- 回归：Debug/Release `auto=2` 272/0、Debug `auto=3` REPORT-OK、`validate_layout --strict` PASS；引擎 `test_cr_theme` RESULT OK。
+- Release 启动实测（临时探针已移除）：主实例 225ms、LoadLayout 3.81s、最近菜单 4.01s、ApplyTheme 0.91s、首帧前约 4.92s。
+- 子模块仍为 `-dbef739` 未初始化，DLL 同步尚无新子模块提交/父仓 gitlink 更新。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-09 性能目标达成；P1 未实施）
-- 分析/设计：`design/CR20261105001_StartupPerformance_Design.md`（修订版，待复核）。
-- 评审意见：`requirements/CR20261105001_StartupPerformance_Design_评审意见.md`。
-- 二次评审意见：`requirements/CR20261105001_StartupPerformance_Design_评审意见_v2.md`。
-- 三次评审意见：`requirements/CR20261105001_StartupPerformance_Design_评审意见_v3.md`。
-- 四次评审意见：`requirements/CR20261105001_StartupPerformance_Design_评审意见_v4.md`。
-- 联测遗漏修复：classes/theme-role per-root 重算；`hasResponsiveData` 无响应式快路径；Release 已同步。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261105002 控件构造与主题显式回放重复资源重建性能优化
 
@@ -630,18 +678,37 @@ CR20261105001 落地后设计器 Release 启动约 4.92s：
 - 字体资源缓存不得泄漏；控件重复销毁/重建、切换项目、预览窗口、多次 ApplyTheme 均稳定。
 - 回归：Debug/Release `auto=2`（272/0）、`auto=3`、`validate_layout --strict`、`test_cr_theme`；启动耗时不以单次抖动判定。
 
+#### 2026-11-05 设计评审：有条件通过
+
+- 评审对象：`design/CR20261105002_ResourceRebuild_Design.md`；意见见 `Temp/CR20261105002_ResourceRebuild_Design_评审意见.md`。
+- 方向认可：等值短路、批处理、字体复用、两阶段创建顺序合理；TextRenderer 已有字体缓存。
+- 实施前必须补齐：B1 batch 覆盖 LayoutParser 直接 `create()`；B2 等值短路检查资源有效性（字体未加载/内部 caption 未建）；B3 `EditText::setText` 相同文本仍需保留光标/选区语义；B4 显式回放比较基于最终值、getter 不可用时不跳过、保留最终回调。
+- 建议补 ClearThemeOverrides/classes 的 batch 入口、父→子 flush 顺序、异常/batch 嵌套和完整验收矩阵。
+
+#### 2026-11-05 修订版二次复核：有条件通过
+
+- 评审对象：修订版 `design/CR20261105002_ResourceRebuild_Design.md`；意见见 `Temp/CR20261105002_ResourceRebuild_Design_复核意见_v2.md`。
+- 已闭合：B1 直接 create 纳入 batch；B2 资源有效性；B3 SetText 光标/选区；B4 最终值/四态比较/回调；batch 范围和父→子 flush 已补。
+- 实施前仍需：B5 所有 parse create/内部复合控件/setRect/reflow 的入口清单；B6 flush 最终一致性、回调自激/回到原值、create 失败；B7 getter/规范化比较（font/padding/四态颜色/font-style）。
+- 建议 equal-skip 默认“不确定就写入”，并报告 equal-skip 命中数与 create/recreate 次数。
+
+#### 2026-11-05 修订版 v2 三次复核：通过
+
+- 评审对象：修订版 v2 `design/CR20261105002_ResourceRebuild_Design.md`；意见见 `Temp/CR20261105002_ResourceRebuild_Design_复核意见_v3.md`。
+- B5/B6/B7 已补齐；同意进入 P0 实施。
+- 实施约束：B5 两个方案（parser 删除 create / batch pending）必须选定一个并固定，建议统一 batch pending；B6 create 失败重试的触发条件与销毁清理要落实；B7 equal-skip 必须有明确 getter + 规范化，不确定则写入。
+
+#### 2026-11-06 同步验证：通过（性能目标达成）
+
+- 同步 DLL：`UICornerstone.dll` SHA256 `ad2a4945c6c59cb7444924e082c535e2f6c1ca5617aff8d029bc68dce244ee69`。
+- Release 启动实测：主实例 414ms、LoadLayout 约 2.44s、ApplyTheme 约 0.067s、首帧前约 3.11s（目标 LoadLayout ≤2.8s、ApplyTheme ≤0.4s、启动 ≤3.5s，均达成）。
+- 回归：Debug/Release `auto=2` 272/0、Debug `auto=3` REPORT-OK、`validate_layout --strict` PASS、引擎 `test_cr_theme` OK。
+- 说明：源码中已见 `explicitValueMatches` 等值回放/字体等值短路；未检索到显式 `LayoutBuildBatch/ThemeApplyBatch` 符号，性能目标仍达成。若 batch 未实施，建议引擎在交付说明中注明实际采用方案。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-06 联测通过）
-- 分析/设计：`design/CR20261105002_ResourceRebuild_Design.md`（修订版，待复核）。
-- 评审意见：`requirements/CR20261105002_ResourceRebuild_Design_评审意见.md`。
-- 二次复核意见：`requirements/CR20261105002_ResourceRebuild_Design_复核意见_v2.md`。
-- 三次复核意见（通过）：`requirements/CR20261105002_ResourceRebuild_Design_复核意见_v3.md`。
-- 实施（2026-11-06）：P0 等值/replay + Label 延迟重建；探针 LoadLayout≈1.76s、ApplyTheme≈0.11s；完整通用批处理待后续。
-- 回归修复：Label 构造期 setFont 短路需保留 m_fontFile；测试日志无 `loadFromResource: Error: ''`。
-- 设计器分析：`requirements/CR20261105001_启动性能分析.md`（由设计器 Temp 镜像）。
-- 交付说明（2026-11-06）：设计器 Release 启动约 3.11s；LoadLayout≈2.44s（目标≤2.8s）；ApplyTheme≈0.067s（目标≤0.4s）。
-- 实际实现范围：等值短路、`replayExplicit` 规范化跳过、Label 解析期延迟 recreate；未新增通用 batch 符号，性能目标已由定向优化达成。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
+
 ## CR20261105003 窗口可见性 API：创建期隐藏与运行期显示/隐藏
 
 ### 现状
@@ -681,14 +748,35 @@ CR20261105001 落地后设计器 Release 启动约 4.92s：
 - Launcher ready 前隐藏、ready 后显示；Designer 直接启动（不传 Hidden）行为不变；
 - Binding/API/文档/schema 同步；回归 `auto=2`、`auto=3`、`validate_layout --strict`。
 
+#### 2026-11-05 设计评审：有条件通过
+
+- 评审对象：`design/CR20261105003_WindowVisibility_Design.md`；意见见 `Temp/CR20261105003_WindowVisibility_Design_评审意见.md`。
+- 方向认可：Hidden + SetWindowVisible/GetWindowVisible、三后端差异、headless/旧 DLL 降级、Launcher 集成均已覆盖。
+- 实施前必须补：B1 子视口（`owner != nullptr`/`ownsBackend=false`）禁止操作，否则会隐藏主窗口；B2 GetWindowVisible 本地/OS 语义；B3 各后端 Hidden 首帧/全局窗口约束；B4 Launcher 新 API 不可用时降级不得隐藏残留。
+- 补 owner/子视口、headless、SFML/raylib、Launcher ready 无闪烁验收后放行。
+
+#### 2026-11-05 修订版二次复核：有条件通过
+
+- 评审对象：修订版 `design/CR20261105003_WindowVisibility_Design.md`；意见见 `Temp/CR20261105003_WindowVisibility_Design_复核意见_v2.md`。
+- B1 子视口保护、B2 GetWindowVisible 本地语义、B3 三后端细节、B4 Launcher 降级已闭合，设计主体通过。
+- 实现前确认：raylib `SetWindowState/HideWindow` 实际隐藏能力；`SetWindowVisible` 幂等；`GetWindowVisible` 空指针；headless/子视口组合边界；SFML 首帧闪烁记录；旧 DLL 诊断只一次。
+
+#### 2026-11-05 修订版 v2 三次复核：通过
+
+- 评审对象：修订版 v2；意见见 `Temp/CR20261105003_WindowVisibility_Design_复核意见_v3.md`。
+- B1~B4 已闭合；子视口/共享实例、本地可见性、幂等/空指针、三后端和 Launcher 降级均明确。
+- 实施注意：raylib 运行期隐藏能力实测；SFML 首帧闪烁；§5 测试编号重复；Create 复用窗口的 Hidden 行为；失败诊断/非法实例。
+
+#### 2026-11-06 同步验证：通过
+
+- 同步 DLL：`ad2a4945c6c59cb7444924e082c535e2f6c1ca5617aff8d029bc68dce244ee69`（Debug/Release 已复制）。
+- 绑定探针：`Create(UIWindowFlags::Hidden)` 初始可见性 0；`SetWindowVisible(true/false)` 均返回 1 且状态正确；子视口 `SetWindowVisible` 返回 0。
+- 源码确认 `Set/GetWindowVisible` 仅允许 `owner==nullptr && ownsBackend==true`；SDL3 实现使用 SDL_HideWindow/ShowWindow；raylib 使用 Set/ClearWindowState；SFML setVisible。
+- 回归：Debug/Release `auto=2` 272/0、Debug `auto=3` REPORT-OK、strict PASS、`test_cr_theme` OK。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-06 联测通过）
-- 分析/设计：`design/CR20261105003_WindowVisibility_Design.md`（已实施，待设计器联测）。
-- 评审意见：`requirements/CR20261105003_WindowVisibility_Design_评审意见.md`。
-- 二次复核意见：`requirements/CR20261105003_WindowVisibility_Design_复核意见_v2.md`。
-- 三次复核意见（通过）：`requirements/CR20261105003_WindowVisibility_Design_复核意见_v3.md`。
-- 三次复核意见（通过）：`requirements/CR20261105003_WindowVisibility_Design_复核意见_v3.md`。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261105004 跨平台窗口外观 API：Borderless + AlwaysOnTop
 
@@ -733,15 +821,45 @@ Launcher 需要无标题栏/关闭按钮并保持置顶：
 - Launcher 去掉 Win32 窗口样式兜底后，ready 前隐藏、ready 后显示、无标题栏、置顶、ready/失败/超时行为不变。
 - Binding/API/手册/schema 同步；回归 `auto=2`、`auto=3`、`validate_layout --strict`、`test_cr_theme`。
 
+#### 2026-11-06 设计评审：有条件通过
+
+- 评审对象：`design/CR20261105004_WindowAppearance_Design.md`；意见见 `Temp/CR20261105004_WindowAppearance_Design_评审意见.md`。
+- 已认可：Borderless/AlwaysOnTop、子视口拒绝、SFML 不支持返回 0、raylib headless。
+- 阻塞：B1 缺 `SetWindowForeground/RaiseWindow`，无法完全移除 Win32 前台激活；B2 Borderless 未承诺无系统阴影，当前仍依赖 DWM/SetWindowRgn；B3 `UIBackendCallbacks` 追加函数缺 structSize/版本，旧 backend DLL ABI 不安全；B4 三后端运行期探针未做。
+- 建议：B1/B2 并入 CR05004；进程启动继续归 LauncherPlatform。
+
+#### 2026-11-06 修订版二次复核：有条件通过
+
+- 评审对象：修订版；意见见 `Temp/CR20261105004_WindowAppearance_Design_复核意见_v2.md`。
+- B1 前台激活、B2 阴影边界、B4 运行期探针已闭合。
+- B3 仍矛盾：旧核心 `BackendManager.cpp` 拒绝 `version != 1`，新后端 DLL(version=2)+旧核心不会“忽略”，会直接失败。需改为明确不支持并安全失败，或设计新的版本配套机制；新核心+旧 DLL 版本>=2 读取规则需测试。
+- 其它：Launcher 的 CreateProcess/PID/进度仍归 LauncherPlatform；Windows DWM 阴影仍由平台层处理。
+
+#### 2026-11-06 三次复核：有条件通过
+
+- 评审对象：修订版 v2；意见见 `Temp/CR20261105004_WindowAppearance_Design_复核意见_v3.md`。
+- B2/B3/B4 已闭合；新 core 接受 version 1/2、旧 core 安全失败、探针门禁明确。
+- 剩余阻塞：`UIBackendCallbacks` v2 未列 `setWindowForeground`，插件/`CallbackWindow` 无法实现前台激活；需追加字段、CallbackWindow 转发、v1/v2 读取门禁与测试。
+- B2 不承诺去除 DWM 阴影；Launcher 平台层仍保留；进程启动仍归 LauncherPlatform。
+
+#### 2026-11-06 修订版 v3 四次复核：通过
+
+- 评审对象：修订版 v3；意见见 `Temp/CR20261105004_WindowAppearance_Design_复核意见_v4.md`。
+- B1 回调表 foreground 已补；B2/B3/B4 已闭合；结论通过。
+- 剩余文字修正：§8 B3 响应行仍写“新 DLL/旧核心忽略”，应统一为“安全失败”。
+- 实施门禁：三后端运行期探针先做；`BackendManager` 接受 version 1/2；CallbackWindow v1/v2 门禁；Windows DWM 阴影与进程启动仍归 LauncherPlatform。
+
+#### 2026-11-08 同步验证：通过
+
+- 同步 DLL：`UICornerstone.dll` SHA256 `3a53d466b01f2c6433b5d0b8cd2b2d8e382d3fa9978391240301f342ab12c35f`（Debug/Release 已复制）。
+- 引擎测试：`test_window_visibility` 全部 OK（hidden/show、AlwaysOnTop、Get、Foreground、子视口拒绝、Borderless+Hidden）；`test_window` 9/9；`test_cr_theme` OK。
+- Designer 回归：Debug/Release `auto=2` 272/0、Debug `auto=3` REPORT-OK、strict PASS。
+- Launcher：仍使用 Win32 `CreateProcessW` + 平台阴影/进程层；CR05004 的 Borderless/AlwaysOnTop/Foreground 已具备，后续可移除窗口样式/置顶/前台 Win32 兜底。
+- 子模块仍为 `-cd9038b` 未初始化，DLL 已同步但无新 gitlink。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（SDL3 已验证；SFML/raylib 按能力矩阵/探针待补）
-- 分析/设计：`design/CR20261105004_WindowAppearance_Design.md`（修订版，待复核）。
-- 评审意见：`requirements/CR20261105004_WindowAppearance_Design_评审意见.md`。
-- 二次复核意见：`requirements/CR20261105004_WindowAppearance_Design_复核意见_v2.md`。
-- 三次复核意见：`requirements/CR20261105004_WindowAppearance_Design_复核意见_v3.md`。
-- 四次复核意见（通过）：`requirements/CR20261105004_WindowAppearance_Design_复核意见_v4.md`。
-- 实施（2026-11-06）：Borderless/AlwaysOnTop/Foreground + Binding + version=2 回调；test_window_visibility 通过；Release 已同步。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261108001 启动器剩余 Win32 能力封装：窗口阴影 + 宿主进程/路径
 
@@ -798,15 +916,44 @@ CR20261105003 已封装窗口 Hidden/SetWindowVisible；CR20261105004 已封装 
 - SFML/raylib/headless 按能力返回；旧 DLL 降级；静态/插件模式一致。
 - 回归 `test_window_visibility`、`test_window`、`auto=2`、`auto=3`、strict、`test_cr_theme`。
 
+#### 2026-11-08 设计评审：有条件通过
+
+- 评审对象：`design/CR20261108001_LauncherRemainingWin32_Design.md`；意见见 `Temp/CR20261108001_LauncherRemainingWin32_Design_评审意见.md`。
+- A（NoShadow）：方向认可；需补 best-effort 验收口径、首次显示前完成 DWM/region 处理、所有 backend/callback 路径 mask 0x08000000。
+- B（进程/路径/MessageBoxW）：同意不纳入 UI 引擎，继续由 LauncherPlatform 负责；本 CR 不能宣称完全去除 Win32。
+- 结论：补 B1~B3 后可实施。
+
+#### 2026-11-08 修订版复核：有条件通过
+
+- 评审对象：修订版设计；意见见 `Temp/CR20261108001_LauncherRemainingWin32_Design_复核意见_v2.md`。
+- 前次 B1~B4 已闭合；新增 B5（NoShadow 未带 Hidden 时可能已显示，建议内部隐藏创建或明确仅支持 Hidden）、B6（核心保留 NoShadow 给 backend，只在原生 API 前 mask）、B7（HWND 获取失败安全降级）。
+- 补 B5~B7 后可实施；进程/路径边界维持不纳入引擎。
+
+#### 2026-11-08 修订版 v2 复核：有条件通过
+
+- 评审对象：修订版 v2；意见见 `Temp/CR20261108001_LauncherRemainingWin32_Design_复核意见_v3.md`。
+- B5/B6/B7 已闭合；剩余 B8（硬性验收“首帧无可见阴影”与 best-effort 冲突，需改为“显示前已处理 + 记录平台限制”）及 B9（内部隐藏创建后的可见状态一致性）。
+- 补 B8、确认 B9 后可实施；进程/路径仍归 LauncherPlatform。
+
+#### 2026-11-08 修订版 v3 设计复核：通过
+
+- 评审对象：修订版 v3；意见见 `Temp/CR20261108001_LauncherRemainingWin32_Design_复核意见_v4.md`。
+- B1~B9 已闭合；设计阶段通过。
+- 实施后仍需验证：NoShadow 到 backend、原生 flags mask、两条首帧路径、HWND 失败降级、旧 flags=0 回归。
+- 进程/路径/错误 UI 仍归 LauncherPlatform。
+
+#### 2026-11-08 实施验证：设计器集成完成
+
+- 同步 DLL：`UICornerstone.dll` SHA256 `69f71b818af31c26eeafcd56c9d72f846205f3525f8fa9910be20eec8b2798b5`（subModules/Debug/Release 一致）。
+- 引擎测试（release DLL）：`test_window_visibility` RESULT OK（含 borderless+hidden+no-shadow、borderless+no-shadow 可见、HWND 初始）；`test_window` 9/9。
+- Designer 回归：Debug/Release `auto=2` 完成；Debug `auto=3` REPORT-OK；strict PASS。
+- Launcher 集成：`Borderless|Hidden|NoShadow` + `SetWindowAlwaysOnTop/SetWindowForeground`；移除 Launcher 的 DWM/EnumWindows/SetWindowLongPtr/SetWindowRgn 兜底；ready 后不再枚举/抢占子窗口；`launcher.log` 记录 `ready: pid=...`。
+- 仍保留 LauncherPlatform：`CreateProcessW`/Toolhelp/路径转换/错误 MessageBoxW；符合设计 B 边界。
+- 子模块仍未初始化（`-cd9038b`），新 DLL 无 release commit/gitlink；当前改动未提交。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-09 联调通过）
-- 分析/设计：`design/CR20261108001_LauncherRemainingWin32_Design.md`（修订版，待复核）。
-- 评审意见：`requirements/CR20261108001_LauncherRemainingWin32_Design_评审意见.md`。
-- 二次复核意见：`requirements/CR20261108001_LauncherRemainingWin32_Design_复核意见_v2.md`。
-- 三次复核意见：`requirements/CR20261108001_LauncherRemainingWin32_Design_复核意见_v3.md`。
-- 四次复核意见（通过）：`requirements/CR20261108001_LauncherRemainingWin32_Design_复核意见_v4.md`。
-- 实施（2026-11-09）：NoShadow/SDL3 Windows DWM best-effort；SFML/raylib 诊断忽略；test_window_visibility 通过；Release 已同步。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261109001 Launcher 任务栏隐藏：引擎窗口 Utility 标志
 
@@ -852,13 +999,42 @@ SDL3 已提供原生 `SDL_WINDOW_UTILITY`（0x00020000），语义为“utility 
 - 本 CR 只增加窗口 Utility/SkipTaskbar 能力；进程启动/路径/错误 UI 仍归 LauncherPlatform（CR20261108001 B 已明确）。
 - 若 SDL3 Windows 的 Utility 仍出现在任务栏，需在设计中明确 fallback（例如 backend 内部应用 `WS_EX_TOOLWINDOW`），但不得让 Launcher 重新直接调用 Win32。
 
+#### 2026-11-09 设计评审：有条件通过
+
+- 评审对象：`design/CR20261109001_LauncherUtility_Design.md`；意见见 `Temp/CR20261109001_LauncherUtility_Design_评审意见.md`。
+- 方向认可：SDL3 `SDL_WINDOW_UTILITY` + Windows backend fallback，SFML/raylib mask 诊断。
+- 需补 B1：Utility 不带 Hidden/NoShadow 时可能先出现在任务栏，应内部隐藏创建后再显示，或明确仅支持 Hidden。
+- 需补 B2：fallback 在首次显示前、SetWindowLongPtr 后 SWP_FRAMECHANGED、HWND/style 失败安全、与 NoShadow 顺序固定。
+- B3/B4：Utility 原生 flags/mask 验证、任务栏/Alt+Tab 验收记录。
+
+#### 2026-11-09 修订版 v1 设计复核：通过
+
+- 评审对象：修订版 v1；意见见 `Temp/CR20261109001_LauncherUtility_Design_复核意见_v2.md`。
+- B1~B4 已闭合；设计阶段通过。
+- 实施后验证：Utility 原生 flags/mask、三条首帧路径、任务栏/Alt+Tab/Win+Tab、EXSTYLE 幂等 fallback、Show/Hide/AlwaysOnTop/Foreground 与回归。
+- 进程/路径仍归 LauncherPlatform。
+
+#### 2026-11-09 Utility 联调：部分通过，发现 binding 交付缺口
+
+- 同步 DLL：`UICornerstone.dll` SHA256 `e805073f8e2e5979256100d92c640f84dcc7b0e40c7701effc20e22d67c2bcf3`（subModules/Debug/Release 一致）。
+- 引擎测试（release DLL）：`test_window_visibility` Utility/borderless/no-shadow 组合 7 项 OK；`test_window` 9/9。
+- 实测 EXSTYLE：Utility 窗口 `WS_EX_TOOLWINDOW=True`、`WS_EX_APPWINDOW=False`（测试程序与 Launcher 窗口均为 0x188）；确认 `WS_EX_TOOLWINDOW` fallback/原生生效。
+- Designer：Debug/Release auto=2、auto=3 REPORT-OK、strict PASS；Launcher auto=2 ready。
+- **缺口**：`subModules/UICornerstone/binding/include/UICornerstone.h` 未暴露 `UIWindowFlags::Utility`，只有 `UICORN_WINDOW_FLAG_UTILITY` C 宏；Launcher 暂用 C 宏。请引擎补 enum 并重发 binding 头；补前设计器侧保持 open。
+- 任务栏/Alt+Tab 的最终人工验收待 binding 头修复后复测。
+
+#### 2026-11-09 binding 缺口修复后复测：设计器联调通过
+
+- `subModules/UICornerstone/binding/include/UICornerstone.h` 已含 `UIWindowFlags::Utility`；Launcher 已改回命名枚举，DLL hash 仍为 `e805073f…`。
+- Debug/Release 编译通过；`test_window_visibility` RESULT OK（Utility 相关组合全部通过）。
+- Launcher 窗口 EXSTYLE 实测 `0x188`：`WS_EX_TOOLWINDOW=True`、`WS_EX_APPWINDOW=False`；任务栏/窗口列表隐藏机制生效。
+- Designer 回归沿用本轮：auto=2、auto=3 REPORT-OK、strict PASS。
+- 设计器侧联调完成，置 `closed`；引擎侧保持 open，待引擎侧关闭及最终人工 Alt+Tab 复核。
+- **2026-11-09 人工复核：通过**。Launcher 不显示任务栏图标，Alt+Tab 不出现；显示/置顶/前台/无标题栏/无阴影正常。设计器侧维持 `closed`；引擎侧仍为 `open`，待引擎确认后自行置 `closed`。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-09 联调通过；binding Utility enum 已补；任务栏/Alt+Tab 人工验收通过）
-- 分析/设计：`design/CR20261109001_LauncherUtility_Design.md`（已关闭；联调通过）。
-- 实施（2026-11-09）：Utility flag/SDL3 原生透传+EXSTYLE fallback/SFML+raylib mask；test_window_visibility 7 项通过；待设计器联调任务栏/Alt+Tab。
-- Release（2026-11-09）：DLL SHA256 `e805073f8e2e5979256100d92c640f84dcc7b0e40c7701effc20e22d67c2bcf3`；已同步设计器子模块；引擎侧仍 open，待联调后关闭。
-- 交付缺口（2026-11-09）：binding/include/UICornerstone.h 补 `UIWindowFlags::Utility`；Binding 编译通过，release/binding 与子模块已同步；DLL hash 不变，待设计器复测任务栏/Alt+Tab。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261109002 StatusBar 段 onClick handler 未绑定（空 lambda）
 
@@ -897,9 +1073,26 @@ if (ij.contains(PropertyNames::kJsonOnClick) && ...is_string()) {
 - 多段、右侧段、分隔/普通 item 均正常；
 - 回归 `validate_layout --strict`、现有 StatusBar 字体/颜色/悬停测试。
 
+#### 2026-11-09 设计评审：有条件通过
+
+- 评审对象：`design/CR20261109002_StatusBarItemClick_Design.md`；意见见 `Temp/CR20261109002_StatusBarItemClick_Design_评审意见.md`。
+- 方向认可：复用 m_handlers、events.onClick 优先、缺 handler 诊断、菜单优先。
+- 需修正：`status-item-click` 仅在无 menu 段触发（有 menu 只开菜单）；测试补 menu/缺 handler/双键优先级。
+- 修正后可实施。
+
+#### 2026-11-09 v1 设计复核：通过
+
+- 评审对象：`design/CR20261109002_StatusBarItemClick_Design.md` v1；意见见 `Temp/CR20261109002_StatusBarItemClick_Design_复核意见_v2.md`。
+- B1/B2 已闭合；status-item-click 语义、双键优先级/缺 handler/有 menu 测试已修正。
+- 设计阶段通过，待实施。
+
+#### 2026-11-10 设计器侧联调完成
+
+- StatusBar item 事件绑定已接入设计器：扁平 item 事件树、events.onClick、代码/删除、唯一性、EventBinding/导出；DLL `dab958f…` 已同步。
+- 设计器侧 `closed`；引擎侧保持 open（待引擎确认关闭）。
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-11 设计器联调通过；Release dab958f1...）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261109003 ContextMenu JSON items / events.onClick 支持
 
@@ -953,14 +1146,26 @@ if (ij.contains(PropertyNames::kJsonOnClick) && ...is_string()) {
 - schema `validate_layout --strict` 通过；
 - 现有代码创建的右键菜单（工具栏/控件树）不回归。
 
+#### 2026-11-09 设计评审：有条件通过
+
+- 评审对象：`design/CR20261109003_ContextMenuItems_Design.md`；意见见 `Temp/CR20261109003_ContextMenuItems_Design_评审意见.md`。
+- 方向认可：方案 A、V1 caption/shortcut/separator/events、addItem 自动关闭复用、缺 handler 诊断。
+- 需补：handler 只执行一次/关闭测试；明确是否兼容 onClick 别名；嵌套叶子降级测试；schema/文档收紧。
+- 三问：嵌套 V1 接受；建议兼容 onClick；icon/leading V1 不做接受。
+
+#### 2026-11-09 v1 设计复核：通过
+
+- 评审对象：`design/CR20261109003_ContextMenuItems_Design.md` v1；意见见 `Temp/CR20261109003_ContextMenuItems_Design_复核意见_v2.md`。
+- B1~B4 已闭合；handler 单次/异常关闭、onClick 兼容、嵌套降级、schema 收紧已补。
+- 非阻塞：统一 schema“互斥/不强制”文字；设计阶段通过，待实施。
+
+#### 2026-11-10 设计器侧联调完成
+
+- ContextMenu item 事件绑定已接入设计器：扁平 item 事件树、events.onClick、代码/删除、唯一性、EventBinding/导出；DLL `dab958f…` 已同步。
+- 设计器侧 `closed`；引擎侧保持 open（待引擎确认关闭）。
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-11 设计器联调通过；Release dab958f1...）
-- 分析/设计：`design/CR20261109002_StatusBarItemClick_Design.md`（已关闭；设计器联调通过）。
-- 实施（2026-11-09）：parseStatusBar events.onClick/onClick→m_handlers；test_cr_menu_item_events；回归 57 OK + 4 预存失败；Release `dab958f1...` 已同步。
-
-- 分析/设计：`design/CR20261109003_ContextMenuItems_Design.md`（已关闭；设计器联调通过）。
-- 实施（2026-11-09）：独立 context-menu items/onClick，复用 addItem 自动关闭；test_cr_menu_item_events；回归 57 OK + 4 预存失败；Release `dab958f1...` 已同步。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261110001 EditBox 初始 placeholder/文本垂直偏移未刷新（聚焦后才居中）
 
@@ -996,11 +1201,57 @@ if (ij.contains(PropertyNames::kJsonOnClick) && ...is_string()) {
 - 获得焦点/失焦往返不跳位；ComboBox/NumericUpDown 内部 EditBox 同样通过；
 - 回归 EditBox/ComboBox/NumericUpDown/TextArea 测试与 `auto=2`/`auto=3`/strict。
 
+#### 2026-11-10 同步验证
+
+- DLL `a227d811…` 已同步 Debug/Release/子模块。
+- **引擎侧反馈：CR10001 根修仍未实施**；当前只有设计器 `edToolSearch` 同 rect `SetRect` 兜底。
+
+#### 2026-11-10 设计器验收通过（用户人工）
+
+- 用户人工视觉测试：在现有设计器兜底下 EditBox 初始显示正常。
+- 该验收仅关闭设计器侧规避结果；不表示引擎根修完成。
+
+#### 2026-11-10 设计评审：有条件通过
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261110001_EditBoxOffset_Design.md`；意见见 `Temp/CR20261110001_EditBoxOffset_Design_评审意见.md`。
+- 方案 A 方向通过；需先补：B1 基线必失败的最小复现/根因证据；B2 `ensureTextOffset` 签名纳入 width/font 指针；B3 字体延迟加载/失败重试场景；B4 TextArea draw 覆盖回归；B5 验收矩阵。
+- 当前不建议直接合入，待设计修订后复核。
+
+#### 2026-11-10 修订版 v1 复核：有条件通过
+
+- 复核对象：`design/CR20261110001_EditBoxOffset_Design.md` v1；意见见 `Temp/CR20261110001_EditBoxOffset_Design_复核意见_v1.md`。
+- B2/B4/B5 已闭合；B1 方向已补但需实际测得 offset/期望值记录；B3 发现重试语义冲突（“最多一次” vs “下一绘制周期再试”），需明确失败闸门与永久失败测试；R3 补 ensure 调用/属性虚调用/签名写入说明。
+- 当前待修订，不实施。
+
+#### 2026-11-10 修订版 v2 复核：通过
+
+- 复核对象：`design/CR20261110001_EditBoxOffset_Design.md` v2；意见见 `Temp/CR20261110001_EditBoxOffset_Design_复核意见_v2.md`。
+- R1~R3 已闭合：失败闸门/实际基线/签名与虚调用说明完整。
+- 实施注意：create 成功加载后清 pending；永久失败日志只记一次；交付后移除 SetRect 兜底并跑完整回归。
+
+#### 2026-11-10 移除设计器兜底实机观察
+
+- 已删除 `src/App.cpp` 中 `edToolSearch` 同 rect `SetRect` 兜底并重新构建。
+- 当前 DLL 仅 `a227d811…`；核读引擎源码：`EditBox::setPlaceholder()` 仍未调用 `updateTextOffset()`，绘制前也无字体/主题签名刷新，CR10001 根修确实未实施。
+- 设计器已用当前 DLL 启动实机观察，结果待用户确认。
+
+#### 2026-11-10 引擎交付验证
+
+- 子模块 DLL `781df810666503543d4f1890eb050813348b18c56b83316b5f72952ee26cea98` 已同步；Designer Debug/Release 重新构建并加载该 DLL。
+- 设计器兜底已移除；当前 781 DLL 下工具箱搜索框 placeholder 实测居中，旧 `a227d811…` 截图仍偏低。
+- `test_editbox_offset` 引擎测试 PASS；`auto=2` 297/0、`auto=3` REPORT-OK、strict PASS。
+- 设计器侧验收通过；引擎侧状态待引擎方关闭。
+
+#### 2026-11-10 a3fcef00 DLL 复验
+
+- 子模块/Release DLL `a3fcef001c36975f14c6c75c513fa3e65a3f1e50a71f11e3b27a028f815f7c70`，UIBackend `2910e0c6…`；Designer Debug/Release 重建并加载。
+- 由用户确认引擎/设计器联调通过；设计器侧兜底已移除，a3fc 下搜索框 placeholder 视觉居中。
+- `auto=2` 297/0、`auto=3` REPORT-OK、strict PASS。
+- 引擎清单 CR10001 已更新为 closed（2026-11-11 同步）；设计器清单按引擎确认同步引擎列，不重新判定。
+
 ### CR状态
-#### 设计器：closed
-#### 引擎：closed（2026-11-10 联调通过；Release a3fcef00...；SetRect 兜底已移除）
-- 分析/设计：`design/CR20261110001_EditBoxOffset_Design.md`（已关闭；设计器联调通过）。
-- 实施（2026-11-10）：offset 刷新/签名/字体闸门；test_editbox_offset；回归 60 OK + 4 预存失败；Release `a3fcef00...` 已同步。
+#### 设计器：closed（a3fc DLL 视觉/引擎测试通过）
+#### 引擎：closed（2026-11-11 按引擎清单同步；Release a3fcef00…）
 
 ## CR20261110002 StatusBar events.onClick 在导出运行时未执行
 
@@ -1064,9 +1315,25 @@ if (ij.contains(PropertyNames::kJsonOnClick) && ...is_string()) {
 - 现有 MenuBar/Button action 不回归；
 - C ABI status-item-click 行为不变。
 
+#### 2026-11-10 设计评审：通过
+
+- 评审对象：`design/CR20261110002_NullActionSender_Design.md`；意见见 `Temp/CR20261110002_NullActionSender_Design_评审意见.md`。
+- 方案 A（Binding thunk 允许 null sender）通过；补文档 invalid Control/测试后实施。
+
+#### 2026-11-10 同步验证
+
+- Binding thunk 已允许 null sender，StatusBar/ContextMenu item action 可执行。
+- DLL `a227d811…` 已同步；Designer auto=2 297/0、auto=3、strict PASS。
+- 设计器需重新导出 First Project 验证 status/context；设计器侧关闭。
+
+#### 2026-11-10 设计器验收通过（用户人工）
+
+- 用户已在 `First Project.csd` 项目中测试通过（StatusBar/ContextMenu action 走 null sender 路径正常）。
+- 设计器侧验收完成；引擎状态由引擎方维护，待引擎确认关闭。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-10 联调通过；Release a227d811...）
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261110003 Button 右键 context-menu 被 Button::handleEvent 吞掉
 
@@ -1107,14 +1374,31 @@ t.SetPtr("context-menu", m.Handle());
 - Label/Panel/StatusBar 目标不回归；
 - 导出 C++ `testBtn` 目标实测通过。
 
+#### 2026-11-10 设计评审：有条件通过
+
+- 评审对象：`design/CR20261110003_ContextMenuRightClick_Design.md`；意见见 `Temp/CR20261110003_ContextMenuRightClick_Design_评审意见.md`。
+- 方案 A 方向通过；需明确父子同时绑定的优先级（设计文字冲突）、防重复 show、未绑定/全控件矩阵；修正后实施。
+
+#### 2026-11-10 修订版 v1 复核：通过
+
+- 评审对象：`design/CR20261110003_ContextMenuRightClick_Design.md` v1；意见见 `Temp/CR20261110003_ContextMenuRightClick_Design_复核意见_v2.md`。
+- B1~B4 已闭合：子优先/父兜底、tryDispatch 不重复、未绑定语义、全控件矩阵。
+- 设计阶段通过，待实施。
+
+#### 2026-11-10 同步验证
+
+- ControlImpl `tryOpenContextMenu` + `tryDispatchContextMenuToChild` 已合入（子菜单优先/父兜底）。
+- DLL `a227d811…` 已同步；Designer auto=2 297/0、auto=3、strict PASS。
+- 设计器侧目标绑定已实现；重新导出后验证 Button/Panel 右键；设计器侧关闭。
+
+#### 2026-11-10 设计器验收通过（用户人工）
+
+- 用户已在 `First Project.csd` 中将目标绑定改为 `testBtn`，右键菜单验收通过。
+- 设计器侧验收完成；引擎状态由引擎方维护，待引擎确认关闭。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-10 联调通过；Release a227d811...）
-- 分析/设计：`design/CR20261110002_NullActionSender_Design.md`（已实施；待设计器联调）。
-- 实施（2026-11-10）：Binding thunk 允许 null sender；test_cr_statusbar_runtime/contextmenu_dispatch；回归 59 OK + 4 预存失败；Release `a227d811...` 已同步。
-
-- 分析/设计：`design/CR20261110003_ContextMenuRightClick_Design.md`（已实施；待设计器联调）。
-- 实施（2026-11-10）：ControlImpl 右键子先/父兜底；全控件矩阵测试；回归 59 OK + 4 预存失败；Release `a227d811...` 已同步。
+#### 引擎：closed（2026-11-11 按引擎确认同步）
 
 ## CR20261110004 LuotiAni 等纯显示控件绑定 ContextMenu 后右键不弹出
 
@@ -1157,11 +1441,43 @@ t.SetPtr("context-menu", m.Handle());
 - 嵌套 Panel 内的 Animation 右键可弹出；
 - 导出 C++/C 工程实测通过。
 
+#### 2026-11-10 设计评审：有条件通过
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261110004_DisplayContextMenu_Design.md`；意见见 `Temp/CR20261110004_DisplayContextMenu_Design_评审意见.md`。
+- 方案 A 的独立几何命中方向通过；需先闭合：B1 HandleControl 范围（V1 建议仅 LuotiAni/Actor）；B2 `isContextMenuHit` 的 protected virtual/零矩形语义；B3 遮挡语义测试；B4 普通事件不回归断言；B5/B6 导出与文档。
+- 当前不建议直接合入，待设计修订后复核。
+
+#### 2026-11-10 修订版 v1 复核：有条件通过
+
+- 复核对象：`design/CR20261110004_DisplayContextMenu_Design.md` v1；意见见 `Temp/CR20261110004_DisplayContextMenu_Design_复核意见_v1.md`。
+- B1~B6 已基本闭合；阻塞项：HandleControl 虽声明不纳入，但默认 `ControlImpl::isContextMenuHit` 仍会让其可命中，必须显式 override false 或禁止绑定；R2 分开 Image 回归语义；R3 补“未绑定不阻挡下层”的断言。
+- 当前待修订，不实施。
+
+#### 2026-11-10 修订版 v2 复核：通过
+
+- 复核对象：`design/CR20261110004_DisplayContextMenu_Design.md` v2；意见见 `Temp/CR20261110004_DisplayContextMenu_Design_复核意见_v2.md`。
+- R1~R3 已闭合：HandleControl 显式 false、Image 范围拆分、遮挡/来源断言完整。
+- 实施注意： override 必须落地；导出实测 action；动画播放与普通事件不回归。
+
+#### 2026-11-10 引擎交付验证
+
+- 子模块 DLL `781df810666503543d4f1890eb050813348b18c56b83316b5f72952ee26cea98` 已同步；Debug/Release 重新构建。
+- C ABI 动态加载实测：`ani_1` 右键打开 ContextMenu、菜单项 action 执行均 PASS（Temp/engine_release_verify `abi_animation_menu`）。
+- 引擎 `test_cr_contextmenu_dispatch` PASS：LuotiAni/Actor 打开、HandleControl 保持不弹、Button/Label/Panel 回归。
+- **实现与 v2 设计偏差**：`ControlImpl::isContextMenuHit` 当前为 public virtual，v2 要求 protected virtual；功能不受影响，但请引擎确认/改回 protected 或更新 ABI 说明。
+- 设计器侧验收通过；引擎侧状态待引擎方关闭。
+
+#### 2026-11-10 a3fcef00 DLL 复验
+
+- 子模块/Release DLL `a3fcef001c36975f14c6c75c513fa3e65a3f1e50a71f11e3b27a028f815f7c70`，UIBackend `2910e0c6…`；Designer Debug/Release 重建并加载。
+- 源码核对：`ControlImpl::isContextMenuHit` 已为 protected virtual，`HandleControl::isContextMenuHit` 为 protected override 且返回 false；此前 public 偏差已修正。
+- C ABI 动态加载 a3fc 实测：`ani_1` 右键菜单打开、菜单项 action 执行均 PASS。
+- `auto=2` 297/0、`auto=3` REPORT-OK、strict PASS。
+- 引擎清单 CR10004 已由引擎侧 closed（2026-11-11 同步）；设计器清单同步引擎列，不重新判定。
+
 ### CR状态
 #### 设计器：closed
-#### 引擎：closed（2026-11-10 联调通过；Release a3fcef00...）
-- 分析/设计：`design/CR20261110004_DisplayContextMenu_Design.md`（已实施；待设计器联调）。
-- 实施（2026-11-10）：isContextMenuHit/HandleControl=false；LuotiAni/Actor 测试；回归 60 OK + 4 预存失败；Release `a3fcef00...` 已同步。
+#### 引擎：closed（2026-11-11 按引擎清单同步；Release a3fcef00…）
 
 ## CR20261111001 Splitter 移出后鼠标仍保持双向缩放光标
 
@@ -1205,11 +1521,24 @@ t.SetPtr("context-menu", m.Handle());
 - 两个 Splitter/其它自定义光标控件相邻时不互相覆盖；
 - `test_splitter`、设计器主布局 splitter1/splitter2 手工回归。
 
+#### 2026-11-11 设计评审：通过（附实施注意）
+
+- 评审对象：`design/CR20261111001_SplitterCursor_Design.md`；意见见 `Temp/CR20261111001_SplitterCursor_Design_评审意见.md`。
+- 方案正确：onMouseEnter/onMouseLeave + endDrag 最终坐标 + owner 仲裁。
+- 实施注意：N1 测试必须覆盖 `ControlImpl::update()` 的 hover 路径并用 `getCurrentOwner()` 断言；N2 明确 disabled/hidden 时 owner 清理（纳入本 CR 或记录为剩余风险）；N3 endDrag 所有早退路径先收尾；N4 补穿过/外部释放/快速进出测试。
+
+#### 2026-11-11 引擎交付与联调验证
+
+- 子模块/Release DLL `94bf92b9de3aa0b6fcdbea85ec202e0311e62566bcf3d6432c1beb3482419421`，UIBackend `43e5bc22…`；Designer Debug/Release 重建并加载新 DLL。
+- 源码核对：`Splitter` 已覆写 `onMouseEnter/onMouseLeave`、`setVisible/setEnable` owner 清理；`endDrag(x,y)` 在 linked/engine 早退路径前收尾。
+- 引擎 `test_cr_splitter_cursor` PASS：进入/离开/重新进入、外部拖拽释放、禁用/隐藏 owner 清理全部 OK。
+- Designer `auto=2` 297/0、`auto=3` REPORT-OK、strict PASS；设计器侧联调通过。
+- 引擎清单已按联调结果关闭（Release `94bf92b9…`）；本清单引擎状态同步 closed。
+
 ### CR状态
-#### 设计器：closed
-#### 引擎：closed（2026-11-11 联调通过；Release 94bf92b9...）
-- 分析/设计：`design/CR20261111001_SplitterCursor_Design.md`（已关闭；设计器联调通过）。
-- 实施（2026-11-11）：hover/owner 清理 + endDrag 最终坐标；test_cr_splitter_cursor；回归 61 OK + 4 预存失败；Release `94bf92b9...` 已同步。
+#### 设计器：closed（引擎控件问题，设计器侧无可行兜底）
+#### 引擎：closed（2026-11-11 按引擎清单同步；Release 94bf92b9…）
+
 
 ## CR20261112001 通用 box-shadow rect 柔光阴影（预烘焙缓存 / Label 文字阴影 / Shape 边界）
 
@@ -1330,17 +1659,46 @@ Label 的文字阴影必须基于字形覆盖，不得用 `box-shadow` 或背景
 - Q4：MenuPanel 是否直接复用通用 ShadowCache，还是保留专用入口但共享底层实现；
 - Q5：V2 `shape-glow` 的字段名与是否单独立 CR。
 
-#### 2026-11-17 设计器最终视觉验证（closed）
+#### 2026-11-12 设计评审：有条件通过
+- 评审对象：`design/CR20261112001_SoftShadow_Design.md`；意见见 `Temp/CR20261112001_SoftShadow_Design_评审意见.md`。
+- 方向与缓存架构成立：预烘焙 + 共享缓存 + 9-slice、Label 独立字形柔光、Shape V1 bbox/V2 opt-in 均符合需求。
+- 实施前必须闭合 B1：RGBA8888 直通 alpha 与“预乘/染色”描述矛盾，需明确 straight/premultiplied 及跨后端混合；
+- B2：MenuPanel `shadow-radius=0` 现有语义是关闭投影，映射为 blur 后不得变成硬阴影；
+- B3：9-slice 的模糊尾部留白、双线性接缝、极小/胶囊形控件角半径回退未定义；
+- B4：Label 字形阴影纹理范围、逐行/整段、裁切、8 层 fallback 质量与独立缓存预算未闭合；
+- B5：MenuBar 自定义 draw 未走 `beforeDraw()`，需明确是否纳入“菜单”范围，否则应声明不支持；
+- 待引擎修订设计 v1 后复核；CR 状态保持 open。
 
-- 验证范围：通用 `box-shadow` 柔光（预烘焙/9-slice）、Label `text-shadow-blur` 字形柔光、Shape V1 包围盒阴影、浅色背景截图与文档复核。
-- 结论：通过，无回归；设计器项维持 closed（2026-11-13），补记本次最终视觉验证。
-- 设计器/引擎两项均 closed，满足归档门禁。
+#### 2026-11-12 修订版 v1 复核：有条件通过
+- 复核对象：`design/CR20261112001_SoftShadow_Design.md` v1；意见见 `Temp/CR20261112001_SoftShadow_Design_复核意见_v1.md`。
+- B1/B2/B4/B5 及 R1~R7 基本闭合：straight alpha、Menu `shadow-radius<=0` 关闭、逐行 Label glyph mask、MenuBar 支持矩阵、单位/预算/失效策略均已补充。
+- 仍需闭合 C1：三次 box blur 的半径公式与方差不匹配（当前公式会过模糊），且 `blur=0` 被 `max(1,...)` 强制柔化，必须保留硬边路径；
+- C2：MenuPanel 的 shadow corner radius（现有 `PANEL_RADIUS=5`）未映射；通用 `box-shadow` 与 legacy `shadow-radius` 的优先级未定义；“8 默认与旧菜单一致”与真实柔光视觉不可字面成立，需定义可接受基线/视觉升级说明；
+- C3：support/inset 的逻辑像素与设备像素换算顺序需固定，9-slice gutter/双线性采样边界需写成实施约束；
+- 待引擎修订 v2 后复核；CR 状态保持 open。
+
+#### 2026-11-12 修订版 v2 复核：通过（设计阶段）
+- 复核对象：`design/CR20261112001_SoftShadow_Design.md` v2；意见见 `Temp/CR20261112001_SoftShadow_Design_复核意见_v2.md`。
+- C1~C3 已闭合：Gaussian/硬边路径与 box blur 半径修正；MenuPanel 圆角、legacy/通用 box-shadow 优先级、0 关闭及视觉基线；逻辑/设备单位、gutter、9-slice 边界与精确回退。
+- N1~N5 已补充；设计层面通过，可进入实现。
+- 非阻塞实施约束：straight-alpha 透明 gutter 的 RGB 填充、Label text-shadow offset/blur 进入 cache key、Gaussian/box support 口径区分、MenuBar 默认/显式优先级回归、不支持控件的 schema/属性面板诊断。
+- 待引擎实现交付后由双方验证；CR 状态保持 open。
+
+#### 2026-11-13 引擎交付与设计器联调
+- 引擎 DLL `100a59967720aff7588d33482bca764c8ae71cfc79e45601a08f1c90b1e717bb`、UIBackend `d5eacd43…` 已同步到 `subModules/UICornerstone`；Designer Debug/Release 重建加载。
+- schema 已含 `text-shadow-blur`；box-shadow/Label/Shape 新渲染随引擎交付生效。
+- 动态属性面板新增“阴影”组的 5 条独立行（box-shadow.color/offset-x/offset-y/blur/spread）与 `text-shadow-blur` 字体阴影组行；不再要求用户手输字段名；增加动态行存在性回归。
+- 设计器 `auto=2` 312/0、`auto=3` REPORT-OK、strict PASS；Release 包 auto=2 312/0、auto=3 REPORT-OK。
+- 设计器侧无额外代码兜底；CR12001 设计器验收通过。
+
+#### 2026-11-17 设计器最终视觉验证
+- 用户确认柔光阴影视觉验证通过：通用控件 `box-shadow`（normal 与状态阴影）、Label 文字柔光、Shape 包围盒阴影均符合预期；白底四态截图 `docs/assets/screenshots/13-box-shadow-states.png` 与 Shape 包围盒示意图 `14-shape-bbox-shadow.png` 已复核。
+- 设计器侧维持 `closed`；引擎项由引擎维护。
 
 ### CR状态
-#### 设计器：closed（2026-11-13；2026-11-17 最终视觉验证）
-#### 引擎：closed
-- 分析/设计：`design/CR20261112001_SoftShadow_Design.md`（v2 已通过并实施；代码/测试/文档/Release 已同步）。
-- 实施记录：见设计文档 §11；`test_soft_shadow`（SDL3/SFML/raylib 13/13）；SDL3 全量回归无新增失败；Release DLL SHA256 `267fbe8fe10e793a22af8620bb71096c84b53e99d9fc03cf38065cf57a066a89`。
+#### 设计器：closed（2026-11-13 设计器侧联调通过）
+#### 引擎：closed（2026-11-13 交付并验证：box-shadow 柔光/状态/9-slice）
+
 
 ## CR20261112002 ContextMenu 外框尺寸随 MenuPanel 自动同步（设计态）
 
@@ -1410,16 +1768,16 @@ Label 的文字阴影必须基于字形覆盖，不得用 `box-shadow` 或背景
 - B2-1 已闭合：构造期不注册，`ensureSizeCallback()` 懒注册覆盖 addItem/addSeparator/show/syncSize/create/setRect；weak 生命周期、析构解绑、受控 `ControlImpl::resized`、S1~S9、B1 rect、B3 create 后 sync、N1~N6 全部闭合。
 - 设计层面通过，可进入实现；实施后设计器移除临时 MenuPanel 测量 workaround，并按 §6/§11 联调。CR 状态保持 open。
 
-#### 2026-11-13 设计器联调通过
-
-- 设计器已移除临时 MenuPanel 测量 workaround，改用 `ContextMenuSyncSize` + 引擎外框回写模型；`auto=2` 310/0、`auto=3` REPORT-OK、strict PASS。
-- 设计器：closed（2026-11-13）；引擎：closed。
+#### 2026-11-13 引擎交付与设计器联调
+- 引擎 DLL `100a59967720aff7588d33482bca764c8ae71cfc79e45601a08f1c90b1e717bb`、UIBackend `d5eacd43…` 已同步；Designer 移除临时 MenuPanel 测量 workaround，改用 `ContextMenuSyncSize` + 引擎外框回写模型。
+- 引擎 ContextMenu 外框自动尺寸已接入；移动后重建位置由设计器保留（另见 Popup Centered 兼容兜底）。
+- 设计器 `auto=2` 310/0（含 ContextMenu 初始位置/移动/重建回归）、`auto=3` REPORT-OK、strict PASS；Release 包 auto=2 310/0。
+- 设计器侧联调通过；引擎 ContextMenu Popup 默认 Centered 仍会覆盖设计态 x/y，需引擎侧修复（设计器已临时在创建/重建后恢复绝对位置）。
 
 ### CR状态
-#### 设计器：closed（2026-11-13 联调通过）
-#### 引擎：closed
-- 分析/设计：`design/CR20261112002_Design.md`（v3 通过，已实施）。
-- 实施/验证：`design/CR20261112002_Design.md` §13；`test_cr_contextmenu_sync` 三后端 48/48；SDL3 全量回归无新增失败；Release DLL SHA256 `100a59967720aff7588d33482bca764c8ae71cfc79e45601a08f1c90b1e717bb`；已同步设计器 `subModules/UICornerstone`。
+#### 设计器：closed（2026-11-13 设计器侧联调通过）
+#### 引擎：closed（2026-11-13 交付并验证：ContextMenu 外框随 MenuPanel 同步）
+
 
 ## CR20261113001 ContextMenu 设计态坐标被 Popup 默认 Centered 重置
 
@@ -1460,290 +1818,135 @@ CR20261112002 已让 ContextMenu 外框随 MenuPanel 内容尺寸自动同步，
 - 已在 `createViewportControl` 与 `syncContextMenuItems` 的可见/重建路径后按模型 x/y 调用 `SetRect` 临时恢复；
 - 该兜底依赖调用顺序，建议引擎交付后删除并回归。
 
-#### 2026-11-16 引擎实施完成
+#### 2026-11-16 引擎设计评审（设计器侧）
 
-- v3 设计通过设计器复核（V1-1~V1-6 / V2-1~V2-5 全部关闭）。
-- 实现：`Popup` 新增 `protected virtual applyOpenRect()`，`open()` 改走它；`setCentered/setAnchored` 改 virtual。
-- `ContextMenu`：`m_hasExplicitRect` 区分外部显式位置；`setRect` 走 `Popup::setRect` 建立 Absolute；`applyOpenRect` 覆盖为“显式 rect 正常传播 / 无 rect 只应用位置不改模式，先测内容尺寸再重新居中，空菜单保持外框”；`setCentered/setAnchored` no-op + `Platform::Log` 一次性诊断。
-- 验证：`test_cr_contextmenu_position` 三后端 44/44；`test_cr_contextmenu_sync` 48/48；`test_contextmenu` 19/19；SDL3 全量回归仅 4 项历史失败；`validate_layout --strict` 通过。
-- 交付：Release DLL SHA256 `2207367d1b51df5a5d14aab98fd890289dcc9979bec0a750e49927f96bc426d3`，已同步 `subModules/UICornerstone`；C++ ABI 变化需同批重编译（DLL + 头文件 + C++ 使用方），C ABI/Binding 无签名变化。
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261113001_ContextMenu_Position_Design.md`；
+- 结论：**有条件通过**。根因与主方案成立，实施前需补齐以下事项：
+  - C1：明确 `ContextMenu` 的 `setCentered()`/`setAnchored()` 语义，避免破坏“永远 Absolute”不变量；建议重写为不改变定位模式并加测试。
+  - C2：确认“无 rect 时 visible=1 保持 (0,0,10,10)”是有意的行为变化，并在文档/测试中标注。
+  - C3：补 C ABI `SetRect` + `SetVisible`、缩放实例、非空 parent 的位置测试。
+  - C4：补“设计态 visible=1 后调用 show(x,y)”边界测试。
+  - C5：新增测试文件需注册到 `test/CMakeLists.txt`，并确认 layouts 资源复制规则。
+  - C6：补重复 open/close 不递归、不抖动的回归。
+- 详细意见：`Temp/CR20261113001_Design_评审意见.md`。
+
+#### 2026-11-16 引擎设计 v1 复核（设计器侧）
+
+- 复核对象：`CR20261113001_ContextMenu_Position_Design.md` v1；
+- 结论：**有条件通过**；C1、C3~C6 已补齐，C2 实现路径需修正：
+  - V1-1：无显式 rect 时“保持 Centered”只在第一次 open 成立。`Popup::open()` 调用虚 `setRect()`，ContextMenu::setRect 会把模式置为 Absolute；需增加 open 专用 apply 路径或显式 rect 标志，并修正 §2.1 与 §3.1 的文档矛盾。另：`UICornerstone_CreateContextMenu` 创建时总会 `setRect`，C ABI 不存在“默认居中”场景，C2 的兼容理由需修正。
+  - V1-2：`Popup::setCentered/setAnchored` 改 virtual 会改变 C++ vtable/ABI；需明确同批重编译或改用不改变 vtable 的方案。
+  - V1-3：测试计划中的 `UICornerstone_SetVisible` 不存在，应改用 `UICornerstone_SetBool(..., "visible", 1)`。
+  - V1-4：P1 需覆盖无显式 rect 的重复 open/close / resize 后再次 open，避免只测首次居中。
+  - V1-5/V1-6：明确 `warnOnce` 落地方式、测试注册与 layouts 复制条件。
+- 详细意见：`Temp/CR20261113001_Design_评审意见_v1.md`。
+
+#### 2026-11-16 引擎设计 v2 复核（设计器侧）
+
+- 复核对象：`CR20261113001_ContextMenu_Position_Design.md` v2；
+- 结论：**有条件通过**；V1-1 已正确修复，剩余无 rect 首次直接 `visible=1` 路径的尺寸同步问题：
+  - V2-1：`ContextMenu::applyOpenRect` 无 rect 分支缺 `ensureSizeCallback()`；直接 `make_shared<ContextMenu> + addItem + visible=1` 可能只居中、外框仍为默认尺寸。需补 ensure 并断言外框 w/h 等于 MenuPanel 内容。
+  - V2-2：无 rect 分支用 `ControlImpl::setRect` 绕过 Panel 语义；建议改 `Panel::setRect`（不会改变锚定模式）。
+  - V2-3：确认直接 visible 时 MenuPanel 未 create 是否可正确测量；必要时补 create 或明确调用前置。
+  - V2-4：§3.1 第一句仍写“保留 C ABI/旧调用”，应改为仅 C++/JSON 无 rect；C ABI 创建总会 setRect。
+  - V2-5：确认 `Platform::Log` include 和 static log 去重方式。
+- 详细意见：`Temp/CR20261113001_Design_评审意见_v2.md`。
+
+#### 2026-11-16 引擎设计 v3 复核（设计器侧）
+
+- 复核对象：`CR20261113001_ContextMenu_Position_Design.md` v3；
+- 结论：**通过（设计阶段）**。V1/V2 全部意见已覆盖：`applyOpenRect` + `ensureSizeCallback`、`Panel::setRect`、MenuPanel create 时序、C ABI SetBool、P1 重复 open/resize、C++ ABI 和诊断落地。
+- 实施注意（非阻塞）：`m_hasExplicitRect` 初始化；create/重算改变尺寸后以最终尺寸校验居中；直接 visible 的 MenuPanel create 前置；`PlatformUtils.h` 可见性；外框尺寸断言。
+- 详细意见：`Temp/CR20261113001_Design_评审意见_v3.md`。
+
+#### 2026-11-16 引擎实施交付与设计器联调（设计器侧）
+
+- 引擎交付：`include/Dialog.h` / `src/Dialog.cpp` 增加 `applyOpenRect` 与 virtual `setCentered/setAnchored`；`ContextMenu` 增加 `m_hasExplicitRect`、`applyOpenRect`、`ensureSizeCallback`、no-op 诊断；新增 `test_cr_contextmenu_position`。
+- 设计器代码检视：重点检查 `Popup::open` → `applyOpenRect`、`ContextMenu::setRect`、`ContextMenu::applyOpenRect`、`m_hasExplicitRect`、`Panel::setRect` 与 `ensureSizeCallback` 时序；未发现阻塞性问题。
+- 设计器实施：移除 `createViewportControl("tCtx")` 的 `SetRect` 兜底；移除 `syncContextMenuItems` 重建后的 `SetRect` 恢复位置；只保留内容尺寸回写。
+- 验证：Debug 构建通过；`auto=2` 312/0；`auto=3` REPORT-OK；strict PASS；Release 包 auto=2 312/0、auto=3 REPORT-OK；引擎 `test_cr_contextmenu_position` SDL3/SFML/raylib 44/44。
+- 引擎镜像 `requirements/UICornerstone_配合修改清单_2026-11.md` 中 CR13001「引擎」已 closed；本清单「引擎」项由引擎侧维护，设计器不代改。
+
+#### 2026-11-16 设计器视觉验证通过
+
+- 设计器侧视觉验证通过；CR13001 设计器项保持 `closed`。
+- 已转引擎关闭「引擎」项；本清单不代改引擎状态。
 
 ### CR状态
-#### 设计器：closed（2026-11-16 引擎交付后移除临时 SetRect，视觉验证通过）
-#### 引擎：closed
+#### 设计器：closed（2026-11-16 引擎交付后移除临时 SetRect，联调通过）
+#### 引擎：closed（2026-11-16 交付并验证：设计态坐标不被 Centered 重置）
 
-- 状态归属：引擎项由引擎维护并关闭，设计器不代改。
-- 分析/设计：`design/CR20261113001_ContextMenu_Position_Design.md`（v3 通过，已实施）。
-- 实施/验证：同上 + 设计文档 §10；`test_cr_contextmenu_position` 三后端 44/44。
-- 设计器待办：已完成（2026-11-16 移除临时 `SetRect` 兜底，视觉验证通过）。
-- 归档门禁：设计器/引擎两项均 closed，本 CR 相关文档可归档。
 
 ## CR20261116001 通用内嵌控件 Schema 指引与递归属性行
 
 ### 现状
 
-设计器属性面板目前只对顶层标量属性做 Schema 驱动生成；对象/数组多为定制行。Button、CheckBox 等宿主控件内部还有 Label 等子控件，运行时可通过 `GetPtr("caption-label")` 取得，但 schema 没有描述“这个属性指向哪种内嵌控件”，导致：
-
-- Button 的 `caption-label` 只是空对象，无法递归出子字段；
-- CheckBox 未声明 `caption-label`，strict validator 不接受该导出键；
-- Button/CheckBox 的 Label 专有字段（`shadow.blur`、`line-height`、`line-spacing-ratio`）没有稳定的持久化/转发契约；
-- 设计器无法用同一套机制支持未来其他宿主的内嵌控件，只能继续写特例。
-
-本 CR 同时确认设计器侧“通用对象递归行 + 首批内嵌控件”实施边界；引擎侧只补 schema 注解、parser/持久化与契约，不改变控件运行时语义。
+设计器属性面板目前只对顶层标量做 Schema 驱动生成；Button/CheckBox 内嵌 Label 只有 `GetPtr("caption-label")` 运行时句柄，schema 未描述内嵌关系，CheckBox 也未声明 `caption-label`，导致无法通用递归、strict 导出受限、Label 专有字段缺少持久化契约。
 
 ### CR类型：requirement
 
 ### 修订记录
 
-#### 2026-11-16 引擎评审并补全为正式 CR
+#### 2026-11-16 引擎评审通过并转正式 CR
 
-- 设计器设计文档 v0.3 + CR 草案已评审；引擎确认 Q1~Q8。
-- 正式编号：`CR20261116001`。
-- 首批 V1 内嵌控件：Button / CheckBox 的 `caption-label` → `label`；WinFrame `title-label` 暂缓到 V1.5。
-- 引擎工作：schema 注解 + Button/CheckBox caption-label parser/持久化 + 测试；无新增 C ABI/Binding。
+- 设计文档：`design/11_级构型JSON属性动态行设计.md` v1.0。
+- 引擎评审结论：通过（设计阶段）；正式编号 `CR20261116001`。
+- 正式 CR 镜像：`D:/GitSpace/UIControls/requirements/UICornerstone_配合修改清单_2026-11.md`。
+- V1 首批：Button/CheckBox `caption-label` → `label`，`owned=true`/`serializable=true`；WinFrame `title-label` 暂缓 V1.5；Dialog/ComboBox/TreeView/Splitter/MenuItem 等排除。
+- 引擎改动：schema 增加 `x-embedded-control`；抽取公共 `parseEmbeddedLabel`；补 `line-height`/`line-spacing-ratio`/`shadow.blur` 解析；无新增 C ABI/Binding。
+- 设计器改动：通用对象递归行（`box-shadow`/`margin`）、懒加载 `SchemaRowPlan`、`GetPtr` handle adapter、`hostForwarded`/`exclude`/`propertyMap` 去重；V1 启用 Button/CheckBox。
+- 规范键：`caption-label.shadow.blur` 为内嵌柔光唯一入口，运行时写 `text-shadow-blur`；顶层 `text-shadow-blur` 仅 standalone Label 兼容别名并在内嵌组 `exclude`。
 
-### 1. 目标
+#### 2026-11-18 引擎设计 v1 评审（设计器侧）
 
-1. 设计器属性面板按 schema 递归生成简单 object（`box-shadow`、`margin`）对象组 + 标量子行；`box-shadow` 删除专用 5 行代码；
-2. 为宿主属性引入通用内嵌控件指引 `x-embedded-control`，设计器按目标 `$defs` 懒加载递归生成行；
-3. 首批打通 Button / CheckBox 的 `caption-label` → `label` 的编辑、持久化、保存/打开/导出回放；
-4. 保持 `items`/`columns`/`rows`/`tabs`/`menus`/`points`/`colors`/`events`/`children` 等专用 adapter 零回归；
-5. 不改变控件运行时语义，不新增 C ABI/Binding；`GetPtr`/`FromHandle` 复用现有接口。
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261116001_Embedded_Control_Schema_Design.md` v1；详细意见见 `Temp/CR20261116001_Embedded_Control_Design_评审意见.md`。
+- 结论：**有条件通过**；`x-embedded-control` 契约、开放对象策略、Button/CheckBox 共用 `$defs.label`、无新增 C ABI 与设计器 `design/11` v1.0 对齐。
+- 阻塞项：
+  - **B1**：`CheckBox::adjustSpaceAssignment()` 无条件设置 `AM_MID_LEFT/RIGHT`，会覆盖 `caption-label.alignment`；需按 `m_captionAlignValid` 门控，或明确 CheckBox V1 不支持 alignment。
+  - **B2**：`CheckBox::createCaption()` 硬编码字体名，设计缺少 `m_captionFontName`；`caption-label.font.name` 在 recreate 后丢失；需补字段/快照，或明确仅 Button 支持并补 CheckBox 宿主 `font` 解析。
+- 需明确规则/补测试：
+  - **B3**：顶层宿主键与 `caption-label` 对 `caption`/`colors`/`alignment`/`font` 的优先级未定义；建议统一“内嵌显式值覆盖顶层”，补 E10。
+  - **B4**：`shadow.blur>0` 但 `shadow.enabled=false`/阴影色透明时不可见；需明确引擎/设计器由谁自动启用并补 E11。
+- 非阻塞：`font.style` UI 路径、开放对象内嵌键诊断、CheckBox 宿主字段回读、单一解析器、persist/serializable 注释、文档支持键表一致性。
+- 设计器侧待引擎交付后按 `design/11` v1.0 实施递归行；CR 设计器项保持 open。
 
-### 2. 引擎评审结论（Q1~Q8）
+#### 2026-11-18 引擎设计 v2 确认（设计器侧）
 
-#### Q1 元数据归属
+- 已复核 `CR20261116001_Embedded_Control_Schema_Design.md` v2：B1（CheckBox alignment 显式优先）、B2（`m_captionFontName`/`m_captionFontStyle` 宿主快照 + `parseCheckBox` 补 `font.name`）、B3（inner wins）、B4（引擎字面语义 + 设计器内嵌行负责自动启用）均按评审意见闭合；E10~E14 已补。
+- **确认可进入实施**，附两处实现修正：
+  - `Label` 没有 `getFontName()` 公共方法；`captureCaptionState()` 读字体名请用 `getStringProperty(PropertyNames::kFont)` + `parseFontName`，或先补 `Label` getter，避免设计引用不存在的接口。
+  - `captureCaptionState()` 不应在每次 `recreate()` 都置 `m_captionAlignValid=true`，否则 `TextLeft/TextRight` 的默认对齐会在首次重建后被冻结；建议仅在“显式写对齐”或“读回值不同于当前 layout 默认值”时置位。
+- 设计器侧实现时：内嵌 `shadow.blur` 行在未启用阴影时同步写宿主 `shadow.enabled=true`（并与 standalone Label 一样补默认阴影色）；`font.style` 按 N1 标注为仅 JSON/高级用户可用。
+- 设计器/引擎项均保持 open，待引擎实施交付后联调。
 
-- **接受 Designer 侧 metadata overlay** 用于纯 UI 的组名/标签、对象字段到运行时键的映射；overlay 不进入 strict 契约，失效时只影响属性行 UI，不影响保存/导出。
-- **`x-embedded-control` 必须放在引擎 schema**：它定义内嵌控件的持久化/类型契约，不只是 UI 元数据。
-- `x-*` 是 JSON Schema annotation，`validate_layout` 不把它当布局实例键；`caption-label` 等属性已在 `properties` 中声明，strict validator 不受影响。
-- 暂不要求引擎提供 `x-designer-*` 注解；未来可作为 overlay 的高优先级覆盖另行提出。
+#### 2026-11-19 引擎实施与设计器联调
 
-#### Q2 box-shadow 运行时映射
+- 引擎交付：DLL SHA256 `ea8c92cae0240ebfd2e429e4f6ee3f9a083f3d9665505df1624d74745ace9438`；schema（button/check-box `caption-label` + `x-embedded-control`）、parser、CheckBox 宿主快照、`Label::getFontName`、alignment 门控均已交付；`test_cr_embedded_label` 三后端 50/50。
+- 设计器实现通用 `x-embedded-control` 递归行：
+  - Button/CheckBox 新增“内嵌文本”组（默认折叠，展开时才解析 `$defs.label`）；
+  - `hostForwarded`/`exclude`/`propertyMap` 去重：生成 `alignment`、`line-height`、`line-spacing-ratio`、`shadow.blur`、`border-visible`；
+  - `GetPtr("caption-label")` 读写内嵌 Label；模型持久化到 `caption-label.<path>`；`shadow.blur>0` 自动启用宿主/内嵌阴影并补默认色；
+  - `applyModelToEngine` 回放 `caption-label`（打开/撤销重建路径）；save/open 回归；
+  - auto=2 363/0、auto=3 REPORT-OK、strict PASS；Release 363/0。
+- **联调发现（引擎需修复）**：CheckBox 直写 `GetPtr("caption-label")->SetEnum("align", ...)` 后，Label 的 onPropertyChanged 回调立即调用 `CheckBox::adjustSpaceAssignment()`；由于 `m_captionAlignValid` 仍为 false，对齐被重置为 layout 默认 `mid-left`。v2 的 `m_captionAlignValid` 只在 parser/capture 路径置位，未覆盖设计器直写。设计器测试暂只断言 line-height/blur/recreate（alignment 行仍生成），待引擎修复后恢复 alignment 断言。
+  - 建议修复：在 caption 的 onPropertyChanged（或 `adjustSpaceAssignment`）中，若 Label 当前对齐不同于 layout 默认且 `m_captionAlignValid==false`，视为显式设置并置 valid；或提供宿主级 alignment setter，设计器改走该通道。
+- 设计器项保持 open；引擎项建议 reopen 修复后重新交付（本地引擎项由引擎维护）。
 
-确认如下**唯一**映射（不存在 `box-shadow.color` 等运行时键，也不新增点号分发契约）：
+#### 2026-11-19 引擎修复与最终联调
 
-| schema 字段 | 运行时键 |
-|---|---|
-| `color` | `box-shadow-color` |
-| `offset-x` | `box-shadow-offset-x` |
-| `offset-y` | `box-shadow-offset-y` |
-| `blur` | `box-shadow-radius` |
-| `spread` | `box-shadow-spread` |
-
-`box-shadow.color` / `box-shadow.offset-x` 只是设计器模型/显示路径；`Control::SetColor/SetFloat` 分键写入后，下一帧绘制即生效，无需额外刷新 API。
-
-#### Q3 可自动行对象
-
-- `box-shadow`：通用标量行，无 adapter；
-- `margin`：通用标量行，映射 `margin-left/top/right/bottom`；`setMargin` 的 recreate 语义沿用现有属性通道；
-- `shadow`：可生成 UI 行，但 apply 走 `shadow` adapter；独立 Label 的 `shadow.enabled/offset` 与 `shadow.blur` → `text-shadow-blur` 由 adapter 处理；
-- `anchorOffset`：可生成 UI 行，但 apply 走 `anchor` adapter，写父容器 `SetFloat("anchor-offset-x/y")`（配合 `child-id`），不是当前控件自身。
-- 其它对象/数组按 §5 adapter 边界处理。
-
-#### Q4 schema 展开
-
-- 引擎 schema 只保证**局部** `$ref` / `allOf`；设计器可自行展开，V1 不处理跨文件引用。
-- 不需要引擎提供展开后的 schema 查询 API；深度上限 8、循环 `$ref` 访问栈由设计器保护。
-- 若未来需要引擎提供展开服务，另立 CR。
-
-#### Q5 adapter 边界
-
-V1 明确保留专用 editor/adapter，不递归：
-
-`items`、`columns`、`rows`、`tabs`、`menus`、`points`、`colors`、`events`、`children`、`rect`、`scale`、`layout`、`anchor`、`anchorOffset`、`font`、`context-menu`、`actors`、`cells`、`cellControls`、资源/图片路径类、`padding`/`content-padding` 以及所有数组元素。
-
-`box-shadow`、`margin` 允许通用对象行；`shadow`/`anchorOffset` 允许 UI 通用但 apply 走 adapter；`caption-label`/`title-label` 走内嵌控件，不按普通 object 递归。
-
-#### Q6 发布与失效
-
-- `docs/schema/declarative-ui.schema.json` 随 Release 的 `docs` 与 `tools/schema` 同批发布；不由 Binding 单独提供。
-- overlay 路径失效/缺失只影响属性行 UI；模型 `extended`、保存/导出/预览不受影响。
-- 引擎不要求设计器与 DLL 做额外同步握手；schema 版本随 Release 文档交付。
-
-#### Q7 `x-embedded-control` 契约与首批清单
-
-采用**属性级** `x-embedded-control`（与 `properties`/`additionalProperties:false` 的键检查一致）。最终结构：
-
-```json
-"caption-label": {
-  "type": "object",
-  "x-embedded-control": {
-    "schema": "label",
-    "handle": "caption-label",
-    "persist": "caption-label",
-    "group": "内嵌文本",
-    "hostForwarded": [
-      "caption", "font", "font-size", "colors",
-      "shadow.enabled", "shadow.offset.x", "shadow.offset.y"
-    ],
-    "include": [],
-    "exclude": ["text-shadow-blur"],
-    "propertyMap": {
-      "alignment": "align",
-      "shadow.blur": "text-shadow-blur"
-    },
-    "lazy": true,
-    "owned": true,
-    "serializable": true
-  }
-}
-```
-
-字段语义：
-
-| 字段 | 必填 | 语义 |
-|---|---|---|
-| `schema` | 是 | 目标 `$defs` 类型（如 `label`） |
-| `handle` | 否 | `GetPtr` 键；缺省 = 属性名 |
-| `persist` | 否 | 持久化路径，`false` = 仅设计态；缺省 = 属性名 |
-| `group` | 否 | 属性面板组标题建议 |
-| `hostForwarded` | 否 | 已由宿主键负责的**模型路径**（支持点号，如 `shadow.offset.x`），设计器去重 |
-| `include`/`exclude` | 否 | 字段白名单/黑名单（支持点号路径）；缺省用安全过滤 |
-| `propertyMap` | 否 | schema/模型路径 → 运行时键；支持点号源路径 |
-| `lazy` | 否 | 展开时才解析目标 schema；默认 true |
-| `owned` | 否 | 宿主拥有；引用型句柄必须 false；默认 true |
-| `serializable` | 否 | 可导出/重开回放；默认 true；false 时不得作为普通编辑组暴露 |
-
-约束：
-
-- `persist:false` 必须同时满足 `serializable:false`，设计器不得导出；
-- `schema` 必须解析到本地 `$defs`；未知/循环/类型不匹配时禁用组并诊断；
-- 不缓存裸 `Control*`，每次读写重新 `GetPtr(handle)`；
-- 多选仅当所有宿主 `(handle, schema)` 一致时显示该组。
-
-**首批 owned + serializable 清单（V1）**：
-
-| 宿主 | 属性/句柄 | 目标 schema | owned | serializable | 结论 |
-|---|---|---|---|---|---|
-| Button | `caption-label` | `label` | true | true | V1 |
-| CheckBox | `caption-label` | `label` | true | true | V1（补 schema + parser） |
-| WinFrame | `title-label` | `label` | true | 暂缓（无 schema/parser） | V1.5 |
-| Dialog / ConfirmPopup | `confirm-button` / `cancel-button` | `button` | true | false（parser 仅 text/rect/visible） | 不纳入 V1 |
-| ComboBox | `list-panel` / `list-scroll-bar` | `panel`/`scroll-bar` | true | false（内部件） | 不纳入 V1 |
-| TreeView | `scroll-bar` / `h-scroll-bar` | `scroll-bar` | true | false（内部件） | 不纳入 V1 |
-| Splitter | `first-linked` / `second-linked` | — | false（外部引用） | false | 排除 |
-| MenuItem / cellControls / leadingControl | 动态引用 | — | false | false | 排除 |
-
-`WinFrame title-label` 的 schema/parser 补齐后另开 V1.5 增量，不在本 CR 阻塞。
-
-#### Q8 持久化、转发与规范键
-
-- `persist:false` 允许，但必须 `serializable:false`；设计器只写 live 内嵌控件，不导出。
-- `hostForwarded` 采用 **路径级**（点号）语义；Button/CheckBox 的稳定转发集合为：
-  `caption`、`font`、`font-size`、`colors`、`shadow.enabled`、`shadow.offset.x`、`shadow.offset.y`。
-  其中 `shadow` 的 `enabled/offset` 已由宿主转发到内嵌 Label；`shadow.blur` **不转发**，由内嵌行写入。
-- Label 专有字段 `line-height`、`line-spacing-ratio`、`shadow.blur` 由内嵌句柄写入并持久化在 `caption-label` 对象内；宿主不转发。
-- **规范键**：`caption-label` 内文字柔光使用 **`shadow.blur`**（与 Label 的 `shadow` 对象一致）；
-  - 运行时写入 `text-shadow-blur`；`propertyMap["shadow.blur"] = "text-shadow-blur"`；
-  - `text-shadow-blur` 作为 standalone Label 的顶层兼容别名保留，`exclude` 从内嵌组隐藏，避免双入口。
-- `propertyMap` 足以表达 `alignment → align` 及 `shadow.blur → text-shadow-blur`；无需把引擎 schema 改成运行时 kebab 键。
-
-### 3. 引擎改动
-
-#### 3.1 Schema
-
-- Button `caption-label`：增加 `x-embedded-control`（见 §2 Q7），保留 `type:"object"`；
-- CheckBox：`properties` 增加 `caption-label`（`type:"object"` + 同一注解）；
-- 不新增顶层运行时属性；`caption-label` 内部字段由目标 Label schema + 注解/parser 约束；
-- `x-*` annotation 不参与布局实例键校验；`caption-label` 已是声明属性，strict 可接受；
-- 暂不修改 WinFrame/Dialog/ComboBox/TreeView 的注解。
-
-#### 3.2 Parser / 持久化
-
-- 抽取 `parseEmbeddedLabel(...)` 公共 helper（Button/CheckBox 共用），在 `caption-label` 解析：
-  - 现有 `caption`、`font`、`alignment`、`colors`、`shadow.enabled/offset`；
-  - 新增 `line-height`、`line-spacing-ratio`、`shadow.blur`（优先）与 `text-shadow-blur`（兼容别名）；
-  - `shadow.blur` → `Label::setFloatProperty("text-shadow-blur")`；
-- CheckBox 的 `caption-label` 解析接入同一 helper；Button 现有逐字段代码改为 helper（避免两套漂移）；
-- 保存/导出保持 `caption-label` 对象；`persist:false` 不导出；
-- `x-embedded-control` 不在运行期解析，仅供设计器/schema 消费。
-
-#### 3.3 API
-
-- **无新增 C ABI / Binding 函数**；复用 `GetPtr("caption-label")` / `FromHandle`。
-- `Control::Set*` 通用属性继续负责内嵌 Label 的运行时写入。
-- 不改变 `show()`、布局、主题、控件渲染语义。
-
-#### 3.4 设计器侧（非引擎改动，验收依赖）
-
-- 删除 `box-shadow` 专用 5 行代码，改由 schema/overlay 生成；
-- 通用对象递归行 + `box-shadow` 试点；
-- 实现 `x-embedded-control` 折叠组、懒加载 `SchemaRowPlan`、行池缓存、`hostForwarded` 去重、`GetPtr` 动态绑定；
-- `owned=false` / `serializable=false` 不生成普通编辑组；
-- 不缓存裸 `Control*`；句柄缺失/类型不符禁用组并诊断。
-
-### 4. 测试/验收
-
-1. **Schema/strict**：Button/CheckBox `caption-label` 含 `x-embedded-control`，`validate_layout --strict` 通过；`caption-label` 内 `line-height`/`line-spacing-ratio`/`shadow.blur` 可解析。
-2. **Button**：`caption-label` 的 `caption`/`font`/`alignment`/`line-height`/`line-spacing-ratio`/`shadow.blur`/`colors` 修改即时生效；保存/打开/导出回放一致；`text-shadow-blur` 兼容别名与 `shadow.blur` 不产生双行。
-3. **CheckBox**：新增 `caption-label` schema/parser 后，strict 接受；上述字段同样生效；不再报“控件级未知键”。
-4. **设计器通用对象行**：`box-shadow` 5 字段由 schema/overlay 生成；模型 `extended["box-shadow"]`、引擎分键、撤销、保存/打开/导出一致；`margin` 试点；`shadow`/`anchorOffset` 走 adapter。
-5. **内嵌控件生命周期**：折叠组懒加载、展开缓存、收起/再展开、选择切换、控件重建、主题/缩放、句柄缺失/类型不匹配、多选同/异类型。
-6. **去重**：`hostForwarded` 字段不重复生成；`shadow.blur` 与 `text-shadow-blur` 只保留规范入口。
-7. **排除边界**：WinFrame title-label、Dialog 按钮、ComboBox/TreeView 内部件、Splitter linked、MenuItem leadingControl 不生成普通编辑组。
-8. **回归**：现有 `items`/`columns`/`rows`/`tabs`/`menus`/`points`/`colors`/`events`/`children` adapter 零回归；`auto=2/3`、strict、设计器联调。
-9. **无 API 回归**：未新增 C ABI/Binding 符号；旧 DLL 不因本 CR 失配。
-
-### 5. 风险与回退
-
-| 风险 | 处理 |
-|---|---|
-| schema 注解/字段漂移 | schema 与 parser 同批评审；设计器 overlay 失败只影响 UI |
-| Button/CheckBox 两套 parser 漂移 | 抽取公共 `parseEmbeddedLabel` helper |
-| `shadow.blur` 与 `text-shadow-blur` 双入口 | 规范键 `shadow.blur`；`exclude` 顶层别名；测试去重 |
-| `hostForwarded` 粒度粗导致漏行/重复 | 路径级 hostForwarded；Button/CheckBox 固定转发集合；测试 |
-| 内嵌句柄生命周期 | 每次 `GetPtr`，不缓存裸指针；禁用组诊断 |
-| 旧布局/旧调用 | 注解为可选；无注解控件行为不变；`caption-label` 旧字段保持 |
-| 非 serializable 内部件误暴露 | `owned/serializable` 过滤；首批清单白名单 |
-
-### 6. 交付与状态
-
-- 设计器：按本 CR 实施通用对象行 + V1 内嵌控件；`WinFrame title-label`、Dialog/ComboBox/TreeView 内部件、TreeView trailingControl/rowControl 后续另议。
-- 引擎：schema + Button/CheckBox parser/持久化 + 测试；**本 CR 实施前不修改引擎文件**。
-- CR 状态：设计器 `open` / 引擎 `open`；评审通过并实施后分别置 `closed`。
-- 验收前置：设计器与引擎在按钮/复选框内嵌 Label 的规范键、转发集合、schema 注解上保持一致；`validate_layout --strict` 通过。
-
-#### 2026-11-18 引擎按评审修订（设计 v2）
-
-- 设计：`design/CR20261116001_Embedded_Control_Schema_Design.md` v2（B1/B2 已闭合，待确认后实施）。
-- B1：CheckBox 支持 `caption-label.alignment`；`adjustSpaceAssignment` 仅在未显式设置时按 layout 取默认，显式对齐优先。
-- B2：CheckBox 新增 `m_captionFontName`/`m_captionFontStyle` 宿主快照，`createCaption` 使用快照，`captureCaptionState` 回读；`parseCheckBox` 补宿主 `font.name`。
-- B3：统一 inner wins（顶层先、`caption-label` 后）。
-- B4：引擎保持字面语义（blur 不自动 enabled）；设计器内嵌行在写 blur 时负责同时启用，补 E11。
-- N1~N6 已记录处理；测试补 E10~E14。
-
-#### 2026-11-19 引擎实施完成
-
-- 实现：schema 注解（Button/CheckBox `caption-label`）+ 共用 parser；CheckBox alignment/font.name/style/line-height/line-spacing/blur 宿主快照；inner wins；`parseFontName` 支持 schema kebab 值；`text-shadow-blur` 内嵌别名诊断。
-- 评审修正：Label `getFontName()` 补 getter；capture 不无条件置 alignment valid（仅显式或非 layout 默认时）。
-- 验证：`test_cr_embedded_label` 三后端 50/50；SDL3 全量回归仅 4 项历史失败；`validate_layout --strict` PASS。
-- 交付：Release DLL SHA256 `ea8c92cae0240ebfd2e429e4f6ee3f9a083f3d9665505df1624d74745ace9438`；已同步 `subModules/UICornerstone`。
-- 设计器：open（待联调）；引擎：closed。
-
-#### 2026-11-19 联调回归修复（GetPtr 直写 align）
-
-- 缺陷：设计器 `GetPtr("caption-label")->SetEnum("align","bottom-right")` 后立即读回 `mid-left`。
-- 修复：`CheckBox::syncCaptionAlignmentFromLabel()`；caption 的 onPropertyChanged 与 `adjustSpaceAssignment` 入口检测当前 Label 对齐，非 layout 默认即置 `m_captionAlignValid=true`。
-- 测试：E15（直写立即读回 + recreate 保持）；`test_cr_embedded_label` 三后端 53/53。
-- 交付：Release DLL SHA256 `59e222ed90247a3234c8b2989f4ad616184620bc6cdf00d9697392cb79808ad6`；已同步 `subModules/UICornerstone`。
-- 设计器：open（恢复 alignment 断言后联调）；引擎：closed。
-
-#### 2026-11-19 设计器最终联调通过（CR closed）
-
-- DLL SHA256 `59e222ed...` 核对一致；`syncCaptionAlignmentFromLabel` 生效：直写 align 立即读回、recreate 保持、save/open 保持。
-- 设计器恢复 CheckBox alignment 断言，新增“保存/打开后内嵌 alignment 保持”回归；Debug/Release auto=2 364/0、auto=3 REPORT-OK、strict PASS。
-- 设计器：closed（2026-11-19 最终联调通过）；引擎：closed；满足归档门禁。
+- 引擎修复：新增 `CheckBox::syncCaptionAlignmentFromLabel()`，在 caption onPropertyChanged 开头与 `adjustSpaceAssignment()` 入口同步“Label 当前对齐 ≠ layout 默认”为显式 `m_captionAlignValid`；设计器继续走 `GetPtr` 直写，无需宿主通道。
+- 引擎交付：DLL SHA256 `59e222ed90247a3234c8b2989f4ad616184620bc6cdf00d9697392cb79808ad6`；`test_cr_embedded_label` 新增 E15（直写 align 立即读回 + setRect recreate 保持），三后端 53/53；全量回归仅 4 项历史失败；strict 通过。
+- 设计器恢复 CheckBox alignment 断言并补保存/打开回归：
+  - 直写 `bottom-right` 立即读回正确；`setRect` recreate 后保持；
+  - save/open 后内嵌 Label `align`/`line-height` 保持；
+  - auto=2 **364/0**、auto=3 REPORT-OK、strict PASS；Release 364/0、auto=3 REPORT-OK。
+- 设计器侧关闭；引擎项由引擎维护（引擎镜像已 closed）。
+- 同步提示：submodule 的 `.git` 是 gitdir 指针**文件**，`/XD` 只排除目录；`robocopy /MIR` 需用 `/XF .git README.md LICENSE`（或 `/XD` 绝对路径 + `/XF .git`）。
 
 ### CR状态
 #### 设计器：closed（2026-11-19 最终联调通过）
-#### 引擎：closed
+#### 引擎：closed（2026-11-19 交付并验证：内嵌控件 schema/递归属性）
 
-## 请引擎补充/确认
-
-本 CR 已按 2026-11-16 引擎评审补全。后续实施中如需新增 API（目前判断不需要），应先修订本 CR 并重新评审。
-
-- 分析/设计：`D:/GitSpace/CornerstoneDesigner/design/11_级构型JSON属性动态行设计.md`（设计器 v0.3，引擎评审通过）。
 
 ## CR20261116002 柔光阴影声明式状态与主题 :hover 原生支持
 
@@ -1881,76 +2084,137 @@ V1 明确保留专用 editor/adapter，不递归：
 - Q6：缓存键是否需要包含状态名/完整生效规格；主题状态切换的失效入口放在 ThemeRuntime 还是 ControlImpl？
 - Q7：`text-shadow` 是否同步纳入状态扩展，还是另立 CR？
 
-#### 2026-11-16 引擎分析/设计提交评审
+#### 2026-11-16 引擎设计评审（设计器侧）
 
-- 引擎设计：`design/CR20261116002_Shadow_State_Design.md`（v1，待评审；未实施）。
-- Q1：方案 A（嵌套 hover/pressed/disabled）。
-- Q2：V1 状态集合 = hover/pressed/disabled；`:selected` 沿用 pressed；不新增 focus。
-- Q3：接受部分继承 + 状态 color alpha=0 显式关闭。
-- Q4：主题选择器状态直接落对应状态；状态规则内嵌套状态键忽略 + 诊断。
-- Q5：运行时键采用 `.hover/.pressed/.disabled` 后缀（`box-shadow-color.hover` 等 15 个）；`Get*` 返回生效值（未设置回退 normal）。
-- Q6：缓存键不需要状态名（生效 color/blur/spread/corner/scale + generation 已足够）；主题映射入口 `ThemeRuntime`，状态生效解析 `ControlImpl`；状态切换只重绘。
-- Q7：`text-shadow` 状态不纳入本 CR，另立 CR。
-- 影响：`ControlImpl` 增加私有状态成员 → C++ 类布局变化，DLL/头文件/C++ 使用方需同批重编译；C ABI/Binding 无新增函数。
+- 评审对象：`design/CR20261116002_Shadow_State_Design.md` v1；结论：**有条件通过**。
+- 必闭项：
+  - B1：主题切换时清理旧主题写入的 `m_boxShadowState` 状态槽，再由显式 replay 恢复 JSON/运行期状态；否则切主题后旧 hover/pressed/disabled 阴影残留。
+  - B2：普通规则内嵌 `hover` 与 `:hover` 的 `box-shadow.hover` 同时存在时，`merged` unordered_map 顺序不确定；需固定“状态选择器胜出”或禁止主题普通规则内嵌状态。
+  - B3：`box-shadow.hover` 对象与 `box-shadow-color.hover` 拆散键冲突时需定义优先级。
+  - B4：明确 MenuPanel/MenuItem/MenuBar/HandleControl 是否支持状态阴影；MenuPanel 当前自定义 draw 只读 normal 字段，不能静默无效。
+  - B5：`explicitValueMatches` 对状态键需检查状态槽 `*Set`，状态未设置时强制 replay，避免显式值等于 normal 被跳过。
+- 建议：B6 明确 Get 生效值与“是否显式设置”的查询限制；B7 补缓存相同/不同规格测试；B8 确认 `:selected` 语义。
+- 详细意见：`Temp/CR20261116002_Shadow_State_Design_评审意见.md`。
 
-#### 2026-11-16 引擎按复核 B1~B8 修订（设计 v2）
+#### 2026-11-16 引擎设计 v2 复核（设计器侧）
 
-- 设计：`design/CR20261116002_Shadow_State_Design.md` v2（待复核）。
-- B1：`ThemeRuntime` 记录主题写入位掩码；`applyAll/applyControl` 先清理主题写过的状态槽，再应用主题，最后 `replayExplicit` 恢复显式；无线可应用时同样清理 + 重放。
-- B2/B3：固定 5 级声明应用顺序——普通声明 → `box-shadow` 对象 → 普通拆散键 → 状态对象 → 状态拆散键；状态选择器胜出、拆散键优先于对象。
-- B4：新增控件支持矩阵；统一 `resolveBoxShadowSpec`，MenuBar 四态、MenuPanel normal（自身无状态切换）、MenuItem/HandleControl 不支持且一次性诊断。
-- B5：`explicitValueMatches` 对状态键先检查 `*Set`，未设置直接 false（强制 replay）。
-- B6：`Get*` 只返回生效值，无法查询“是否显式”；设计器读模型 JSON 判断，不新增 API。
-- B7：缓存测试补“同规格复用 / 不同规格不复用”两类（hit/miss 计数）。
-- B8：`:selected` 是主题伪类别名 → `.pressed`，运行时无 selected 状态；与 `:pressed` 按 specificity/order 合并。
-- 测试计划新增 S13~S19 覆盖 B1~B5/B7/B8。
+- 复核对象：`CR20261116002_Shadow_State_Design.md` v2；结论：**有条件通过**。
+- B1~B8 已补齐；仍需：
+  - B9：B1 只清状态槽，normal 槽仍可能残留旧主题阴影；需明确既有语义或纳入清理，并补“B 无 normal/部分 normal”测试。
+  - B1a：`m_themeShadowStateMask` 需在 `clearOverrides`、控件销毁/移除、空主题、theme-eligible=false 时正确清理；清理遍历与主题应用遍历分离。
+  - B4a：支持矩阵遗漏 ContextMenu/Popup/Dialog；ContextMenu 自定义 draw 不画 box-shadow，状态键不能静默无效。
+  - B10：`ThemeRuntime` 新增 `m_themeShadowStateMask` 也改变公开头中的 C++ 类布局/ABI，需纳入同批重编译说明。
+- 建议：B11 部分 normal 主题切换测试、B12 明确掩码是否含 normal、B13 同类别 specificity/order 测试。
+- 详细意见：`Temp/CR20261116002_Shadow_State_Design_评审意见_v2.md`。
 
-#### 2026-11-16 引擎按复核 B9/B1a/B4a/B10/B11~B13 修订（设计 v3）
+#### 2026-11-16 引擎设计 v3 复核（设计器侧）
 
-- 设计：`design/CR20261116002_Shadow_State_Design.md` v3（待复核）。
-- B9：normal 阴影沿用既有主题**属性累积**语义，不纳入清理；主题 B 未声明的 normal 字段保留 A 的值，需移除时显式 alpha=0 或完整覆盖。状态槽是“按主题重算的派生状态”，必须清理。
-- B1a：掩码改放 `ControlImpl`（生命周期随控件，销毁/移除自动消失）；清理遍历与应用遍历分离、不按 eligibility 跳过；`clearOverrides` 不清掩码；空/无线数据主题在 `UICornerstone_ApplyTheme` 已提前返回（既有 no-op 契约），不触发清理。
-- B4a：矩阵补 Popup/ConfirmPopup/Dialog（支持四态）与 ContextMenu（不支持，视觉归 MenuPanel，状态键一次性诊断）；S19 覆盖。
-- B10：掩码移入 `ControlImpl` 后 `ThemeRuntime` **不新增成员、布局不变**；仅 `ControlImpl` 类布局变化，仍需同批重编译。
-- B11：S13 增加“主题 B 只有部分 normal 字段”场景。
-- B12：掩码只跟踪 3×5 状态位，normal 不跟踪。
-- B13：五级排序只决定类别间先后；同类别同键仍按 specificity/order 合并，新增 S20。
+- 复核对象：`CR20261116002_Shadow_State_Design.md` v3；结论：**通过（设计阶段）**。
+- B9/B1a/B4a/B10 已闭合；掩码移入 `ControlImpl`，`ThemeRuntime` 不新增成员；支持矩阵补 Popup/ConfirmPopup/Dialog/ContextMenu。
+- 接受 B1a 空主题 no-op 调整：`ApplyTheme("{}")` 不清理状态槽，文档需明确“空主题 no-op ≠ 清空阴影”；建议补 S13a/S13b。
+- 接受 B9 normal 累积语义：主题 B 未声明 normal 字段保留 A 值，与既有 background/text/padding 行为一致；S13 补“B 无 normal/部分 normal”。
+- 非阻塞：支持矩阵 Dialog 重复、影响面表 B10 重复、ContextMenu 状态键诊断、ThemeRuntime 掩码归属确认。
+- 详细意见：`Temp/CR20261116002_Shadow_State_Design_评审意见_v3.md`。
 
-#### 2026-11-16 设计复核通过（v4 文档收口）
+#### 2026-11-16 引擎设计 v4 复核（设计器侧）
 
-- 设计：`design/CR20261116002_Shadow_State_Design.md` v4（设计通过，待实施）。
-- 空主题 no-op：`ApplyTheme("{}")`/仅变量主题不清状态槽、不回到“无阴影”；需清空/覆盖时用有数据主题或显式 alpha=0；文档 §4.9.4 + S13a。
-- normal 语义：B 无 normal 时 hover 回退 A 的 normal；B 部分 normal 只覆盖声明字段；整体移除用 alpha=0/完整覆盖；S13 明确。
-- S13b 显式 alpha=0 清空、S13c `ClearThemeOverrides` 后掩码不清。
-- 去掉支持矩阵 Dialog 重复行与 §5 重复 C++ 行；ContextMenu normal/状态键均一次性诊断；掩码最终放 `ControlImpl`，`ThemeRuntime` 不新增成员。
+- 复核对象：`CR20261116002_Shadow_State_Design.md` v4；结论：**通过（设计阶段）**。
+- 已确认：
+  - B1a 空主题 no-op 语义与 S13a；
+  - B9 normal 累积语义，S13 覆盖无 normal/部分 normal；
+  - S13b 显式 alpha=0 清空、S13c ClearThemeOverrides 掩码；
+  - 支持矩阵删除 Dialog 重复行，ContextMenu normal/状态键均诊断；
+  - 掩码最终放 `ControlImpl`，`ThemeRuntime` 不新增成员，B10 ABI 说明合并。
+- 设计阶段通过，CR 保持 open，等待引擎实施与设计器联调。
+- 复核结论：接受 v4；后续按引擎交付验证 S13a/S13b/S13c、S19 与设计器 schema/属性面板接入。
 
-#### 2026-11-16 引擎实施完成
+#### 2026-11-16 引擎实施代码 Review（设计器侧）
 
-- 设计：`design/CR20261116002_Shadow_State_Design.md` v5（设计通过并实施）。
-- 实现：`ControlImpl` 三状态槽 + 主题写入掩码；状态键 15 个；`resolveBoxShadowSpec` 统一生效解析；LayoutParser 解析嵌套状态；ThemeRuntime 状态后缀、五级应用顺序、主题清理、显式采集与 B5 强制 replay；MenuPanel/MenuBar/MenuItem/HandleControl/ContextMenu 支持矩阵与诊断。
-- 验证：`test_cr_shadow_state` 三后端 56/56（S1~S20）；`test_soft_shadow` 13/13；`test_cr_theme` OK；CR12002 48/48；CR13001 44/44；SDL3 全量回归仅 4 项历史失败；`validate_layout --strict` 通过。
-- 交付：Release DLL SHA256 `951084b8d99f12bf99ae635e72893c86f8ac2e9c7b28801517bcf63d7a1c4597`；已同步 `subModules/UICornerstone`；C++ 类布局变化需同批重编译，C ABI/Binding 无新增函数。
-- 文档：declarative-syntax/properties/theme/label/menu/contextmenu/README/API 映射；截图 `docs/assets/controls/box-shadow-states.png`。
+- 评审范围：CR20261116002 引擎实施（ControlBase/LayoutParser/ThemeStyle/Menu/ContextMenu/HandleControl/PropertyNames）。
+- 结论：**发现 2 个待确认/修复问题，设计器侧实施暂缓**。
+  - CR16002-CR1：`MenuPanel::drawShadow` 用 `hasAnyBoxShadowField()`（含状态字段）判断通用/legacy，却只读 normal 字段，未走 `resolveBoxShadowSpec()`；主题 `menu-panel:hover` 或全局 `*:hover` 状态阴影会让 MenuPanel 的 normal 视觉改变。
+  - CR16002-CR2：`ThemeRuntime::clearOverrides` 清空掩码 + 全部状态槽，与设计 v4/S13c “clearOverrides 不清掩码”不一致；状态槽同时承载主题/显式值，需要引擎决定更新设计或增加显式来源跟踪。
+- 详细问题：`Temp/CR20261116002_CodeReview问题列表.md`。
 
-#### 2026-11-16 代码检视 CR1/CR2 修复
+#### 2026-11-16 引擎修复与设计器侧实施（设计器侧）
 
-- CR1：`MenuPanel::drawShadow()` 改为只按 normal 字段判定 legacy/generic（`hasExplicitNormalBoxShadowField()`）；状态键不再影响 normal 外观，状态键写入给一次性诊断；新增 CR1 测试（主题 `:hover` 只写状态 → normal 标记不变）。
-- CR2：`clearOverrides` 定案为“清显式 + 全部状态槽/掩码，随后按当前主题重算”；设计 §4.9.2/§4.9.4 与 S13c 同步更新；新增三种来源组合测试（主题+显式、仅主题、无主题状态）。
-- 验证：`test_cr_shadow_state` 三后端 65/65；SDL3 全量回归仍仅 4 项历史失败；`validate_layout --strict` 通过。
-- 交付：Release DLL SHA256 `d047d755283d890fd32c8240d99ab775f030d0f5fc5dc9863d0e4dd3ce8d2798`；已重新同步 `subModules/UICornerstone`。
+- 引擎 DLL `99ade5ea…cfed` 已同步；CR1（MenuPanel 只看 normal + 状态键诊断）与 CR2（clearOverrides 清状态槽/掩码并同步设计 v6/S13c）复核接受。
+- 引擎 `test_cr_shadow_state` SDL3/SFML/raylib 均 65/65。
+- 设计器侧实现：
+  - `box-shadow` 下新增 hover/pressed/disabled 三个折叠子组，每态 5 行（color/offset-x/offset-y/blur/spread），显示路径 `box-shadow.<state>.*`；
+  - 状态行读写引擎状态键，未设置字段读取生效 normal；数值字段在状态色 alpha=0 且未显式写色时补 `#00000066`；
+  - `applyModelToEngine` 回放 `box-shadow.<state>` 对象；
+  - 子组默认折叠，组标题缩进；auto=2 增加状态行/引擎应用/save-open 回归。
+- 验证：Debug/Release 构建通过；`auto=2` 317/0；`auto=3` REPORT-OK；strict PASS；Release auto=2 317/0、auto=3 REPORT-OK。
+- CR 设计器项保持 open，待视觉验证后关闭。
 
-#### 2026-11-17 设计器视觉验证通过（CR closed）
+#### 2026-11-16 手册示例/截图核实
 
-- 验证范围：normal/hover/pressed/disabled 四态阴影；状态字段部分覆盖/继承；状态 `color` alpha=0 显式关闭；主题 `:hover`/`:pressed`/`:disabled`/`:selected`；支持矩阵（MenuPanel normal、MenuItem/HandleControl/ContextMenu 诊断）；截图与文档复核。
-- Label/Shape 检查：均走 `ControlImpl::beforeDraw → drawBoxShadowForRect → resolveBoxShadowSpec`，四态状态阴影生效、主题切换回退 normal；未发现 MenuPanel 式子路径绕过；Shape 的 bbox box-shadow 与 Label 的通用 box-shadow 复用统一缓存/状态解析。
-- Q7 边界：状态规则中的 `text-shadow-blur` / `shadow-offset-x/y` 忽略 + 一次性诊断；`text-shadow` 颜色仍支持四态。
-- 测试：`test_cr_shadow_state` 三后端 77/77；文档：theme/label/shape 与浅色背景截图。
-- 交付：Release DLL SHA256 `d047d755283d890fd32c8240d99ab775f030d0f5fc5dc9863d0e4dd3ce8d2798`；已同步 `subModules/UICornerstone`。
-- 设计器：closed（2026-11-17 视觉验证通过）；引擎：closed；满足归档门禁。
+- `docs/theme.html` 已有 CR20261116002 状态阴影示例与四态截图 `assets/controls/box-shadow-states.png`；
+- `docs/appendix/properties.html` 已含 15 个状态键、Get 生效值和控件支持矩阵；
+- 子模块与引擎源 docs 截图 SHA256 一致，无需补充；
+- 视觉初检通过，待最终确认后关闭设计器项。
+
+#### 2026-11-17 设计器用户手册补充
+
+- `docs/09-properties.html`：新增“轮廓阴影”分组与状态子组说明；
+- `docs/15/17/19/25/26` 与附录 B/D：补充状态阴影语法、优先级、示例和排错；
+- 新增 `docs/assets/screenshots/13-box-shadow-states.png` 四态截图；
+- 本地链接/图片引用检查通过。
+
+#### 2026-11-17 白底截图修正
+
+- 原四态截图深色背景对比不足，已重新生成为白色背景；
+- `docs/19-theme-declarations.html` normal 示例补白色背景与对比提示；
+- `docs/25-theme-example.html` 完整示例改为浅色基底，dark 变体补齐文字/线条变量；
+- JSON/本地引用检查通过。
+
+#### 2026-11-17 Shape 柔光阴影说明补充
+
+- `docs/12-controls-media.html` 新增 17.3.3：Shape 支持通用 `box-shadow`，但 V1 只按包围盒绘制，不沿点集/圆/椭圆轮廓发光；
+- 新增白底示意图 `docs/assets/screenshots/14-shape-bbox-shadow.png`；
+- `docs/09-properties.html`、`docs/19-theme-declarations.html`、`docs/appendix-d-theme.html` 同步边界说明；
+- 本地引用检查通过。
+
+#### 2026-11-17 Shape 图形类型下拉修复
+
+- 根因：动态行通用循环只处理 string/number/integer/boolean，schema inline `enum` 被跳过；Shape 的 `shape` 属性没有下拉。
+- 修复：新增通用枚举行（ComboBox），写回模型/引擎并进入撤销栈；Shape “图形类型”可选择 rect/filled-rect/round-rect/circle/ellipse/polyline/polygon。
+- 新增 auto=2 回归；auto=2 319/0、auto=3 REPORT-OK、strict PASS、Release 319/0。
+- 同步修正 Shape 包围盒示意图：白底、阴影仅围绕包围盒外缘。
+
+#### 2026-11-17 Shape 属性适用性过滤与多图元编辑
+
+- 用户反馈“图形类型能画，但线宽/半径/颜色改了没效果”。复核结论：引擎 setter 与绘制均正常，实际是**按图形类型的适用性不同**：
+  - `radius` 仅 `round-rect`；
+  - `ring-width` 仅 `circle`/`ellipse`（>0 时填充变环带）；
+  - `filled-rect` 无描边/线宽；
+  - `polyline` 无填充；
+  - `points` 仅 `polyline`/`polygon`（分别 ≥2/≥3 点）。
+- 属性面板按当前图形类型过滤不生效的行，并在“图形类型”下拉下方显示当前类型生效属性；切换类型延迟重建行（行集签名纳入图形类型，切换不同 Shape 也会重建）。
+- 新增“多图元”分组（结构化列表编辑，替代 JSON 行）：
+  - Shape 的“多图元”分组排在“轮廓阴影”之前（更常用）；“＋ 添加图元”/“删除”维护 `primitives` 数组；每个图元一组字段控件：形状下拉、X/Y/宽/高、填充色、描边色、线宽、圆角半径、环带宽度、顶点；
+  - 字段按该图元形状过滤（round-rect 才有半径、circle/ellipse 才有环宽、polyline/polygon 才有点集）；
+  - 点集使用行式文本（一行一点 `x,y`）；所有编辑即时写模型/引擎并 commitUndo；
+  - 每个图元标题可单独收起/展开（只保留标题/删除行），并提供“收起全部图元 / 展开全部图元”；“多图元”分组默认收起；
+  - 分组/图元标题使用 `[+]/[-]` 前缀（引擎默认字体缺少 ▸/▾ 字形，箭头不显示）；
+  - 添加/删除/切换图元形状后延迟重建行（删除后重置折叠状态，避免序号错位）；行集签名包含图元数据，切换选中即显示正确值；
+  - `applyModelToEngine` 回放 primitives（撤销/打开/重建路径）；同时补 syncShapePoints（单图元点集回放）；
+  - `primitives` 非空时提示“顶层图形属性被 primitives 替代”；图元/点集超出控件 rect 时显示橙色溢出警告（当前引擎不裁剪，见 CR20261117001）；保存/打开 JSON 往返保留多图元。
+- 独立颜色行（fill/stroke 等）写回后调用 commitUndo，颜色编辑可撤销并标记未保存。
+- 回归：auto=2 新增类型适用性（round-rect/circle/polyline 行集）、多图元结构化增删/字段写模型/按类型行集/引擎同步/模型回放/save-open 保留；348/0。
+- 验证：Debug `auto=2` 348/0、`auto=3` REPORT-OK、strict PASS；Release `auto=2` 348/0、`auto=3` REPORT-OK。
+- 新增引擎 CR `CR20261117001`：Shape 图元绘制裁剪到控件 rect（默认建议裁剪，box-shadow 不受影响）。
+- 文档：`docs/09-properties.html` 补适用性/多图元说明；`docs/12-controls-media.html` 17.3.1 生效属性表、17.3.2 多图元用法与自检项。
+
+#### 2026-11-17 设计器最终视觉验证通过
+- 用户确认柔光阴影视觉验证通过：`box-shadow` normal / hover / pressed / disabled 四态、状态字段部分覆盖与继承、alpha=0 显式关闭、Shape V1 包围盒阴影均符合预期；
+- 四态白底截图与 Shape 包围盒示意图复核通过；属性面板状态子组、JSON/主题示例与文档说明一致；
+- 设计器侧关闭；引擎项由引擎维护。
 
 ### CR状态
 #### 设计器：closed（2026-11-17 视觉验证通过）
-#### 引擎：closed
+#### 引擎：closed（2026-11-17 交付并验证：柔光阴影状态 + 主题 :hover）
 
 ## CR20261117001 Shape 图元绘制裁剪到控件 rect
 
@@ -2000,30 +2264,32 @@ Shape 的单图元绘制（rect/round-rect/circle/ellipse/polyline/polygon 的 f
 - 用户手册补充“图元超出 rect 时默认裁剪”的说明与自检项；
 - 多图元结构化编辑器仍允许坐标超出 rect（由引擎裁剪），不强制修改数据。
 
-#### 2026-11-18 引擎分析/设计提交评审
+#### 2026-11-18 引擎设计 v1 评审（设计器侧）
 
-- 引擎设计：`design/CR20261117001_Shape_Clip_Design.md`（v1，待评审；未实施）。
-- 方案：新增 Shape 布尔属性 `clip`，默认 **true**；仅在图元绘制期间 `pushClipRect(getDrawRect())`，`primitives[]` 共一次 push/pop；`box-shadow`/背景/边框/焦点环/子控件不裁剪；父容器 `clip-children` 自动交集；`clip=false` 保留旧溢出行为。
-- 接口：不新增 C ABI/Binding；`SetBool/GetBool("clip")`；schema 增加 `shape.clip`（默认 true）。
-- 影响：`Shape` 类布局/vtable 变化，DLL/头文件/C++ 使用方需同批重编译；三后端复用现有 clip 栈。
-- 测试计划：C1~C10（单/多图元、点集、clip=false、box-shadow、父裁剪交集、缩放、C ABI、回归）。
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261117001_Shape_Clip_Design.md` v1；详细意见见 `Temp/CR20261117001_Shape_Clip_Design_评审意见.md`。
+- 结论：**通过（设计阶段）**，无阻塞。裁剪范围（单图元 + primitives）、`clip` 默认 true / `clip=false` 兼容、`beforeDraw/afterDraw` 顺序、父 `clip-children` 交集、命中/布局不变均与 CR 验收一致。
+- 非阻塞建议：
+  - 补“父容器偏移 + Shape 缩放”组合裁剪用例；C10 增加“有意越界旧布局 + clip=false”像素回归。
+  - 设计器联调项写入设计：更新 `docs/12` 的“当前引擎不裁剪”提示与橙色溢出警告、schema 自动生成 `clip` 行、auto=2 增加 `clip` 开关/保存打开回归。
+  - `clip` 键注释说明与 `clip-children` 的区别及未来通用 `clip` 的兼容边界；文档注明边界描边可能被硬裁切。
+- CR 设计器项保持 open，待引擎交付后联调。
 
-#### 2026-11-18 引擎实施完成
+#### 2026-11-18 引擎交付与设计器联调
 
-- 实现：`clip` 属性（默认 true）+ 图元绘制裁剪；box-shadow/背景/边框/子控件不裁剪；父 `clip-children` 交集。
-- 验证：`test_cr_shape_clip` 三后端 19/19；`test_shape` 17/17；SDL3 全量回归仅 4 项历史失败；`validate_layout --strict` PASS。
-- 交付：Release DLL SHA256 `7fcbce6ebe8b7056da98c42e0e72bbd3a0116727730878f5de782df6b15aa568`；已同步 `subModules/UICornerstone`；C++ 类布局/vtable 变化需同批重编译，C ABI/Binding 无新增函数。
-- 文档/截图：`docs/controls/shape.html` 4.19.9、`shape-clip.png`、schema/属性速查/API 映射。
-
-#### 2026-11-19 设计器联调通过
-
-- DLL 哈希核对 `7fcbce6e...`；schema 自动生成 `clip` 行、`clip=false` 保存/打开生效、多图元溢出提示随 clip 刷新；docs/09、docs/12 已更新。
-- 设计器 Debug/Release auto=2 353/0、auto=3 REPORT-OK、strict PASS。
-- 设计器：closed；引擎：closed；满足归档门禁。
+- 引擎交付：`UICornerstone.dll` SHA256 `7fcbce6ebe8b7056da98c42e0e72bbd3a0116727730878f5de782df6b15aa568`；已同步 `subModules/UICornerstone`。
+- 引擎验证：`test_cr_shape_clip` 三后端 19/19、`test_shape` 17/17、SDL3 全量回归仅 4 项历史失败、`validate_layout --strict` 通过；设计 v2 已吸收 N1~N5 并补 C11~C13。
+- 设计器侧：
+  - schema 自动生成 Shape `clip` 布尔行；通用布尔行读回、引擎 `GetBool("clip")` 与模型同步；
+  - 保存/打开回归：`clip=false` 持久化并在引擎生效；
+  - 多图元溢出提示改为按 `clip` 状态显示“超出部分会被裁剪”或“clip=false，会画到控件外”；
+  - `docs/09`、`docs/12` 更新 `clip` 默认 true / `clip=false` 兼容说明；
+  - auto=2 353/0、auto=3 REPORT-OK、strict PASS；Release 353/0、auto=3 REPORT-OK。
+- 子模块同步注意：`robocopy /MIR` 会删除 `.git`/`README.md`/`LICENSE`；本次已恢复，后续建议加 `/XD .git /XF README.md LICENSE`。
+- 设计器侧关闭；引擎项由引擎维护（引擎已 closed）。
 
 ### CR状态
-#### 设计器：closed（2026-11-19 联调通过）
-#### 引擎：closed
+#### 设计器：closed（2026-11-18 引擎交付联调通过）
+#### 引擎：closed（2026-11-18 交付并验证：Shape 图元裁剪到 rect）
 
 ## CR20261117002 TreeView 行内编辑器控件（属性面板动态行迁移）
 
@@ -2127,64 +2393,98 @@ Shape 的单图元绘制（rect/round-rect/circle/ellipse/polyline/polygon 的 f
 - 保留现有 auto=2 回归（300+ 项）作为迁移验收；分阶段迁移：简单字段 → 分组 → Shape 多图元 → 复杂文本行；
 - 若引擎选择方案 B/C，请先在设计器侧做小范围原型再决定。
 
-#### 2026-11-19 引擎分析/设计提交评审
+#### 2026-11-19 引擎设计 v1 评审（设计器侧）
 
-- 引擎设计：`design/CR20261117002_TreeView_InlineEditor_Design.md`（v1，待评审；未实施）。
-- 方案 A：`TreeNode` 增加 `editorControl/editorWidth/editorGap/editorAlign/rowHeight`；TreeView 增加 `labelWidth` 与逐行 `m_rowTops/m_rowHeights` 缓存；绘制/命中/滚动/ensureSelectedVisible/GetNodeRect 统一改用逐行几何。
-- 编辑器槽位于标签右侧，受树内容区裁剪；点击编辑器不选中行/不展开/不进入双击编辑；折叠/隐藏摘除、展开恢复，节点删除先摘除不销毁。
-- C ABI：SetNodeEditorControl / SetNodeEditorLayout / SetNodeEditorAlign / SetNodeRowHeight / SetLabelWidth / GetNodeRect（6 个）；Binding 同名封装；属性别名 `item-editor-*`/`item-row-height`/`label-width`。
-- JSON：仅新增 `tree-view.label-width`；编辑器控件 V1 不持久化。
-- 影响：`TreeNode`/`TreeView` 布局变化需同批重编译；性能 O(log n + 可见行)。
-- 测试计划 T1~T14（布局、对齐、行高、展开折叠、动态增删、滚动、事件、C ABI、兼容、三后端、缩放、生命周期）。
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261117002_TreeView_InlineEditor_Design.md` v1；详细意见见 `Temp/CR20261117002_TreeView_InlineEditor_Design_评审意见.md`。
+- 结论：**有条件通过**。逐行几何、编辑器槽、生命周期、6 个 C ABI 与 T1~T14 总体可行。
+- 阻塞项：
+  - **B1**：§3.2 用 `upper_bound(m_rowTops, m_scrollOffset)` 取首个可见行会跳过“offset 恰在行顶/行内”的当前行；应回退一行或改 `lower_bound` 包含判断，命中测试同样处理。
+  - **B2**：`editor x = labelX + labelWidth + gap`，而 `labelX` 含 `depth*indent + arrow + leading`；分组/字段跨层级时编辑器列会右移错位，与“行列对齐”目标冲突。建议 `labelWidth` 改为从内容区左边的全局列宽，或新增 `labelColumnX`/`editorColumnX`；否则属性面板无法形成统一编辑列。
+- 需明确/补测试：
+  - **B3**：`editorControl` 写“借用”但字段是 `shared_ptr`；需沿用 leadingControl 的非拥有包装（或 weak/裸指针），明确宿主销毁前解绑、`cloneNode` 不复制、删除只摘除。
+  - **B4**：编辑器获焦后键盘事件（上下/Home/End/Delete/Enter）必须先给编辑器，TreeView 不得抢走；补 T15。
+  - **B5**：§3.4 说收集 `flatRows`，与“滚出视口摘除/数量与可见行相关”矛盾；明确“可见行挂接”或“全部展开行挂接”，并定义编辑中滚出/折叠的焦点与文本状态；补 T16。
+- 非阻塞：`GetNodeRect` 对折叠/滚出/非法 id/缩放语义；`editorAlign` 字符串/9 值映射；宽度/高度 0/负值钳制；行几何失效表；同控件多节点首次挂接顺序；子控件防双绘；编辑器失焦提交/IME。
+- 对“待评审确认”5 点：1）`labelWidth=0` 自适应同意，固定列需先解决 B2；2）硬裁剪同意并文档注明；3）编辑器不进 JSON 同意，`label-width` 进 schema、`item-editor-*`/`item-row-height` 明确运行时；4）`editorWidth=0` 占满/align 仅水平同意，需定义 align 映射；5）6 个 C ABI 同意，补返回/失败语义。
+- 修正 B1/B2 并明确 B3~B5 后，设计阶段通过；CR 设计器项保持 open，待引擎实施交付后迁移属性面板。
 
-#### 2026-11-19 引擎按评审修订（设计 v2）
+#### 2026-11-19 引擎设计 v2 复核（设计器侧）
 
-- 设计：`design/CR20261117002_TreeView_InlineEditor_Design.md` v2（待复核）。
-- B1：首行/命中改为 `upper_bound` 回退 + 包含判断；slot=行高+lineSpacing，offset 在行顶/行内/行尾 gaps 均有定义。
-- B2：`labelWidth>0` 定为**全局列**（contentLeft + labelWidth + gap），忽略 depth/arrow/leading；标签裁剪到列，编辑器跨层级对齐。
-- B3：editorControl 借用语义/no-op deleter；cloneNode 不复制；宿主销毁前解绑；节点删除只摘除。
-- B4：编辑器聚焦后 Up/Down/Home/End/Delete/Enter 优先给编辑器；Tab 走全局焦点链。
-- B5：挂接**全部展开行**（非仅可见行）；滚出视口不摘除、折叠摘除且焦点回树、不自动提交。
-- 其他：GetNodeRect 取整行槽、折叠/非法/NULL/滚出语义；负值钳制；几何失效表；同控件多节点首次挂接 + 诊断；T15~T20 测试补充。
+- 复核对象：设计 v2；详细意见见 `Temp/CR20261117002_TreeView_InlineEditor_Design_评审意见.md` §8。
+- **B1~B5 已闭合**：
+  - B1 首行 upper_bound 回退 + slot 包含判断，offset=0/行内/行尾 spacing 明确；
+  - B2 labelWidth 改为全局列，跨层级编辑器对齐；
+  - B3 借用/no-op deleter/clone/解绑/删除语义明确；
+  - B4 编辑器焦点键盘优先；B5 全部展开行挂接、滚出仅裁剪、折叠焦点回树；
+  - §3.8 失效表、GetNodeRect 边界、负值钳制、T15~T20 已补。
+- **B6（需修正/确认）**：§3.2 绘制公式 `y = cr.top + m_rowTops - m_scrollOffset` 缺少 `scaleY`；按逻辑坐标口径应为 `cr.top + (m_rowTops - m_scrollOffset) * scaleY`，否则 1.5×/2× 下绘制/命中/T13 偏移；GetNodeRect 的 contentLeft/editorX 也需明确逻辑/设备口径。
+- 非阻塞：N1 全局列与深缩进/leading 重叠边界（建议最小列宽或 editorColumnX）；N2 SetNodeEditorAlign 注释 3 值 vs 9 值统一；N3 性能文案“可见行”应为“展开行”；N4 “editorWidth=0 占满”与“宽度为 0 用原宽”矛盾；N5 GetNodeRect 槽/行高措辞与 NULL 输出；N6 失效表补 moveNode/setItems/空树/字体；N7 横向滚动下固定列语义。
+- 建议补 T21 深缩进/leading 不重叠、T22 横向滚动、T23 缩放绘制/命中/GetNodeRect 一致性。
+- 结论：v2 整体可实施；修正/确认 B6 与 N1/N4 后设计阶段通过。CR 设计器项保持 open。
 
-#### 2026-11-19 引擎按 v2 复核修订（设计 v3）
+#### 2026-11-19 引擎设计 v3 复核（设计器侧）
 
-- 设计：`design/CR20261117002_TreeView_InlineEditor_Design.md` v3（待复核）。
-- B6：明确逻辑/设备坐标口径；绘制 y = cr.top + (rowTops - scroll)*scaleY，行内 x 同理乘 scaleX；GetNodeRect 输出逻辑坐标（含双向滚动）。
-- N1：labelWidth 作为最小全局列宽，实际 `editorColumnX = max(labelWidth, maxLabelStart)+gap`，深缩进/leading 自动加宽且跨行同列。
-- N2：align 统一 9 值、仅取水平分量。
-- N3：性能改为“与展开行相关”。
-- N4：editorWidth=0 占满可用宽，不回退控件原宽；高度 0/负值回退行高。
-- N5：GetNodeRect 返回整行可见矩形（不含行距）；失败/NULL 输出置 0。
-- N6：失效表补 moveNode/setItems/空树/字体；列宽/对齐仅重算列，不重建行高。
-- N7：标签/编辑列随横向滚动；T21~T23 补齐。
+- 复核对象：设计 v3；详细意见见 `Temp/CR20261117002_TreeView_InlineEditor_Design_评审意见.md` §9。
+- **B6/N2/N3/N5/N6/N7 已闭合**：逻辑/设备坐标与 scaleY/scaleX、9 值 align、性能文案、GetNodeRect 边界、失效表、横向滚动。
+- **B7（需修正）**：N1 的 `editorColumnX = max(m_labelWidth, maxLabelStart) + gap` + 标签裁剪 `[0, maxLabelWidth, maxLabelStart)`，当 `maxLabelStart > m_labelWidth` 时最深行 `labelX == maxLabelStart`，标签宽度为 0（不可见）。建议把 `labelWidth` 定义为标签文本列宽：`editorColumnX = maxLabelStart + m_labelWidth + gap`；或加最小文本宽。T21 需断言最深行标签可见。
+- **N4 残留**：§3.3 仍写“宽度为 0 时使用控件原宽”，与“editorWidth=0 占满可用宽”矛盾，需删除/改写。
+- 非阻塞：SetNodeLeadingControl/leading 尺寸变化后重算列；maxLabelStart 用内容逻辑坐标（不含 hScroll）；labelWidth=0/固定列切换时重置 editor rect。
+- 结论：v3 基本通过；修正 B7 与 N4 后设计阶段通过。CR 设计器项保持 open。
 
-#### 2026-11-19 引擎按 v3 复核修订（设计 v4）
+#### 2026-11-19 引擎设计 v4 复核（设计器侧）
 
-- B7：labelWidth 定为**标签文本列宽**；`editorColumnX = maxLabelStart + labelWidth + gap`，最深行仍有完整 labelWidth 文本空间（非零可见）。
-- N4：删除“宽度为 0 回退控件原宽”残留；editorWidth=0 占满可用宽，控件高<=0 回退行高。
-- 失效表补 `SetNodeLeadingControl`/leading 尺寸变化、labelWidth=0↔固定列切换；maxLabelStart 用内容逻辑坐标（不含 hScroll）。
-- T21 增加“最深行标签文本非零可见”断言。
+- 复核对象：设计 v4；详细意见见 `Temp/CR20261117002_TreeView_InlineEditor_Design_评审意见.md` §10。
+- **B7 已闭合**：`labelWidth` 改为标签文本列宽；`editorColumnX = maxLabelStart + labelWidth + gap`；标签裁剪 `[0, maxLabelStart + labelWidth)`；最深行仍有完整文本空间；T21 补最深行标签非零可见。
+- **N4 已闭合**：删除“宽度为 0 用原宽”，统一 `editorWidth=0` 占满可用宽、控件高<=0 回退行高。
+- N8~N10 已处理：leading 变化重算列、`maxLabelStart` 不含 hScroll、labelWidth=0↔固定列切换重置 editor rect。
+- 非阻塞文档：`m_labelWidth` 注释/schema 描述改“标签文本列宽”；浅层行标签额外空间策略；`viewH` 逻辑高度/`m_contentHeight` 注释；`labelColumnRect` 设备坐标转换。
+- 结论：**设计阶段通过**，B1~B7 全部关闭，T1~T23 覆盖充分；引擎可按 §9 实施。CR 设计器项保持 open，待交付后迁移属性面板。
 
-#### 2026-11-19 引擎实施完成
+#### 2026-11-19 引擎实施代码 Review（设计器侧）
 
-- 实现：`TreeNode` 编辑器槽/逐节点行高；TreeView 逐行几何（upper_bound 回退）、全局标签列、绘制/命中/滚动/GetNodeRect；6 个 C ABI + Binding；`label-width` schema；属性别名。
-- 验证：`test_cr_treeview_editor` 三后端 22/22；`test_treeview` 全通过；SDL3 全量回归仅 4 项历史失败；strict PASS。
-- 交付：Release DLL SHA256 `75eccd80a3c908454b797e763a4b6a6427c8e146c0300bfad8c30e8e44338502`；已同步 `subModules/UICornerstone`。
-- 设计器：open（待属性面板迁移联调）；引擎：closed。
+- 交付核对：DLL `75eccd80a3c908454b797e763a4b6a6427c8e146c0300bfad8c30e8e44338502`；schema/6 个 C ABI/Binding/属性别名已落地；`test_cr_treeview_editor` 三后端 22/22、`test_treeview` Enhanced/JSON/Scale2x 通过、strict 通过。
+- 实现总体符合 v4（逐行几何、upper_bound 回退、全局列、B7 文本列宽、B6 scale、全展开行挂接、点击编辑器不选中、GetNodeRect 逻辑坐标）。
+- 代码 Review 发现：
+  - **B8（hScroll）**：`draw()` 标签裁剪 `clipW = (maxLabelStart + labelWidth)*scaleX` 未扣 `m_hScrollOffset*scaleX`；`nodeLabelRect` 的 `colEnd` 同样未扣。横向滚动 + 长标签时标签可越过列、盖住编辑器，双击矩形偏宽。
+  - **B9（列失效）**：`setPtrProperty(kTreeItemLeadingControl)` 只 `syncRowControls()`，`setFont/setFontSize/setArrowGap` 未重建 metrics；`m_maxLabelStart/editorColumnX` 可能过期。
+  - **B10**：PageUp/PageDown 仍用 `m_frameDrawRect.height / getStride()`，逐节点行高下翻页错误。
+  - **B11**：行背景/选中/hover 用 `rowHeights` 而非 slot，点击行尾 spacing 会选中上一行但无背景高亮。
+- 建议补 T24 hScroll 标签裁剪、T25 leading/font/arrowGap 列重算、T26 混合行高翻页、T27 slot 背景。
+- 结论：接口/几何骨架可用；建议修复 B8/B9（属性面板可能出现横向滚动/leading 控件），B10/B11 影响交互/视觉。修复后再开始属性面板迁移；CR 设计器项保持 open。
 
-#### 2026-11-19 代码 Review B8~B11 修复
+#### 2026-11-19 引擎 B8~B11 修复交付与设计器属性面板迁移联调（设计器侧）
 
-- B8：标签裁剪/`nodeLabelRect` 列尾扣除 `m_hScrollOffset`，横向滚动不覆盖编辑器。
-- B9：字体/字号/arrowGap/leading 变化重建 `m_maxLabelStart`/编辑列。
-- B10：PageUp/PageDown 按逐行 tops/heights + viewH 计算。
-- B11：行背景/选中/hover/边框使用 slot（含 lineSpacing），消除行尾无高亮间隙。
-- 验证：`test_cr_treeview_editor` 三后端 25/25；`test_treeview` 全通过；SDL3 全量回归仅 4 项历史失败；strict PASS。
-- 交付：Release DLL SHA256 `80d5f99fc242a5e1a00cbee04fbd47b39ec3f3486c48493b20454ff78000f705`；已同步 `subModules/UICornerstone`。
+- 交付核对：DLL `80d5f99fc242a5e1a00cbee04fbd47b39ec3f3486c48493b20454ff78000f705`；B8 hScroll 标签裁剪、B9 leading/font/arrowGap 列重建、B10 PageUp/Down 逐行高、B11 行尾 spacing 背景槽高；`test_cr_treeview_editor` SDL3/SFML/raylib 25/25、`test_treeview` 全通过、SDL3 全量回归仅 4 项历史失败、strict PASS。
+- 设计器迁移：`m_propTree`（TreeView）+ `ensurePropTree/buildPropertyTree/setPropTreeMode`；普通控件属性行映射为组节点（`pg:`）/图元节点（`pp:`）/字段节点（`pr:`），旧行控件作为 `editorControl` 挂接；`label-width=130`、`row-height=26`、`indent-width=12`，TextArea 行高按控件高度；bench/组件模板保留平铺行。
+- 折叠性能：折叠组/图元只建标题节点 + 占位子节点；展开/折叠事件更新 `m_collapsedGroups/m_collapsedPrims` 并延迟 `m_pendingPropRowsRebuild` 重建；建树时统一展开再按状态收起（避免 addChild 自动展开）。修复迁移后 auto=3 自测放置样例 9.4s 超时问题：Debug auto=3 可在 8 秒内到达报告帧并 `REPORT-OK`。
+- 回归：Debug auto=2 **372/0**、auto=3 `REPORT-OK`、strict PASS；Release auto=2 **372/0**、auto=3 `REPORT-OK`。新增回归：属性 TreeView 可见、组节点存在、平铺滚动条隐藏、组折叠删行/展开重建、Shape 图元树行与图元折叠/展开。视觉截图：`Temp/prop_tree_expanded.png`、`Temp/prop_tree_collapsed.png`（分组展开/收起、编辑列对齐）。
+- 结论：CR20261117002 设计器侧迁移完成，设计器项置 closed；引擎项由引擎维护。
+
+#### 2026-11-19 设计器响应引擎代码检视 P1/P2（属性面板 TreeView）
+
+- 检视来源：引擎 `requirements/CR20261117002_Designer_PropertyTree_CodeReview.md`（引擎仓库，设计器侧只读）。
+- **P1-1 双父/模式切换父链**：`attachPropTreeEditor` 挂树前先 `m_propDynamic.AddChild(editor)`（C ABI 自动从旧父/树摘除）再 `RemoveChild`，保证单父后再交给 TreeView 借用；`setPropTreeMode(false)` 按 `m_treeAttachedHandles` 统一重挂回 `m_propDynamic` 并恢复 CheckBox caption；`m_propTree` 本身经 C ABI `AddChild` 从 bench 摘除，无双父。离开树模式时清空树节点，避免隐藏树残留编辑器。
+- **P1-2 惰性折叠**：确认 `rebuildDynamicRows` 在树模式下对折叠组/图元直接跳过字段行与编辑器创建（`m_collapsedGroups`/`m_collapsedPrims` 判断）；新增回归 `nud:font-size`、`emb:enum:caption-label:alignment` 在首次选中 Button 时不入行池。折叠组/图元仅建标题 + `ph:` 占位。
+- **P2-1 展开/折叠焦点/滚动**：新增 `m_treeDeltas` 增量路径：展开/折叠回调记录 `pg:`/`pp:` 节点，`processPendingPropRowsRebuild` 只对该子树 `RemoveNode/AddNode`，不 `TreeViewClearItems`；增量重建跳过 `m_rowRefreshers`，保留其他编辑器焦点/未提交文本；新增回归断言折叠走增量（`m_propTreeIdSeq` 递增）。
+- **P2-2 窄面板列宽**：新增 `propTreeLabelWidth(boxW)`（45%、90~190（18 号字）、窄面板给编辑列留 88px，最低标签 48）；`syncDynamicWidth`/`setPropTreeMode` 动态更新 `label-width`；新增回归 180→<190 且≥90、600→190。
+- **P2-3 CheckBox caption**：`attachPropTreeEditor` 清空 caption 前按 handle 备份；离开树模式统一恢复；新增回归树模式 caption 为空、切 bench 后恢复为 `playing`。
+- 非阻塞：`emitPropertyTreeSpec` 对未入行池行做一次性诊断；组父节点按现有组顺序创建（“轮廓阴影”先于子组）；占位 `ph:` 在 expand 回调同帧 tick 内被增量替换，不产生可见闪烁；`SetNodeRowHeight` 仅在非默认行高调用。
+- 回归：Debug auto=2 **381/0**、auto=3 `REPORT-OK`、strict PASS；Release auto=2 **381/0**、auto=3 `REPORT-OK`。视觉：`Temp/prop_tree_delta_expanded.png`、`Temp/prop_tree_delta_collapsed.png`（增量子树展开/收起、编辑列对齐、无占位行）。
+- 结论：引擎检视 P1-1/P1-2 已修复，P2-1/P2-2/P2-3 同步处理；设计器项维持 closed。
+
+#### 2026-11-19 复核残留处理 + 动态行 18 号字
+
+- **残留 1**：新增 `pruneTreeEditorSets(attachedNow)`；全量建树和增量子树更新完成后，把不再挂在树上的编辑器立即重挂回 `m_propDynamic` 并恢复 caption，同时裁掉旧句柄/备份，避免 `m_treeAttachedHandles`/`m_treeCaptionBackup` 长期累积。
+- **残留 2**：`setPropTreeMode(false)` 先按备份恢复，再按行池键 `poolCheckboxCaption(kind)`（`chk:`/`chkshadow:`/`emb:chk:`）兜底重建 CheckBox caption，覆盖树模式期间被其他路径复用的情况。
+- **残留 3**：新增“树模式 → bench → 组件实例 → 普通控件 → 再次切换”连续切换回归：检查树可见性、编辑器句柄集在平铺/组件模式清空、回到普通控件后重新挂接且数量稳定。
+- **动态行 18 号字**：`kPropLblFont=18`、`kPropLblH=26`；TreeView `font-size=18`；`takePoolRow` 对动态行控件统一设置 18 号字；TextArea/items 行高相应调整为 98/120；标签列宽改为 90~190；`docs/09` 补充说明。视觉：`Temp/prop_tree_font18b.png`。
+- 回归：Debug auto=2 **395/0**、auto=3 `REPORT-OK`、strict PASS；Release auto=2 **395/0**（首次运行 P110 偶发失败，连续两次重跑 395/0）、auto=3 `REPORT-OK`。
+- 结论：引擎复核残留项已处理，动态行字号统一为 18；设计器项维持 closed。
+- 2026-11-19 后续（CR20261119001）：视觉验证发现单父下 TreeView 编辑器点击丢失（引擎 MouseDown 命中 editorControl 后 return false，未派发子控件）；设计器临时恢复双父兼容层并新增点击回归。2026-11-20 引擎交付 DLL 937bbe6… 修复 TreeView 内部派发；设计器已移除双父兼容层、恢复单父，点击回归通过。增量子树 `attachedNow` 改为实际成功挂接集合，离树编辑器显式隐藏。
 
 ### CR状态
-#### 设计器：open
-#### 引擎：closed
+#### 设计器：closed（2026-11-19 属性面板 TreeView 迁移联调通过）
+#### 引擎：closed（2026-11-19 交付并验证：TreeView 行内编辑器控件）
 
 ## CR20261119001 TreeView 行内编辑器点击事件未派发给编辑器
 
@@ -2214,29 +2514,37 @@ Shape 的单图元绘制（rect/round-rect/circle/ellipse/polyline/polygon 的 f
 - 设计器临时措施：恢复“编辑器同时保留在 `propDynamic` children”的双父兼容层，并新增 auto=2 点击回归（CheckBox 切换/恢复、EditBox 聚焦、树行不选中）；Debug auto=2 399/0、auto=3 REPORT-OK、Release 399/0、auto=3 REPORT-OK、strict PASS。
 - 待引擎修复 DLL 交付后，设计器移除双父兼容层，恢复单父并复跑点击回归。
 
-#### 2026-11-20 引擎修复完成
+#### 2026-11-20 设计/代码评审与单父回归
 
-- 修复：`TreeView::handleEvent` MouseDown 命中 `editorControl` 后改为 `ControlImpl::handleEvent(event); return true;`，不再返回 false 依赖父容器；leadingControl 同步改为选中行后派发并消费。
-- 测试：新增 T28（CheckBox 切换、EditBox 聚焦、树选中行不变）；`test_cr_treeview_editor` 三后端 29/29；`test_treeview` 全通过；SDL3 全量回归仅 4 项历史失败；strict PASS。
-- 交付：Release DLL SHA256 `102c260f24e5dc2867dfeabc5a52c0055eda79c232f7f98f829ef982b3d4d69e`；已同步 `subModules/UICornerstone`。
-- 设计器可移除临时双父兼容层，恢复单父并复跑点击回归。
+- 评审对象：引擎 `design/CR20261119001_TreeView_Editor_Click_Design.md` v1（事后补记）与 `src/TreeView.cpp`、T28；详细意见见 `Temp/CR20261119001_TreeView_Editor_Click_Design_评审意见.md`。
+- 结论：**通过（无阻塞）**。§4.1 编辑器命中 `ControlImpl::handleEvent + return true`、§4.2 leading `selectNode + handleEvent + return true` 与代码一致；影响面仅 handleEvent，无 ABI/schema/布局变化。
+- 非阻塞建议：
+  - T28 补 leading 点击、编辑器外行点击、禁用/隐藏编辑器、滚动/滚出视口（T29）覆盖；当前 T28 仅 CheckBox 切换/选中不变/EditBox 聚焦。
+  - §4.3 “编辑器优先于箭头”与代码先判箭头不一致；需文档或代码统一。
+  - MouseUp 分支 `m_pressedRow = -1;` 重复一次，建议清理。
+  - 滚出视口编辑器 rect 可能保留旧值，`isContainsPoint`/covered 存在误命中风险；建议 T29 验证或对非 flatRows 重置 rect。
+  - T28 编辑器仍先挂 BENCH 再挂 TreeView（双父），未覆盖单父；设计器 auto=2 单父点击回归已覆盖。
+- 交付核对：DLL `937bbe6bc3382e0c93217b193359d5882b59db708a7bc5c3799b140f1d69cb65`，设计器 Debug/Release 已同步。
+- 设计器单父恢复：移除双父兼容层；`attachPropTreeEditor` 先回 `propDynamic` 再 `RemoveChild` 后交给 TreeView；离开树模式/裁剪时重挂回 `propDynamic` 并恢复 caption；`prune` 显式隐藏。
+- 回归：Debug auto=2 **399/0**、auto=3 `REPORT-OK`、strict PASS；Release auto=2 **399/0**、auto=3 `REPORT-OK`；点击回归（CheckBox 切换/恢复、EditBox 聚焦、树行不选中）全部通过。
+- 结论：CR20261119001 设计器项 closed；引擎项由引擎维护（镜像已 closed）。
 
-#### 2026-11-20 引擎补记分析/设计（流程修正）
+#### 2026-11-20 引擎修订复核（v2）
 
-- 设计：`design/CR20261119001_TreeView_Editor_Click_Design.md` v1（补记；实现已交付，待评审确认）。
-- 内容：现象/根因、派发路径、leading 一致性、事件边界、备选方案、影响面、T28 测试、实施记录、评审与代码检视过程、流程偏差说明。
-- 说明：本 CR 为联调阻塞缺陷，引擎先修复后补设计；设计尚未经设计器/用户正式评审，若评审要求调整派发策略将重新修订交付。
-
-#### 2026-11-20 设计/代码评审通过；设计器恢复单父
-
-- 设计评审：`design/CR20261119001_TreeView_Editor_Click_Design.md` 通过（无阻塞）；§4.1/§4.2 派发路径、影响面、流程偏差记录获接受。
-- 设计器移除双父兼容层，恢复单父；CheckBox 切换/恢复、编辑器不选中行、EditBox 聚焦回归通过；Debug/Release auto=2 399/0、auto=3 REPORT-OK、strict PASS。
-- 引擎补 T28 编辑器外行点击（三后端 29/29）；编辑器优先于箭头的文档/代码顺序统一；测试夹具改单父。
-- 设计器：closed；引擎：closed。
+- 已闭合评审项：
+  - 编辑器命中已提前到 `m_pressedRow`/箭头判断之前，与 §4.3 一致；
+  - T28 夹具移除编辑器先挂 BENCH 的双父做法，真实覆盖 TreeView 单父；
+  - T28 增加“编辑器外行点击仍选中”；
+  - MouseUp `m_pressedRow` 重复已清理；
+  - 引擎 `test_cr_treeview_editor` 三后端 **29/29**，`test_treeview`、SDL3 全量回归、strict 通过。
+- 最终交付：DLL `102c260f24e5dc2867dfeabc5a52c0055eda79c232f7f98f829ef982b3d4d69e`，已同步子模块；设计器 Debug/Release 已同步。
+- 设计器复验：单父点击回归通过；Debug auto=2 **399/0**、auto=3 `REPORT-OK`、strict PASS；Release auto=2 **399/0**、auto=3 `REPORT-OK`。
+- 剩余非阻塞：T28 未单列 leading/禁用/滚动（设计器覆盖普通点击；T29 可后续补强）；leading 仍按坐标派发全部子控件（文档已注明）；测试文件末尾 `printf` 重复一次（仅测试输出）。
+- 结论：设计/代码复审通过，CR20261119001 关闭。
 
 ### CR状态
-#### 设计器：closed（单父点击回归通过）
-#### 引擎：closed
+#### 设计器：closed（2026-11-20 单父点击回归通过）
+#### 引擎：closed（2026-11-20 交付并验证：编辑器点击派发回归）
 
 ## CR20261121001 统一声明式槽控件（标准加载器）
 
@@ -2332,26 +2640,1164 @@ Shape 的单图元绘制（rect/round-rect/circle/ellipse/polyline/polygon 的 f
 - 无剩余阻塞项，可进入实施。
 - CR 状态不变：设计器 open（设计评审闭环，待实施/联调）；引擎 open（待实施验证）。
 
-#### 2026-11-25 引擎实施完成
+#### 2026-11-25 引擎实施交付代码检视
 
-- 实现：`parseSlotControl` + 深度 RAII/可配置；tree editor 字段；list 行/列 leading 生命周期；tab/status 槽挂树 + `leadingInteractive` 抑制/legacy 语义；schema/文档/测试。
-- 验证：`test_cr_slot_controls` 三后端 20/20；既有 tab/status/list/treeview 回归通过；SDL3 全量回归仅 4 项历史失败；strict PASS。
-- 交付：Release DLL SHA256 `a385387535a449e42c75435fac26ce05547e713055c351c54cf60df30fbeae97`；已同步 `subModules/UICornerstone`。
-- 设计器：open（待联调）；引擎：closed。
+- 检视文档：`Temp/CR20261121001_引擎实施代码检视_2026-11-25.md`。
+- 已核对：槽解析/深度、TreeView 直接字段、ListView detach、Tab/Status 挂树与抑制、schema/docs/README、DLL SHA `a3853875…ae97`；设计器 auto=2 432/0、auto=3 REPORT-OK、主布局 strict PASS。
+- **P0**：Tab/Status 槽宽度与文字偏移把 `getScaleXX()`（已是宿主×槽）放进本地坐标后再乘 `sx`，1.5×/2× 下图标/文字/命中重复放大；旧 icon 回归。需统一坐标域并补缩放测试。
+- **P0/P1**：Tab/Status 槽预派发使用 `ControlImpl::handleEvent`，interactive 子控件不消费时会给宿主置 Pressed 且 MouseUp 跳过复位；legacy 路径末尾再次基类派发，MouseMove/Up/Wheel 双派发（Button 双 click、CheckBox 双切换）。需改 `dispatchToChild` + 单次派发/宿主 press 复位。
+- **P1**：`setStatusItemLeadingControl`/`setTabLeadingControl` 替换时未复位 `leadingInteractive=false`，CABI legacy 替换声明式槽会误抑制。
+- **P1**：`list-view.columns` schema 为 closed 但缺 `leadingControl`；strict 工具未报是校验器宽松，生成器/外部校验会拒绝。
+- **P1**：`test_cr_slot_controls` 仅 4 宿主（无 menu）、无 Status 点击、无 1.5×/2×、无 legacy、无深度恢复/非法值、删除列未断言槽析构；20/20 不足以证明 S1~S3。
+- **P1 交付**：引擎工作区源码/测试/样例未提交（`test_cr_slot_controls.cpp`、`layouts/cr_slot_controls.json` untracked；子模块 dirty），干净 checkout 不可复现。（已由引擎 commit `fa74a70`/`86780b9` 与设计器子模块提交 `d5095b0`/`ba884cb` 修复）
+- 结论：引擎实现主体通过，但建议先修 P0/P1 并提交源码/测试/样例后再联调闭环；设计器侧暂不把当前交付标记为联调完成。
 
-#### 2026-11-25 检视修复完成
+#### 2026-11-25 引擎修复复核
 
-- 修复 P0：Tab/Status 槽宽/文字偏移按槽自身 scale（不再重复乘宿主）；槽路径 `dispatchToChild` 单次派发，MouseUp 先复位宿主 press，禁止末尾二次派发。
-- 修复 P1：替换/清空槽复位 `leadingInteractive`；`list-view.columns[].leadingControl` 补入 closed schema。
-- 补测：Menu 槽点击、Status 抑制、legacy 单次派发/不抑制、1.5×/2× 宽度/文字 x/命中、深度持久/单次恢复/非法值、`caption-label` 不占深度、宿主 Pressed 复位、行列页签段槽析构；`test_cr_slot_controls` 三后端 79/79；设计器导出 golden strict PASS。
-- 交付：Release DLL SHA256 `26a4f9318198576c8699a3a72c94718c932d010ba1c067b1fb992f80548bdcbb`；已同步 `subModules/UICornerstone`。
-- 联调补充：`cellControls[].layout`（leading 缺省 / fill；示例 `cellCtl` 改 fill，修复 ListView 截图错位）；独立 `type:"context-menu"` 补 `leadingControl`/`leadingGap`（MenuBar 与控件级 context-menu 原本已支持）；check-box JSON 补 `checked` 布尔别名；行/列前置槽占位 rect 用最终槽尺寸，修复 Label caption 居中残留。
-- 手册截图：新增 MenuBar / ContextMenu 槽效果图（实际引擎渲染，shot 布局在 `testing_scripts/shot_layouts/`）。
-- 2026-11-25 晚：SDL3 历史 4 项失败清零（`test_menu_cabi`、`test_treeview_cabi`、`test_multiviewport`、`test_multiviewport_cabi`）；SDL3 全量回归全部通过。根因/修复见 `design/guidelines/history.md`。
-- 引擎源码提交：`fa74a70`（CR20261121001）。
-- 交付交接：`subModules/UICornerstone` 已由引擎按发布通道同步；该镜像仓库提交与设计器子模块指针更新由设计器会话负责（引擎不写设计器仓库）。
-- 设计器：open（待联调复核）；引擎：closed。
+- 复核文档：`Temp/CR20261121001_引擎实施修复复核_2026-11-25.md`；引擎 commit `fa74a70` + `86780b9` + `9e80915` + `a37d730` + `0089b05`，DLL SHA `26a4f931…dcbb`；测试 79/79。
+- P0 重复缩放：`slotOwnScaleX()` 修复，1.5×/2× + 槽 1×/2× 宽度/命中通过。
+- P0/P1 预派发/双派发：`dispatchToChild` + `slotDispatched` + MouseUp press 复位；legacy 单次派发通过。
+- P1 `leadingInteractive` 替换复位、`list-view.columns` schema 已修。
+- `test_cr_slot_controls` 扩展至 73 项（Pressed/文字 x/caption-label 补测），SDL3 复跑 73/73；设计器 auto=2 432/0、auto=3 REPORT-OK、主布局/样本/导出 golden strict PASS。
+- 非阻塞补测已完成（Pressed/文字 x/caption-label/Menu 点击）；release 子模块已在设计器侧提交并更新指针。
+- 结论：设计器检视 P0/P1 已闭合，**同意进入设计器联调复核**。
+
+#### 2026-11-25 最新引擎代码检视（基线/范围）
+
+- 检视文档：`Temp/CR20261121001_最新引擎检视_2026-11-25.md`。
+- 代码 HEAD `0089b05`（DLL 26a4…）；设计器子模块已同步 release `20924d7`、父仓指针 `8c4bc8f`；`layouts/cr_slot_controls.json` 已采用最新 5 宿主样本。
+- 最新代码未发现新 P0/P1；范围增量（独立 context-menu leading、cellControls layout fill、checked 别名、FocusManager 修复）已由用户确认按引擎改动执行。
+- 结论：基线/范围已锁定，**开始第二批设计器 UI**（能力注册表、槽属性面板、创建/编辑/删除、预览、手册）。
+- 第二批第一版已落地：编辑菜单“槽控件…”、目标/槽位能力枚举、槽 JSON 编辑（TextEditorDialog）、清空槽、撤销，用户手册 10.10；auto=2 433/0、auto=3 REPORT-OK、strict PASS。
+
+#### 2026-12-01 用户视觉验收（关闭）
+
+- 用户确认 CR20261121001 视觉验证通过；设计器侧关闭。
+- 引擎项按引擎清单维护，本清单不代改。
 
 ### CR状态
-#### 设计器：open（待联调复核）
-#### 引擎：closed
+#### 设计器：closed（2026-12-01 用户视觉验收通过）
+#### 引擎：closed（2026-12-01 修复复核 79/79 + 设计器视觉验收通过）
+
+> 注：引擎方通知引擎项已置 closed；设计器代码检视发现 P0/P1，建议引擎补丁/复核后再闭环；引擎状态以引擎方最终维护为准。
+
+## CR20261126001 ContextMenu 条目 leadingControl 运行期 C ABI（画布直显配套）
+
+### 现状
+
+- CR20261121001 已让 `LayoutParser` 支持 `context-menu.items[].leadingControl/leadingGap`；设计器预览/导出布局可见。
+- 运行期 API 只有 `UICornerstone_ContextMenuAddItemEx` 返回 `MenuItem` 句柄；`MenuItem` 未实现 `setPtrProperty("item-leading-control")`，`ContextMenu` 也未暴露内部 `MenuPanel` 句柄。
+- 设计器第三批“画布直显槽控件”已用现有 ABI/通用属性覆盖 tree-view、list-view、tab-control、status-bar、menu-bar；独立 `context-menu` 因内部面板句柄不可达，只能继续用预览验证。
+- MenuBar 可经 `MenuPanel` 的 `item-id` + `item-leading-control` 通用属性挂载，不需要新 ABI；ContextMenu 无法复用该路径。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-26 设计器第三批画布直显配套
+
+- 需求：为独立 `context-menu` 条目提供运行期挂载/解除 `leadingControl` 的 C ABI；建议以下任一形态：
+  1. `UICornerstone_ContextMenuSetItemLeadingControl(UIInstance, UIControlHandle menu, int index, UIControlHandle leading)`：`index` 为条目序号（含 separator 口径需明确），返回 1/0；`leading=NULL` 解除。
+  2. `UICornerstone_MenuItemSetLeadingControl(UIInstance, UIControlHandle item, UIControlHandle leading)`：`item` 为 `ContextMenuAddItemEx`/MenuBar 返回的 `MenuItem` 句柄；`leading=NULL` 解除。该形态也可同时简化 MenuBar 条目槽。
+- 语义与 CR20261121001 对齐：声明式槽由宿主拥有；CABI 借用语义（调用方保证生命周期），替换/NULL 解除时摘树并清 capture/focus；挂载后重算菜单面板尺寸。
+- 可选补充：`UICornerstone_MenuItemSetLeadingGap` 或通用 `leading-gap` 运行期属性，便于画布/运行期调整间距。
+- 测试要求：挂载/替换/解除、越界/空句柄、菜单尺寸重算、点击命中、销毁菜单后不悬挂、CABI 借用生命周期、预览/导出回归。
+- 设计器侧：ABI 到位后第三批画布直显补齐 ContextMenu；当前其余 5 宿主已实现画布直显。
+
+#### 2026-11-26 引擎设计评审（设计器侧，有条件通过）
+
+- 评审对象：引擎 `design/CR20261126001_ContextMenu_MenuItem_LeadingControl_Design.md` v1；评审意见：`Temp/CR20261126001_设计评审意见_2026-11-26.md`。
+- 结论：**有条件通过**。同意 MenuItem 级 ABI + 通用属性、不新增 ContextMenu 索引入口；设计器 ghost 先从 bench 摘除再挂载，符合“已挂父返回 0”约定。
+- 阻塞项：
+  - **B1 统一校验入口/实例校验分层**：`SetPtr`/`item-leading-control` 路径当前可绕过实例/父/环校验；需把结构校验放进 `MenuItem` 共用 helper，CABI/属性路径做实例校验，Parser 路径可跳过实例校验（parse 阶段上下文未就绪）。
+  - **B2 失败原子性/返回值/detach 守卫**：替换先校验新槽再 detach 旧槽；`setLeadingControl/setLeadingGap` 返回 bool；同指针仅在已挂载时幂等；`LeadingControlSlot::detachFrom` 仅在 parent==host 时 `setParent(nullptr)`。
+- 建议项：B3 槽子树焦点清理；B4 设计文档表述修正（`~MenuItem`/`setFloatProperty` 已存在、`LeadingControlSlot::detachFrom` 仅 MenuItem 使用）；B5 补 gap/separator/同指针/parser 槽替换/属性对称等测试；B6 gap 6 默认与 max-gap 语义注记。
+- 设计器侧状态：等待引擎按 B1/B2 修订并实施；交付后按评审意见第 5 节接入 ContextMenu 画布直显。
+
+#### 2026-11-26 引擎设计 v2 复核（设计器侧，有条件通过）
+
+- 复核对象：引擎设计 v2（`trySetLeadingControl`/`UIContext::ownsControl`/分层校验/B2 原子性/B3 焦点/B4~B6 补齐）。
+- 已闭环：B1 统一入口与实例分层；B3 焦点子树；B4 文档/声明修正；B5 测试补充；B6 gap/maxGap 注记；B2 的 bool 返回、先校验后 detach、same+isAttached 幂等、attachTo bool、detachFrom parent 守卫。
+- **剩余阻塞 B2-R1**：设计 §5.2.1 伪代码在 detach 旧槽后才 `attachTo`；attach 失败时仅清新槽，旧槽已丢失。需补回滚（恢复 old + attachTo）或证明/断言 attach 后不可能失败，并确保 detachFrom 在任何路径都把 `m_attached` 复位。
+- **剩余阻塞 B1-R2**：`MenuPanel::setFloatProperty` 的 gap 分支仍 `item->setLeadingGap(value)` 后无条件 `recalculateSize + return 1`；非法 gap 会与 C ABI 返回 0 不一致。应改走 `item->setFloatProperty`/`trySetLeadingGap`，成功才 recalc；`MenuPanel::setPtrProperty` 也需返回 item 结果且失败不 recalc。
+- 非阻塞建议：未挂面板 MenuItem 的属性路径 `getContext()==nullptr` 跳过实例校验（P2，明确受信路径或 SetPtr 特判）；`destroying` 期间跳过 focus 回调（P2）；`trySetLeadingGap` 新建 gap-only leading 时需 notify（否则 maxGap 变化不刷新，P2）；raw/shared_ptr 重载 nullptr 歧义（P3）。
+- 结论：v2 总体通过，B2-R1/B1-R2 补齐后即可实施；设计器仍等待 Release 后接入。
+
+#### 2026-11-26 引擎设计 v3 复核（设计器侧，有条件通过）
+
+- 复核对象：v3（B2-R1 rollback/detach 状态复位、B1-R2 MenuPanel 返回值、B1-R1 SetPtr value 校验、B3-R1 destroying 跳过 focus、B6-R1 新建 leading 必 notify、B2-R2 借用重载改名）。
+- 已闭环：B1-R2、B1-R1、B3-R1、B6-R1、B2-R2；B2-R1 的 rollback 已按意见补充。
+- **剩余阻塞 B2-R1a**：`detachFrom` 仍以 `m_attached` 作为 `removeControl` 条件；`m_attached=false + parent==host` 的脏状态下不会摘除旧槽，随后替换会留下悬垂/残留子项。改为以 `m_control->getParent()==host` 为唯一判据，`m_attached` 只做缓存；`attachTo` 在 parent==host 时直接置 true。补 T23 构造该脏状态。
+- 非阻塞：`SetPtr(item-leading-control)` 的 value 校验同时影响 TreeView，需补 TreeView 同实例/跨实例/已挂父回归；rollback 不恢复焦点（异常路径，注明即可）。
+- 结论：v3 仅剩 B2-R1a，修正后即可复核通过并实施；设计器等待 Release 后接入。
+
+#### 2026-11-26 引擎设计 v3.1 复核（设计器侧，通过）
+
+- 复核对象：v3.1（B2-R1a detach parent 判据、attachTo parent==host 幂等、T23 dirty state、T24 TreeView 回归、T25 rollback 焦点注记）。
+- 已闭环：B2-R1a 改为以 `m_control->getParent()==host` 为唯一摘除判据，`m_attached` 仅缓存；parent 为空/不匹配也复位；`attachTo` parent==host 直接置 true；T23 通过 `CR26001TestAccess` 构造 dirty state。
+- 非阻塞实施注意：focus 清理应与 parent 判据解耦（§6.4 语义，补 parent=null/dirty 焦点测试）；T23b rollback 保持防御/代码审查；设计器接入确认 `detachedControls` 的 ownsControl 与 MenuBar `panel.SetPtr` 同实例路径；`item-leading-control` value 预校验覆盖 TreeView/MenuPanel/MenuItem 三处。
+- 结论：**设计复核通过**；引擎可按 §10 实施（仍需用户明确实施指示），设计器等待 Release 后接入 ContextMenu 画布直显。
+
+#### 2026-11-26 引擎 v3.1 实施/Release 与设计器接入
+
+- 引擎交付：新增 `UICornerstone_MenuItemSetLeadingControl/MenuItemSetLeadingGap` + Binding `MenuItemSetLeadingControl/MenuItemSetLeadingGap`；`test_cr_menu_item_leading` 三后端 71/71，`test_contextmenu` 19/19、`test_menu_cabi` PASSED；Release DLL SHA256 `afdbd7f2…1942eb`；设计器子模块已同步该 Release（工作区未提交）。
+- 设计器接入：
+  - `SlotGhostKind::ContextItem`：`syncContextMenuItems` 对每个 `ContextMenuAddItemEx` 条目调用 `MenuItemSetLeadingControl(mi, &ghost)`，并应用 `leadingGap`；清空/重建前 `MenuItemSetLeadingControl(mi, nullptr)` 后销毁 ghost。
+  - `refreshSlotGhosts` 对 `context-menu` 重建菜单，使槽 JSON 编辑/清空即时反映到画布。
+  - MenuBar 条目 `leadingGap` 同步用 `MenuItemSetLeadingGap` 应用（此前未落地）。
+- 验证：设计器 Debug 构建零警告；`ctx_slot_probe` 载入画布后 `slotCtx x2`（checkbox + label，gap=10），截图 `Temp/ctx_slot_canvas.png`；auto=2 450/0、auto=3 REPORT-OK、主布局/5 宿主 strict PASS；build DLL 与子模块 SHA 一致。
+- 完整属性面板（2026-11-26）：槽对话框新增“新建/替换槽…”（类型下拉）与“属性面板…”将槽控件作为临时属性对象接入右侧 schema 全量动态行，commit 前回写宿主槽 JSON；新增“槽位参数”组（tree editorWidth/Gap/Align/RowHeight、menu/context leadingGap、list cell layout）；临时对象不入 m_items/树/导出，结束/关闭恢复宿主；槽对话框加入 overlay guard，槽属性编辑只在画布 inVp 内点击结束，属性面板点击不再误结束；开始编辑自动切到右侧“属性”页；隐藏槽对话框时抑制 close 回调，槽位参数组前移顶部；ListView 增加“行/列(0起)+新建单元格槽…”入口；目标标签以 0 起下标为准：`[行] #0`/`[单元格] #0/c0`/`[列] c0`（宿主行 id 不同则括号附带），新建行 id 统一 `r0`、`r1`…（旧 id 保留）。槽事件走右侧事件页（槽控件作为临时对象可直接选事件、绑定/解绑、编辑 handler 代码，导出 events.c/events.h/main.c 包含槽 handler）；JSON 入口保留给类型切换与未覆盖高级键。auto=2 461/0 含槽事件/事件面板/快捷按钮/拖动等自测。
+- UX 修补（2026-11-26，用户六项反馈）：
+  - 行/列/单元格编号统一 0 起：目标标签 `[行] #0`、`[单元格] #0/c0`、`[列] c0`；自动行 id `r0`、`r1`…，旧布局 id 原样保留（标签括号附带）。
+  - 槽配置窗由 Dialog 改为 Popup（无内建确认/取消按钮），只保留自定义“关闭”；按钮设置 normal/hover/pressed/disabled 四态背景、边框、文字色。
+  - 标题条可拖动：`DragSlotDialog` 由 App 主循环泵调用，位置限制在窗口客户区内。
+  - 槽属性编辑时右侧“事件”页可用（`findModel/placedById` 已覆盖临时槽对象）；`collectEventBindings` 递归收集槽 events，`isHandlerNameUnique` 纳入槽 events。
+  - 属性面板“重置默认值”上方新增“槽控件…”快捷按钮（`propSlots`），选中槽宿主时自动启用。
+  - 验证：auto=2 461/0（新增快捷按钮、Popup 无内建按钮、拖动/可见性、事件面板刷新等）、auto=3 REPORT-OK、strict PASS；未 commit/push。
+- 第二轮 UX 修补（2026-11-27，用户七项反馈）：
+  - ListView 标签固定为 `[列] c0 · leadingControl`、`[行] r0 · leadingControl`、`[单元格] r0/c0 · cellControls`，不再显示旧宿主行 id。
+  - “关闭”移到弹窗右下角；删除标题条，整个空白区域可拖动（仅排除下拉框/按钮/数字框）。
+  - 槽配置窗标签/按钮/数字框统一 18 号，行高 36px，标签列/字段列/按钮行边界对齐（ComboBox 字号受 CR20261127001 限制）。
+  - “背景色”“边框色”分组默认展开，按钮颜色 swatch 打开即可见；取色程序化回填增加 `m_propSync` 守卫，避免污染撤销栈。
+  - 事件面板上下文变化（槽临时对象 ↔ 普通控件 ↔ 菜单项）时自动清空旧 handler 并生成建议名。
+  - 验证：auto=2 468/0、auto=3 REPORT-OK、strict PASS；未 commit/push。
+- 第三轮 UX 收口（2026-11-27，用户第二轮反馈）：
+  - 属性分组恢复默认收起；展开“背景色/边框色”时才创建动态行并刷新取色器 swatch（自测：收起无颜色行，展开后 8 个 swatch 挂树可见）。
+  - 行/列 NUD 宽度统一 200，与“新建类型”下拉同宽。
+  - 合并“新建/替换槽…”与“新建单元格槽…”为单一按钮；新增“槽位类型”下拉（leadingControl/editorControl/cellControls），cellControls 用行/列定位，统一按钮按类型写入。
+  - “编辑 JSON… / 修改属性… / 清空槽”移至与“关闭”同一行，关闭保持右下角；“属性面板…”改名“修改属性…”。
+  - 验证：auto=2 476/0、auto=3 REPORT-OK、strict PASS；未 commit/push。
+- CR 状态：设计器 open（实现/自动验证通过，待用户最终视觉验收）；引擎 closed（以引擎清单为准）。
+
+#### 2026-12-01 用户视觉验收（关闭）
+
+- 用户确认 CR20261126001 视觉验证通过；设计器侧关闭。
+- 引擎项按引擎清单维护，本清单不代改。
+
+### CR状态
+
+#### 设计器：closed（2026-12-01 用户视觉验收通过）
+#### 引擎：closed（2026-11-26 交付并验证：MenuItem leadingControl；设计器视觉验收由设计器项跟踪）
+
+> 注：引擎侧已通知 CR20261126001 引擎项置 closed；本设计器镜像的「引擎」状态行按协作规则不代改，以引擎清单为准。
+
+## CR20261126002 Tab/Status 槽 leadingInteractive 运行期 C ABI
+
+### 现状
+
+- CR20261121001 的声明式解析会给 Tab/Status 槽设 `leadingInteractive=true`，命中槽时抑制页签切换/段点击。
+- 运行期 `TabSetTabLeadingControl` / `StatusBarSetItemIcon` 固定把新槽置 `leadingInteractive=false`；没有 C ABI 可改为 true。
+- 设计器第三批画布直显用这两个 CABI 挂声明式 ghost，因此在画布中点击交互槽仍是 legacy 双行为（可能同时切换页签/触发段点击），与预览/导出运行时的声明式行为不一致。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-26 设计器画布直显配套
+
+- 申请运行期标记 ABI（二选一）：
+  1. `UICornerstone_TabSetTabLeadingInteractive(UIInstance, UIControlHandle tab, int index, int interactive)` + `UICornerstone_StatusBarSetItemLeadingInteractive(UIInstance, UIControlHandle bar, const char* id, int interactive)`；
+  2. 或在 Tab/Status 上支持通用布尔属性 `leading-interactive`（目标槽由现有 `item-id`/索引定位）。
+- 语义：`1` = 声明式抑制（Tab 命中不切页、Status 命中不触发段 onClick/菜单）；`0` = legacy（事件照常派发，宿主行为也触发）。替换/删除槽时按现有规则复位。
+- 测试：设置/复位、Tab 槽点击不切页、Status 槽点击不触发段事件、CABI legacy 回归、预览/导出一致。
+- 设计器侧：ABI 到位后画布 ghost 对声明式槽设 `interactive=1`；当前行为记录为“画布 ghost 为 legacy 交互”，不影响视觉验证。
+
+#### 2026-12-01 视觉验收通过；因引擎 ABI 未交付重新打开
+
+- 用户确认视觉验证通过。
+- 复核发现引擎公开 ABI 尚无 `leadingInteractive` setter/属性：内部仅 `LayoutParser` 对声明式槽置 true，C ABI 仍只有 `TabSetTabLeadingControl`；设计器画布 ghost 仍是 legacy 交互，无法验证“Tab 槽点击不切页 / StatusBar 槽点击不触发段事件”。
+- 设计器侧改回 **open（视觉验收通过，待引擎 leadingInteractive ABI）**；ABI 交付后设置 ghost `interactive=1` 并回归，再关闭。
+- 引擎项按引擎清单维护，本清单不代改。
+
+#### 2026-12-01 设计评审（v1，有条件通过）
+
+- 评审文档：`Temp/CR20261126002_LeadingInteractive_ABI_Design_评审意见_2026-12-01.md`。
+- 方案 A（Tab/Status 专用 setter + Binding）方向正确；仅已挂载槽可设置、CABI 默认 false、替换复位、无 schema 变更均合理。
+- 阻塞 B1：设计示例 `v->getTabLeadingControl(index)` 不存在；`TabControl` 只有 `getTabs()`/`TabPage::leadingControl`，需改用 `getTabs()[index].leadingControl` 或新增只读访问器。
+- 阻塞 B2：`tabControlOf`/`statusBarOf` 仍走 `validateControl`，Debug 对错误实例/失效句柄 `assert(false)`；T6“错误实例返回 0”会先断言。建议新 ABI 入口改用无断言 `ownsControl`，或调整 T6 口径。
+- 非阻塞：先挂槽再设 interactive；Tab 换序后按新索引重设；Status 空/重复 id；无 getter 用行为断言；Binding 缺函数降级。
+- 设计器状态：**open（待引擎 ABI；设计评审有条件通过）**。
+
+#### 2026-12-01 设计复核（v2，有条件通过）
+
+- 复核文档：`Temp/CR20261126002_LeadingInteractive_ABI_Design_复核意见_v2_2026-12-01.md`。
+- B1 闭合：改用 `getTabs()[index].leadingControl`，不新增访问器。
+- B2 闭合：`tabControlOfNoAssert`/`statusBarOfNoAssert` 用无断言 `ownsControl` + `dynamic_cast`；T6 错误实例不触发 Debug 断言。
+- 新增 B3（测试口径）：T6“重复 id 返回 0”与现有 `StatusBar::getStatusItem` 首匹配语义冲突（重复 id 时 setter 会返回 1）。建议保持首匹配并改 T6/文档，或显式拒绝重复 id；推荐首匹配。
+- 非阻塞：先挂槽再设；Tab 换序后按新索引重设；T6 补 id 不存在/槽未挂载/空句柄；无 getter 用行为断言；Binding 缺函数降级测试。
+- 设计器状态：**open（待引擎 ABI；v2 设计复核有条件通过）**。
+
+#### 2026-12-01 设计复核（v3，通过）
+
+- 复核文档：`Temp/CR20261126002_LeadingInteractive_ABI_Design_复核意见_v3_2026-12-01.md`。
+- B3 闭合：Status 保持 `getStatusItem(id)` 首匹配语义；重复 id 返回 1、仅第一个匹配项设置；T6b 覆盖，文档建议唯一 id。
+- B1/B2 保持：`getTabs()[index].leadingControl`；无断言 `ownsControl` 入口；属性 API 契约不变。
+- 非阻塞：T9 Binding 缺函数降级以代码审查确认；T6b 可补第二项未设置断言；测试编号排序。
+- 设计器状态：**open（2026-12-01 v3 复核通过，待引擎 ABI 交付）**。
+
+#### 2026-12-01 实施联调（设计器）
+
+- 子模块已同步引擎交付：`UICornerstone.dll` SHA `da122b66…`，`UICornerstoneAPI.h` 含两个新 ABI；Debug 构建零错误/零警告。
+- 画布 ghost 挂载后调用 `TabSetTabLeadingInteractive(host, index, true)` / `StatusBarSetItemLeadingInteractive(host, itemId, true)`；替换/删除槽走原有复位规则，重新挂载后重新设置。
+- `auto=2` **548/0**、`auto=3` REPORT-OK；槽 ghost 刷新日志无 `leading-interactive set failed`。
+- 引擎验证：`test_cr_leading_interactive` 22/22、全量 87 OK / 0 FAILED、Schema strict PASS。
+- 设计器状态：**closed（2026-12-01 ABI 接入/回归通过，548/0）**。
+
+### CR状态
+
+#### 设计器：closed（2026-12-01 ABI 接入/回归通过，548/0）
+#### 引擎：closed（2026-12-01 实施并验证：Tab/Status leadingInteractive ABI；测试 22/22）
+
+## CR20261127001 ComboBox 通用 font-size 通过 C ABI 设置无效
+
+### 现状
+
+- 设计器槽配置窗要求所有控件统一 18 号字；对 `CreateComboBox` 创建的三个下拉框执行 `SetInt("font-size", 18)` 后 `GetInt("font-size")` 仍返回 0，闭合文本保持默认 16。
+- 根因（引擎源码）：`ComboBox::setIntProperty/getIntProperty` 只处理 `max-visible-items`/`selected-index`，其余直接转 `ControlImpl`，未链到父类 `EditBox`；`EditBox::setIntProperty` 才处理 `kFontSize`。`setFloatProperty` 同样绕过 `EditBox`。
+- 设计器无法通过 C ABI/主题规则绕过（主题 direct rule 也走 `setIntProperty`）。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-27 设计器反馈
+
+- 建议：`ComboBox::setIntProperty/getIntProperty` 未命中自有键时链到 `EditBox`（或直接处理 `kFontSize`）；`setFloatProperty` 同理补链，确保 `font-size` 与 JSON `font-size`、LayoutParser `combo->setFontSize` 行为一致。
+- 接口：沿用通用 `UICornerstone_SetInt(inst, combo, "font-size", 18)`，不新增专用 ABI。
+- 测试：创建 ComboBox → `SetInt("font-size",18)` → `GetInt` 返回 18；闭合文本与下拉项均按 18 渲染；三后端回归。
+- 设计器临时处理：其余槽配置控件统一 18；三个 ComboBox 已调用设置但引擎当前忽略，待修复后自动生效。
+
+#### 2026-11-27 设计器评审
+
+- 评审对象：引擎 `design/CR20261127001_ComboBox_FontSize_Property_Design.md`（v1）。
+- 结论：**通过（附实施建议）**；方案 B 正确。
+- 实施建议：① Float 通道除 `isfinite` 外增加 int 范围守卫，防 `lround` 溢出；② 明确 bool/string 通道是否同批回退 `EditBox`（当前仍直落 `ControlImpl`，与“回退父类”根因不一致）；③ 增加交叉读回、字体 pending、主题 direct rule 回归。
+- 详见 `Temp/CR20261127001_CR20261127002_设计评审意见_2026-11-27.md`。
+- 设计器项保持 open，等待引擎实施。
+
+#### 2026-11-27 设计器复核（v2）
+
+- v2 已纳入 Float INT 范围守卫、bool/string 通道同批回退、交叉读回/字体 pending/主题测试；设计器评审通过，同意实施。
+- 实施后设计器把三个 ComboBox 纳入 18 号字体断言。
+
+#### 2026-11-27 引擎交付 / 设计器接入
+
+- 引擎实施：`EditBox` 新增 `font-size` Float 别名（INT 范围守卫 + lround）；ComboBox int/float/bool/string 未命中回退 `EditBox`；`test_cr_combobox_fontsize` 三后端 20/20；全量 SDL3 回归通过；Release DLL SHA256 `bbcaf2ce0b683f0dfa7747d69feef6f1ddfe046464ddabfe9e4c9e0ac7c9ebd4`；`subModules/UICornerstone` 已同步。
+- 设计器接入：`auto=2` 字体断言已纳入 `slotTargetCombo/slotKindCombo/slotTypeCombo`，三个下拉框 `GetInt("font-size")==18` 通过；`auto=2` 480/0、`auto=3 REPORT-OK`、strict PASS。
+- 设计器项：`closed`（自动验证通过；如需视觉复核可回退 open）。
+
+### CR状态
+
+#### 设计器：closed（已接入；三个 ComboBox 18 号断言通过）
+#### 引擎：closed（2026-11-27 交付并验证：ComboBox font-size 回退 EditBox；测试 20/20）
+> 注：引擎侧已通知 CR20261127001 closed（Release `bbcaf2ce…`）；镜像引擎状态行按协作规则不代改，以引擎清单为准。
+
+## CR20261127002 Popup/Dialog 空白区鼠标事件未吸收（穿透到宿主轮询/下层）
+
+### 现状
+
+- `Popup::handleEvent` 对 MouseDown/MouseUp/Move 走 `Panel::handleEvent -> ControlImpl::handleEvent`；仅子控件消费时返回 true，弹窗空白区返回 false。Popup 自身没有“命中即吸收”的逻辑。
+- 同一父节点内的兄弟控件有 `dispatchToChild` 遮挡判断，通常能挡住下层引擎控件；但以下路径仍会看到事件：
+  - 宿主/设计器用原始鼠标轮询（SDL）驱动拖窗、画布平移/框选，绕过引擎 consumed 标志；
+  - 独立子视口/其他事件队列（`TopControl::eventLoopEntry` 回退 owner）与弹窗不在同一兄弟链时；
+  - ComboBox 等内部浮层的滚动条/列表操作，宿主仍轮询到同一次按下。
+- 设计器实测：槽配置 Popup 空白区可拖动；拖动“新建类型”ComboBox 下拉滚动条时，槽配置窗跟着移动。设计器已临时按 ComboBox 下拉滚动条区域排除拖动，但属于宿主侧启发式。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-27 设计器反馈
+
+- 建议：`Popup::handleEvent` 在子控件未消费后，对位置命中弹窗 rect 的 `MouseDown/MouseUp/MouseMove/MouseWheel` 返回 true（吸收），避免下层控件/owner 回退继续处理；`ConfirmPopup/Dialog` 继承即可。
+- 外部点击关闭语义不变：`beforeEventHandlingWatcher` 先处理 outside-click；弹窗外部事件仍不吸收，可继续派发/关闭其他浮层。
+- 如需透明浮层穿透，增加显式属性（如 `mouse-through` / `modal=false`），默认 false（吸收）。
+- 可选：提供 `isPointInVisiblePopup(x,y)` / `getTopPopupAt` 查询，供宿主原始轮询判断；或在文档中给出“宿主自行按可见 Popup rect 屏蔽轮询”的约定。
+- 测试：弹窗空白区 MouseDown/Up/Move/Wheel 不触发下层 Button/Canvas；子控件点击正常；outside-click 关闭仍生效且不吞外部点击；ComboBox 下拉滚动条拖动不影响宿主窗口；三后端回归。
+- 设计器临时处理：槽配置窗拖动排除 ComboBox 下拉滚动条区域；App 自有 Dialog 打开时通过 `SetExternalOverlay` 阻断画布轮询。
+
+#### 2026-11-27 设计器评审
+
+- 评审对象：引擎 `design/CR20261127002_Popup_Blank_Area_Event_Absorb_Design.md`（v1）。
+- 结论：**方向通过，需修订后实施**。
+- 阻塞项：① MouseWheel 分支直接 `ControlImpl::dispatchToChild` 会绕过 `Panel` 及 Popup 自身 `mouse-wheel` 回调，应统一先 `Panel::handleEvent` 再空白吸收；② `IsPointInVisiblePopup` 仅查 `instance->bench`，未覆盖画布子视口实例，需递归查询或明确逐实例调用；③ 未纳入 FingerDown/Up/Motion；④ 查询包含 MenuPanel 但吸收不包含，建议命名 `IsPointInVisibleOverlay` 并统一文档/缺口。
+- 建议补：捕获内拖出浮层语义、底层 hover 清理、透明浮层/`mouse-through` 审计，以及 Popup wheel 回调、跨边界拖动、子视口查询测试。
+- 详见 `Temp/CR20261127001_CR20261127002_设计评审意见_2026-11-27.md`。
+- 设计器项保持 open；引擎修订后再实施。
+
+#### 2026-11-27 设计器复核（v2）
+
+- 结论：**v2 设计复核通过，同意引擎按 v2 实施。**
+- 已核销：Wheel 统一走 Panel（保留 Popup 自身回调）；查询递归子视口；FingerDown/Up/Motion 纳入；查询仅 Popup 族、MenuPanel 明确为已知缺口。
+- 实施注意（不阻塞开工）：① Finger 外部点击关闭需补充或明确不支持；② T17 底层 hover 需落成明确通过/失败标准；③ 子视口查询需加可见性/裁剪守卫；④ 确认 `m_absorbGesture` 在失焦/外部 Down/隐藏时复位。
+- 设计器接入：引擎 Release 后，SDL 原始轮询前调用 `IsPointInVisiblePopup`（主实例+画布子视口），命中则跳过画布平移/框选；槽窗自身的 ComboBox 滚动条区域保留窄几何排除（布尔查询包含槽窗自身，无法区分内部下拉）；保留 App Dialog 的 `SetExternalOverlay`。
+- 详见评审意见文档“CR20261127002 v2 复核”节。
+
+#### 2026-11-27 引擎交付 / 设计器接入
+
+- 引擎实施：Popup 空白区吸收 Mouse/Finger；Wheel 统一走 Panel；`m_absorbGesture` 跨边界捕获并在 close/setVisible(false)/FocusLost/外部 Down 复位；`beforeEventHandlingWatcher` 支持 Finger 外部关闭；新增递归子视口的 `UICornerstone_IsPointInVisiblePopup`（仅 Popup 族，MenuPanel 排除）；`test_cr_popup_absorb` 三后端 22/22；全量 SDL3 回归通过；Release DLL SHA256 `bbcaf2ce0b683f0dfa7747d69feef6f1ddfe046464ddabfe9e4c9e0ac7c9ebd4`；`subModules/UICornerstone` 已同步。
+- 设计器接入：`CanvasPane::pointInAnyVisiblePopup` 同时查询主实例与画布子视口；`tickInput` 的画布平移与选择/拖动在命中可见 Popup 时跳过。槽配置窗自身的 ComboBox 滚动条区域仍保留窄几何排除（布尔查询包含槽窗自身，无法区分内部下拉）；App 自有 Dialog 继续 `SetExternalOverlay`。`auto=2` 480/0（含 Popup 查询命中/外部 miss 断言）、`auto=3 REPORT-OK`、strict PASS。
+- 设计器项：`closed`（自动验证通过；如需视觉复核可回退 open）。
+
+### CR状态
+
+#### 设计器：closed（已接入可见 Popup 查询与画布轮询守卫）
+#### 引擎：closed（2026-11-27 交付并验证：Popup 空白区吸收 + IsPointInVisiblePopup；测试 22/22）
+> 注：引擎侧已通知 CR20261127002 closed（Release `bbcaf2ce…`）；镜像引擎状态行按协作规则不代改，以引擎清单为准。
+
+## CR20261127003 Button 空 caption 不创建内嵌 caption-label
+
+### 现状
+
+- 引擎 `Button::createCaption` 仅在 `m_captionText.length() > 0` 时创建内嵌 `Label`；空 caption Button 的 `m_caption` 为 null。
+- 结果：`GetPtr("caption-label")` 返回 null；设计器属性面板“内嵌文本”组只能显示“文本为空：内嵌 Label 尚未创建 / 字体请用上方字体及阴影组”，无法配置内嵌 Label 的 alignment/line-height 等。
+- 设计器实测：`Temp/slot_canvas_probe.csd` 的 ListView 第二行 cellControl Button（caption 为空）复现；同文件第一行 `cellCtl`（caption“编辑”）正常。
+- `LayoutParser` 可在 `caption-label` JSON 路径通过 `setCaptionLabel` 建立 Label，但 C ABI/设计器运行期空 caption Button 无法创建。
+
+### CR类型：bug（运行期空 caption Button 缺少内嵌 Label）
+
+### 修订记录
+
+#### 2026-11-27 设计器反馈
+
+- 建议：Button 始终创建 caption Label（允许空文本），或提供 `GetPtr("caption-label")` 懒创建/`SetCaptionLabel` 等 C ABI；确保 `setCaption("")` 不清除已有 Label，序列化/重建/主题/命中/布局回归。
+- 测试：空 caption Button → `GetPtr("caption-label")` 有效；设置 alignment/font-size 后读回；再设 caption 文本显示正确；JSON caption-label + 空 caption 往返；三后端。
+- 设计器临时处理：空 caption 时内嵌组显示明确提示，字体暂用宿主“字体及阴影”组。
+
+#### 2026-11-27 引擎设计输出
+
+- 设计文档：`design/CR20261127003_Button_Empty_Caption_Label_Design.md`（v1，待评审）。
+- 推荐方案 B：`GetPtr("caption-label")` 懒创建 + 已有 Label 复用；`setCaption("")` 只清文本不销毁；统一 `captionRect()`；parser 补顶层 caption/font/font-size/colors 回退与转发；T1~T15。
+- 状态：设计待评审，未实施。
+
+#### 2026-11-27 设计器评审
+
+- 结论：**设计通过，同意引擎按方案 B 实施**。
+- 认可：懒创建/句柄复用、空串保留 Label、实时 caption 读回、content-padding 统一、JSON 回退/inner wins、parser 宿主 font/font-size/colors 同批转发。
+- 实施注意：① `GetPtr` 首次有创建副作用，需文档明确并审计内部遍历；② 设计器槽 ghost `applySlotGhostProps` 需补 `caption-label` 嵌套字段回放及 T20 槽往返自测（不阻塞引擎实施）；③ content-padding 变更需截图/T8 回归；④ 空文本 `getCaptionRect` 零矩形；⑤ 顶层 `alignment` 缺口不纳入本 CR，另立 CR。
+- 详见 `Temp/CR20261127003_设计评审意见_2026-11-27.md`。
+- 设计器项保持 open，等待引擎实施。
+
+#### 2026-11-27 引擎交付 / 设计器接入
+
+- 引擎实施：GetPtr caption-label 懒创建、setCaption 复用/空串保留、captionRect、getCaptionRect 零矩形、parser caption/font/font-size/colors 回退与转发；`test_cr_button_empty_caption` 三后端 86/86；SDL3 全量回归无 FAILED；strict PASS；Release DLL SHA256 `d43cd357627245600935d0a3e44015655ba57876654e014bd48b368d9de5f55d`；`subModules/UICornerstone` 已同步。
+- 设计器接入：新增 `applyCaptionLabelProps`，普通控件（既有路径）与槽 ghost（`applySlotGhostProps`）统一回放 `caption-label` 嵌套字段（caption/font/alignment/line-height/shadow/colors），空 caption 由 GetPtr 懒创建 Label；移除“文本为空：内嵌 Label 尚未创建”的临时降级提示；自测覆盖空 caption 槽 Button 的嵌套配置回放、宿主 JSON 同步、强制 ghost 重建后字号保持（T20 设计器侧）。
+- 验证：`auto=2` 497/0、`auto=3 REPORT-OK`、strict PASS；未 commit/push。
+- 设计器项：`closed`（自动验证通过；如需视觉复核可回退 open）。
+
+### CR状态
+
+#### 设计器：closed（空 caption 内嵌组 + 槽 ghost 回放已接入）
+#### 引擎：closed（2026-11-27 交付并验证：Button 空 caption 懒创建；测试 86/86）
+> 注：引擎侧已通知 CR20261127003 closed（Release `d43cd357…f55d`）；镜像引擎状态行按协作规则不代改，以引擎清单为准。
+
+## CR20261127004 通用截断文本悬停提示（TreeView/ListView/ComboBox 等）
+
+### 现状
+
+- 引擎已有 `truncateText`（Utility.h）用于宽度不足时尾部省略，但截断后没有统一的“悬停显示完整内容”机制。
+- 设计器属性树使用 TreeView；标签列虽已扩容/缩短说明，仍可能裁切。ListView 单元格/列头、ComboBox 闭合文本/下拉项、TreeView 节点、Tab/Status/Menu/Button/Label 等也存在同类问题。
+- 设计器侧做浮层/状态栏提示需要自行命中行/单元格并维护坐标/生命周期，且 ListView/ComboBox 的截断发生在引擎绘制内部，宿主无法可靠还原“哪一项被截断”。
+- 结论：应在引擎层提供统一文本悬停提示，而不是各宿主分别实现。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-27 设计器反馈
+
+- 需求：控件文本因宽度不足被截断（绘制时产生省略号/裁剪）时，鼠标悬停显示完整文本；未截断不显示。
+- 覆盖范围建议：
+  - TreeView 节点标签；
+  - ListView 单元格文本 + 列头文本；
+  - ComboBox 闭合态文本 + 下拉列表项；
+  - TabControl 页签标题；
+  - StatusBar 段文本；
+  - MenuBar/MenuItem 菜单项文本；
+  - Button/CheckBox 内嵌 caption、Label 截断文本。
+  - TextArea/EditBox 连续文本滚动/光标输入不纳入“截断提示”（另有滚动语义）。
+- 交互/视觉建议：
+  - 单一实例级浮层，延迟约 400~600ms 后显示，移出/滚动/点击/窗口失焦立即隐藏；
+  - 浮层不参与命中/焦点，不阻断鼠标事件；
+  - 最大宽度、自动换行、窗口边缘自动翻转/钳制；
+  - 跟随主题背景/边框/文字色/字号/缩放；
+  - 同一时刻只显示一个提示；嵌套 Popup/Menu/子视口各自正确归属。
+- 配置建议（二选一，由引擎设计确定）：
+  1. 默认自动：所有截断文本自动提示，无新增 API；
+  2. 通用属性 `hover-tooltip`（默认 true）+ 可选 `tooltip-delay`，schema/PropertyNames/Binding 同步。
+  - 若采用默认自动，也建议提供总开关，便于宿主统一关闭。
+- 不接受“仅设计器在属性树外层自绘”作为最终方案：ListView/ComboBox 等内部截断项无法可靠获取；可作为引擎交付前的临时替代。
+- 测试：ListView 单元格/列头、ComboBox 闭合/下拉项、TreeView 节点、Tab/Status/Menu/Button/Label 截断；未截断不弹；延迟/隐藏/滚动/缩放/DPI/多实例；浮层不拦截点击；三后端回归。
+- 设计器侧：引擎交付后移除当前自适应宽度/拆行提示的过度补丁，属性树使用统一悬停提示。
+
+### 方案边界（设计器补充）
+
+本 CR **只覆盖“悬停完整名称”**，不包含换行和可调整列宽：
+
+- **换行**：会改变 TreeView 行高、编辑器垂直对齐、滚动/命中，且 ListView 单元格/ComboBox 下拉项是否允许变高需单独定义；建议另立 TreeView `label-wrap` CR，先只让属性树 opt-in，避免影响全部控件。
+- **可调整宽度**：ListView 列宽已有交互；TreeView 标签列没有拖拽分界，需要单独设计 splitter/拖动命中；可先作为设计器属性面板功能实现，不必和引擎悬停提示绑定。设计器已具备 `PropertyNames::kLabelWidth`，只需在属性面板加拖动分界。
+- 当前顺序建议：先交付统一悬停（跨控件），再评估 TreeView 属性标签换行；可调宽度作为可选的属性面板交互。
+
+#### 2026-11-27 设计器评审（v1）
+
+- 评审意见：`Temp/CR20261127004_CR20261127005_设计评审意见_2026-11-27.md`。
+- 结论：v1 方案通过；默认开启 + 实例总开关可接受；绘制期候选 + 非树 overlay 可接受。
+- 需 v2 明确：occluder 收敛为浮层/顶层遮挡（避免半透明/圆角误压制）；`enable-expand=true` 不要仅按测量宽登记（会误报可见文本）；按住拖动期间抑制提示；wrap 完整换行时不提示。
+- 覆盖优先级：TreeView 必须；ListView/ComboBox/Button/Label 次之；Tab/Status/Menu 可后补。
+
+#### 2026-11-28 设计器接入
+
+- 引擎 Release DLL `d5835b285f1f12bda16acd64c84380887b5f3c3317d554fd43171bbcb7ee63e1`，subModules/release/build 三方 SHA256 一致。
+- Tooltip 默认开启，设计器未额外调用 `SetTooltipEnabled`；属性树长标签换行截断后可直接悬停看全，画布/槽配置窗沿用引擎浮层遮挡与点击隐藏。
+- 验证：`auto=2` 505/0、`auto=3` REPORT-OK、`validate_layout --strict` PASS。
+
+### CR状态
+
+#### 设计器：closed（2026-11-28 引擎交付并接入；Tooltip 默认开启可用）
+#### 引擎：closed（2026-11-27 交付并验证：截断文本 Tooltip；测试 19/19）
+
+## CR20261127005 TreeView 节点标签可选换行（label-wrap）
+
+### 现状
+
+- TreeView 节点标签为单行绘制，超出标签列宽时被裁剪；属性树中的长字段（如 `background.normal（表达式）`、结构化输入格式说明）无法完整显示。
+- CR20261127004 只提供悬停完整名称，静止状态下仍不可读；设计器侧靠人工拆成多条短标签，无法适配窗口宽度变化，也会破坏“标签-编辑器”一一配对。
+- 换行会影响行高、编辑器垂直对齐、滚动与命中，属于 TreeView 布局语义变更，需要引擎统一实现。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-27 设计器反馈
+
+- 需求：TreeView 增加可选属性 `label-wrap`（默认 false）；开启后节点标签按标签列可用宽度自动换行。
+- 行高：按实际行数 × 行高计算，节点行高可变；展开箭头、leading 槽、层级缩进按首行对齐。
+- 编辑器：行内编辑器垂直居中于整行高度，命中区域覆盖整行。
+- 与现有能力的关系：
+  - 换行可用宽度 = `label-width` − 层级缩进 − leading 槽；
+  - 开启 wrap 时建议禁用横向滚动，或明确横向滚动优先级；
+  - 折叠/展开、滚动、选中、hover、键盘导航不受影响。
+- 范围：先只对 TreeView 生效；ListView 单元格/ComboBox 下拉项是否支持变高另行评估，不在本 CR。
+- 性能：仅对可见行做换行测量；按“标签文本 + 可用宽度”缓存，列宽/缩放变化时失效。
+- 测试：中英文混排、超长单词、无空格 CJK、窗口缩放、列宽变化、展开折叠、滚动、编辑器对齐、行命中、DPI/缩放、三后端回归。
+- 设计器侧：属性树开启 `label-wrap` 后，移除当前“格式说明拆成多条短标签”的临时写法，恢复单条完整说明；悬停提示（CR20261127004）保留作为超长兜底。
+
+#### 2026-11-27 设计器评审（v1）
+
+- 评审意见：`Temp/CR20261127004_CR20261127005_设计评审意见_2026-11-27.md`。
+- 结论：v1 方案通过；可用宽采用 `columnRight - labelX`（保留现有全局列语义）；默认 `false`；横向滚动不强制禁用。
+- 需 v2 明确：建议 v1 增加可选 `label-wrap-max-lines`（默认 0；设计器设 3，超限省略号 + CR004 兜底）；补“连续修改 label-width”性能基准（500 行 × 100 次）；`lineGap/VPad` 建议 3；缓存失效补 content-padding/主题字号/DPI。
+
+#### 2026-11-28 设计器接入
+
+- 属性树启用 `label-wrap=true`、`label-wrap-max-lines=3`；超 3 行末行省略，完整文本由 CR20261127004 Tooltip 兜底。
+- 移除结构化输入的“拆行提示”临时写法，恢复单条完整格式说明（columns/rows/items/menus/tabs/points）。
+- 自动标签列宽上限从 300 收窄到 240，给编辑列保留可用宽度；长标签靠换行而不是继续挤占编辑列。
+- 引擎 Release 包 `binding/PropertyNames.h` 缺少 `kLabelWrap`/`kLabelWrapMaxLines`，设计器暂用字符串字面量，另见 CR20261128001。
+- 验证：`auto=2` 505/0、`auto=3` REPORT-OK、`validate_layout --strict` PASS。
+
+### CR状态
+
+#### 设计器：closed（2026-11-28 已启用 wrap + max-lines=3，拆行临时写法已移除）
+#### 引擎：closed（2026-11-27 交付并验证：TreeView label-wrap；测试 21/21）
+
+## CR20261127006 Splitter 手柄模式拖动加速（累计位移重复累加）
+
+### 现状
+
+- 设计器属性面板标签列分界复用 `Splitter` 的“手柄模式”（无 linked 面板，拖动自身并上报 ratio）。
+- 实际拖动时分割条明显比鼠标快（约 2 倍且随事件数增加）。
+- 原因（`src/Splitter.cpp updateDrag` 手柄模式分支）：
+  - `delta = mapViewportToCanvas(mousePos) - mapViewportToCanvas(m_dragStartMousePos)` 是**从按下点起的累计位移**；
+  - 但每收到一次 `MouseMove` 都执行 `m_rect.left += delta`（`+=` 累计量），位移被重复叠加，呈二次加速。
+  - linked/引擎模式使用 `m_dragStartLocalPos + delta`，语义正确；仅手柄模式分支不一致。
+- 设计器临时规避：不使用 moved 的 ratio 直接改列宽，改为 App 每帧轮询鼠标位置、按 `起点 + (当前鼠标 − 起点鼠标)` 换算（1:1）。规避代码在 `CanvasPane::DragPropSplitter`。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-27 设计器反馈
+
+- 建议修复（任选其一，倾向 1）：
+  1. 手柄模式与 linked 模式一致：记录 `m_dragStartLocalPos`，用 `m_rect.left = clamp(m_dragStartLocalPos + delta, ...)`；
+  2. 或记录上一次鼠标位置，改用每次 MouseMove 的增量 `lastPos`。
+- 同步检查 `updateEngineDrag` 是否也存在同类累计量重复累加（当前看是 `m_dragStartSegW + deltaLogic`，应为正确）。
+- 测试建议：手柄模式按住拖动 N 次 MouseMove，分割条 1:1 跟随鼠标；快速/慢速拖动、缩放/DPI、触顶钳制、双击复位；linked 模式回归不加速。
+- 设计器侧：引擎修复并交付后，删除 `DragPropSplitter` 补偿逻辑，恢复直接用 `moved` ratio。
+
+#### 2026-11-27 设计器实测
+
+- 采用 App 每帧鼠标位移换算后，拖动已 1:1 跟手；用户实测确认手感可接受，设计器保留当前规避实现。
+- 该规避仅影响属性面板标签列分界，不修改引擎；引擎按本 CR 分析/修复后，设计器再做移除与回归。
+- 设计器状态继续保持 open，等待引擎结论。
+
+#### 2026-11-27 设计器评审（v1）
+
+- 评审意见：`Temp/CR20261127006_设计评审意见_2026-11-27.md`。
+- 结论：v1 设计通过，同意方案 A（手柄模式 `m_dragStartLocalPos + delta`）；无需方案 B 回退。
+- 建议补充：T13 拖拽中应用侧 `SetRect` 后继续拖动仍 1:1；T14 按下未移动抬起位置不变；T15 快速/慢速/事件合并结果一致。
+- 文档：`Splitter_Design.md` §8.9 明确公式与“拖拽中不要移动 Splitter 自身”契约。
+- 设计器后续：引擎交付后删除 `DragPropSplitter` 补偿，改为直接消费 `moved` ratio；双击/键盘的非拖动 `moved` 由设计器侧忽略。
+
+#### 2026-11-28 设计器接入
+
+- 删除 `CanvasPane::DragPropSplitter` 与 App 每帧鼠标轮询补偿。
+- 分界 `moved` 直接读取 Splitter rect 计算列宽；双击/方向键只改 ratio、不移动 rect，设计器检测 rect 未变化后忽略，避免分界被意外改宽。
+- 验证：`auto=2` 505/0（含非拖动 moved 忽略、rect +40 → 列宽 +40 断言）、`auto=3` REPORT-OK、strict PASS。
+
+### CR状态
+
+#### 设计器：closed（2026-11-28 已删除补偿，改为直接消费 moved rect）
+#### 引擎：closed（2026-11-27 交付并验证：Splitter 手柄固定起点；测试 12/12）
+
+## CR20261128001 release/binding PropertyNames.h 未同步 label-wrap 常量
+
+### 现状
+
+- 引擎 `include/PropertyNames.h` 与 `tools/PropertyNames.h` 已包含 `kLabelWrap` / `kLabelWrapMaxLines`（670 键）。
+- 但 `release/binding/include/PropertyNames.h` 仍为 2026-11-25 版本（667 键），缺少上述两个常量；`release/binding/include/UICornerstone.h` / `UICornerstoneAPI.h` 已更新。
+- `subModules/UICornerstone/binding/include/PropertyNames.h` 同步后同样缺失。设计器 CMake 使用该副本，编译期拿不到常量；本次接入暂用字符串字面量 `"label-wrap"` / `"label-wrap-max-lines"`。
+- 影响：其它宿主使用 Binding 常量访问新属性时编译失败；`PropertyNames` 与引擎实际支持属性不一致。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-28 设计器反馈
+
+- 建议 Release 打包流程把生成的 `PropertyNames.h` 同步到 `release/binding/include/`，并随 `release/` 同步到设计器 `subModules/UICornerstone/binding/include/`。
+- 建议打包检查：对比 `tools/PropertyNames.h` 与 `binding/PropertyNames.h` 的键集/键数，缺失即失败；本次可作为首个回归用例。
+- 设计器在引擎补包后把字面量替换为 `PropertyNames::kLabelWrap` / `kLabelWrapMaxLines`，并重跑编译与自测。
+- 当前不影响功能（引擎按字符串识别属性），仅影响 Binding 常量完整性与其它宿主接入。
+
+#### 2026-11-28 设计器评审（v1）
+
+- 评审意见：`Temp/CR20261128001_CR20261128002_设计评审意见_2026-11-28.md`。
+- 结论：方案 B 通过；接受实际缺 4 个常量（新增 `kThemeCatTooltip`、`kTooltipThemeClass`）。
+- 建议：检查脚本默认覆盖引擎仓库 `include`/`tools`/`release`，`subModules` 用可选参数；编译探针必须使用 `release/binding/include`；发布清单在子模块同步后再跑一次。
+- 设计器待交付后替换字面量并重编译。
+
+#### 2026-11-29 设计器接入
+
+- 引擎 Release DLL `2a663a40f1464af12b3e2cfab7734d450d4872e27c3b64dbc19ea9ff7fb576f7`，release/subModules/build 三方 SHA256 一致。
+- `release/binding/include/PropertyNames.h` 与 `tools/` 已补齐 4 个常量（774 个 `PROP_CONSTEXPR`，validator 键集 672）；设计器已把 `"label-wrap"` / `"label-wrap-max-lines"` 字面量替换为 `PropertyNames::kLabelWrap` / `kLabelWrapMaxLines`。
+- 发布头文件检查脚本默认/子模块均 PASS（引擎侧执行）。
+- 验证：`auto=2` 505/0、`auto=3` REPORT-OK、`validate_layout --strict` PASS。
+
+### CR状态
+
+#### 设计器：closed（2026-11-29 常量替换完成并重编译通过）
+#### 引擎：closed（2026-11-28 交付并验证：release 头文件同步 + 检查脚本）
+
+## CR20261128002 TreeView label-wrap 上下留白/行间距可调
+
+### 现状
+
+- `label-wrap` 行高公式（`src/TreeView.cpp rebuildRowMetrics`）：
+  `h = max(baseH, n*lineHeight + (n-1)*3 + 2*3)`。
+- 其中上下留白 `ConstDef::TREEVIEW_LABEL_VPAD = 3`、行间距 `ConstDef::TREEVIEW_LABEL_LINE_GAP = 3` 都是**编译期常量**，没有 schema/PropertyNames/API 可调。
+- 字体 `getFontHeight` 本身已含 leading；再叠加 VPAD 后，属性树 2~3 行标签的上下留白偏大。
+- 设计器只能改 `label-wrap-max-lines`（内容行数），无法只收紧上下 margin；减小字号会影响可读性，不可取。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-28 设计器反馈
+
+- 需求：TreeView 增加两个可选 float 属性：
+  - `label-wrap-pad-y`（默认 3，>=0）：仅控制换行文本块上下留白；
+  - `label-wrap-line-gap`（默认 3，>=0）：仅控制换行行间距。
+- 若引擎希望控制范围，至少把 `TREEVIEW_LABEL_VPAD` 从 3 降到 1（wrap 是 opt-in 新能力，影响面小）；设计器接受“仅改常量”的快速方案。
+- 语义要求：
+  - 只影响 `label-wrap=true` 的文本块行高；
+  - 不影响单行行高、编辑器整行居中、命中/滚动/`GetNodeRect`；
+  - 与 `label-wrap-max-lines`、Tooltip 兜底协同不变。
+- 建议默认：`pad-y=1`、`line-gap=2`，设计器属性树会显式设置这两值。
+- 测试：1/2/3 行标签的上下留白与行距；单行回归；编辑器居中；max-lines 省略；缩放/DPI；三后端。
+- 设计器侧：引擎交付后设置 `label-wrap-pad-y=1`、`label-wrap-line-gap=2`，重跑界面观感与 `auto=2` / `auto=3` / strict。
+
+#### 2026-11-28 设计器评审（v1）
+
+- 评审意见：`Temp/CR20261128001_CR20261128002_设计评审意见_2026-11-28.md`。
+- 结论：方案 B 通过；属性命名、默认 3/3、0..256、缓存/绘制/编辑器协同基本认可。
+- **采纳前提**：`n=1` 时不叠加 `2*pad-y`，否则开启 wrap 后所有单行也变高（`26 → 31`）；公式改为 `padTerm = (n>1) ? 2*padY : 0`。
+- 建议：范围收敛到 0..64/0..128；默认值引用 `ConstDef` 常量；明确 `nodeLabelRect` 与 Tooltip 候选是否含 pad，避免两处不一致；补单行/多行/NaN 测试。
+
+#### 2026-11-29 设计器接入
+
+- 引擎已按采纳前提实现：单行（n=1）不叠加 `2*pad-y`；多行才应用；`nodeLabelRect` 含 pad，Tooltip 候选仅文本块；范围 0..128，NaN/Inf 拒绝。
+- 属性树设置 `label-wrap-pad-y=1`、`label-wrap-line-gap=2`；单行行高回到 26px，2/3 行标签明显收紧且内容完整。
+- 观感复调：结构化多行编辑框高度 `kPropItemsH` 120→84（约 3 行），3 行 `columns` 提示不再被 120px 编辑行上下撑开；提示与编辑框贴合。
+- 自测补充属性值断言；`auto=2` 505/0、`auto=3` REPORT-OK、`validate_layout --strict` PASS。
+
+### CR状态
+
+#### 设计器：closed（2026-11-29 属性树设 pad-y=1 / line-gap=2，单行 26px 与多行观感已回归）
+#### 引擎：closed（2026-11-29 交付并验证：label-wrap pad-y/line-gap；测试 39/39）
+
+## CR20261129001 Tooltip 被 Canvas 子视口遮挡（绘制顺序）
+
+### 现状
+
+- 属性面板 TreeView 的长标签（如 ListView `columns` 3 行提示）悬停时，Tooltip 在靠近窗口右侧会向左翻转，覆盖到 Canvas 区域。
+- 实际显示时，Tooltip 落到 Canvas 上的部分被 Canvas 内容盖住/截断，只剩属性面板内的部分可见。
+- 根因不是候选/遮挡判断，而是**最终合成顺序**：
+  - `TooltipManager::endFrame()` 在 `Bench::draw()` 末尾直接 `m_overlay->draw()`；
+  - 设计器 Canvas 是独立的子 `UICornerstone` 视口；
+  - `App::run` 渲染顺序为：`m_ui->Render()` → `m_canvas->RenderViewport()` → `m_ui->RenderOverlays()` → `Present()`；
+  - 主 UI 的 Tooltip 在 `Render` 阶段已画完，随后 Canvas 视口覆盖其区域；`RenderOverlays` 不包含 Tooltip。
+- Tooltip 宽度默认 420，属性面板靠近右缘，鼠标在标签列时很容易触发左翻，因此现象稳定复现。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-29 设计器反馈
+
+- 复现：打开 `Temp/slot_canvas_probe.csd`，选中 ListView，展开“常规”，悬停 `columns（...）` 提示，Tooltip 左翻覆盖 Canvas 后被盖。
+- 期望：Tooltip 是所有控件、Popup/Menu、子视口之上的**最终浮层**，不应被子视口覆盖；也不应拦截鼠标。
+- 建议方案（任选其一，倾向 1）：
+  1. 把 TooltipOverlay 绘制从 `Bench::draw()` 移到顶层 overlay 阶段（`RenderOverlays`），或新增 `UICornerstone_RenderTooltips(instance)`，由宿主在 `RenderViewport()` 之后、`Present()` 之前调用；Binding 同步；
+  2. 或让 `RenderOverlays()` 统一绘制 Tooltip（需确保只画当前实例/活动视口的管理器）。
+- 约束：
+  - 仍裁剪到实例视口；
+  - 子视口归属/激活逻辑不变（owner 在 `activeViewport` 时不自绘）；
+  - 不参与命中/焦点，不拦截点击；
+  - Popup/Menu/Dialog 之上显示；
+  - 缩放/DPI、右/下边缘翻转继续正确。
+- 不推荐把“缩小 maxWidth / 强制右侧”作为最终修复：只是降低左翻概率，窄提示仍不可读。
+- 测试：属性面板右缘 Tooltip 跨 Canvas、子视口激活/非激活、Popup/Menu 打开、窗口缩放/DPI、三后端回归。
+
+#### 2026-11-29 设计器评审（v1，有条件通过）
+
+- 评审意见：`Temp/CR20261129001-003_设计评审意见_2026-11-29.md`（第 3 节）。
+- 结论：方案 C（`RenderOverlays` 统一补画 + 单视口兼容）通过；设计器帧序零改动（已核实 `App.cpp:702-705`、自带测试 1881-1884、预览 1405）。
+- 阻塞项 A1：`renderTooltipsRecursive` 需「本帧已决策」门控（`m_decidedThisFrame`，`beginFrame` 清、`endFrame` 置位、`drawOverlay` 校验），避免宿主未 Render 某子视口时被补画陈旧 Tooltip；`Bench::draw` 不可见早退同样处理（或递归前判断 bench 可见）。
+- 建议 A2：`force` 仅在本帧已在 `Render` 内画过时判定；交集建议用子树并集；半透明 Popup 重画的一次叠加可接受并写入文档/测试。
+- 设计器状态：等待引擎修订并实施；交付后验收「属性面板右缘提示跨 Canvas 完整可见」。
+
+#### 2026-11-29 设计器复核（v2，A1 未达成，需再修订）
+
+- 复核意见：`Temp/CR20261129001-003_设计复核意见_v2_2026-11-29.md`（第 2 节）。
+- A2：通过（force 仅兼容路径本帧已画 + 子树并集；一次叠加口径已补）。
+- A1 未达成：`drawTick` 在各实例 `Bench::draw` 自增，与 `m_decidedTick` 同步停留——子视口本帧未渲染时二者仍相等，`drawOverlay` 仍会补画陈旧浮层，T13 会失败；§9.1 的结论不成立。
+- 修正建议：改为**根级帧号**，在根实例 `UICornerstone_Present` 推进并同步整棵树（设计器主循环 705 / 预览 1436 / 自测 1884 均每帧 Present）；或等价的 overlay 末尾失效机制。修正 §9.1 与 §4.5 兼容矩阵后仅需复核 A1。
+- 设计器状态：等待 29001 v3（仅 A1 修正）；29002/29003 可按 v2 并行推进。
+
+#### 2026-11-29 设计器复核（v3，A1 通过）
+
+- 单点复核意见：`Temp/CR20261129001-003_设计复核意见_v3_2026-11-29.md`（第 2 节）。
+- A1 通过：根级帧号 `rootFrame` 由根实例 `UICornerstone_Present` 每帧推进并 `syncRootFrame` 同步整棵树；`m_decidedFrame` 与根帧号比较——未渲染子视口/仅 overlay 调用均停上一帧 → 跳过；T13 已补像素断言；§4.5 新增“只调 RenderOverlays（每帧 Present）”行；A2 语义保持。
+- 已核实设计器三处渲染路径均每帧 `Present`（主循环 705 / 预览 1436 / 自测 1884），预览为独立根，多窗口/交错泵送安全。
+- 非阻塞小项：§4.1 类声明 `m_decidedTick/m_drawnTick` 与正文 `m_decidedFrame/m_drawnFrame` 需统一；`UICornerstone_Present` 注释补“仅根实例推进帧号、宿主须每帧 Present”契约；`syncRootFrame` 建议跳过 destroying。
+- 设计器状态：v3 通过；三篇门禁全部通过，等待实施。
+
+#### 2026-11-29 设计器联调
+
+- 子模块已同步引擎交付（UICornerstone.dll 与 `release/` SHA256 一致；`UICornerstoneAPI.h`/`PropertyNames.h`/schema 与 release 逐字节一致）。
+- 设计器 Debug 构建通过（零错误/零警告）；`auto=2` **513/0**（含新增 tooltip 行探针）、`auto=3` **REPORT-OK**；帧序未改（Clear → Render → 子视口 → RenderOverlays → Present）。
+- 跨 Canvas 合成由引擎 T3/T13 像素测试覆盖；设计器主题新增 `label.tooltip` 规则后无回归。
+- 设计器状态：**closed（联调通过）**。
+
+### CR状态
+
+#### 设计器：closed（2026-11-29 联调通过：构建/513 项自测/预览报告全绿）
+#### 引擎：closed（2026-11-29 实施并验证；设计器联调通过）
+
+- 已实施根级帧号门控（`Present` 推进 + 实例树同步）、`RenderOverlays` 补画/force/子视口递归、隐藏早退；测试 `test_cr_tooltip_cr2900x` R1~R6 通过；全量回归 82 OK。
+- 设计文档：`design/CR20261129001_Tooltip_SubViewport_Compositing_Design.md`（v4 定稿）。
+
+- 按 v2 复核 R1 改根级帧号：`UICornerstone_Present(root)` 每帧推进 `rootFrame` 并递归同步实例树；`endFrame` 记录 `m_decidedFrame`，`drawOverlay` 与根帧号比较（废弃 `Bench::draw` 自增的 `drawTick`）；`overlaySubtreeRect` 跳过不可见子树；T13 增加像素断言；§4.5 增“只调 RenderOverlays”行。
+- 设计文档：`design/CR20261129001_Tooltip_SubViewport_Compositing_Design.md`（v3，待单点复核 A1）。
+
+## CR20261129002 Tooltip 主题 padding 与尺寸计算不一致
+
+### 现状
+
+- `TooltipManager::showOverlay` 用常量计算文本区与盒子尺寸：
+  - `maxTextW = maxWidth - 2*ConstDef::TOOLTIP_PADDING_X`；
+  - `boxW = textW + 2*ConstDef::TOOLTIP_PADDING_X`；
+  - `boxH = blockH + 2*ConstDef::TOOLTIP_PADDING_Y`。
+- TooltipOverlay 是 Label，主题 `.tooltip` 的 `padding` 会映射到 `content-padding`，实际文本内容区随之变化；
+- 但盒子尺寸/换行宽度仍按常量 8/6 计算。主题 padding 与其不一致时，可能出现文字超出内容区被裁、或盒子内空白过大。
+- `docs/theme.html` 当前写“可配置 padding”，实际不安全。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-29 设计器反馈
+
+- 需求/建议：
+  1. `showOverlay` 在 `applyControl` 后读取 overlay 的实际 content-padding（左右/上下），用它重算 `maxTextW/boxW/boxH`；或
+  2. 明确 Tooltip 的 padding 固定为 `ConstDef` 值，主题 `padding` 不生效，并从文档移除该声明。
+- 另：font-size/font-family 已按实际字体测量，安全；background/text-color/border-color/corner-radius 无布局影响。
+- 测试：padding=0、较大值（如 16/12）、多行、右/下边缘翻转、缩放/DPI、三后端。
+- 设计器侧：引擎明确前，设计器主题不会设置 `.tooltip` 的 padding，只配置颜色/字号/圆角。
+
+#### 2026-11-29 设计器评审（v1，有条件通过）
+
+- 评审意见：`Temp/CR20261129001-003_设计评审意见_2026-11-29.md`（第 4 节）。
+- 结论：方案 C（默认 8/6 放入 `content-padding`、尺寸读实际 padding）通过；默认视觉不变。
+- 阻塞项 B1（文档错误）：设计写「2 值语义为水平 v[0]、垂直 v[1]」，实测相反——`ControlBase` 的 2 值为 CSS `"v h"`（上下= v[0]，左右= v[1]）；设计器主题编辑器与 `designer_theme.json` 均按此顺序读写，必须改回，否则会翻转既有主题 padding。
+- 阻塞项 B2（功能缺口）：主题声明的对象形式 padding 当前被静默忽略（`collectDecls` `dump()` → `applyValue` `splitFloatList` 解析失败）；请实现对象归一化（推荐）或明确 v1 不支持并删除文档承诺。
+- 关联建议 B3：`captureExplicitFromJson` 对象序列化为 `"l t r b"`，与 4 值解析 CSS `"t r b l"` 不一致，replay 时布局对象 padding 会被置换；建议同批修复并补回归（设计器布局当前写字符串，不阻塞本 CR）。
+- 建议 B4：设计器主题编辑实时预览，建议 v1 实现显示中重排检测；若延后必须文档写明「下次悬停生效」。
+- 设计器状态：等待引擎修订/实施；主题的 `.tooltip` 配置在交付后新增（当前设计器主题尚无该配置）。
+
+#### 2026-11-29 设计器复核（v2，通过）
+
+- 复核意见：`Temp/CR20261129001-003_设计复核意见_v2_2026-11-29.md`（第 3 节）。
+- 结论：B1（`"v h"` = 上下 左右）、B2（对象在 `collectDecls` 归一化）、B3（capture 改 CSS 顺序）、B4（显示中重排纳入 v1）、钳制/8px/3 值忽略均采纳，**通过**。
+- 文档修正（不阻塞实施）：① §4.4 残留“`maxTextW<1` 按 1px 换行”，应统一为 8px 下限；② §6 T3“`padding:16 12` = 水平16/垂直12”与 B1 冲突，应改为“上下16/左右12”或将值改为 `"12 16"`；③ 钳制需写清单边与总和约束的顺序（先按比例缩到 `padL+padR = maxWidth-8`）。
+- 建议：B3 改 capture 顺序后，`explicitValueMatches` 的 4 值比较两侧顺序不一致会恒重放（无害），建议统一顺序或注明；对象部分键缺省按 0 的语义请写明。
+- 设计器状态：v2 通过，等待实施；主题 `.tooltip` 配置在交付后新增。
+
+#### 2026-11-29 设计器复核（v3，修正确认）
+
+- 复核意见：`Temp/CR20261129001-003_设计复核意见_v3_2026-11-29.md`（第 3 节）。
+- 确认 v2 复核 3 处修正全部落实：§4.4 文本区下限 8px（删除 1px 残留）；T3 改 `"12 16"`（垂直 12、水平 16）；钳制按“单边 → 总和比例 → 文本区”顺序。
+- 补充落实：`explicitValueMatches` 4 值比较前统一 CSS 顺序；对象部分键缺省按 0 + T14。
+- 非阻塞小项：§9.6 两项“待复核确认”可改为“已确认”；T6“文本区不为负”建议改为“文本区 ≥ 8px”。
+- 设计器状态：v3 通过，等待实施（可与 29001/29003 同批）。
+
+#### 2026-11-29 设计器联调
+
+- 设计器主题新增 `label.tooltip`：背景/文字/边框/圆角 + `padding: "6 8"`（`"v h"` = 上下 6、左右 8，与引擎默认一致，验证主题 padding 通道）。
+- 构建/自测同 29001（`auto=2` 513/0、`auto=3` REPORT-OK）；尺寸/对象/非法值路径由引擎 P1~P10 覆盖。
+- Tooltip 样式维持“仅主题”通道（`label.tooltip`），不新增专用面板/实例样式 API；用户手册补充最小配置示例与作用域说明（`docs/09-properties.html`），并在主题章节新增 19.6「Tooltip 样式案例」与 19.7「用主题管理器配置 Tooltip（界面操作）」（`docs/19-theme-declarations.html`，含设置界面与预览效果截图 `theme-tooltip-manager.png` / `theme-tooltip-effect.png`）。
+- 主题管理器修正：内边距读写同时识别 `content-padding` 与等价别名 `padding`（此前只认 `content-padding`，打开 `padding` 规则显示 0、应用会丢失），并保留规则原有键名；17 主题管理器页补 19.7 交叉链接。
+- 主题管理器修正（续，用户反馈“按 19.7 设置不生效 / 颜色无法设置 / 左内边距不更新”）：
+- ①交互改为显式更新：选中规则回填字段；修改后必须点“更新规则”才写入该规则，未点则切换/应用均不写入（防误改）；未选中规则时点“更新规则”按当前选择器自动建规则。
+- ②对话框关闭“点外关闭/ESC 关闭”：主题管理器由 `CreateDialog` 打开（Popup 带 outside-click watcher），此前取色器弹窗内的点击会被当作对话框外点击，把管理器关掉；现恢复 ColorPicker 正常使用。
+- ②b 颜色写回根因：ColorPicker 的颜色**没有属性读回通道**（`getColorProperty(kColor)` 不支持），主题管理器此前用 `GetString(kColor)` 读到空串，更新时把颜色当“未设置”擦除。现改为在 `color-changed` 载荷中缓存当前颜色文本（`m_colorValue[4]`），更新时写缓存值。
+- ③打开时规则列表**不缺省选中**任何规则（`RefreshRules` 不再自动选 0），点选后字段才回填。
+- ④内边距数字框读取改为“优先读当前输入文本，未提交也生效”，并加 `[Theme] rule padding 上/右/下/左` 诊断日志，便于定位“左”值问题。
+- ⑤主题管理器新增“阴影偏移 X/Y + 柔光”数字行（写 `shadow-offset-x`/`shadow-offset-y`/`text-shadow-blur`，三者全 0 时不写声明）；配合“文字阴影”颜色可看到阴影效果。
+- ⑥项目主题变更时预览实例即时 `ApplyTheme`（此前已打开预览不刷新，应用后看不到效果）。
+- ⑦新增 CR20261130001：ColorPicker 当前颜色缺少属性读回通道（`getColorProperty("color")` 未实现、`GetString("color")` 为空）；设计器暂以 `color-changed` 缓存规避，建议引擎补通用属性读回。
+- 手册 19.7 步骤与截图已按新交互更新（打开不选中、取色器、更新规则）。
+- 设计器状态：**closed（联调通过）**。
+
+### CR状态
+
+#### 设计器：closed（2026-11-29 联调通过：主题 `label.tooltip` 接入，513/0）
+#### 引擎：closed（2026-11-29 实施并验证；设计器联调通过）
+
+- 已实施 content-padding 尺寸路径、对象 padding 归一化、capture 顺序、`explicitValueMatches` Margin 比较、主题代际重排；测试 P1~P10 通过；Schema strict PASS。
+- 设计文档：`design/CR20261129002_Tooltip_Theme_Padding_Size_Design.md`（v4 定稿）。
+
+- v2 复核通过；按复核意见完成文档 v3 修正：文本区下限统一 8px；T3 值改 `"12 16"`；钳制按序（单边→总和比例→文本区）；`explicitValueMatches` 比较顺序统一 + 对象部分键语义/T14。
+- 设计文档：`design/CR20261129002_Tooltip_Theme_Padding_Size_Design.md`（v3）。按门禁等待三篇全部通过后一起实施。
+
+## CR20261129003 控件级显式 Tooltip 属性
+
+### 现状
+
+- CR20261127004 只实现“文本被截断时自动提示完整文本”，提示内容固定为被裁剪的原文。
+- 用户布局还需要给按钮、图标、控件加**自定义帮助文本**：内容可以与 caption 不同，且不要求文本被截断。
+- 当前只有实例级开关/延迟/最大宽度，没有逐控件提示文本。
+- 独立 Tooltip 控件不适合：Tooltip 不参与布局/命中/焦点，需要顶层 overlay、延迟、遮挡、边缘翻转；做成普通控件会造成“树内控件 + 树外浮层”的双重身份。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-29 设计器反馈
+
+- 采用方案 B：新增**通用控件属性** `tooltip`（string，默认空），复用现有 `TooltipManager`/overlay；**不新增独立布局控件**。
+- 语义：
+  - `tooltip` 非空 → 鼠标悬停该控件时显示该文本，与文本是否截断无关；
+  - `tooltip` 为空 → 保持 CR20261127004 的自动截断提示；
+  - 同一控件同时存在显式提示与自动截断提示时，**显式提示优先**；
+  - 子控件/内部 item（TreeView 行、ListView 单元格等）的提示优先于父控件显式提示（最深命中优先）；
+  - 不参与布局、命中、焦点，不拦截鼠标；
+  - 复用实例 `delay`/`maxWidth`、主题 `.tooltip`、Popup/Menu 遮挡、边缘翻转、缩放/DPI；
+  - v1 只支持纯文本；不支持富文本/图片/可交互内容。
+- 属性/ABI：
+  - `PropertyNames` 新增 `kTooltip = "tooltip"`（若与主题 `.tooltip` 类名不冲突，命名可按引擎规范调整）；
+  - 沿用通用 `SetString/GetString`，不新增专用 ABI；
+  - schema 作为通用控件属性（或按类型白名单，由引擎设计）；
+  - Binding/手册同步。
+- 设计器：属性面板增加“提示文本”字段（单行），仅对支持控件显示；不作为工具箱条目。
+- 待引擎明确：
+  1. 显式/自动优先级的实现（建议候选增加 priority，或设置显式后抑制该控件的自动候选）；
+  2. 容器控件（Panel/TreeView/ListView 等）是否支持控件级提示，还是仅叶子控件生效；
+  3. 是否需要逐控件 `tooltip-delay`/`tooltip-placement`（v1 可只用实例 delay + 自动定位）。
+- 测试：有/无截断、显式与自动优先级、子控件覆盖、空串、主题、Popup/Menu 遮挡、边缘翻转、缩放/DPI、三后端。
+- 实施顺序：可与 CR20261129001（子视口遮挡）、CR20261129002（主题 padding）一并设计/修复；不阻塞两者先行交付。
+
+#### 2026-11-29 设计器补充：显示前回调（Provider）
+
+- 需求：Tooltip 不应只显示固定内容；在**即将显示前**触发用户回调，允许查询业务数据后补充、替换或抑制提示文本。
+- 建议实例级 API（v1）：
+  - C ABI：`UICornerstone_SetTooltipProvider(inst, callback, userData)`；
+  - Binding：`SetTooltipProvider(std::function<TooltipProviderResult(const TooltipContext&)>)`；
+  - 不做逐控件注册；回调参数带控件句柄/候选 key，可在内部按控件分发。
+- 回调输入：
+  - `UIControlHandle control`；
+  - 稳定候选 key（`row:<id>`、`cell:<r>:<c>`、`tab:<i>` 等）；
+  - 默认文本（自动截断的完整文本，或 `tooltip` 属性文本）；
+  - 鼠标位置（可选，便于按区域返回不同内容）。
+- 回调输出（三态）：
+  - `KeepDefault`：使用默认文本；
+  - `Replace(text)`：替换为回调返回的文本；
+  - `Suppress`：本次不显示。
+- C ABI 文本返回建议：
+  ```c
+  // 返回 -1=抑制，0=保持默认，>0=替换文本长度；
+  // out 按 snprintf 语义写入，超长返回所需长度，不破坏 UTF-8。
+  int (*provider)(void* user, UIControlHandle ctl, const char* key,
+                  const char* defaultText, char* out, int cap);
+  ```
+- 时机：
+  - 在 hover delay 到达、候选已选中、overlay 尺寸计算/绘制之前调用一次；
+  - 不做每帧调用；若 provider 的数据在显示期间变化，宿主可 `DismissTooltip` 后重新悬停触发，或后续再评估刷新机制。
+- 优先级：
+  - `Suppress` > `Replace` > 静态 `tooltip` > 自动截断默认文本；
+  - provider 收到默认文本，可选择追加/替换；空文本 + `Replace` 视为抑制。
+- 约束：
+  - 回调在 UI 线程执行，必须只读查询，不得修改控件树/布局/主题，避免在绘制期重入；
+  - 返回文本按 `maxWidth` 换行，UTF-8 安全；
+  - 仍复用实例 delay/maxWidth、主题 `.tooltip`、遮挡/边缘翻转；
+  - 子视口/多实例各自 provider 独立。
+- 测试：Keep/Replace/Suppress、静态 `tooltip` 与自动截断默认文本、`row/cell` key、UTF-8 截断、回调内查询数据、显示期间 Dismiss、延迟/缩放/三后端。
+
+#### 2026-11-29 设计器评审（v1，有条件通过）
+
+- 评审意见：`Temp/CR20261129001-003_设计评审意见_2026-11-29.md`（第 5 节）。
+- 结论：方案 B（通用属性 `tooltip` + 实例级 Provider）通过；设计器 `ControlModel.extended` 可 round-trip，无导出格式破坏。
+- 阻塞项 C1：**按清单全量实施，不再由引擎自行裁剪**——详见评审意见 5.2：支持属性的控件 = 设计器可放置的 26 类（5.2.1）；内部 caption 宿主 = Button / CheckBox / ColorPicker / Slider / WinFrame / ProgressBar（5.2.2）；自定义登记点 = MenuBar / ContextMenu（5.2.4）；内部控件（TooltipOverlay/DragGhost/HandleControl/ComboBoxListPanel/MenuPanel/MenuItem 等）不暴露属性（5.2.5）。设计原文只列 Button/CheckBox/ComboBox 且保留「可只在基类覆盖」的开放式表述，需删除并逐项实施。
+- 阻塞项 C2：Provider 调用必须放在全部可见性门控（enabled/pointerDown/dismissed/delay/occluder）之后；重入策略需写死（建议设置/销毁类拒绝，Dismiss 延迟生效）；设置/解绑时 hide + 清 token。
+- 阻塞项 C3：`ThemeStyle::applyValue` 的通用兜底会让主题声明 `tooltip` 隐式生效，而 capture 白名单不捕获，行为不一致；建议主题忽略该键（或明确支持并纳入 capture/replay）。
+- 阻塞项 C4：`MenuEntry` 无 id（`Menu.h:372`），`item:<itemId>` 不可直接实现；请新增 itemId 或明确 caption/index 回退。`StatusItem.id` 已存在，ListView cell 用 rowId 需保留 index 回退。
+- 设计器状态：等待引擎修订/实施；交付后增加属性面板「提示文本」通用字段（容器/叶子均显示），Provider v1 不接。
+
+#### 2026-11-29 设计器复核（v2，通过）
+
+- 复核意见：`Temp/CR20261129001-003_设计复核意见_v2_2026-11-29.md`（第 4 节）。
+- 结论：C1 控件清单（26 类属性范围、内部 caption 全量、MenuBar/ContextMenu 登记点、内部控件排除）与 v1 评审 5.2 一致；C3（主题忽略 `tooltip`）、C4（`menu:<i>`/`item:<i>`、StatusBar id 回退、cell 保持 rowIndex）接受；Provider 门控/重入定案接受，**通过**。
+- 口径修正（实施前落实）：① §4.3.2 门控“控件启用”与 §4.2.3/§4.6“disabled 仍显示”矛盾，应为实例 Tooltip 总开关 `m_enabled`；② §4.3.5 残留“返回失败或延迟生效（评审点）”，与 §4.3.2/§9.2 定案统一；③ Dismiss pending 需“回调返回后立即应用、本帧不显示”，避免一帧闪烁。
+- 建议：由 `MenuPanel::draw` 统一注册 `item:<i>`（MenuItem 无索引）；ProgressBar 是否归宿主在实施前定论；T19 补 disabled 仍调用 Provider 断言。
+- 设计器状态：v2 通过，等待实施（可与 29001 A1 修正并行）。
+
+#### 2026-11-29 设计器复核（v3，口径确认）
+
+- 复核意见：`Temp/CR20261129001-003_设计复核意见_v3_2026-11-29.md`（第 4 节）。
+- 确认 v2 复核口径修正全部落实：门控首项为实例 Tooltip 总开关 `m_enabled`（disabled 仍显示）；§4.3.5 重入改为定案；Dismiss pending 回调返回后立即应用且本帧不显示；`MenuPanel::draw` 统一注册 `item:<i>`；ProgressBar 定论归宿主；T19 补 disabled 断言。
+- 非阻塞小项：§4.2.1 MenuPanel 行措辞与 §4.4 统一（以“统一注册 `item:<i>`”为准）；§9.6 两项待确认可改为“已确认”。
+- 设计器状态：v3 通过，等待实施（三篇门禁全部通过）。
+
+#### 2026-11-29 设计器联调
+
+- 属性面板新增「提示文本（悬停）」单行行：schema 通用键 `tooltip` 驱动，26 类可放置控件自动覆盖（容器/叶子一致；空串回退自动截断提示）。
+- 写回走 `writeStringPropTo`（引擎 `SetString("tooltip")` + 模型 `extended` + 撤销合并）；保存 JSON 携带 `tooltip`；加载经 `applyModelToEngine` 通用 extended 分支回放。
+- 自测新增 8 项（行构建/引擎属性/模型持久化/保存携带/编辑器回填/清空回退等）；`auto=2` **513/0**。
+- Provider v1 未接入（边界缺陷由 CR20261129004 跟踪）。
+- 设计器状态：**closed（联调通过）**。
+
+### CR状态
+
+#### 设计器：closed（2026-11-29 联调通过：属性行 + 8 项探针，513/0）
+#### 引擎：closed（2026-11-29 实施并验证；设计器联调通过）
+
+- 已实施 `tooltip` 通用属性/内部 caption 归宿主/自定义登记点/`item:<i>`/Provider（门控/重入/缓存）/主题忽略键/JSON+schema+手册；测试 A1~D3 通过； Release 头文件与子模块已同步。
+- 设计文档：`design/CR20261129003_Control_Tooltip_Property_Provider_Design.md`（v4 定稿）。
+
+- v2 复核通过；按复核意见完成文档 v3 口径修正：门控首项改为实例总开关 `m_enabled`（disabled 控件仍显示）；§4.3.5 重入定案；Dismiss pending 本帧不显示；`MenuPanel::draw` 统一注册 `item:<i>`；ProgressBar 定论归宿主；T19 补 disabled 断言。
+- 设计文档：`design/CR20261129003_Control_Tooltip_Property_Provider_Design.md`（v3）。按门禁等待三篇全部通过后一起实施。
+
+## CR20261129004 Tooltip Provider 延迟 Dismiss 与缓存复位缺陷
+
+### 现状
+
+CR20261129003 已交付并通过引擎自测（38/38），设计器代码检视发现两处 Provider 边界行为与设计不符（`src/Tooltip.cpp` 当前实现）：
+
+1. **延迟 Dismiss 丢失 `dismissedKey`**
+   - 路径：Provider 回调内调用 `UICornerstone_DismissTooltip` → `TooltipManager::dismiss()` 在 `m_inProvider` 时仅置 `m_pendingDismiss` 并返回（未写 `m_dismissedKey`）；`endFrame` 在 Provider 返回后执行 `hideOverlay()` 并返回。
+   - 后果：本帧隐藏（与设计一致），但**下一帧**同候选仍处于激活态（`m_dismissedKey` 为空、延迟已过、token 未变），`showOverlay` 立即再次显示——Dismiss 实际只生效一帧，与“Dismiss 后需离开再进入才重新显示”的既有语义不符。
+   - 复现：Provider 返回 0 的同时调用 Dismiss，观察下一帧 Tooltip 重新出现。现有测试 D3 仅断言“本帧隐藏”，未覆盖下一帧。
+
+2. **Provider 缓存未在候选离出时复位**
+   - 路径：`endFrame` 中 `candidateAllowed()` 失败（候选移出/遮挡）或候选切换时，仅清理 `m_activeKey/m_dismissedKey`，未清理 `m_providerToken/m_providerAction/m_providerText`。
+   - 后果：移出后再次悬停**同一候选（key/rect/text 相同）**时 token 相等，Provider 不再调用：
+     - 返回 Suppress 的候选在移出/重新进入后仍永久隐藏（设计为“抑制保持到候选变化/移出”）；
+     - 返回 Replace 的候选显示首次查询的旧文本（业务数据可能已变化）；
+     - `DismissTooltip` + 移出 + 重新进入后也不会重新调用 Provider（设计 4.3.2“同一候选需离开再进入才重新调用”）。
+   - 现有测试 B3 只验证“同候选同帧重复 draw 不重复调用”，未覆盖移出/重新进入。
+
+3. **（文档小项，非阻塞）** 设计 v4 §4.3.6 仍写 Binding `struct TooltipResult { action; text; }` + `std::function<TooltipResult(const TooltipContext&)>`；实际交付为 `enum class TooltipResult { Keep, Replace, Suppress }` + `std::function<TooltipResult(const TooltipContext&, std::string& out)>`。手册/头文件与实现一致，请把设计文档同步为最终 API。
+
+4. **（边界小项，非阻塞）** 极端 padding 钳制只作用于浮层盒子计算；`TooltipOverlay` 的 Label 文本排版仍使用主题原始 `content-padding`。当 padding 超过钳制上限（>256 或左右之和 > maxWidth-8）时，盒子按钳制值、文本按原始值，文本可能被裁或偏移异常；建议 `showOverlay` 同时把钳制后的 padding 设置到 overlay（或文档明确该极端值不保证可读）。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-29 设计器检视（代码）
+
+- 检视对象：引擎 CR20261129001~003 实施代码（`src/Tooltip.cpp`、`UICornerstoneAPI.cpp`、`ThemeStyle.cpp`、`ControlBase.cpp`、内部 caption 宿主、MenuBar/ContextMenu/MenuPanel 登记等）。
+- 除上述 2 个 Provider 边界缺陷外，三篇实施与设计一致：
+  - 29001：根级帧号 `rootFrame` + Present 推进 + syncRootFrame、drawOverlay 门控/去重、RenderOverlays owner+子视口补画、隐藏早退清浮层；
+  - 29002：默认 8/6 入 content-padding、读取实际 padding、按序钳制、对象归一化、capture CSS 顺序、explicitValueMatches 直比 Margin、主题代际重排；
+  - 29003：`tooltip` 属性、beforeDraw 登记、内部 caption 宿主（Button/CheckBox/ColorPicker/Slider/WinFrame/ProgressBar）、MenuBar/ContextMenu 显式登记、MenuPanel `item:<i>`、主题忽略 `tooltip` 键、Provider 门控/重入/缓存主体逻辑。
+- 设计器侧影响：Provider 未接入 v1，本缺陷不阻塞 29001/29002/29003 联调；引擎修复后设计器再接入 Provider。
+- 建议测试补充：
+  - Provider 内 Dismiss → 下一帧仍隐藏、离开再进入才恢复；
+  - Provider 返回 Suppress/Replace → 移出 → 重新进入 → Provider 再次调用（计数 +1）；
+  - Suppress 后同帧重复 draw 不重复调用（既有 B3 保持）。
+
+#### 2026-11-30 设计评审（v1，通过）
+
+- 评审意见：`Temp/CR20261130001-002_CR20261129004_设计评审意见_2026-11-30.md`（第 4 节）。
+- 结论：A1（pending dismiss 记录 key、回调返回后写 dismissedKey）、A2（无候选/切换清 Provider 缓存）、A3（钳制 padding 回写 overlay、盒子与排版同源）、A4（Binding API 文档同步）方向正确，**通过**。
+- 实现注意：`setContentPadding` 在 caption/rect 前调用；`m_lastPadding` 记录钳制值；确认首次进入/切换不会同帧二次调用 Provider；T1 断言“下一帧仍隐藏 + 离开再进入重新调用”，T6/T7 断言 overlay 实际 padding。
+- 设计器状态：等待引擎实施；Provider 接入 v1 在交付后评估。
+
+#### 2026-11-30 设计复核（v2，通过）
+
+- 复核意见：`Temp/CR20261130001-002_CR20261129004_设计复核意见_v2_2026-11-30.md`（第 3 节）。
+- 确认 §4.5 实施注意（setContentPadding 顺序、m_lastPadding 记录钳制值、缓存清理无副作用、pending dismiss 同帧切换）与 T1/T6/T7 断言口径已补；**通过**，可实施。
+
+#### 2026-11-30 设计器联调
+
+- 子模块已同步引擎交付（`UICornerstone.dll` 与 `release/` SHA256 一致）；设计器构建通过。
+- 设计器 v1 未接入 Provider，本 CR 无设计器代码变更；引擎专项 49/49、全量回归 84 OK。
+- 设计器状态：**closed（设计/实施复核通过；Provider 接入按后续需求评估）**。
+
+#### 2026-11-30 设计器接入（事件面板 Tooltip 回调）
+
+- 事件面板事件类型新增 `onTooltip（提示回调）`：每个控件绑定一个 handler（`metadata.tooltipCallbacks`，支持撤销/重做、保存/打开、控件改名跟随、删除清理）。
+- 生成接口：`const char* handler(UIControlHandle ctl, const char* key, const char* defaultText)`；返回 `NULL`=保持默认、`""`=隐藏、其它=替换文本。回调内可用 `ctl` 查询控件/业务状态，用 `key` 区分 ListView header/行/列、TreeView 节点等位置。
+- 导出 C 工程在 main 中按 `GetControlId` 分派到各控件 handler，C++ 工程用 Binding `SetTooltipProvider` 分派；两种导出工程均在 Temp 内完成 Release 编译与 `--frames 5` 启动验证。
+- 设计器自测新增绑定/命名唯一/生成签名/宿主分派/工程往返/代码编辑器检查；`auto=2` **544/0**、`auto=3` REPORT-OK；手册 `10-events.html` 11.8 改为 Tooltip 回调（含截图）。
+- 设计器预览不执行用户 C/C++ 回调代码；回调效果以导出 Debug 程序验证。
+- 设计器状态：**closed（Tooltip 回调已接入并验证）**。
+
+### CR状态
+
+#### 设计器：closed（2026-11-30 Tooltip 回调已接入：生成代码 + 导出分派，544/0）
+#### 引擎：closed（2026-11-30 实施并验证：Provider 延迟 Dismiss/缓存复位/padding 回写；测试 49/49）
+
+## CR20261130001 ColorPicker 当前颜色缺少属性读回通道
+
+### 现状
+
+- `ColorPicker` 支持 `SetString("color", hex)`（以及 `CreateColorPicker` 初始色），但 `getColorProperty("color")` 未实现、`getStringProperty("color")` 返回 0/空；C ABI/Binding 也没有读取当前颜色的接口。
+- 宿主（设计器主题管理器）只能通过 `color-changed` 事件缓存颜色；初始/程序化设置后无法读回，容易产生“设置不生效/颜色丢失”（本次已用事件缓存规避，但 API 缺口仍在）。
+- 影响：任何需要读回取色器当前值的宿主（主题编辑器、运行时取色面板、序列化工具）。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-30 设计器反馈
+
+- 建议（任一，优先 1/2）：
+  1. `ColorPicker::getColorProperty` 支持 `PropertyNames::kColor`，返回 `m_color`；
+  2. 或 `getStringProperty` 支持 `"color"`，返回 `m_color.toHex(true)`（8 位），与 `SetString("color")` 对称；
+  3. 必要时提供专用 C ABI/Binding（如 `UICornerstone_ColorPickerGetColor`），但优先复用通用属性通道，避免 ABI 膨胀。
+- 要求：`SetString("color", hex)` 写入后 `GetString/GetColor` 读回一致；6/8 位 hex 归一（补 FF）；alpha 保留；**程序化设置不触发 color-changed**（仅用户确认取色时触发）。
+- 测试：创建/设置/取色/读回；6/8 位；alpha；非法值；C ABI + Binding + 设计器主题管理器。
+
+#### 2026-11-30 设计评审（v1，通过）
+
+- 评审意见：`Temp/CR20261130001-002_CR20261129004_设计评审意见_2026-11-30.md`（第 2 节）。
+- 结论：通用属性读回（`GetColor`/`GetString("color")`）+ `SetColor("color")` 对称，无需新增 ABI；读“当前色”、程序化不发 `color-changed`，**通过**。
+- 建议：非法 hex 返回 0 的行为变化需确认调用方不视为致命并写入手册；短 hex（`SColor::fromHex` 实际 1..8 位补零/截断）与设计“6/8 位”口径统一；补充 C ABI `GetString` 缓冲不足、Binding 探针、表达式模式读回测试。
+- 设计器状态：等待实施；交付后主题管理器改为直接读回，移除事件缓存规避。
+
+#### 2026-11-30 设计复核（v2，通过）
+
+- 复核意见：`Temp/CR20261130001-002_CR20261129004_设计复核意见_v2_2026-11-30.md`（第 2 节）。
+- 确认短 hex 口径统一为 1..8 位、非法值返回 0（宿主视为无变化）、`color`=当前显示色、T9~T11 已补；**通过**，可实施。
+- 设计器状态：等待实施；交付后主题管理器改为 `GetString("color")` 直接读回，移除 `color-changed` 缓存规避。
+
+#### 2026-11-30 设计器联调
+
+- 主题管理器颜色写回改为 `ColorPicker.GetString("color")` 直接读回（`color-changed` 缓存仅作旧引擎兜底）；`SetString` 6 位归一/alpha/非法值行为与引擎一致。
+- 自测新增 4 项 ColorPicker 读回探针；`auto=2` **517/0**、`auto=3` REPORT-OK。
+- 设计器状态：**closed（联调通过）**。
+
+### CR状态
+
+#### 设计器：closed（2026-11-30 联调通过：主题管理器直读 color，517/0）
+#### 引擎：closed（2026-11-30 实施并验证：color 读回/SetColor 对称/非法值 0；测试 17/17）
+
+## CR20261130002 主题无法启用 Label 文字阴影（布尔声明未走 setBoolProperty）
+
+### 现状
+
+- 主题规则可写 `text-shadow` 颜色、`shadow-offset-x/y`、`text-shadow-blur`，但 `Label::draw` 仍要求 `m_shadowEnabled`（`shadow` bool）才绘制阴影。
+- 主题声明 `shadow: true` 在 `ThemeStyleSheet::collectDecls` 被转为字符串 `"1"`；`ThemeRuntime::applyValue` 的数值分支只尝试 `setFloatProperty` / `setIntProperty`，**没有尝试 `setBoolProperty`**，因此 `shadow` 不生效。
+- 与 `docs/theme.html` “`text-shadow` 颜色 alpha>0 即启用”的说明不一致；所有主题布尔声明都有此问题（不止 shadow）。
+- 设计器已在主题管理器加入“文字阴影启用”勾选并写 `shadow`（普通 label / `.tooltip` 规则均可），待引擎修复后生效。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-30 设计器反馈
+
+- 建议（任一，优先 1）：
+  1. `ThemeRuntime::applyValue` 对 `"0"/"1"/"true"/"false"` 先尝试 `setBoolProperty`（可仅对已知布尔键，避免影响数值键）；
+  2. 或 `Label` 在 `text-shadow` 颜色 alpha>0 时自动 `setShadow(true)`（与文档承诺一致）。
+- 测试：`.tooltip { shadow: true, text-shadow: #00000080, shadow-offset-x: 1, shadow-offset-y: 1, text-shadow-blur: 2 }` 与普通 `label` 规则在预览/导出中可见阴影；bool 键不误伤 font-size 等数值键。
+
+#### 2026-11-30 设计评审（v1，有条件通过）
+
+- 评审意见：`Temp/CR20261130001-002_CR20261129004_设计评审意见_2026-11-30.md`（第 3 节）。
+- 结论：方案 A（`Decl.isBool` + bool 优先 + 已知布尔键白名单）正确，**有条件通过**。
+- 阻塞项：设计 4.3 采集**所有**顶层布尔显式值并每次主题 apply 回放；`playing` 是顶层布尔，`LuotiAni::setBoolProperty("playing",1)` 每次都 `play()` 并**帧复位重播**（`LuotiAni.cpp:933`）→ 切换主题/实时 ApplyTheme 会重启所有动画。请改为白名单采集（主题相关无副作用 bool）或至少排除 `playing`/有副作用 setter（`reorderable/draggable/droppable` 也要评估）。
+- 建议：`"0"/"1"` 白名单扩充或文档写明只推荐 `true/false`；`isBool` 在 variant/media/状态合并中保真需测；isBool 失败直接 return 的语义写明；状态内 `shadow` 是否允许需明确；Release Notes 说明“alpha>0 自动启用”改为显式 `shadow`。
+- 设计器状态：等待引擎修正 explicit 布尔采集范围后实施；主题管理器“启用”勾选已就绪。
+
+#### 2026-11-30 设计复核（v2，通过）
+
+- 复核意见：`Temp/CR20261130001-002_CR20261129004_设计复核意见_v2_2026-11-30.md`（第 4 节）。
+- 阻塞项解除：explicit 布尔采集改为白名单（shadow/border-visible/clip/clip-children/transparent/read-only/word-wrap/auto-scroll/visible/enabled），排除 `playing`/`draggable`/`droppable`/`reorderable`/`allow-expression` 等副作用键；T9/T10/T11/T7 已补；**通过**。
+- 非阻塞建议：①状态内 `shadow` 为持久布尔，`:hover` 生效后不会自动关闭——建议与 text-shadow blur/offset 一致“状态内忽略并诊断”，或文档写明粘滞语义并让 T10 断言；②布局 `shadow` 对象形式的 `enabled` 未纳入 explicit（仅 offset），主题 `shadow:true` 可能覆盖显式 `enabled:false`，建议补采集或文档说明。
+- 设计器状态：等待实施；上述两条建议在实施中处理（不阻塞）。
+
+#### 2026-11-30 设计器联调
+
+- 主题管理器“文字阴影启用”勾选写 `shadow: true`；引擎已支持主题布尔声明（JSON bool 优先、状态内布尔忽略并诊断、对象 `shadow.enabled` 显式采集）。
+- 普通 label / `.tooltip` 规则均可启用文字阴影；偏移/柔光字段与颜色配合生效；主题管理器“启用”勾选现已实际生效。
+- `auto=2` **517/0**、`auto=3` REPORT-OK；引擎专项 `test_cr_theme_bool` 16/16。
+- 设计器状态：**closed（联调通过）**。
+
+### CR状态
+
+#### 设计器：closed（2026-11-30 联调通过：shadow 勾选生效）
+#### 引擎：closed（2026-11-30 实施并验证：主题布尔声明/显式白名单/状态忽略；测试 16/16）
+
+## CR20261130003 Button/CheckBox 主题 text-shadow-blur 未转发到内部 caption
+
+### 现状
+
+- 主题 `button` / `check-box` 规则中的 `shadow`（bool）、`text-shadow`（颜色）、`shadow-offset-x/y` 会转发到内部 caption Label（Button.cpp/CheckBox.cpp 的 setTextShadowEnable/StateColor/Offset），因此主题可以让按钮文字有硬阴影。
+- 但 `text-shadow-blur`（CR20261112001 的 Label 字形柔光）没有转发：`Button`/`CheckBox` 的 `setFloatProperty("text-shadow-blur")` 落到基类，内部 caption 的柔光仍为 0；主题规则写 `text-shadow-blur` 对按钮/复选框文字无效。
+- 设计器属性面板的“内嵌文本 → shadow.blur”可以逐控件设置（直接操作 caption Label），但无法通过主题统一配置；用户需要主题级柔光。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-11-30 设计器反馈
+
+- 建议：`Button`/`CheckBox`（以及其它带内部 caption Label 的复合控件，如有）在 `setFloatProperty(PropertyNames::kTextShadowBlur)` 中转发到 caption，并像 `shadow-offset-x/y` 一样在宿主字段保存，`recreate()`/重建 caption 后恢复。
+- 要求：主题 `.button { shadow: true, text-shadow: #00000080, shadow-offset-x: 1, shadow-offset-y: 1, text-shadow-blur: 2 }` 与 `check-box` 规则在预览/导出中可见柔光；`GetFloatProperty("text-shadow-blur")` 读回一致；无柔光时默认 0，不影响既有硬阴影。
+- 测试：主题 button/check-box 柔光像素、JSON `text-shadow-blur` 设置、recreate 保留、属性面板读回、三后端。
+
+#### 2026-11-30 设计评审（有条件通过）
+
+- 评审文档：`Temp/CR20261130003_CR20261130004_设计评审意见_2026-11-30.md`（第 1 节）。
+- 结论：宿主字段 + set/get + 重建恢复方向正确，**有条件通过**。
+- 阻塞 B1：Button 的 `caption-label.shadow.blur` 在 `LayoutParser.cpp:1228` 直接写 Label，未更新宿主 `m_textShadowBlur`；重建 caption 后内嵌值被顶层值覆盖。建议改走 `Button::setFloatProperty` 或在 `setCaptionLabel` 回填，并补“内嵌 blur + 重建”测试。
+- 阻塞 B2：ProgressBar/Slider/ColorPicker 仅补 blur 宿主字段，但 shadow/offset 仍依赖内部 Label 已存在；Slider/ColorPicker 的 JSON 在 `create()` 前应用、ProgressBar 文本模式切换、Slider 隐藏 value label、ColorPicker `recreateClosedState` 等场景会丢 shadow/offset，导致 blur 恢复但不可见。建议三类同时宿主持久化 shadow+offset+blur，或收窄范围并明确测试口径。
+- 非阻塞：宿主 blur 与 Label 一样钳制 0..64；明确宿主读回与 `caption-label` 直写的优先级；T5 扩展到五类控件的懒建/重建路径。
+- 设计器状态：**open（设计评审有条件通过，待引擎修订/实施）**。
+
+#### 2026-12-01 设计复核（v2，通过）
+
+- 复核文档：`Temp/CR20261130003_CR20261130004_设计复核意见_v2_2026-12-01.md`（第 1 节）。
+- B1 闭合：caption-label blur 对 Button/CheckBox 改走宿主通道，内嵌后写胜出；T8 覆盖内嵌 5 + 重建、顶层 2 vs 内嵌 5。
+- B2 闭合：ProgressBar/Slider/ColorPicker 的 shadow + offset + blur 全部宿主持久化；T5/T9 覆盖五类懒建/重建与 create 前 JSON。
+- 非阻塞：§5 “直写 Label 仍最后生效”措辞建议改为“运行时直写仅当前 Label 生效，重建按宿主字段”；T3 可补一条三类主题测试；测试编号排序。
+- 设计器状态：**open（设计复核通过，待引擎实施）**。
+
+#### 2026-12-01 设计复核（v3，有条件通过）
+
+- 复核文档：`Temp/CR20261130003_CR20261130004_设计复核意见_v3_2026-12-01.md`（第 1 节）。
+- B1/B2/T8/T9 闭合：内嵌 caption blur 走宿主、三类 shadow/offset/blur 宿主持久化、§5 直写/重建措辞、T3b 覆盖三类主题。
+- 阻塞（测试口径）：T3/T3b 使用 `.button` / `.check-box` / `.progress-bar` / `.slider` / `.color-picker`；按当前 `ThemeStyle` 语法，`.` 前缀是 class 选择器，不是 type。控件默认无同名 class 时规则不命中，测试会空跑。请改为 `button` / `check-box` / `progress-bar` / `slider` / `color-picker`，或给测试控件显式加同名 class。
+- 非阻塞：ColorPicker 无 closed-label getter，T3b“内部 Label 三者生效”需用宿主属性+截图或测试访问器；T3b 编号/顺序；T2 前置状态重置。
+- 设计器状态：**open（v3 复核有条件通过：T3/T3b 选择器待修正）**。
+
+#### 2026-12-01 设计复核（v4，通过）
+
+- 复核文档：`Temp/CR20261130003_CR20261130004_设计复核意见_v4_2026-12-01.md`（第 1 节）。
+- v3 测试阻塞项闭合：T3/T4 改用 type 选择器 `button`/`check-box`/`progress-bar`/`slider`/`color-picker`，与 `ThemeStyle` 解析一致；T2 前置重置；T4 ColorPicker 用宿主属性+截图（测试内 dynamic_cast，不新增公开 API）；T1~T10 编号。
+- B1/B2、§5 措辞、宿主持久化、0..64 钳制保持通过。
+- 非阻塞：ColorPicker 测试内私有成员需 friend/accessor（或用截图）；用例间显式重置状态。
+- 设计器状态：**open（2026-12-01 v4 复核通过，待实施）**。
+
+#### 2026-12-01 实施联调（设计器）
+
+- 子模块已同步引擎交付：`UICornerstone.dll` SHA `71b8e1bd…`，API/PropertyNames/schema/theme 与 `release/` 逐字节一致；Debug 构建零错误/零警告。
+- 移除销毁前 `SetControlId(ctl,"")` 规避（`clearCanvas`/删除/右键菜单重建路径），保留改 id 时的“清旧 + 注册新”；`auto=2` 连跑 5 次 **548/0**、`auto=3` REPORT-OK。
+- 新增 Button 宿主/caption 柔光探针：宿主 `GetFloat=2`、`caption-label` 同步 2、100 钳制为 64（引擎 CR20261130003 行为）。
+- 主题管理器既有 `text-shadow-blur` 字段已可用；手册 19.7 更新为五类控件已支持，并注明规则选择器用 type（`button`/`check-box`，`.button` 是 class）。
+- 引擎验证：`test_cr_caption_blur` 24/24、全量 86 OK / 0 FAILED、Schema strict PASS、Release 头文件 PASS。
+- 设计器状态：**closed（2026-12-01 实施联调通过，548/0）**。
+
+### CR状态
+
+#### 设计器：closed（2026-12-01 实施联调通过，548/0）
+#### 引擎：closed（2026-12-01 实施并验证：五类 caption shadow/offset/blur 宿主持久化；测试 24/24）
+
+## CR20261130004 DestroyControl 未清理 controlsById，地址复用后 GetControlId 返回旧 id
+
+### 现状
+
+- `UICornerstone_DestroyControl` 只把控件从父容器摘除，未清理 `instance->controlsById` 中指向该句柄的条目。
+- 之后新建控件若复用了同一堆地址，`UICornerstone_GetControlId` 遍历 `controlsById` 时会先命中残留的旧条目，返回旧 id（例如新控件应为 `btn_40`，实际返回 `btn_1`）。
+- 设计器在 `auto=2` 的重复“新建工程 → 放置控件”中出现偶发失败（5 次中 1 次）；该问题也会影响宿主按控件 id 做业务映射（包括本次提示 Provider 的控件 id 匹配）。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-11-30 设计器测试
+
+- 复现：连续 `NewProject()` + 放置控件；`Control::GetId()` 偶发返回旧 id，`GetString("id")` 为空；确认 `controlsById` 中存在旧句柄残留。
+- 设计器临时规避：销毁前先 `SetControlId(ctl, "")` 清空该控件的 id（`clearCanvas`、删除选中、右键菜单重建路径）；`auto=2` 连跑 5 次 **541/0** 稳定；Tooltip 回调接入后 **544/0**。
+- 建议：`DestroyControl` 中删除所有 `controlsById` 中 `second == ctl` 的条目；补测试：销毁 A 后创建 B、`GetId(B)` 不应返回 A；1000 次 create/destroy 地址复用；三后端。
+- 设计器状态：**closed（已临时清 id 规避；等待引擎根因修复后可移除规避）**。
+
+#### 2026-11-30 设计评审（有条件通过）
+
+- 评审文档：`Temp/CR20261130003_CR20261130004_设计评审意见_2026-11-30.md`（第 2 节）。
+- 结论：根因与按句柄清理方案正确，**有条件通过**。
+- 阻塞 B1：`DestroyControl` 只清当前句柄；销毁父控件时子控件随父析构但不经过 `DestroyControl`，子句柄的 `controlsById` 条目仍残留，地址复用后同样串号。建议摘除后按 `validateControl` 剪除失效句柄（保留保活池/外部持有的子控件 id），或递归清理时按实际销毁所有权判断；补“父带子销毁 → 新建复用地址”测试（T3b）及保活子控件 id 保留用例。
+- 阻塞 B2：设计 §1 明确 `GetString("id")` 仍为空，但 T1 断言 `GetString(B,"id")=="b"`；当前 `SetControlId` 只更新 `controlsById`，不写 `m_jsonId`。修正 T1 或另立 CR 明确 `SetControlId` 是否同步 `jsonId`。
+- 非阻塞：清理时机放在 `shared_from_this` 成功后更稳；1000 次循环不保证地址复用，建议补显式同尺寸销毁/创建；补重复销毁/无效句柄/已随父销毁子句柄的幂等测试；C ABI 注释说明 DestroyControl 清理子树 id、RemoveChild 保留。
+- 设计器状态：**closed（销毁前清 id 规避保留；待引擎修复后可移除）**。
+
+#### 2026-12-01 设计复核（v2，有条件通过）
+
+- 复核文档：`Temp/CR20261130003_CR20261130004_设计复核意见_v2_2026-12-01.md`（第 2 节）。
+- B1 闭合：销毁后按 `ownsControl` 剪除不再归属实例的句柄，覆盖父带子销毁子树；T3b/T3c 覆盖地址复用与保活子控件。
+- B2 闭合：T1 仅断言 `GetControlId(B)=="b"`，`GetString("id")` 按 `m_jsonId` 现状为空。
+- 新增阻塞 B3：`UICornerstone_GetControlId`/`DestroyControl` 仍走 `validateControl`，Debug 下对失效句柄 `assert(false)`；T3b/T3c/T7 对旧/无效句柄的查询/销毁会先断言，与目标 2 冲突。建议 `GetControlId` 改用无断言 `ownsControl`，`DestroyControl` 对无效/重复句柄安全 no-op，或明确测试口径。
+- 非阻塞：归属定义/外部 shared_ptr 边界注释；T2 同时断言 map size；析构回调期间 id 可见性说明。
+- 设计器状态：**closed（清 id 规避保留；待引擎修订 B3 后实施）**。
+
+#### 2026-12-01 设计复核（v3，通过）
+
+- 复核文档：`Temp/CR20261130003_CR20261130004_设计复核意见_v3_2026-12-01.md`（第 2 节）。
+- B3 闭合：`GetControlId`/`DestroyControl` 入口改用无断言 `ownsControl`，失效句柄返回空串/安全 no-op，T3b/T3c/T7 可在 Debug 执行；属性读写仍保留 `validateControl` 契约。
+- 非阻塞：T3b 的旧句柄空断言必须在地址复用前执行（复用后按新句柄语义返回新 id）；T7 同理；T2 的 map size 断言需明确循环不进入 handle/detached 池；C ABI 注释区分无断言入口与属性报警路径。
+- 设计器状态：**closed（清 id 规避保留；v3 复核通过，待引擎实施）**。
+
+#### 2026-12-01 设计复核（v4，通过）
+
+- 复核文档：`Temp/CR20261130003_CR20261130004_设计复核意见_v4_2026-12-01.md`（第 2 节）。
+- B3 闭合：`GetControlId`/`DestroyControl` 入口改用无断言 `ownsControl`；失效/重复/已随父销毁句柄返回空串/安全 no-op；属性 API 保留 `validateControl` 契约。
+- T3b/T7 已注明旧句柄空断言必须在地址复用前执行；复用后按新句柄语义。
+- 非阻塞：T2 map size 断言需明确不进入 handle/detached 池；C ABI 注释区分无断言入口与属性报警。
+- 设计器状态：**closed（清 id 规避保留；v4 复核通过，待实施，544/0）**。
+
+#### 2026-12-01 实施联调（设计器）
+
+- 子模块同步引擎交付（DLL SHA `71b8e1bd…`，头文件/schema 与 release 一致）；Debug 构建零警告。
+- 移除销毁前清 id 规避后，连续 5 次 `auto=2` **548/0**、`auto=3` REPORT-OK；`GetControlId` id 复用回归不再需要宿主侧规避。
+- 引擎验证：`test_cr_destroy_id` 11/11（旧句柄空、新 id、1000 次 map 不增长、父带子、保活池、改 id、幂等）。
+- 设计器状态：**closed（2026-12-01 实施联调通过，548/0）**。
+
+### CR状态
+
+#### 设计器：closed（2026-12-01 实施联调通过，548/0）
+#### 引擎：closed（2026-12-01 实施并验证：DestroyControl 子树 id 剪除 + GetControlId 无断言；测试 11/11）

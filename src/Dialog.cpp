@@ -3,6 +3,7 @@
 #include "Bench.h"
 #include "FocusManager.h"
 #include "PropertyNames.h"
+#include "Tooltip.h"
 #include <algorithm>
 
 // ==================== Popup ====================
@@ -31,6 +32,13 @@ void Popup::setParent(Control* parent) {
     for (auto& child : m_children) {
         child->refreshScaleWith(m_xxScale, m_yyScale);
     }
+}
+
+void Popup::draw() {
+    if (!m_visible) return;
+    if (m_context && m_context->tooltip)
+        m_context->tooltip->addOccluder(getDrawRect());
+    Panel::draw();
 }
 
 void Popup::create() {
@@ -115,6 +123,10 @@ void Popup::registerWatcher() {
         EventType::KeyDown, getThis());
     m_context->eventQueue->addBeforeEventHandlingWatcher(
         EventType::MouseDown, getThis());
+    m_context->eventQueue->addBeforeEventHandlingWatcher(
+        EventType::FingerDown, getThis());
+    m_context->eventQueue->addBeforeEventHandlingWatcher(
+        EventType::FocusLost, getThis());
     m_watcherRegistered = true;
 }
 
@@ -131,6 +143,7 @@ void Popup::focusFirstContent() {
 
 void Popup::open() {
     if (getVisible()) return;
+    m_absorbGesture = false;
     // 无 parent 归属的浮层（测试直接 make_shared<Popup>(nullptr,...)）：
     // 挂树前先归属最近实例，保证 BENCH/GET_CONTEXT/事件队列有效
     if (GET_CONTEXT == nullptr) {
@@ -153,6 +166,7 @@ void Popup::open() {
 
 void Popup::close(DialogResult result) {
     if (!getVisible()) return;
+    m_absorbGesture = false;
     m_result = result;
     setVisible(false);
     // 防御性保活：浮层可能以 bench 为唯一持有者（C ABI 裸句柄场景），摘树后须存活至
@@ -218,23 +232,54 @@ void Popup::applyOpenRect(const SRect& target) {
 // ==================== Popup Event Handlers ====================
 
 bool Popup::handleEvent(shared_ptr<Event> event) {
-    if (!m_enable || !m_visible) return false;   // enable/visible 守卫（隐藏弹窗不响应）
-    if (event->m_type == EventType::MouseWheel) {
-        if (isContainsPoint(event->mouseWheel.x, event->mouseWheel.y)) {
-            for (auto it = m_children.rbegin(); it != m_children.rend(); ++it) {
-                if ((*it)->getVisible() && (*it)->getEnable() && (*it)->handleEvent(event))
-                    return true;
-            }
-        }
-        // Don't fall through to Panel::handleEvent — children already tried above,
-        // and without area check they'd incorrectly scroll from outside the popup.
-        return false;
+    if (!m_enable || !m_visible) return false;
+
+    const bool isDown = event->m_type == EventType::MouseDown ||
+                        event->m_type == EventType::FingerDown;
+    const bool isUp = event->m_type == EventType::MouseUp ||
+                      event->m_type == EventType::FingerUp;
+    const bool isMove = event->m_type == EventType::MouseMove ||
+                        event->m_type == EventType::FingerMotion;
+    const bool isWheel = event->m_type == EventType::MouseWheel;
+
+    float mx = 0, my = 0;
+    bool hasPos = false;
+    if (event->m_type == EventType::MouseMove || event->m_type == EventType::FingerMotion) {
+        mx = event->mousePos.x; my = event->mousePos.y; hasPos = true;
+    } else if (isWheel) {
+        mx = event->mouseWheel.x; my = event->mouseWheel.y; hasPos = true;
+    } else if (event->m_type == EventType::MouseDown || event->m_type == EventType::MouseUp) {
+        mx = event->mouseButton.x; my = event->mouseButton.y; hasPos = true;
+    } else if (event->m_type == EventType::FingerDown || event->m_type == EventType::FingerUp) {
+        mx = event->mousePos.x; my = event->mousePos.y; hasPos = true;
     }
-    return Panel::handleEvent(event);
+    const bool inside = hasPos && isContainsPoint(mx, my);
+
+    // 浮层外滚轮不吸收；内部滚轮统一走 Panel（子控件 + Popup 自身 wheel 回调）
+    if (isWheel && !inside) return false;
+
+    if (isDown && inside) m_absorbGesture = true;
+    if (isDown && !inside) m_absorbGesture = false;
+
+    const bool gesture = m_absorbGesture && (isMove || isUp);
+    const bool consumed = Panel::handleEvent(event);
+    if (isUp) m_absorbGesture = false;
+    if (consumed) return true;
+    return inside || gesture;
+}
+
+void Popup::setVisible(bool visible) {
+    if (!visible) m_absorbGesture = false;
+    Panel::setVisible(visible);
 }
 
 bool Popup::beforeEventHandlingWatcher(shared_ptr<Event> event) {
     if (!getVisible()) return false;
+
+    if (event->m_type == EventType::FocusLost) {
+        m_absorbGesture = false;   // 窗口失焦：终止浮层捕获手势
+        return false;
+    }
 
     if (event->m_type == EventType::KeyDown &&
         event->keyEvent.keycode == KeyCode::Escape && m_closeOnEsc) {
@@ -242,18 +287,23 @@ bool Popup::beforeEventHandlingWatcher(shared_ptr<Event> event) {
         return true;
     }
 
-    if (event->m_type == EventType::MouseDown && m_closeOnClickOutside) {
-        SPoint mp(event->mouseButton.x, event->mouseButton.y);
-        // Click inside popup — let it handle normally
-        if (isContainsPoint(mp.x, mp.y))
-            return false;
-        // If anchored, clicks on anchor control also don't close
-        if (m_anchorMode == AnchorMode::Anchored && m_anchorControl &&
-            m_anchorControl->isContainsPoint(mp.x, mp.y))
-            return false;
-        onOutsideClicked();
-        // Return false so the same click propagates to other controls
-        // (e.g., clicking on another ColorPicker should open its popup)
+    const bool down = event->m_type == EventType::MouseDown || event->m_type == EventType::FingerDown;
+    if (down) {
+        SPoint mp;
+        if (event->m_type == EventType::MouseDown) mp = SPoint(event->mouseButton.x, event->mouseButton.y);
+        else mp = SPoint(event->mousePos.x, event->mousePos.y);
+        if (!isContainsPoint(mp.x, mp.y)) {
+            m_absorbGesture = false;   // 外部按下：不残留捕获
+            if (m_closeOnClickOutside) {
+                // 锚定控件上的点击不关闭
+                if (!(m_anchorMode == AnchorMode::Anchored && m_anchorControl &&
+                      m_anchorControl->isContainsPoint(mp.x, mp.y))) {
+                    onOutsideClicked();
+                }
+            }
+        }
+        // 浮层内按下：交给 handleEvent 正常处理；外部按下返回 false 继续派发
+        return false;
     }
     return false;
 }

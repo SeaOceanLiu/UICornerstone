@@ -5,6 +5,7 @@
 // ============================================================================
 #include "ListView.h"
 #include "TextDraw.h"
+#include "Tooltip.h"
 #include "ScrollBar.h"
 #include "PropertyNames.h"
 #include "RenderDevice.h"
@@ -762,6 +763,15 @@ void ListView::draw(void) {
                 else
                     dev->drawTriangle(ax, ay - kSortArrowHalf * sx, ax + kSortArrowW * sx, ay - kSortArrowHalf * sx, ax + kSortArrowHalf * sx, ay + kSortArrowTip * sx, headerColor);
             }
+            // CR20261127004：列头水平截断 → Tooltip 候选
+            if (m_context && m_context->tooltip && renderer && hf && !m_columns[c].title.empty()) {
+                float textW = (float)renderer->measureText(hf.get(), m_columns[c].title).width;
+                float avail = std::max(0.0f, (x + w) - tx);
+                if (textW > avail + 0.01f) {
+                    m_context->tooltip->addCandidate(this, "header:" + std::to_string(c),
+                        m_columns[c].title, SRect(tx, oy, std::min(textW, avail), headerH));
+                }
+            }
             dev->popClipRect();
             // 分隔线
             dev->setDrawColor(m_gridlineColor);
@@ -876,6 +886,16 @@ void ListView::draw(void) {
                                  tx, y + (rowH - fh) / 2.f,
                                  tx + offX, y + (rowH - fh) / 2.f + offY,
                                  tc, shadowEnabled, shadowColor);   // P0-26：cell 阴影
+            // CR20261127004：单元格水平截断 → Tooltip 候选
+            if (m_context && m_context->tooltip) {
+                float textW = (float)renderer->measureText(cf.get(), text).width;
+                float avail = std::max(0.0f, (ox + x + w) - tx);
+                if (textW > avail + 0.01f) {
+                    std::string key = "cell:" + std::to_string(i) + ":" + std::to_string(c);
+                    m_context->tooltip->addCandidate(this, key, text,
+                        SRect(tx, y, std::min(textW, avail), rowH));
+                }
+            }
             dev->popClipRect();
         }
 

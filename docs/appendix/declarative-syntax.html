@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>6 声明式 UI 语法速查表 - UICornerstone v1.2.0 用户手册</title>
+<title>6 声明式 UI 语法速查表 - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/declarative-syntax.html"></script>
 </head>
@@ -37,7 +37,7 @@
 
 <h2>6.2 控件通用键</h2>
 
-<p class="note">拖拽框架通用键（P0-94）：<code>draggable</code>（可拖源；tree/list/tab 自动元素载荷）/ <code>droppable</code>（可放置目标）/ <code>reorderable</code>（同控件内置换序，<strong>自含</strong>：无需 draggable/droppable；tree 换序·换父 / list 行 / tab 页）/ <code>drag-threshold</code>（默认 4）/ <code>drag-visual</code>（默认视觉）。详见 <a href="../advanced/drag-drop.html">5.7 拖拽框架</a>。事件（C ABI/Binding SetCallback）：<code>drag-start</code> / <code>drag-over</code> / <code>drop</code> / <code>drag-end</code> / <code>reordered</code> / <code>tab-reordered</code>；<code>drag-over</code> 内 <code>SetBool("drag-accept", 0)</code> 可拒绝。</p>
+<p class="note">拖拽框架通用键（P0-94）：<code>draggable</code>（可拖源；tree/list/tab 自动元素载荷）/ <code>droppable</code>（可放置目标）/ <code>reorderable</code>（同控件内置换序，<strong>自含</strong>：无需 draggable/droppable；tree 换序·换父 / list 行 / tab 页）/ <code>drag-threshold</code>（默认 4）/ <code>drag-visual</code>（默认视觉）。详见 <a href="../advanced/drag-drop.html">5.7 拖拽框架</a>。事件（C ABI/Binding SetCallback）：<code>drag-start</code> / <code>drag-over</code> / <code>drop</code> / <code>drag-end</code> / <code>reordered</code> / <code>tab-reordered</code>；<code>drag-over</code> 内 <code>SetBool("drag-accept", 0)</code> 可拒绝。<b>CR20261129003</b>：通用键 <code>tooltip</code>（String，控件级显式提示；空串回退自动截断提示；主题规则忽略该键）。</p>
 
 <table>
 <tr><th>键</th><th>类型</th><th>说明</th></tr>
@@ -70,6 +70,9 @@
   "rect":{"x":280,"y":140,"w":100,"h":35}, "caption":"Submit", "font-size":16,
   "shadow":{"enabled":false,"offset":{"x":1,"y":1}},
   "caption-label":{"caption":"Submit", "font":{"size":16}, "alignment":"center"},  // 可选：自定义内部标题 Label（对象；与属性键同键）
+  // CR20261127003：允许 caption:""；对象存在即创建 Label（未运行期 GetPtr 也可）；
+  //   未写 caption-label.caption 时沿用顶层 caption；顶层 font/font-size/colors 转发给内嵌 Label；
+  //   显式内嵌字段仍 inner wins。顶层 alignment 不是 Button 键，caption 对齐请写 caption-label.alignment。
   "colors":{"background":{"normal":"#4060A0FF","hover":"#5080C0FF","pressed":"#305090FF"},
             "border":{"normal":"#6080C0FF"},"text":{"normal":"#FFFFFFFF"}},
   // CR20261116001：caption-label 内嵌 Label（Button/CheckBox 同契约）
@@ -271,6 +274,8 @@
 <pre><code>{ "type":"tree-view", "id":"tree",
   "rect":{"x":20,"y":20,"w":240,"h":300},
   "indent-width":16, "row-height":22, "cycle-navigation":false, "default-expand":true,
+  "label-width":120, "label-wrap":true, "label-wrap-max-lines":3,
+  "label-wrap-pad-y":1, "label-wrap-line-gap":2,
   "label-editing":true, "read-only-ids":"group1",
   "items":[ { "id":"root","label":"Root","expanded":true,"userData":"extra",
               "children":[ { "id":"child1","label":"Child 1" } ] } ],

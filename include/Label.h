@@ -70,6 +70,7 @@ private:
     int m_lineHeight;
     bool m_enableExpand;
     bool m_clickable;
+    bool m_textTruncated = false;   // CR20261127004：本帧发生宽度截断（expand=false）
     bool m_mousePressed = false;   // 本次按下命中（ControlImpl 先切态，不能再用 m_state 判定点击）
     SRect m_originalRect;
     bool m_debugDraw;
@@ -89,7 +90,6 @@ private:
     void loadFromResource(string resourceId);
     void createMultilineText(void);
     void computeLineOffsets(void);
-    void setContentPadding(Margin padding) override;
     void truncateLine(string& line, float maxWidth);
     SSize getTextSize(const string& text);
     float getStringWidth(const string& text);
@@ -97,6 +97,7 @@ private:
 public:
     Label(Control *parent, SRect rect, float xScale=1.0f, float yScale=1.0f);
     ~Label(void);
+    void setContentPadding(Margin padding) override;   // CR20261129002：主题 padding 映射到文本内边距
     void create(void) override;
     void update(void) override;
     void draw(void) override;

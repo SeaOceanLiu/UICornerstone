@@ -3,6 +3,7 @@
 // ============================================================================
 #include "TabControl.h"
 #include "TextDraw.h"
+#include "Tooltip.h"
 #include "RenderDevice.h"
 #include "TextRenderer.h"
 #include "ResourceProvider.h"
@@ -350,6 +351,14 @@ void TabControl::drawTabBar() {
                                  tx, ty, tx + m_shadowOffset.x * sx, ty + m_shadowOffset.y * sy,
                                  tabTextColor, m_shadowEnabled,
                                  ControlImpl::resolveStateColor(m_textShadowColor, getState()));
+            // CR20261127004：页签标题截断 → Tooltip
+            if (m_context && m_context->tooltip && !tp.title.empty()) {
+                float textW = (float)r->measureText(m_font.get(), tp.title).width;
+                float avail = std::max(0.0f, (rx + rw) - tx);
+                if (textW > avail + 0.01f)
+                    m_context->tooltip->addCandidate(this, "tab:" + std::to_string(i), tp.title,
+                        SRect(tx, ry, std::min(textW, avail), rh));
+            }
         }
     }
 }

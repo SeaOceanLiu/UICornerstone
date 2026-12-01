@@ -371,6 +371,8 @@ protected:
     std::vector<std::string> m_themeClasses;
     std::string m_themeCategory;
     std::string m_jsonId;
+    std::string m_tooltipText;              // CR20261129003：显式提示文本（属性 "tooltip"）
+    Control* m_tooltipHost = nullptr;       // 内部 caption Label 归宿主（CR20261129003）
     bool m_themeEligible = true;
     Control *m_parent;
     vector<shared_ptr<Control>> m_children; //子控件
@@ -538,6 +540,11 @@ public:
     void setThemeCategory(const std::string& c) { m_themeCategory = c; }
     void setJsonId(const std::string& id) { m_jsonId = id; }
     const std::string& getJsonId(void) const { return m_jsonId; }
+    // CR20261129003：控件级显式 Tooltip（属性键 "tooltip"；与 .tooltip 主题类命名空间不同）
+    bool hasTooltip(void) const { return !m_tooltipText.empty(); }
+    const std::string& getTooltipText(void) const { return m_tooltipText; }
+    void setTooltipHost(Control* host) { m_tooltipHost = host; }
+    void registerTooltipCandidate(void);   // 自定义绘制控件（MenuBar/ContextMenu）显式登记
     const std::string& getThemeCategory(void) const { return m_themeCategory; }
     void show(void) override;
     void hide(void) override;

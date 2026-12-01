@@ -1,5 +1,7 @@
 ﻿// LeadingControlSlot.cpp — 行内前置控件支持组件实现（见 LeadingControlSlot.h）
 #include "LeadingControlSlot.h"
+#include "FocusManager.h"
+#include "UIContext.h"
 #include "Actor.h"
 #include "ControlBase.h"
 #include "EventQueue.h"
@@ -55,15 +57,36 @@ float LeadingControlSlot::textStartX(float slotStartXPx, float scaleX, float fon
     return slotStartXPx + getSlotWidth(fontH) * scaleX + m_gap * scaleX;
 }
 
-void LeadingControlSlot::attachTo(Control* host) {
-    if (m_attached || !m_control || !host) return;
-    if (m_control->getParent() != host) host->addControl(m_control);
+bool LeadingControlSlot::attachTo(Control* host) {
+    if (!m_control || !host) return false;
+    if (m_control->getParent() == host) { m_attached = true; return true; }  // 脏状态修复：不重复 addControl
+    if (m_control->getParent() != nullptr) return false;                     // 已挂其他父
+    host->addControl(m_control);
     m_attached = true;
+    return true;
 }
 
 void LeadingControlSlot::detachFrom(Control* host) {
-    if (!m_attached || !m_control || !host) return;
-    if (m_control->getParent() == host) host->removeControl(m_control);
+    if (!m_control) { m_attached = false; return; }
+
+    // P2：焦点清理独立于 parent 判据；parent=null/不匹配的 dirty state 也要清焦点
+    UIContext* ctx = host ? host->getContext() : m_control->getContext();
+    const bool destroying = (ctx && ctx->destroying);
+    if (!destroying && ctx && ctx->focusManager) {
+        Control* cur = ctx->focusManager->getCurrentFocused();
+        for (Control* p = cur; p; p = p->getParent()) {
+            if (p == m_control.get()) { ctx->focusManager->clearFocus(); break; }
+        }
+        m_control->setFocused(false);
+    }
+
+    // B2-R1a：以 parent 为唯一摘除判据；m_attached 仅缓存
+    // 实例销毁期跳过 removeControl/setParent：宿主析构会级联释放，避免 Label 在
+    // context destroying 时 recreate 崩溃；实例级句柄即将整体失效。
+    if (!destroying && host && m_control->getParent() == host) {
+        host->removeControl(m_control);
+        m_control->setParent(nullptr);
+    }
     m_attached = false;
 }
 

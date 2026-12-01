@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>5.8 主题样式（CSS-like Theme） - UICornerstone v1.2.0 用户手册</title>
+<title>5.8 主题样式（CSS-like Theme） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="css/style.css">
 <script id="nav-data" src="assets/nav.js" data-prefix="" data-current="theme.html"></script>
 </head>
@@ -56,6 +56,9 @@
 }</code></pre>
 
 <p>规则从上到下按选择器优先级与声明顺序层叠；控件的 JSON 显式属性优先于主题。</p>
+<p class="note"><b>CR20261130003 caption 柔光</b>：复合控件的主题规则请使用 <b>type 选择器</b>（<code>button</code> / <code>check-box</code> / <code>progress-bar</code> / <code>slider</code> / <code>color-picker</code>，无点号）；<code>shadow</code> / <code>text-shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code> 会转发并持久化到内部 caption/valueLabel（懒建/重建后恢复），<code>text-shadow-blur</code> 范围 0..64。</p>
+<p class="note"><b>CR20261130002 文字阴影启用</b>：<code>shadow</code>（布尔）显式启用文字阴影；<code>text-shadow</code> 颜色 / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code> 仅在 <code>shadow</code> 开启时生效。主题布尔声明请写 <code>true/false</code>（JSON 布尔）；状态规则中的非状态感知布尔（如 <code>:hover { shadow:true }</code>）会被忽略并诊断。</p>
+<p class="note"><b>CR20261127004 Tooltip 主题</b>：引擎内部 Tooltip 浮层使用类 <code>.tooltip</code>（类型为 <code>label</code>），可配置 <code>background</code>/<code>border</code>/<code>color</code>/<code>font-size</code>/<code>corner-radius</code>/<code>padding</code> 等；未命中主题时使用内置深色样式。实例开关/延迟/最大宽度见 C ABI 附录。<b>CR20261129002 padding 语义</b>：默认 8/6（content-padding，margin 为 0）；<code>padding</code> 支持 number / <code>"v h"</code>（先上下、后左右）/ <code>"t r b l"</code> / 对象 <code>{left,top,right,bottom}</code>（缺键按 0）；<code>padding:0</code> 真正生效，非法值（如 3 值）忽略并诊断。<b>CR20261129003</b>：控件级 <code>tooltip</code> 属性不会被主题规则设置（主题中的 <code>tooltip</code> 键被忽略）。</p>
 
 <h2>5.8.2 结构总览</h2>
 

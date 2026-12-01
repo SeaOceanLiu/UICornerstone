@@ -258,13 +258,13 @@ int main(int argc, char* argv[]) {
 
     // item-id positioning on programmatic panel: item-* props resolve against item-id target
     if (uiSetString(g_inst, panel, "item-id", "mOpen") != 1) { printf("FAIL: SetString(panel item-id)\n"); return 1; }
-    // item-font-size 0 (inherit) → 18; item-leading-gap 12 → 10 via panel item-* props
+    // item-font-size 0 (inherit) → 18; item-leading-gap default 6 → 10 via panel item-* props
     int fs = 0;
     if (!uiGetInt || !uiGetInt(g_inst, panel, "item-font-size", &fs) || fs != 0) { printf("FAIL: GetInt(item-font-size) default\n"); return 1; }
     if (!uiSetInt || uiSetInt(g_inst, panel, "item-font-size", 18) != 1 ||
         !uiGetInt(g_inst, panel, "item-font-size", &fs) || fs != 18) { printf("FAIL: SetInt(item-font-size)\n"); return 1; }
     float gap = 0;
-    if (!uiGetFloat(g_inst, panel, "item-leading-gap", &gap) || gap != 8.0f) { printf("FAIL: GetFloat(item-leading-gap) default got %.1f\n", gap); return 1; }
+    if (!uiGetFloat(g_inst, panel, "item-leading-gap", &gap) || gap != 6.0f) { printf("FAIL: GetFloat(item-leading-gap) default got %.1f\n", gap); return 1; }
     if (!uiSetFloat || uiSetFloat(g_inst, panel, "item-leading-gap", 10.0f) != 1 ||
         !uiGetFloat(g_inst, panel, "item-leading-gap", &gap) || gap != 10.0f) { printf("FAIL: SetFloat(item-leading-gap)\n"); return 1; }
     printf("panel item-id positioning + item-* props OK\n");

@@ -95,6 +95,17 @@ struct Api {
     void (*fnMenuPanelAddSeparator)(UIInstance, UIControlHandle) = nullptr;
     int  (*fnMenuPanelRemoveItem)(UIInstance, UIControlHandle, UIControlHandle) = nullptr;   // P0-98
     void (*fnMenuItemSetSubMenu)(UIInstance, UIControlHandle, UIControlHandle) = nullptr;
+    int (*fnMenuItemSetLeadingControl)(UIInstance, UIControlHandle, UIControlHandle) = nullptr;   // CR20261126001
+    int (*fnMenuItemSetLeadingGap)(UIInstance, UIControlHandle, float) = nullptr;                  // CR20261126001
+    int (*fnIsPointInVisiblePopup)(UIInstance, float, float) = nullptr;                            // CR20261127002
+    int (*fnSetTooltipEnabled)(UIInstance, int) = nullptr;                                          // CR20261127004
+    int (*fnGetTooltipEnabled)(UIInstance, int*) = nullptr;
+    int (*fnSetTooltipDelay)(UIInstance, int) = nullptr;
+    int (*fnGetTooltipDelay)(UIInstance, int*) = nullptr;
+    int (*fnSetTooltipMaxWidth)(UIInstance, float) = nullptr;
+    int (*fnGetTooltipMaxWidth)(UIInstance, float*) = nullptr;
+    int (*fnDismissTooltip)(UIInstance) = nullptr;
+    int (*fnSetTooltipProvider)(UIInstance, UITooltipProviderCallback, void*) = nullptr;   // CR20261129003
     UIControlHandle (*fnCreateColorPicker)(UIInstance, float, float, float, float, const char*, float, float) = nullptr;
     UIControlHandle (*fnCreateNumericUpDown)(UIInstance, float, float, float, float, float, float) = nullptr;
     UIControlHandle (*fnCreateComboBox)(UIInstance, float, float, float, float, float, float) = nullptr;
@@ -164,6 +175,7 @@ struct Api {
     int (*fnTreeViewSetNodeFont)(UIInstance, UIControlHandle, const char*, const char*, int) = nullptr;                                        // P0-63④
     int (*fnTreeViewSetNodeHoverBackgroundColor)(UIInstance, UIControlHandle, const char*, uint8_t, uint8_t, uint8_t, uint8_t) = nullptr;       // P0-64④
     int (*fnStatusBarSetItemIcon)(UIInstance, UIControlHandle, const char*, void*) = nullptr;
+    int (*fnStatusBarSetItemLeadingInteractive)(UIInstance, UIControlHandle, const char*, int) = nullptr;   // CR20261126002
     int (*fnStatusBarSetItemMenu)(UIInstance, UIControlHandle, const char*, void*) = nullptr;
     int (*fnContextMenuAddItem)(UIInstance, UIControlHandle, const char*, const char*) = nullptr;
     UIControlHandle (*fnContextMenuAddItemEx)(UIInstance, UIControlHandle, const char*, const char*) = nullptr;   // P0-105
@@ -179,6 +191,7 @@ struct Api {
     int (*fnTabSetPage)(UIInstance, UIControlHandle, int, void*) = nullptr;
     int (*fnTabSetTitle)(UIInstance, UIControlHandle, int, const char*) = nullptr;
     int (*fnTabSetTabLeadingControl)(UIInstance, UIControlHandle, int, void*) = nullptr;
+    int (*fnTabSetTabLeadingInteractive)(UIInstance, UIControlHandle, int, int) = nullptr;   // CR20261126002
     int (*fnShapeSetPoints)(UIInstance, UIControlHandle, int, const float*, const float*) = nullptr;
     int (*fnShapeMapToDrawPoint)(UIInstance, UIControlHandle, float, float, float*, float*) = nullptr;
     int (*fnShapeAddPrimitive)(UIInstance, UIControlHandle, const char*, float, float, float, float) = nullptr;

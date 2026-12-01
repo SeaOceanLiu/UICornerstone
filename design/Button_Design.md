@@ -55,7 +55,7 @@ private:
     shared_ptr<Actor> m_pressedActor;   // 按下状态外观
     shared_ptr<Actor> m_disabledActor;  // 禁用状态外观
 
-    shared_ptr<Label> m_caption;         // 标题文本（内部Label）
+    shared_ptr<Label> m_caption;         // 标题文本（内部 Label；懒创建/复用，可为空文本）
     bool m_enableTextShadow;
     shared_ptr<LuotiAni> m_luotiAni;    // 洛蒂动画
 
@@ -268,35 +268,46 @@ bool Button::handleEvent(shared_ptr<Event> event){
 
 ### 5.4 标题设置
 
-Button 提供两种设置标题的方式：
+Button 提供两种设置标题的方式；CR20261127003 起内部 caption Label 为**懒创建 + 复用**：
 
 #### 5.4.1 简单方式 — setCaption
 
 ```cpp
+void Button::ensureCaptionLabel(void) {
+    if (m_caption != nullptr) return;
+    m_caption = LabelBuilder(this, captionRect())
+                    .setFont(m_fontName)
+                    .setAlignmentMode(AlignmentMode::AM_CENTER)
+                    .setFontSize((int)m_captionSize)
+                    .setCaption(m_captionText)
+                    .setTextStateColor(m_textColor)
+                    .setTextShadowStateColor(m_textShadowColor)
+                    .setShadow(m_enableTextShadow)
+                    .setShadowOffset(m_shadowOffset)
+                    .build();
+    if (!m_caption) return;
+    m_caption->setThemeEligible(false);
+    m_caption->setTransparent(true);
+    addControl(m_caption);
+    m_caption->setState(getState());
+}
+
 void Button::setCaption(string caption){
+    if (m_caption != nullptr) {                 // 复用：不销毁/重建
+        if (caption == m_caption->getCaption()) { m_captionText = caption; return; }
+        m_captionText = caption;
+        m_caption->setCaption(caption);
+        return;
+    }
     m_captionText = caption;
-
-    if (m_caption != nullptr){
-        removeControl(m_caption);
-        m_caption.reset();
-    }
-
-    if (m_captionText.length() > 0) {
-        // 使用默认样式创建内部 Label
-        m_caption = LabelBuilder(this, {0, 0, m_rect.width, m_rect.height})
-                            .setFont(FontName::HarmonyOS_Sans_SC_Regular)
-                            .setAlignmentMode(AlignmentMode::AM_CENTER)
-                            .setFontSize((int)m_captionSize)
-                            .setCaption(m_captionText)
-                            .setTextStateColor(m_textColor)
-                            .setTextShadowStateColor(m_textShadowColor)
-                            .setShadow(m_enableTextShadow)
-                            .build();
-        m_caption->setTransparent(true);
-        addControl(m_caption);
-    }
+    if (!caption.empty()) ensureCaptionLabel(); // 空串不创建；非空首次创建
 }
 ```
+
+- 空 caption Button 只有被 `GetPtr("caption-label")` 或非空 `setCaption` 触达时才创建 Label；未触达不产生 Label/字体开销。
+- `setCaption("")` 只清文本，不销毁已有 Label；`setCaption(text)` 复用同一 Label，直设的 font/alignment/line-height/colors 保留。
+- `captionRect()` = content-padding 内矩形；创建、`setRect`、`setContentPadding`、`setCaptionLabel` 共用。
+- `getCaptionRect()` 在文本为空时返回零矩形。
 
 #### 5.4.2 嵌入方式 — setCaptionLabel
 
@@ -305,24 +316,34 @@ void Button::setCaption(string caption){
 ```cpp
 void Button::setCaptionLabel(shared_ptr<Label> label){
     if (m_caption != nullptr){
+        m_captionText = m_caption->getCaption();   // 保留最后文本，供 nullptr 后懒创建
         removeControl(m_caption);
         m_caption.reset();
     }
     m_caption = label;
     if (m_caption != nullptr){
         m_caption->setParent(this);
-        m_caption->setRect({0, 0, m_rect.width, m_rect.height});
+        m_caption->setRect(captionRect());
         m_captionText = m_caption->getCaption();
         addControl(m_caption);
+        m_caption->setState(getState());
+        m_caption->setShadow(m_enableTextShadow);
+        m_caption->setShadowOffset(m_shadowOffset);
     }
 }
 
 shared_ptr<Label> Button::getCaptionLabel(void) const {
-    return m_caption;
+    return m_caption;   // 纯查询；未创建时 null（运行期确保入口为 GetPtr/非空 setCaption）
 }
 ```
 
-`getCaptionLabel()` 返回内部 Label 指针，可在运行时读取或修改 Label 属性（字体、对齐、颜色等）。
+`GetPtr("caption-label")` 首次调用会懒创建一个空文本 Label，重复返回同一句柄；`getCaption()` / `GetString("caption")` 读取 Label 实时文本，兼容句柄直写 caption。`setCaptionLabel(nullptr)` 为显式移除，之后仍可再懒创建。
+
+#### 5.4.3 JSON 回退与宿主转发
+
+- `caption-label` 未写 `caption` 时沿用顶层 `caption`；显式内嵌 `caption`（含空串）仍 inner wins。
+- 顶层 `font` / `font-size` / `colors` 在 parser 构建内嵌 Label 时转发；`caption-label` 显式字段随后覆盖。
+- Button 顶层 `alignment` 不是受支持键（独立缺口）；caption 对齐请使用 `caption-label.alignment` / 句柄 `align`。
 
 ### 5.5 状态Actor设置
 

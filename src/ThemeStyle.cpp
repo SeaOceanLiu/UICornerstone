@@ -115,6 +115,17 @@ bool isTextShadowNonColorKey(const string& k) {
            k == PropertyNames::kShadowOffsetY;
 }
 
+// CR20261130002：主题布尔键（"0"/"1" 消歧；状态规则中忽略并诊断）
+bool isKnownBoolThemeKey(const string& k) {
+    return k == PropertyNames::kShadow || k == PropertyNames::kBorderVisible ||
+           k == PropertyNames::kClipShape || k == PropertyNames::kClipChildren ||
+           k == PropertyNames::kTransparent || k == PropertyNames::kReadOnly ||
+           k == PropertyNames::kWordWrap || k == PropertyNames::kAutoScroll ||
+           k == PropertyNames::kVisible || k == PropertyNames::kEnabled;
+}
+// CR20261130002：显式布尔采集白名单（主题相关、无副作用）
+bool isExplicitBoolCaptureKey(const string& k) { return isKnownBoolThemeKey(k); }
+
 // 主题应用顺序：0 普通 → 1 box-shadow 对象 → 2 普通拆散键 → 3 状态对象 → 4 状态拆散键
 int boxShadowApplyRank(const string& k) {
     if (k == PropertyNames::kBoxShadow) return 1;
@@ -363,9 +374,19 @@ void ThemeStyleSheet::parseRules(const json& arr, StyleSet& out) {
 void ThemeStyleSheet::collectDecls(const json& obj, std::vector<Decl>& out, int spec, int& order) {
     for (auto it = obj.begin(); it != obj.end(); ++it) {
         Decl d; d.key = it.key(); d.specificity = spec; d.order = order++;
+        const bool isPadding = (d.key == "padding" || d.key == PropertyNames::kContentPadding);
         if (it.value().is_string()) d.value = it.value().get<string>();
         else if (it.value().is_number()) d.value = to_string(it.value().get<double>());
-        else if (it.value().is_boolean()) d.value = it.value().get<bool>() ? "1" : "0";
+        else if (it.value().is_boolean()) { d.value = it.value().get<bool>() ? "1" : "0"; d.isBool = true; }
+        else if (isPadding && it.value().is_object() &&
+                 (it.value().contains("left") || it.value().contains("top") ||
+                  it.value().contains("right") || it.value().contains("bottom"))) {
+            // CR20261129002：对象形式 padding 归一化为 CSS 顺序 "t r b l"（缺键按 0）
+            const json& p = it.value();
+            const float l = p.value("left", 0.0f), t = p.value("top", 0.0f);
+            const float r = p.value("right", 0.0f), b = p.value("bottom", 0.0f);
+            d.value = to_string(t) + " " + to_string(r) + " " + to_string(b) + " " + to_string(l);
+        }
         else d.value = it.value().dump();
         out.push_back(std::move(d));
     }
@@ -418,6 +439,7 @@ std::string ThemeRuntime::resolveActive(const std::string& v) const {
 
 void ThemeRuntime::setTheme(const json& themeJson) {
     ShadowRenderer::ShadowCache::bumpGeneration();
+    ++m_generation;   // CR20261129002
     m_raw = themeJson;
     m_legacy = std::make_shared<Theme>();
     if (themeJson.is_object()) m_legacy->parse(themeJson);
@@ -428,6 +450,7 @@ void ThemeRuntime::setTheme(const json& themeJson) {
 
 void ThemeRuntime::clear() {
     ShadowRenderer::ShadowCache::bumpGeneration();
+    ++m_generation;   // CR20261129002
     m_raw = json(); m_legacy.reset(); m_sheet = ThemeStyleSheet();
     m_variant.clear(); m_activeMedia.clear();
     // 不清理 m_explicit：LayoutParser 无 theme 时调用 clear()，已有控件的
@@ -580,6 +603,11 @@ void ThemeRuntime::applyOne(Control* ctl, const ThemeStyleSheet::StyleSet* set, 
                         if (!logged) { Platform::Log("Theme: text-shadow blur/offset is not state-aware; declaration ignored"); logged = true; }
                         continue;
                     }
+                    if (d.isBool || isKnownBoolThemeKey(d.key)) {   // CR20261130002：状态内布尔忽略并诊断
+                        static bool loggedBool = false;
+                        if (!loggedBool) { Platform::Log("Theme: boolean declaration is not state-aware; declaration ignored"); loggedBool = true; }
+                        continue;
+                    }
                     if (isColorKey(d.key)) d.key = propForColorKey(d.key) + stateSuffix(r.state);
                     else if (isBoxShadowDeclKey(d.key)) d.key += stateSuffix(r.state);   // CR20261116002：主题状态 → 状态槽
                 }
@@ -625,12 +653,14 @@ void ThemeRuntime::applyOne(Control* ctl, const ThemeStyleSheet::StyleSet* set, 
     std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
         return boxShadowApplyRank(a.first) < boxShadowApplyRank(b.first);
     });
-    for (auto& kv : ordered) { applyValue(ctl, kv.first, resolveActive(kv.second.value)); mergedList.push_back(kv.second); }
+    for (auto& kv : ordered) { applyValue(ctl, kv.first, resolveActive(kv.second.value), kv.second.isBool); mergedList.push_back(kv.second); }
     collectKeys(ctl, mergedList);
     replayExplicit(ctl);
 }
 
-void ThemeRuntime::applyValue(Control* ctl, const std::string& rawKey, const std::string& value) {
+void ThemeRuntime::applyValue(Control* ctl, const std::string& rawKey, const std::string& value, bool isBool) {
+    // CR20261129003/C3：主题规则忽略 tooltip 键（只允许布局 JSON / 通用属性 / C ABI 通道）
+    if (rawKey == PropertyNames::kTooltip) return;
     string key = rawKey;
     if (key == "background") key = PropertyNames::kBackground;
     else if (key == "border-color") key = PropertyNames::kBorder;
@@ -640,6 +670,18 @@ void ThemeRuntime::applyValue(Control* ctl, const std::string& rawKey, const std
     if (key == "padding" || key == PropertyNames::kContentPadding) key = PropertyNames::kContentPadding;
     if (key == "font-family") key = PropertyNames::kFont;
     if (key == "font-size") key = PropertyNames::kFontSize;
+
+    // CR20261130002：布尔声明优先（JSON 布尔只走 bool 通道，失败不回退）
+    if (isBool) {
+        ctl->setBoolProperty(key.c_str(), value == "1" ? 1 : 0);
+        return;
+    }
+    if (value == "true" || value == "false") {
+        if (ctl->setBoolProperty(key.c_str(), value == "true" ? 1 : 0)) return;
+    }
+    if ((value == "0" || value == "1") && isKnownBoolThemeKey(key)) {
+        if (ctl->setBoolProperty(key.c_str(), value == "1" ? 1 : 0)) return;
+    }
 
     if (key == "box-shadow") {
         try {
@@ -766,7 +808,10 @@ void ThemeRuntime::applyControl(Control* ctl, const ActiveConditions& active) {
 void ThemeRuntime::setVariant(Control* root, const std::string& name) {
     (void)root;
     if (!m_sheet.variant(name) && !name.empty() && name != "default") return;
-    m_variant = (name == "default") ? "" : name;
+    const std::string next = (name == "default") ? "" : name;
+    if (next == m_variant) return;
+    m_variant = next;
+    ++m_generation;   // CR20261129002
 }
 
 void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
@@ -811,7 +856,8 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
         else if (p.is_string()) e[PropertyNames::kContentPadding] = p.get<string>();
         else if (p.is_object()) {
             float l=p.value("left",0.f), t=p.value("top",0.f), r=p.value("right",0.f), b=p.value("bottom",0.f);
-            e[PropertyNames::kContentPadding] = to_string(l)+" "+to_string(t)+" "+to_string(r)+" "+to_string(b);
+            // CR20261129002/B3：CSS 顺序 "t r b l"，与 4 值解析一致
+            e[PropertyNames::kContentPadding] = to_string(t)+" "+to_string(r)+" "+to_string(b)+" "+to_string(l);
         }
     }
     if (j.contains(PropertyNames::kCornerRadius) && j[PropertyNames::kCornerRadius].is_number()) e[PropertyNames::kCornerRadius] = to_string(j[PropertyNames::kCornerRadius].get<float>());
@@ -837,11 +883,18 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
     }
     if (j.contains("shadow") && j["shadow"].is_object()) {
         const json& sh = j["shadow"];
+        // CR20261130002：对象形式 shadow.enabled → 显式布尔（offset/blur 既有采集保留）
+        if (sh.contains("enabled") && sh["enabled"].is_boolean())
+            e[PropertyNames::kShadow] = sh["enabled"];
         if (sh.contains("offset") && sh["offset"].is_object()) {
-            if (sh["offset"].contains("x")) e[PropertyNames::kShadowOffsetX] = to_string(sh["offset"]["x"].get<float>());
-            if (sh["offset"].contains("y")) e[PropertyNames::kShadowOffsetY] = to_string(sh["offset"]["y"].get<float>());
+            if (sh["offset"].contains("x")) e[PropertyNames::kShadowOffsetX] = sh["offset"]["x"].get<float>();
+            if (sh["offset"].contains("y")) e[PropertyNames::kShadowOffsetY] = sh["offset"]["y"].get<float>();
         }
     }
+    // CR20261130002：白名单布尔显式值（排除 playing/拖拽类/allow-expression 等副作用键）
+    for (auto it = j.begin(); it != j.end(); ++it)
+        if (it.value().is_boolean() && isExplicitBoolCaptureKey(it.key()))
+            e[it.key()] = it.value();
 }
 
 void ThemeRuntime::recordExplicitColor(Control* ctl, const char* prop, SColor c) {
@@ -887,6 +940,17 @@ bool ThemeRuntime::explicitValueMatches(Control* ctl, const std::string& key, co
             if (!impl || !impl->isBoxShadowStateSet(si, fi)) return false;
         }
     }
+    if (v.is_boolean()) {   // CR20261130002：显式布尔比较
+        int cur = 0;
+        return ctl->getBoolProperty(key.c_str(), cur) && (cur != 0) == v.get<bool>();
+    }
+    if (v.is_number() && (key == PropertyNames::kCornerRadius ||
+                          key == PropertyNames::kShadowOffsetX ||
+                          key == PropertyNames::kShadowOffsetY)) {
+        float cur = 0;
+        return ctl->getFloatProperty(key.c_str(), cur) &&
+               std::fabs(cur - v.get<float>()) < 0.01f;
+    }
     if (!v.is_string()) return false;
     const std::string value = v.get<std::string>();
     if (key == PropertyNames::kFont) {
@@ -902,16 +966,19 @@ bool ThemeRuntime::explicitValueMatches(Control* ctl, const std::string& key, co
         return ctl->getStringProperty(PropertyNames::kFontStyle, cur) && cur && lower(cur) == lower(value);
     }
     if (key == PropertyNames::kContentPadding || key == PropertyNames::kPadding) {
-        const char* cur = nullptr;
-        if (!ctl->getStringProperty(PropertyNames::kContentPadding, cur) || !cur) return false;
-        vector<float> a, b;
-        if (!splitFloatList(value, a) || !splitFloatList(cur, b)) return false;
-        auto expand = [](vector<float>& v) {
-            if (v.size() == 1) v = {v[0],v[0],v[0],v[0]};
-            else if (v.size() == 2) v = {v[1],v[0],v[1],v[0]};
-            return v.size() == 4;
-        };
-        return expand(a) && expand(b) && a == b;
+        // CR20261129002/B3：直接读 Margin 比较，避免 getStringProperty 的 "l t r b" 与 CSS "t r b l" 顺序歧义
+        auto* impl = dynamic_cast<ControlImpl*>(ctl);
+        if (!impl) return false;
+        vector<float> v;
+        if (!splitFloatList(value, v)) return false;
+        float l = 0, t = 0, r = 0, b = 0;
+        if (v.size() == 1) { l = t = r = b = v[0]; }
+        else if (v.size() == 2) { t = b = v[0]; l = r = v[1]; }
+        else if (v.size() == 4) { t = v[0]; r = v[1]; b = v[2]; l = v[3]; }
+        else return false;
+        const Margin cur = impl->getContentPadding();
+        return std::fabs(cur.left - l) < 0.01f && std::fabs(cur.top - t) < 0.01f &&
+               std::fabs(cur.right - r) < 0.01f && std::fabs(cur.bottom - b) < 0.01f;
     }
     if (key == PropertyNames::kCornerRadius || key == PropertyNames::kShadowOffsetX || key == PropertyNames::kShadowOffsetY) {
         float cur = 0;

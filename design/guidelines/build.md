@@ -98,3 +98,19 @@ test_treeview_cabi.exe
 - `SetTargetFPS` is not used — frame rate limited by `WaitTime` in `RenderDevice::present()`
 - Fonts loaded at `size * 96/72` and cached by `(data, size, cpHash)`
 - **单窗口架构**：raylib 为单窗口后端（CORE 全局只跟踪最近创建的窗口，预编译 DLL 无源码）。多实例下仅**首个实例** `InitWindow`，后续实例为 headless（`Window::isHeadless()`），窗口/输入 API 全部守卫；能力位声明无 `MULTI_WINDOW`——多窗口测试/样例对第二实例渲染前须查 `GetBackendCapabilities`（详见 BackendAbstraction_Design.md §20）
+
+### Release 交付头文件检查（CR20261128001）
+
+发布 `release/` 前及同步到 `subModules/UICornerstone` 后，执行：
+
+```bash
+python testing_scripts/check_release_headers.py
+# release/ -> subModules 同步后：
+python testing_scripts/check_release_headers.py --submodule-root <submodule-path>
+```
+
+- 默认检查 `include/PropertyNames.h` 与 `tools/`、`release/binding/include/`、`release/tools/` 的常量键集一致。
+- `subModules` 不硬编码路径，通过 `--submodule-root` 可选检查；同步后必须复查。
+- `--fix` 只写 `release/binding/include/` 与 `release/tools/`，不写子模块。
+- `binding/build/include/PropertyNames.h` 是构建缓存，不可作为交付依据。
+- `test_release_binding_probe` 只使用 `release/binding/include` 编译，验证交付副本包含新增常量。

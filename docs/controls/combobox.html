@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.6 ComboBox - UICornerstone v1.2.0 用户手册</title>
+<title>4.6 ComboBox - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/combobox.html"></script>
 </head>
@@ -60,6 +60,7 @@ UIControlHandle combo = UICornerstone_CreateComboBox(g_inst, 20, 56, 300, 32, 1.
 <tr><td><code>list-bg</code></td><td><code>kListBg</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
 <tr><td><code>list-border</code></td><td><code>kListBorder</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
 <tr><td><code>arrow-width</code></td><td><code>kArrowWidth</code></td><td>Float</td><td>20</td><td>箭头区宽度</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int（Float 别名）</td><td>16</td><td>闭合文本/下拉项字号；Int 主类型，<code>SetFloat</code> 四舍五入到整数；<code>item-height</code> 不自动联动</td></tr>
 <tr><td><code>cycle-enabled</code></td><td><code>kCycleEnabled</code></td><td>Bool</td><td>true</td><td>闭合态循环选择</td></tr>
 <tr><td><code>editable</code></td><td><code>kEditable</code></td><td>Bool</td><td>false</td><td>双模式开关</td></tr>
 <tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>24</td><td>单项高度</td></tr>
@@ -70,6 +71,7 @@ UIControlHandle combo = UICornerstone_CreateComboBox(g_inst, 20, 56, 300, 32, 1.
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>编辑框内容</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<p class="note"><b>CR20261127001</b>：<code>SetInt/SetFloat("font-size", ...)</code> 与 JSON <code>font-size</code> 同效；ComboBox 未命中自有键的 int/float/bool/string 属性回退 <code>EditBox</code>。下拉列表空白区/滚动条外侧已吸收鼠标/触摸事件（CR20261127002）。</p>
 
 
 <h2>4.6.3 控件的回调</h2>
@@ -164,6 +166,7 @@ UICornerstone_SetCallback(g_inst, box, "selection-changed", onSelectionChanged, 
 
 
 
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
   <a href="colorpicker.html">← 4.5 ColorPicker</a>
   <a href="contextmenu.html">下一节：4.7 ContextMenu（右键菜单） →</a>

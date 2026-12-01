@@ -19,6 +19,39 @@ Button::Button(Control *parent, SRect rect, float xScale, float yScale):
     // P0-30：历史缺省态显式化（保持既有 hover/pressed 视觉）
 }
 
+// CR20261127003：caption 内容区矩形（content-padding 内），
+// 创建/setRect/setContentPadding/setCaptionLabel 共用，避免首次创建与后续布局口径不一致。
+SRect Button::captionRect(void) const {
+    return SRect{m_contentPadding.left, m_contentPadding.top,
+                 m_rect.width - m_contentPadding.left - m_contentPadding.right,
+                 m_rect.height - m_contentPadding.top - m_contentPadding.bottom};
+}
+
+// CR20261127003：懒创建内部 caption Label（幂等）。
+// 供 GetPtr("caption-label")/首次非空 setCaption 使用；未触达的空 caption Button 不创建。
+void Button::ensureCaptionLabel(void) {
+    if (m_caption != nullptr) return;
+
+    m_caption = LabelBuilder(this, captionRect())
+                    .setFont(m_fontName)
+                    .setAlignmentMode(AlignmentMode::AM_CENTER)
+                    .setFontSize((int)m_captionSize)
+                    .setCaption(m_captionText)
+                    .setTextStateColor(m_textColor)
+                    .setTextShadowStateColor(m_textShadowColor)
+                    .setShadow(m_enableTextShadow)
+                    .setShadowOffset(m_shadowOffset)
+                    .build();
+    if (m_caption == nullptr) return;
+
+    m_caption->setThemeEligible(false);
+    m_caption->setTransparent(true);
+    m_caption->setTooltipHost(this);   // CR20261129003：内部 caption 归宿主
+    addControl(m_caption);
+    m_caption->setState(getState());   // 创建时同步当前状态
+    if (m_textShadowBlur > 0.0f) m_caption->setFloatProperty(PropertyNames::kTextShadowBlur, m_textShadowBlur);   // CR20261130003
+}
+
 void Button::create(void){
     if (m_isCreated) return;
 
@@ -221,7 +254,7 @@ void Button::setRect(SRect rect){
     ControlImpl::setRect(rect);
 
     if (m_caption != nullptr){
-        m_caption->setRect(SRect{m_contentPadding.left, m_contentPadding.top, m_rect.width - m_contentPadding.left - m_contentPadding.right, m_rect.height - m_contentPadding.top - m_contentPadding.bottom});
+        m_caption->setRect(captionRect());
     }
     if (m_luotiAni != nullptr){
         m_luotiAni->setRect({0, 0, m_rect.width, m_rect.height});
@@ -343,48 +376,35 @@ void Button::setTextShadowEnable(bool enable){
     }
 }
 void Button::setCaption(string caption){
-    if (caption == m_captionText && m_caption) return;
-    m_captionText = caption;
-
+    // CR20261127003：已有 Label 只更新文本，不销毁/重建；直设的 font/alignment/line-height/colors 保留。
     if (m_caption != nullptr){
-        removeControl(m_caption);
+        if (caption == m_caption->getCaption()) { m_captionText = caption; return; }
+        m_captionText = caption;
+        m_caption->setCaption(caption);
+        return;
+    }
 
-        m_caption.reset();
-        m_caption = nullptr;
-    }
-    if (m_captionText.length() > 0) {
-        m_caption = LabelBuilder(this, {0, 0, m_rect.width, m_rect.height})
-                            .setFont(FontName::HarmonyOS_Sans_SC_Regular)
-                            .setAlignmentMode(AlignmentMode::AM_CENTER)
-                            .setFontSize((int)m_captionSize)
-                            .setCaption(m_captionText)
-                            .setTextStateColor(m_textColor)
-                            .setTextShadowStateColor(m_textShadowColor)
-                            .setShadow(m_enableTextShadow)
-                            .setShadowOffset(m_shadowOffset)
-                            .build();
-        m_caption->setThemeEligible(false);
-        m_caption->setTransparent(true);
-        addControl(m_caption);
-        m_caption->setState(getState());   // (重)建时同步当前状态
-    }
+    m_captionText = caption;
+    if (!caption.empty()) ensureCaptionLabel();   // 空串不创建；非空首次创建
 }
 
 void Button::setCaptionLabel(shared_ptr<Label> label){
     if (m_caption != nullptr){
+        m_captionText = m_caption->getCaption();   // 保留最后文本，供 nullptr 后懒创建
         removeControl(m_caption);
         m_caption.reset();
     }
     m_caption = label;
     if (m_caption != nullptr){
         m_caption->setParent(this);
-        m_caption->setRect(SRect{m_contentPadding.left, m_contentPadding.top, m_rect.width - m_contentPadding.left - m_contentPadding.right, m_rect.height - m_contentPadding.top - m_contentPadding.bottom});
+        m_caption->setRect(captionRect());
         m_captionText = m_caption->getCaption();
         addControl(m_caption);
         m_caption->setState(getState());   // 替换时同步当前状态
         // #12：宿主 shadow 状态应用到新 caption（button 级配置优先于 caption-label 内嵌配置）
         m_caption->setShadow(m_enableTextShadow);
         m_caption->setShadowOffset(m_shadowOffset);
+        m_caption->setFloatProperty(PropertyNames::kTextShadowBlur, m_textShadowBlur);   // CR20261130003
     }
 }
 
@@ -392,14 +412,13 @@ shared_ptr<Label> Button::getCaptionLabel(void) const {
     return m_caption;
 }
 string Button::getCaption(void) const{
-    return m_captionText;
+    // CR20261127003：句柄直写 Label caption 后 Button 读回不滞后
+    return m_caption != nullptr ? m_caption->getCaption() : m_captionText;
 }
 void Button::setContentPadding(Margin padding) {
     ControlImpl::setContentPadding(padding);
     if (m_caption) {
-        m_caption->setRect(SRect{m_contentPadding.left, m_contentPadding.top,
-            m_rect.width - m_contentPadding.left - m_contentPadding.right,
-            m_rect.height - m_contentPadding.top - m_contentPadding.bottom});
+        m_caption->setRect(captionRect());
     }
 }
 
@@ -414,7 +433,9 @@ float Button::getCaptionSize() const{
     return m_captionSize;
 }
 SRect Button::getCaptionRect(void) const{
-    return m_caption != nullptr ? m_caption->getHotRect() : SRect(0, 0, 0, 0);
+    // CR20261127003：空文本 Label 不作为可见 caption 热区
+    if (m_caption == nullptr || m_caption->getCaption().empty()) return SRect(0, 0, 0, 0);
+    return m_caption->getHotRect();
 }
 void Button::setLuotiAni(shared_ptr<LuotiAni>luotiAni){
     m_luotiAni = luotiAni;
@@ -459,6 +480,11 @@ int Button::setFloatProperty(const char* prop, float value) {
         if (m_caption) m_caption->setShadowOffset(m_shadowOffset);
         return 1;
     }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) {   // CR20261130003：caption 柔光
+        m_textShadowBlur = std::max(0.0f, std::min(64.0f, value));
+        if (m_caption) m_caption->setFloatProperty(PropertyNames::kTextShadowBlur, m_textShadowBlur);
+        return 1;
+    }
     return ControlImpl::setFloatProperty(prop, value);
 }
 
@@ -466,6 +492,8 @@ int Button::getPtrProperty(const char* prop, void*& out) {
     // 暴露内部 caption Label 句柄：应用经句柄直控 Label 标准属性（颜色/字体/对齐）。
     // 键与 JSON 布局键同键同常量（kCaptionLabel）；句柄归属校验经 Button 子树通过。
     if (strcmp(prop, PropertyNames::kCaptionLabel) == 0) {
+        // CR20261127003：首次 GetPtr 懒创建空 caption Label；重复调用返回同一句柄
+        if (m_caption == nullptr) ensureCaptionLabel();
         // 句柄约定：存 Control* 基地址（ControlImpl 虚继承 Control，须经基类转换修正偏移）
         out = m_caption ? static_cast<Control*>(m_caption.get()) : nullptr;
         return m_caption ? 1 : 0;
@@ -529,6 +557,7 @@ int Button::getIntProperty(const char* prop, int& out) {
 int Button::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) { out = m_shadowOffset.x; return 1; }
     if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) { out = m_shadowOffset.y; return 1; }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) { out = m_textShadowBlur; return 1; }
     return ControlImpl::getFloatProperty(prop, out);
 }
 
@@ -555,7 +584,11 @@ void Button::setFont(FontName font) {
 }
 
 int Button::getStringProperty(const char* prop, const char*& out) {
-    if (strcmp(prop, PropertyNames::kCaption) == 0) { out = m_captionText.c_str(); return 1; }
+    if (strcmp(prop, PropertyNames::kCaption) == 0) {
+        m_captionText = getCaption();   // CR20261127003：同步句柄直写 Label 的实时文本
+        out = m_captionText.c_str();
+        return 1;
+    }
     if (strcmp(prop, PropertyNames::kNormalImage) == 0)   return buttonActorFilePath(m_actor, out);
     if (strcmp(prop, PropertyNames::kHoverImage) == 0)    return buttonActorFilePath(m_hoverActor, out);
     if (strcmp(prop, PropertyNames::kPressedImage) == 0)  return buttonActorFilePath(m_pressedActor, out);

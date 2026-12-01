@@ -414,10 +414,12 @@ void Splitter::updateDrag(const SPoint& mousePos) {
         SRect pr = p->getRect();
         if (m_orientation) {
             float inner = pr.width - m_thickness;
-            m_rect.left = std::clamp(m_rect.left + delta, 0.0f, std::max(0.0f, inner));
+            // CR20261127006：delta 是从按下点起的累计位移，必须以拖拽起点为基准，
+            // 不能叠加到当前 m_rect（否则二次累加、拖动加速）。
+            m_rect.left = std::clamp(m_dragStartLocalPos + delta, 0.0f, std::max(0.0f, inner));
         } else {
             float inner = pr.height - m_thickness;
-            m_rect.top = std::clamp(m_rect.top + delta, 0.0f, std::max(0.0f, inner));
+            m_rect.top = std::clamp(m_dragStartLocalPos + delta, 0.0f, std::max(0.0f, inner));
         }
         m_lastRect = SRect();
         float inner = m_orientation ? pr.width : pr.height;

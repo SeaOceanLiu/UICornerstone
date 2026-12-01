@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>7 属性速查表 - UICornerstone v1.2.0 用户手册</title>
+<title>7 属性速查表 - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/properties.html"></script>
 </head>
@@ -52,7 +52,7 @@
 <tr><td><code>theme-eligible</code></td><td><code>kThemeEligible</code></td><td>Bool</td><td>是否参与主题匹配；false 子树跳过（内部辅助控件）</td></tr>
 <tr><td><code>box-shadow-color</code> / <code>box-shadow-offset-x/y</code> / <code>box-shadow-radius</code> / <code>box-shadow-spread</code></td><td>同名</td><td>Color / Float</td><td>CR20261112001：通用盒阴影（预烘焙柔光 + 9-slice 缓存；<code>blur=0</code> 硬边）；JSON 可用 <code>box-shadow</code> 对象</td></tr>
 <tr><td><code>box-shadow-color.hover/.pressed/.disabled</code> 等 15 个状态键（color / offset-x / offset-y / radius / spread 各三态）</td><td>同名</td><td>Color / Float</td><td>CR20261116002：状态阴影；<code>Set*</code> 只写该状态，<code>Get*</code> 返回<b>生效值</b>（未设置回退 normal）。无后缀键仍表示 normal</td></tr>
-<tr><td><code>text-shadow-blur</code></td><td><code>kTextShadowBlur</code></td><td>Float</td><td>CR20261112001：Label 字形柔光半径（0~64；0=旧硬阴影）；仅 Label 支持</td></tr>
+<tr><td><code>text-shadow-blur</code></td><td><code>kTextShadowBlur</code></td><td>Float</td><td>CR20261112001：Label 字形柔光半径（0~64；0=旧硬阴影）。CR20261130003：Button/CheckBox/ProgressBar/Slider/ColorPicker 经宿主转发到内部 caption/valueLabel（懒建/重建恢复）</td></tr>
 <tr><td><code>shadow-color</code> / <code>shadow-spread</code></td><td><code>kShadowColor</code> / <code>kShadowSpread</code></td><td>Color / Float</td><td>CR20261112001：MenuPanel/MenuBar 面板阴影颜色/扩散（与 <code>shadow-radius</code> 并存）</td></tr>
 <tr><td><code>margin-bottom</code></td><td><code>kMarginBottom</code></td><td>Float</td><td>外边距分量</td></tr>
 </table>
@@ -94,7 +94,7 @@
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
 <tr><td><code>animation</code></td><td><code>kAnimation</code></td><td>String（读写，原值回读）</td><td>—（LuotiAni 路径，加载即播放；失败返回 0 保留旧动画；帧图 src 资源包 miss 时回退 &lt;exeDir&gt;/assets → &lt;exeDir&gt; 文件加载）</td></tr>
 <tr><td><code>caption</code></td><td><code>kCaption</code></td><td>String</td><td>空</td></tr>
-<tr><td><code>caption-label</code></td><td><code>kCaptionLabel</code></td><td>Object / 句柄</td><td>—</td><td>内部标题 Label：JSON 对象配置（caption/font/alignment）；运行时 <code>GetPtr</code> 读句柄直控其标准属性（颜色/字体/对齐，各态色随控件状态生效）</td></tr>
+<tr><td><code>caption-label</code></td><td><code>kCaptionLabel</code></td><td>Object / 句柄</td><td>—</td><td>内部标题 Label：JSON 对象配置（caption/font/alignment）；运行时 <code>GetPtr</code> 读句柄直控其标准属性（颜色/字体/对齐，各态色随控件状态生效）。<b>CR20261127003</b>：空 caption Button 首次 <code>GetPtr</code> 懒创建空 Label（重复同句柄）；<code>setCaption("")</code> 不销毁；未触达前 C++ <code>getCaptionLabel()</code> 为 null</td></tr>
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>标题字号（Button 标题，与通用 font-size 统一）</td></tr>
 <tr><td><code>normal-image</code></td><td><code>kNormalImage</code></td><td>String（读写，原值回读）</td><td>—（状态 Actor，跟随时设边框；资源引用读回 0）</td></tr>
 <tr><td><code>hover-image</code></td><td><code>kHoverImage</code></td><td>String（读写，原值回读）</td><td>—（状态 Actor，跟随时设边框；资源引用读回 0）</td></tr>
@@ -112,7 +112,7 @@
 <tr><td><code>box-border-color</code></td><td><code>kBoxBorder</code></td><td>Color</td><td>绿 / 红 / 灰 / 深灰</td></tr>
 <tr><td><code>check-state</code></td><td><code>kCheckState</code></td><td>Enum</td><td><code>kCheckUnchecked</code> / <code>kCheckChecked</code> / <code>kCheckIndeterminate</code></td></tr>
 <tr><td><code>checked</code></td><td><code>kChecked</code></td><td>Bool</td><td>false</td></tr>
-<tr><td><code>caption-label</code></td><td><code>kCaptionLabel</code></td><td>Ptr（只读）</td><td>内部 caption Label 句柄（<code>GetPtr</code> 直控；各态色随控件状态生效）</td></tr>
+<tr><td><code>caption-label</code></td><td><code>kCaptionLabel</code></td><td>Ptr（只读）</td><td>内部 caption Label 句柄（<code>GetPtr</code> 直控；各态色随控件状态生效）。Button 空 caption 首次 <code>GetPtr</code> 懒创建；CheckBox 构造即创建</td></tr>
 <tr><td><code>layout</code></td><td><code>kLayout</code></td><td>Enum</td><td><code>kLayoutTextRight</code> / <code>kLayoutTextLeft</code></td></tr>
 <tr><td><code>size-ratio</code></td><td><code>kSizeRatio</code></td><td>Float</td><td>1.0</td></tr>
 <tr><td><code>style</code></td><td><code>kCheckBoxStyle</code></td><td>Enum</td><td><code>kStyleClassic</code> / <code>kStyleCross</code> / <code>kStyleCircle</code></td></tr>
@@ -148,6 +148,7 @@
 <tr><td><code>editable</code></td><td><code>kEditable</code></td><td>Bool</td><td>false</td></tr>
 <tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>24 / 20</td></tr>
 <tr><td><code>arrow-width</code></td><td><code>kArrowWidth</code></td><td>Float</td><td>24 / 20</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int（Float 别名）</td><td>16（Float 四舍五入到整数）</td></tr>
 <tr><td><code>items</code></td><td><code>kItems</code></td><td>String(JSON)</td><td>—</td></tr>
 <tr><td><code>max-visible-items</code></td><td><code>kMaxVisibleItems</code></td><td>Int</td><td>6</td></tr>
 <tr><td><code>selected-value</code></td><td><code>kSelectedValue</code></td><td>String / Int</td><td>— / -1</td></tr>
@@ -236,6 +237,10 @@
 <tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td></tr>
 <tr><td><code>row-height</code></td><td><code>kRowHeight</code></td><td>Float</td><td>24 / 28</td></tr>
 <tr><td><code>label-width</code></td><td><code>kLabelWidth</code></td><td>Float</td><td>CR20261117002：标签文本列宽（逻辑 px；0=逐行自适应；>0 固定编辑列）</td></tr>
+<tr><td><code>label-wrap</code></td><td><code>kLabelWrap</code></td><td>Bool</td><td>CR20261127005：节点标签按标签列可用宽换行（默认 false；行高随行数增长）</td></tr>
+<tr><td><code>label-wrap-max-lines</code></td><td><code>kLabelWrapMaxLines</code></td><td>Int</td><td>CR20261127005：最大换行行数（默认 0=不限；&gt;0 超限最后一行省略号 + Tooltip 兜底）</td></tr>
+<tr><td><code>label-wrap-pad-y</code></td><td><code>kLabelWrapPadY</code></td><td>Float</td><td>CR20261128002：多行换行文本块上下留白（默认 3；0..128 逻辑 px；单行不叠加）</td></tr>
+<tr><td><code>label-wrap-line-gap</code></td><td><code>kLabelWrapLineGap</code></td><td>Float</td><td>CR20261128002：多行换行行间距（默认 3；0..128 逻辑 px）</td></tr>
 <tr><td><code>rows[].leadingControl</code> / <code>columns[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>CR20261121001：行/列前置槽控件（递归控件 JSON；宿主拥有并挂树）。删除行/列、setColumns 重建、setter 覆盖时统一摘除旧槽</td></tr>
 <tr><td><code>rows[].cellControls[].layout</code></td><td><code>kLayout</code></td><td>Enum</td><td>CR20261121001：<code>leading</code>（缺省，图标槽）或 <code>fill</code>（填满单元格；复用既有权衡 API <code>setCellControl</code>）</td></tr>
 <tr><td><code>item-editor-control</code> / <code>item-editor-width</code> / <code>item-editor-gap</code> / <code>item-editor-align</code> / <code>item-row-height</code></td><td>同名</td><td>Ptr / Float / Enum</td><td>CR20261117002：TreeView 行内编辑器槽与逐节点行高（运行时别名，不进入声明式 schema）</td></tr>
@@ -289,6 +294,7 @@
 <tr><td><code>drag-threshold</code></td><td><code>kDragThreshold</code></td><td>Float</td><td>拖动阈值（默认 4px）</td></tr>
 <tr><td><code>drag-accept</code></td><td><code>kDragAccept</code></td><td>Bool</td><td>drag-over 回调内设置接受/拒绝（默认 1；P0-94）</td></tr>
 <tr><td><code>drag-active</code></td><td><code>kDragActive</code></td><td>Bool（只读）</td><td>本控件是否当前拖拽源（P0-94）</td></tr>
+<tr><td><code>tooltip</code></td><td><code>kTooltip</code></td><td>String</td><td>控件级显式提示文本（CR20261129003；空串回退截断提示；与 <code>.tooltip</code> 主题类命名空间不同）</td></tr>
 <tr><td><code>drag-ghost-background</code> / <code>drag-ghost-text</code> / <code>drag-indicator-color</code></td><td><code>kDragGhostBackground</code> …</td><td>Color</td><td>拖拽视觉主题色（P0-94；取自源控件）</td></tr>
 <tr><td><code>item-text</code></td><td><code>kItemText</code></td><td>Color / StateColor</td><td>菜单项文本色（item-id 定向；单态=normal / 四态对象；P0-72④）</td></tr>
 <tr><td><code>item-background</code></td><td><code>kItemBackground</code></td><td>Color</td><td>菜单项背景色（item-id 定向；P0-72④）</td></tr>

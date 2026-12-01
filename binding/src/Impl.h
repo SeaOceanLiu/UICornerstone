@@ -50,6 +50,10 @@ struct Impl {
     // P0-100：OS 文件拖放回调（std::function + C thunk 的 userData/存活域）
     std::shared_ptr<UICornerstone::DropFileCallback> dropFileCb;        // nullptr = 未设置
 
+    // CR20261129003：Tooltip Provider（显示前回调）
+    std::shared_ptr<UICornerstone::TooltipProvider> tooltipProvider;    // nullptr = 未设置
+    bool inTooltipProvider = false;                                     // 回调期重入拒绝
+
     // Control 生命周期追踪（weak 不保活）
     std::unordered_map<UIControlHandle, std::weak_ptr<ControlState>> liveControls;
 

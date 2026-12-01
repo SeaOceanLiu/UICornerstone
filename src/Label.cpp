@@ -4,6 +4,8 @@
 #include "PlatformUtils.h"
 #include "TextDraw.h"
 #include "ShadowRenderer.h"
+#include "Tooltip.h"
+#include "Panel.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -88,20 +90,19 @@ void Label::recreate() {
     releaseTexts();
     m_lines.clear();
 
-    if(typeid(*this) == typeid(Label)) {
-        m_isCreated = false;
+    // 仅 Label 派生实现（当前为 TooltipOverlay）仍复用 Label 的文本重建；
+    // 不再用 typeid 精确匹配，否则子类 setCaption 后 m_lines 被清空却不会重建。
+    m_isCreated = false;
+    create();
 
-        create();
-
-        if (m_onPropertyChanged != nullptr){
-            m_reentryCounter++;
-            if (m_reentryCounter == 1) {
-                m_onPropertyChanged(dynamic_pointer_cast<Label>(this->getThis()));
-            }
-            m_reentryCounter--;
+    if (m_onPropertyChanged != nullptr){
+        m_reentryCounter++;
+        if (m_reentryCounter == 1) {
+            m_onPropertyChanged(dynamic_pointer_cast<Label>(this->getThis()));
         }
-        fireCCallback(PropertyNames::kEventPropertyChanged, CCallbackData::None, nullptr);
+        m_reentryCounter--;
     }
+    fireCCallback(PropertyNames::kEventPropertyChanged, CCallbackData::None, nullptr);
 }
 void Label::create(void) {
     if (m_isCreated) return;
@@ -150,6 +151,7 @@ void Label::setContentPadding(Margin padding) {
 }
 
 void Label::computeLineOffsets(void) {
+    m_textTruncated = false;
     m_lineOffsets.clear();
 
     int lineSpacing = m_lineSpacing;
@@ -177,6 +179,7 @@ void Label::computeLineOffsets(void) {
                     renderer->destroyText(m_cachedTexts[i]);
                     m_cachedTexts[i] = renderer->createText(m_font.get(), processedLine);
                     isWidthTruncated = true;
+                    m_textTruncated = true;
                 }
             }
             if (m_lines.size() > 1 && availableHeight > 0 &&
@@ -422,6 +425,31 @@ void Label::draw(void){
         }
 
         renderer->drawText(m_cachedTexts[i], drawPoint.x, drawPoint.y, textColor);
+    }
+
+    // CR20261127004：expand=false 实际截断 / 祖先 clip-children 实际裁剪 → Tooltip
+    if (m_context && m_context->tooltip && !m_caption.empty() && m_hotRect.width > 0.0f) {
+        bool clipped = (!m_enableExpand && m_textTruncated);
+        if (!clipped) {
+            SRect tr = mapToDrawRect(m_hotRect);
+            for (Control* p = getParent(); p != nullptr; p = p->getParent()) {
+                auto* panel = dynamic_cast<Panel*>(p);
+                if (panel && panel->getClipChildren()) {
+                    SRect clip = panel->getContentDrawRect();
+                    if (tr.left < clip.left || tr.top < clip.top ||
+                        tr.left + tr.width > clip.left + clip.width ||
+                        tr.top + tr.height > clip.top + clip.height) {
+                        clipped = true;
+                        break;
+                    }
+                }
+            }
+        }
+        auto* hostImpl = dynamic_cast<ControlImpl*>(m_tooltipHost);
+        if (clipped && !hasTooltip() && !(hostImpl && hostImpl->hasTooltip())) {
+            SRect tr = mapToDrawRect(m_hotRect);
+            m_context->tooltip->addCandidate(this, "label", m_caption, tr);
+        }
     }
 
     ControlImpl::draw();

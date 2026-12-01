@@ -140,6 +140,23 @@ private:
     bool m_cycleNavigation = true;
     bool m_defaultExpand = false;
 
+    // CR20261127005：节点标签换行 + 行数上限
+    bool m_labelWrap = false;
+    int  m_labelWrapMaxLines = 0;   // 0=不限
+    float m_labelWrapPadY = ConstDef::TREEVIEW_LABEL_VPAD;       // CR20261128002
+    float m_labelWrapLineGap = ConstDef::TREEVIEW_LABEL_LINE_GAP;
+    struct NodeWrapCache {
+        std::string text;
+        float availableW = -1.0f;
+        FontName fontName = FontName::HarmonyOS_Sans_SC_Regular;
+        int fontSize = 0;
+        int maxLines = 0;
+        std::vector<std::string> lines;
+        bool truncatedByMaxLines = false;
+        float lineHeight = 0.0f;
+    };
+    std::unordered_map<const TreeNode*, NodeWrapCache> m_wrapCache;
+
     FontName m_fontName;
     int m_fontSize;
     SharedFont m_font;
@@ -179,6 +196,18 @@ private:
 
     void ensureFont();
     void rebuildRowMetrics();                                       // CR20261117002：逐行 top/height/maxLabelStart
+    // CR20261127005：统一行标签几何 / 换行缓存
+    struct TreeRowLabelGeom {
+        float labelX = 0.0f;        // 逻辑坐标
+        float slotW = 0.0f;         // leading 槽宽（无则 0）
+        float slotH = 0.0f;
+        float availableW = 0.0f;
+        float columnRight = 0.0f;
+    };
+    TreeRowLabelGeom rowLabelGeom(int row, float scaleX, float scaleY);
+    const NodeWrapCache& wrapMetricsFor(int row, float availableW, float scaleX, float scaleY);
+    int effectiveLineCount(int row, float availableW, float scaleX, float scaleY);
+    void clearWrapCache() { m_wrapCache.clear(); }
     float effectiveRowHeight(const std::shared_ptr<TreeNode>& node) const;
     float rowSlotHeight(int row) const;
     int firstVisibleRow(float scrollOffset) const;
@@ -227,6 +256,7 @@ public:
     void refreshScaleWith(float parentXX, float parentYY) override;
     void setRect(SRect rect) override;
     void resized(SRect newRect) override;
+    void setContentPadding(Margin padding) override;
     void setVisible(bool visible) override;
     void setEnable(bool enable) override;
 
@@ -267,6 +297,15 @@ public:
     // CR20261117002：行内编辑器 / 标签列 / 逐节点行高
     void setLabelWidth(float width);
     float getLabelWidth() const { return m_labelWidth; }
+    // CR20261127005：节点标签可选换行 / 最大行数（0=不限）
+    void setLabelWrap(bool wrap);
+    bool getLabelWrap() const { return m_labelWrap; }
+    void setLabelWrapMaxLines(int maxLines);
+    int getLabelWrapMaxLines() const { return m_labelWrapMaxLines; }
+    void setLabelWrapPadY(float px);
+    float getLabelWrapPadY() const { return m_labelWrapPadY; }
+    void setLabelWrapLineGap(float px);
+    float getLabelWrapLineGap() const { return m_labelWrapLineGap; }
     bool setNodeEditorControl(const std::string& id, Control* editor);
     bool setNodeEditorLayout(const std::string& id, float width, float gap);
     bool setNodeEditorAlign(const std::string& id, const char* align);

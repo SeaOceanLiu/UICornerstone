@@ -2,6 +2,8 @@
 #include "PropertyNames.h"
 #include "PlatformUtils.h"
 #include "EventTypes.h"
+#include "Tooltip.h"
+#include "UIContext.h"
 #include <cstring>
 
 void Bench::initial(void){
@@ -39,6 +41,8 @@ Bench::Bench(UIContext* ctx):
 }
 
 void Bench::inputControl(shared_ptr<Event> event) {
+    if (m_context && m_context->tooltip && event)
+        m_context->tooltip->onEvent(*event);
     triggerEvent(event);
 }
 
@@ -73,9 +77,11 @@ void Bench::update() {
     }
 }
 void Bench::draw(void){
-    if (!m_visible) return;
-
+    TooltipManager* tip = m_context ? m_context->tooltip.get() : nullptr;
+    if (tip) tip->beginFrame();                 // CR20261129001：早退之前重置
+    if (!m_visible) { if (tip) tip->hideOverlay(); return; }
     Panel::draw();
+    if (tip) tip->endFrame();                   // 只决策（记录 rootFrame），不绘制
 }
 
 bool Bench::handleEvent(shared_ptr<Event> event) {

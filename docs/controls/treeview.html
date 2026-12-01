@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.25 TreeView - UICornerstone v1.2.0 用户手册</title>
+<title>4.25 TreeView - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/treeview.html"></script>
 </head>
@@ -288,6 +288,31 @@ float x,y,w,h; UICornerstone_TreeViewGetNodeRect(g_inst, tv, "field", &amp;x,&am
   "editorWidth": 160, "editorGap": 6, "editorAlign": "mid-left",
   "editorControl": { "type": "edit-box", "textContent": "value" },
   "leadingControl": { "type": "check-box" } }</code></pre>
+
+<h2>4.25.10 节点标签换行（CR20261127005 / CR20261128002）</h2>
+<figure>
+  <img src="../assets/controls/treeview-label-wrap-spacing.png" alt="label-wrap 间距：单行保持 26px，多行 pad-y=1/line-gap=2（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>单行保持原行高；多行使用 pad-y=1、line-gap=2 的紧凑间距（实际引擎渲染）。</figcaption>
+</figure>
+<figure>
+  <img src="../assets/controls/tooltip-overview.png" alt="TreeView 截断标签悬停显示完整文本（CR20261127004）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>截断标签悬停后显示完整文本（Tooltip 默认开启；实际引擎渲染）。</figcaption>
+</figure>
+<pre><code>{ "type":"tree-view", "id":"tv", "rect":{"x":20,"y":20,"w":360,"h":300},
+  "row-height":24, "label-width":120,
+  "label-wrap":true, "label-wrap-max-lines":3,
+  "label-wrap-pad-y":1, "label-wrap-line-gap":2, "items":[ ... ] }</code></pre>
+<pre><code>// C ABI / Binding（通用属性通道）
+UICornerstone_SetBool(g_inst, tv, "label-wrap", 1);
+UICornerstone_SetInt (g_inst, tv, "label-wrap-max-lines", 3);
+bool wrap = tv.GetBool(PropertyNames::kLabelWrap);</code></pre>
+<ul>
+<li><code>label-wrap</code> 默认 false，既有布局零变化。开启后节点标签按标签列可用宽换行，行高按实际行数增长；箭头/leading 槽按首行对齐，行内编辑器整行垂直居中。</li>
+<li><code>label-width&gt;0</code> 时可用宽 = <code>m_maxLabelStart + labelWidth - labelX</code>（浅层行额外空间更大，最深行恰好 labelWidth）；<code>label-width=0</code> 时按内容视口宽（保守预留滚动条）换行。</li>
+<li><code>label-wrap-max-lines</code> 默认 0=不限；&gt;0 时超限最后一行显示省略号，完整文本由 CR20261127004 Tooltip 兜底。</li>
+<li><code>label-wrap-pad-y</code> / <code>label-wrap-line-gap</code>（CR20261128002）：多行文本块上下留白/行间距，默认 3/3，范围 0..128 逻辑 px；单行不叠加 pad，短行不因开启 wrap 变高。设计器属性树可设 1/2 收紧观感。</li>
+<li>标签不贡献横向内容宽；列/编辑器超宽时仍可横向滚动。列宽/字体/缩放/leading/content-padding 变化会重算行高。</li>
+</ul>
 <div class="chapter-nav">
   <a href="textarea.html">← 4.24 TextArea</a>
   <a href="winframe.html">下一节：4.26 WinFrame →</a>

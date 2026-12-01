@@ -5,10 +5,12 @@
 
 #include "Menu.h"
 #include "TextDraw.h"
+#include "Tooltip.h"
 #include "PropertyNames.h"
 #include "Bench.h"
 #include "ShadowRenderer.h"
 #include "PlatformUtils.h"
+#include <cmath>
 
 // ==================== VSCode Dark主题颜色 ====================
 namespace MenuColors {
@@ -89,7 +91,9 @@ MenuItem::MenuItem(Control *parent, MenuItemType type, float xScale, float yScal
     setRect(SRect(0, 0, 0, 0));
 }
 
-MenuItem::~MenuItem() = default;
+MenuItem::~MenuItem() {
+    if (leading) leading->detachFrom(this);
+}
 
 void MenuItem::create() {
     ControlImpl::create();
@@ -193,6 +197,20 @@ void MenuItem::draw() {
             TextDraw::withShadow(renderer, m_font.get(), m_caption,
                                  textX, textY, textX + shadowOffset.x * sx, textY + shadowOffset.y * sx,
                                  itemColor, shadowEnabled, shadowColor);
+            // CR20261127004：菜单项文字截断 → Tooltip
+            if (m_context && m_context->tooltip && !m_caption.empty()) {
+                float right = drawRect.right();
+                if (m_type == MenuItemType::SubMenu) right -= MenuColors::ARROW_AREA_WIDTH * sx;
+                if (!m_shortcut.empty()) right -= MenuColors::ITEM_RIGHT_PADDING * sx + 8.0f * sx;
+                float avail = std::max(0.0f, right - textX);
+                float textW = (float)renderer->measureText(m_font.get(), m_caption).width;
+                if (textW > avail + 0.01f) {
+                    // CR20261129003/C4：面板每帧分配索引 → item:<i>（MenuItem 自身无 id）
+                    const std::string key = m_panelIndex >= 0 ? ("item:" + std::to_string(m_panelIndex)) : "item";
+                    m_context->tooltip->addCandidate(this, key, m_caption,
+                        SRect(textX, drawRect.top, std::min(textW, avail), drawRect.height));
+                }
+            }
         }
 
         // 快捷键（右侧右对齐，箭头区域之前）
@@ -299,12 +317,78 @@ void MenuItem::closeMenuChain() {
 }
 
 // Menu 增强：前置控件统一由 LeadingControlSlot 组件承载（挂载/对齐/间隙/命中）
+bool MenuItem::rejectLeading(const char* reason) {
+    Platform::Log("[MenuItem] leadingControl rejected: %s", reason ? reason : "unknown");
+    return false;
+}
+
+void MenuItem::notifyOwnerPanelSize() {
+    if (auto* panel = dynamic_cast<MenuPanel*>(getParent())) panel->recalculateSize();
+}
+
+bool MenuItem::trySetLeadingControl(const shared_ptr<Control>& ctl, UIContext* instanceOrNull) {
+    return applyLeadingControl(ctl, instanceOrNull);
+}
+
+bool MenuItem::trySetBorrowedLeadingControl(Control* raw, UIContext* instanceOrNull) {
+    auto ctl = raw ? shared_ptr<Control>(raw, [](Control*) {}) : shared_ptr<Control>();
+    return applyLeadingControl(ctl, instanceOrNull);
+}
+
+bool MenuItem::applyLeadingControl(const shared_ptr<Control>& ctl, UIContext* instanceOrNull) {
+    Control* raw = ctl.get();
+    if (raw) {
+        if (!ControlImpl::isLive(raw))                 return rejectLeading("not live");
+        if (m_type == MenuItemType::Separator)         return rejectLeading("separator item");
+        for (Control* p = this; p; p = p->getParent())
+            if (p == raw)                               return rejectLeading("cycle/self");
+        if (raw->getParent() && raw->getParent() != this)
+            return rejectLeading("leading already parented elsewhere");
+        if (instanceOrNull && !instanceOrNull->ownsControl(raw))
+            return rejectLeading("leading belongs to another instance");
+        if (leading && leading->getControl().get() == raw && leading->isAttached())
+            return true;                                // 已挂载幂等
+    }
+
+    // B2-R1：保存旧槽；detach 后 attach 失败可回滚（oldCtl/oldAttached）
+    auto oldCtl = leading ? leading->getControl() : shared_ptr<Control>();
+    bool oldAttached = leading && leading->isAttached();
+    if (leading) leading->detachFrom(this);   // B2-R1a：parent 判据 + 任何路径复位 m_attached
+
+    if (raw) {
+        ensureLeading();
+        leading->setControl(ctl);
+        if (!leading->attachTo(this)) {
+            // 公开路径下 attach 前置条件已闭合，正常不可达；防御回滚
+            leading->setControl(oldCtl);
+            if (oldCtl && oldAttached && !leading->attachTo(this))
+                return rejectLeading("attach failed and rollback failed");
+            return rejectLeading("attach failed");
+        }
+    } else if (leading) {
+        leading->setControl(nullptr);
+    }
+    notifyOwnerPanelSize();
+    return true;
+}
+
 void MenuItem::setLeadingControl(shared_ptr<Control> ctl) {
-    ensureLeading();
-    if (leading->getControl() == ctl) return;
-    leading->detachFrom(this);
-    leading->setControl(ctl);
-    leading->attachTo(this);
+    (void)trySetLeadingControl(ctl, nullptr);
+}
+
+bool MenuItem::trySetLeadingGap(float gap) {
+    if (!std::isfinite(gap) || gap < 0.0f) return rejectLeading("invalid gap");
+    if (m_type == MenuItemType::Separator)  return rejectLeading("separator item");
+    ensureLeading();                 // B6-R1：无槽时新建 leading，即使 gap==6 也必须 notify
+    leading->setGap(gap);
+    notifyOwnerPanelSize();
+    return true;
+}
+
+void MenuItem::setLeadingGap(float gap) { (void)trySetLeadingGap(gap); }
+
+float MenuItem::getLeadingGap() const {
+    return leading ? leading->getGap() : 6.0f;
 }
 
 void MenuItem::ensureLeading() {
@@ -857,9 +941,7 @@ int MenuPanel::setFloatProperty(const char* prop, float value) {
     if (strcmp(prop, PropertyNames::kTreeItemLeadingGap) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
-        item->setLeadingGap(value);
-        recalculateSize();
-        return 1;
+        return item->setFloatProperty(prop, value);   // B1-R2：传播 0/1；成功由 MenuItem notify
     }
     int ok = ControlImpl::setFloatProperty(prop, value);
     if (ok) {
@@ -917,17 +999,10 @@ int MenuPanel::getEnumProperty(const char* prop, const char*& out) {
 
 int MenuPanel::setPtrProperty(const char* prop, void* value) {
     if (strcmp(prop, PropertyNames::kTreeItemLeadingControl) == 0) {
-        // 前置控件容器（借用语义，生命周期由调用方保证，与 TreeView 同约定）：
-        // 无删除器包装，避免 MenuPanel 误删外部控件；挂/摘由 setLeadingControl（addControl/removeControl）完成
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
-        if (value) {
-            item->setLeadingControl(shared_ptr<Control>(static_cast<Control*>(value), [](Control*) {}));
-        } else {
-            item->setLeadingControl(nullptr);   // NULL = 解除容器并摘树
-        }
-        recalculateSize();
-        return 1;
+        // CR20261126001：统一走 MenuItem 属性校验/挂载；失败不 recalc
+        return item->setPtrProperty(prop, value);
     }
     return ControlImpl::setPtrProperty(prop, value);
 }
@@ -935,9 +1010,8 @@ int MenuPanel::setPtrProperty(const char* prop, void* value) {
 int MenuPanel::getPtrProperty(const char* prop, void*& out) {
     if (strcmp(prop, PropertyNames::kTreeItemLeadingControl) == 0) {
         auto item = getItemById(m_itemTargetId);
-        if (!item || !item->getLeadingControl()) return 0;
-        out = item->getLeadingControl().get();
-        return 1;
+        if (!item) return 0;
+        return item->getPtrProperty(prop, out);
     }
     return ControlImpl::getPtrProperty(prop, out);
 }
@@ -1008,6 +1082,8 @@ void MenuPanel::setLegacyShadowSpread(float spread, bool explicitFlag) {
 
 void MenuPanel::draw() {
     if (!m_visible) return;
+    if (m_context && m_context->tooltip)
+        m_context->tooltip->addOccluder(getDrawRect());
 
     SRect drawRect = getDrawRect();
 
@@ -1050,6 +1126,7 @@ void MenuPanel::draw() {
                                                                           : m_hoverColor);
                 GET_RENDERDEVICE->fillRect(bgRect);
             }
+            item->setPanelIndex((int)i);   // CR20261129003：候选 key item:<i>（MenuPanel 统一分配）
             item->draw();
         }
     }
@@ -1696,6 +1773,7 @@ int MenuBar::getEnumProperty(const char* prop, const char*& out) {
 
 void MenuBar::draw() {
     if (!getVisible()) return;
+    registerTooltipCandidate();   // CR20261129003：自定义 draw 显式登记宿主 tooltip
 
     SRect drawRect = getDrawRect();
 
@@ -1743,6 +1821,14 @@ void MenuBar::draw() {
                                  textX, textY,
                                  textX + m_shadowOffset.x * sx, textY + m_shadowOffset.y * sy,
                                  color, m_shadowEnabled, shadowColor);
+            // CR20261127004：菜单栏文字截断 → Tooltip
+            if (m_context && m_context->tooltip && !entry.caption.empty()) {
+                float avail = std::max(0.0f, hitRect.width * sx - 8.0f * sx);
+                if ((float)sz.width > avail + 0.01f)
+                    m_context->tooltip->addCandidate(this, "menu:" + std::to_string(i), entry.caption,
+                        SRect(textX, drawRect.top + hitRect.top * sy, std::min((float)sz.width, avail),
+                              hitRect.height * sy));
+            }
         }
     }
 
@@ -1849,6 +1935,8 @@ int MenuItem::setColorProperty(const char* prop, SColor color) {
     return ok;
 }
 int MenuItem::setFloatProperty(const char* prop, float value) {
+    if (strcmp(prop, PropertyNames::kTreeItemLeadingGap) == 0)
+        return trySetLeadingGap(value) ? 1 : 0;
     int ok = ControlImpl::setFloatProperty(prop, value);
     int si = -1, fi = -1;
     bool shadowKey = strcmp(prop, PropertyNames::kBoxShadowOffsetX) == 0 ||
@@ -1861,6 +1949,10 @@ int MenuItem::setFloatProperty(const char* prop, float value) {
         if (!logged) { Platform::Log("MenuItem: box-shadow is not supported in V1 (value stored, not drawn)"); logged = true; }
     }
     return ok;
+}
+int MenuItem::getFloatProperty(const char* prop, float& out) {
+    if (strcmp(prop, PropertyNames::kTreeItemLeadingGap) == 0) { out = getLeadingGap(); return 1; }
+    return ControlImpl::getFloatProperty(prop, out);
 }
 int MenuItem::setBoolProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kChecked) == 0) { setChecked(value != 0); return 1; }
@@ -1875,6 +1967,21 @@ int MenuItem::setStringProperty(const char* prop, const char* value) {
 int MenuItem::getBoolProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kChecked) == 0) { out = m_checked ? 1 : 0; return 1; }
     return ControlImpl::getBoolProperty(prop, out);
+}
+int MenuItem::setPtrProperty(const char* prop, void* value) {
+    if (strcmp(prop, PropertyNames::kTreeItemLeadingControl) == 0) {
+        return trySetBorrowedLeadingControl(static_cast<Control*>(value), getContext()) ? 1 : 0;
+    }
+    return ControlImpl::setPtrProperty(prop, value);
+}
+int MenuItem::getPtrProperty(const char* prop, void*& out) {
+    if (strcmp(prop, PropertyNames::kTreeItemLeadingControl) == 0) {
+        auto ctl = getLeadingControl();
+        if (!ctl) return 0;
+        out = ctl.get();
+        return 1;
+    }
+    return ControlImpl::getPtrProperty(prop, out);
 }
 int MenuItem::getStringProperty(const char* prop, const char*& out) {
     if (strcmp(prop, PropertyNames::kCaption) == 0)  { out = m_caption.c_str();  return 1; }

@@ -16,7 +16,7 @@ class Margin; // 前向声明Margin类
 
 // ********************************在这里定义创建主窗体的初始参数********************************
 #define APP_NAME u8"LuotiAniTool"
-#define APP_VERSION "1.2.0"
+#define APP_VERSION "1.3.0"
 #define APP_AUTHOR "SeaOcean"
 #define APP_COPYRIGHT "Copyright (c) 2023 SeaOcean"
 #define APP_COMPANY "SeaOcean.Ltd."
@@ -265,6 +265,22 @@ public:
     static const SColor  TREEVIEW_HOVER_COLOR;
     static const SColor  TREEVIEW_TEXT_COLOR;
     static const int     TREEVIEW_SCROLL_STEP_LINES;
+    // CR20261127005：label-wrap 多行文本行间距 / 文本块上下留白（逻辑 px）
+    static const float   TREEVIEW_LABEL_LINE_GAP;
+    static const float   TREEVIEW_LABEL_VPAD;
+
+    // CR20261127004：实例级 Tooltip 默认值与视觉常量（逻辑 px）
+    static const int     TOOLTIP_DELAY_MS;
+    static const float   TOOLTIP_MAX_WIDTH;
+    static const int     TOOLTIP_FONT_SIZE;
+    static const float   TOOLTIP_PADDING_X;
+    static const float   TOOLTIP_PADDING_Y;
+    static const float   TOOLTIP_CORNER_RADIUS;
+    static const float   TOOLTIP_OFFSET_X;
+    static const float   TOOLTIP_OFFSET_Y;
+    static const SColor  TOOLTIP_BG_COLOR;
+    static const SColor  TOOLTIP_BORDER_COLOR;
+    static const SColor  TOOLTIP_TEXT_COLOR;
 };
 
 #endif // ConstDefH

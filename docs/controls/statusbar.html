@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.22 StatusBar（状态栏） - UICornerstone v1.2.0 用户手册</title>
+<title>4.22 StatusBar（状态栏） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/statusbar.html"></script>
 </head>
@@ -39,6 +39,7 @@ UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
              {"id": "enc", "text": "UTF-8", "align": "right"} ] }</code></pre>
 
 <h2>4.22.2 控件的属性</h2>
+<p class="note"><b>CR20261126002 槽交互标志</b>：已挂载 leadingControl 后可用运行期 ABI 设置 <code>interactive</code>：<code>1</code>=声明式抑制（不切换页签/不触发段点击），<code>0</code>=legacy；替换槽后复位 legacy。Tab 用索引、Status 用段 id（首匹配）；换序后按新索引重设。</p>
 
 <table>
 <tr><th>属性/字段</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -135,6 +136,7 @@ UICornerstone_SetInt(g_inst, bar, "font-size", 13);    // int 通道</code></pre
 <h2>4.22.7 段槽控件（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/statusbar-slot.png" alt="StatusBar 段前置槽控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p><code>items[]</code> 支持 <code>leadingControl</code>：挂树后可交互；声明式槽命中抑制段 onClick/菜单。旧 <code>icon</code>（legacy）不抑制；schema 已补 <code>icon</code> 声明。</p>
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
   <a href="splitter.html">← 4.21 Splitter</a>
   <a href="tabcontrol.html">下一节：4.23 TabControl（选项卡） →</a>

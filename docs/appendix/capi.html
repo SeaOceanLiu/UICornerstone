@@ -86,7 +86,7 @@
 <tr><td><code>UICornerstone_CreateAnimation(inst, jsoncPath, x, y, w, h, xScale, yScale)</code></td><td>LuotiAni</td></tr>
 <tr><td><code>UICornerstone_CreateButton(inst, text, x, y, w, h, xScale, yScale)</code></td><td>Button</td></tr>
 <tr><td><code>UICornerstone_CreateCheckBox(inst, text, x, y, w, h, xScale, yScale)</code></td><td>CheckBox</td></tr>
-<tr><td><code>UICornerstone_CreateColorPicker(inst, x, y, w, h, color, xScale, yScale)</code></td><td>ColorPicker</td></tr>
+<tr><td><code>UICornerstone_CreateColorPicker(inst, x, y, w, h, color, xScale, yScale)</code></td><td>ColorPicker（<code>color</code> 可 GetColor/GetString 读回）</td></tr>
 <tr><td><code>UICornerstone_CreateComboBox(inst, x, y, w, h, xScale, yScale)</code></td><td>ComboBox</td></tr>
 <tr><td><code>UICornerstone_CreateContextMenu(inst, x, y, w, h, xScale, yScale)</code></td><td>ContextMenu（右键菜单；项经 ContextMenuAddItem，绑定经 SetPtr("context-menu")）</td></tr>
 <tr><td><code>UICornerstone_CreateDialog(inst, confirmText, cancelText, x, y, w, h, xScale, yScale)</code></td><td>Dialog（创建即打开）</td></tr>
@@ -111,8 +111,10 @@
 <tr><td><code>UICornerstone_CreateTreeView(inst, x, y, w, h, xScale, yScale)</code></td><td>TreeView（节点经 <code>SetString("items", json)</code> 填充，见 7 TreeView）</td></tr>
 <tr><td><code>UICornerstone_CreateWinFrame(inst, title, x, y, w, h, xScale, yScale)</code></td><td>WinFrame</td></tr>
 <tr><td><code>UICornerstone_MenuBarAddMenu / MenuPanelAddItem / MenuPanelAddSeparator / MenuPanelRemoveItem / MenuItemSetSubMenu</code></td><td>菜单组装；<code>MenuPanelRemoveItem</code>（P0-98②）完整移除（子菜单链关闭 + id 注销 + 重算），移除后句柄失效</td></tr>
+<tr><td><code>UICornerstone_MenuItemSetLeadingControl / MenuItemSetLeadingGap</code></td><td>CR20261126001：MenuItem 运行期前置槽挂载/解除（借用，NULL=解除）与间距（&gt;=0，默认 6）；返回 1/0。通用 <code>SetPtr/GetPtr("item-leading-control")</code>、<code>SetFloat/GetFloat("item-leading-gap")</code> 等价；<code>item-leading-control</code> 的 value 必须属于同一实例（TreeView/MenuPanel/MenuItem 通用）</td></tr>
 <tr><td><code>UICornerstone_ContextMenuAddItemEx(inst, menu, caption, shortcut)</code></td><td>右键菜单：创建条目并**返回条目句柄**（NULL=失败；旧 <code>ContextMenuAddItem</code> 返回 0/1 保留）——随后 <code>SetCallback(item, "click", ...)</code> 绑定动作（P0-105；延迟一帧语义）</td></tr>
 <tr><td><code>UICornerstone_MenuBarRemoveMenu(inst, bar, caption)</code></td><td>菜单移除（1=移除 0=未找到；面板保活可再挂载）</td></tr>
+<tr><td><code>UICornerstone_IsPointInVisiblePopup(inst, x, y)</code></td><td>CR20261127002：窗口坐标点是否在可见 Popup 族浮层内（Popup/ConfirmPopup/Dialog/ContextMenu；递归子视口；MenuPanel 除外）。供宿主原始鼠标轮询屏蔽拖窗/画布操作</td></tr>
 </table>
 
 <h3>8.3.1 新控件专用函数（数据 / 对象类，需句柄定位）</h3>
@@ -131,9 +133,11 @@
 <tr><td><code>UICornerstone_ContextMenuSyncSize(inst, menu)</code> / <code>UICornerstone_ContextMenuGetMenuPanelRect(inst, menu, &amp;x,&amp;y,&amp;w,&amp;h)</code></td><td>CR20261112002：外框随 MenuPanel 内容同步（1=已同步，0=空菜单/无效）；读取面板局部坐标（空菜单 0,0,0,0）</td></tr>
 <tr><td><code>UICornerstone_SetRect</code> + <code>UICornerstone_SetBool(inst, menu, "visible", 1)</code> / <code>GetRect</code></td><td>CR20261113001：显式 SetRect 后 ContextMenu 为<b>绝对定位</b>，设计态 <code>visible=1</code> 不再被视口居中覆盖；重复显隐/items 增删均保持 x/y。<code>CreateContextMenu</code> 创建时总会 SetRect，故 C ABI 路径不存在默认居中场景；<code>SetEnum("centered")</code> 对 ContextMenu 不生效</td></tr>
 <tr><td><code>StatusBarAddItem / StatusBarSetItemText / StatusBarRemoveItem / StatusBarSetItemMenu / StatusBarSetItemIcon</code></td><td>StatusBar 段操作</td></tr>
+<tr><td><code>UICornerstone_StatusBarSetItemLeadingInteractive(inst, bar, id, interactive)</code></td><td>CR20261126002：段槽交互标志（1=抑制段点击/菜单，0=legacy；仅已挂载槽；id 首匹配）</td></tr>
 <tr><td><code>StatusBarSetItemTextColor(inst, bar, id, color, state)</code> / <code>StatusBarSetItemBackgroundColor(inst, bar, id, color)</code></td><td>StatusBar 段着色（P0-55）：文本四态（state 可 NULL=normal）、段背景单色；回退链=显式态→段 normal→控件级</td></tr>
 <tr><td><code>StatusBarSetItemFontSize(inst, bar, id, size)</code> / <code>StatusBarSetItemTextShadow(inst, bar, id, color, ox, oy)</code> / <code>StatusBarSetItemFontName(inst, bar, id, name)</code> / <code>StatusBarSetItemHoverBackgroundColor(inst, bar, id, r,g,b,a)</code></td><td>StatusBar 段级字号（0=继承控件级）/ 文字阴影 / 字体名 / 显式悬停背景（P0-58/P0-63⑤/P0-64④；未设继承控件级/叠加）</td></tr>
 <tr><td><code>TabAddPage / TabSetTitle / TabSetPage / TabSetTabLeadingControl</code></td><td>TabControl 页操作</td></tr>
+<tr><td><code>UICornerstone_TabSetTabLeadingInteractive(inst, tab, index, interactive)</code></td><td>CR20261126002：页签槽交互标志（1=抑制切换，0=legacy；仅已挂载槽；错误实例/失效句柄返回 0 不触发断言）</td></tr>
 <tr><td><code>TabRemovePage(inst, tab, index)</code></td><td>页移除（1=移除 0=越界；页保活可再挂载）</td></tr>
 <tr><td><code>TabMovePage(inst, tab, from, to)</code></td><td>页序调整（P0-91；完整迁移 title/page/leadingControl，currentIndex 重映射；1=移动 0=越界/同位）</td></tr>
 <tr><td><code>TabGetItemRect(inst, tab, index, &amp;x,&amp;y,&amp;w,&amp;h)</code></td><td>页签项矩形（P0-91；<b>TabControl 局部逻辑坐标</b>；1=成功 0=越界）</td></tr>
@@ -163,6 +167,27 @@
 <tr><td><code>UICornerstone_SetStateColor(inst, ctl, name, UIStateColor)</code></td><td><code>UICornerstone_GetStateColor(inst, ctl, name, UIStateColor*)</code></td><td>状态色（UIStateColor{normal,hover,pressed,disabled}）</td></tr>
 <tr><td><code>UICornerstone_SetString(inst, ctl, name, const char*)</code></td><td><code>UICornerstone_GetString(inst, ctl, name, char* out, int cap, int* outLen)</code></td><td>字符串属性（P0-108：outLen 返回完整字节长；out=NULL 仅查询长度；返回 1 成功（空串 outLen=0）/ 0 失败且不改写 outLen；cap&gt;0 时 NUL 截断）</td></tr>
 </table>
+
+<p class="note"><b>CR20261127003 GetPtr 懒创建</b>：Button 的 <code>UICornerstone_GetPtr(inst, btn, "caption-label", &amp;cap)</code> 首次调用会创建一个空文本内嵌 Label（若尚不存在），重复调用返回同一句柄；这是 <code>GetPtr</code> 唯一的可观察副作用，宿主不要在每帧/批量遍历中无条件调用。<code>setCaption("")</code> 不会销毁该 Label；C++ <code>getCaptionLabel()</code> 仍是纯查询（未创建时为 null）。<code>caption-label</code> 的 label 属性读写仍走通用 <code>Set*/Get*</code>。</p>
+
+<p class="note"><b>CR20261130004 DestroyControl / GetControlId</b>：<code>UICornerstone_DestroyControl</code> 会清理该控件及被销毁子树的 id 映射；<code>RemoveChild</code> 保活并保留 id；<code>UICornerstone_GetControlId</code> 对失效/重复销毁句柄返回空串（无 Debug 断言），属性 API 仍保留归属断言。</p>
+<h2 id="tooltip">8.4.0 实例级截断文本 Tooltip（CR20261127004）</h2>
+<p>引擎对实际被裁剪的文本统一提供悬停完整文本提示（TreeView/ListView/ComboBox/Tab/Status/Menu/Button/CheckBox/Label）。默认开启，实例级配置：</p>
+<pre><code>UICornerstone_SetTooltipEnabled(inst, 1);       // 默认 1；0=全部关闭
+UICornerstone_SetTooltipDelay(inst, 500);       // ms，0=立即
+UICornerstone_SetTooltipMaxWidth(inst, 420.0f); // 逻辑 px
+UICornerstone_DismissTooltip(inst);             // 主动隐藏
+// CR20261129003：控件级显式提示（通用属性 tooltip，SetString/GetString）
+UICornerstone_SetString(inst, btn, "tooltip", "保存当前文档");
+// 显示前 Provider：延迟/遮挡门控后调用一次（-1 抑制 / 0 保持 / >0 替换）
+UICornerstone_SetTooltipProvider(inst, onTooltip, user);</code></pre>
+<ul>
+<li>浮层不参与命中/焦点，不阻断鼠标事件；点击/滚轮/失焦/按住拖动立即隐藏。</li>
+<li>默认开启属于行为变化；宿主全屏/演示模式可用 <code>SetTooltipEnabled(0)</code> 关闭。</li>
+<li>浮层主题类为 <code>.tooltip</code>（background/border/text/font-size/corner-radius/content-padding 可用主题覆盖）。CR20261129002：默认 8/6 放入 content-padding；主题 <code>padding</code> 支持 number / <code>"v h"</code>（先上下、后左右）/ <code>"t r b l"</code> / 对象 <code>{left,top,right,bottom}</code>（缺键按 0），<code>padding:0</code> 真正生效。</li>
+<li>控件级显式提示：通用属性 <code>tooltip</code>（SetString/GetString；空串回退截断提示；与 <code>.tooltip</code> 主题类命名空间不同）。CR20261129003 Provider 在悬停延迟到达且通过遮挡检查后调用，-1 抑制 / 0 保持 / &gt;0 替换；设置/解绑会清除残留，回调内设置类 API 返回失败、Dismiss 延迟到回调返回。</li>
+<li><code>enable-expand=true</code> 的 Label 完整溢出但未裁剪时不提示；仅实际裁切/祖先 clip 时提示。</li>
+</ul>
 
 <h2 id="treeview-item">8.4.1 tree-view item 级属性（item-id 定位模式）</h2>
 

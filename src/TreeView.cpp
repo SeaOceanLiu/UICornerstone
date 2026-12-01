@@ -8,6 +8,7 @@
 #include "EventQueue.h"
 #include "LeadingControlSlot.h"
 #include "InlineEditBox.h"
+#include "Tooltip.h"
 #include "FocusManager.h"
 #include <algorithm>
 #include <cmath>
@@ -197,6 +198,94 @@ float TreeView::effectiveRowHeight(const shared_ptr<TreeNode>& node) const {
     float h = (node && node->rowHeight > 0.0f) ? node->rowHeight : m_rowHeight;
     return std::max(1.0f, h);
 }
+
+// CR20261127005：统一行标签几何（labelX/leading 槽/可用宽）。
+TreeView::TreeRowLabelGeom TreeView::rowLabelGeom(int row, float scaleX, float scaleY) {
+    TreeRowLabelGeom g;
+    if (row < 0 || row >= (int)m_flatRows.size()) return g;
+    const auto& flat = m_flatRows[row];
+    g.labelX = LEFT_PADDING + flat.depth * m_indentWidth + m_arrowGap;
+    if (flat.node && flat.node->leadingControl) {
+        auto& lc = flat.node->leadingControl;
+        float ratio = 1.0f;
+        if (auto* actor = dynamic_cast<Actor*>(lc.get())) {
+            Texture* tex = actor->getTexture();
+            if (tex && tex->height() > 0) ratio = (float)tex->width() / tex->height();
+        }
+        if (ratio == 1.0f) {
+            float ow = lc->getRect().width, oh = lc->getRect().height;
+            if (oh > 0 && ow > 0) ratio = ow / oh;
+        }
+        SharedFont nf = getNodeFont(flat.node);
+        float fontH = 0.0f;
+        if (nf) {
+            TextRenderer* r = getTextRenderer();
+            if (r) fontH = (float)r->getFontHeight(nf.get()) / std::max(0.01f, scaleY);
+        }
+        g.slotH = (fontH > 0.0f) ? fontH : m_rowHeight;
+        g.slotW = g.slotH * ratio;
+        g.labelX += g.slotW + flat.node->leadingGap;
+    }
+    if (m_labelWidth > 0.0f) {
+        g.columnRight = m_maxLabelStart + m_labelWidth;
+        g.availableW = std::max(0.0f, g.columnRight - g.labelX);
+    } else {
+        // 保守预留竖滚动条，避免行高↔滚动条循环
+        g.columnRight = std::max(0.0f, m_rect.width - ConstDef::SCROLLBAR_WIDTH);
+        g.availableW = std::max(0.0f, g.columnRight - g.labelX - RIGHT_GAP);
+    }
+    return g;
+}
+
+// CR20261127005：换行缓存（text/availableW/字体/maxLines 不变时复用）。
+const TreeView::NodeWrapCache& TreeView::wrapMetricsFor(int row, float availableW,
+                                                        float scaleX, float scaleY) {
+    static NodeWrapCache empty;
+    if (row < 0 || row >= (int)m_flatRows.size()) return empty;
+    auto node = m_flatRows[row].node;
+    if (!node) return empty;
+    SharedFont font = getNodeFont(node);
+    FontName fn = node->fontSize > 0 ? node->fontName : m_fontName;
+    int fs = node->fontSize > 0 ? node->fontSize : m_fontSize;
+    auto it = m_wrapCache.find(node.get());
+    if (it != m_wrapCache.end()) {
+        const auto& c = it->second;
+        if (c.text == node->label && std::fabs(c.availableW - availableW) < 0.01f &&
+            c.fontName == fn && c.fontSize == fs && c.maxLines == m_labelWrapMaxLines)
+            return c;
+    }
+    NodeWrapCache c;
+    c.text = node->label;
+    c.availableW = availableW;
+    c.fontName = fn;
+    c.fontSize = fs;
+    c.maxLines = m_labelWrapMaxLines;
+    TextRenderer* renderer = getTextRenderer();
+    auto measure = [&](const std::string& s) -> float {
+        if (!renderer || !font) return 0.0f;
+        return renderer->measureText(font.get(), s).width / std::max(0.01f, scaleX);
+    };
+    c.lines = wrapTextLines(node->label, availableW, measure);
+    float lineH = (renderer && font) ? (float)renderer->getFontHeight(font.get()) / std::max(0.01f, scaleY)
+                                     : (float)fs;
+    c.lineHeight = std::max(1.0f, lineH);
+    if (m_labelWrapMaxLines > 0 && (int)c.lines.size() > m_labelWrapMaxLines) {
+        c.lines.resize((size_t)m_labelWrapMaxLines);
+        if (!c.lines.empty()) {
+            std::string& last = c.lines.back();
+            last = ::truncateText(last, availableW, measure);
+            if (last.empty() && availableW > 0.0f) last = "...";
+        }
+        c.truncatedByMaxLines = true;
+    }
+    auto [ins, _] = m_wrapCache.emplace(node.get(), std::move(c));
+    return ins->second;
+}
+
+int TreeView::effectiveLineCount(int row, float availableW, float scaleX, float scaleY) {
+    if (!m_labelWrap) return 1;
+    return (int)wrapMetricsFor(row, availableW, scaleX, scaleY).lines.size();
+}
 float TreeView::rowSlotHeight(int row) const {
     if (row < 0 || row >= (int)m_rowHeights.size()) return 0.0f;
     return m_rowHeights[row] + ((row == (int)m_rowHeights.size() - 1) ? 0.0f : m_lineSpacing);
@@ -205,34 +294,29 @@ void TreeView::rebuildRowMetrics() {
     m_rowTops.clear();
     m_rowHeights.clear();
     m_maxLabelStart = 0.0f;
+    const float sx = getScaleXX();
+    const float sy = getScaleYY();
+
+    // pass 1：先确定全局 maxLabelStart（固定 label-width 的 columnRight 依赖它）
+    for (int i = 0; i < (int)m_flatRows.size(); ++i) {
+        auto g = rowLabelGeom(i, sx, sy);
+        m_maxLabelStart = std::max(m_maxLabelStart, g.labelX);
+    }
+
     float top = 0.0f;
-    for (const auto& row : m_flatRows) {
-        float h = effectiveRowHeight(row.node);
+    for (int i = 0; i < (int)m_flatRows.size(); ++i) {
+        auto g = rowLabelGeom(i, sx, sy);
+        float h = effectiveRowHeight(m_flatRows[i].node);
+        if (m_labelWrap) {
+            const auto& wm = wrapMetricsFor(i, g.availableW, sx, sy);
+            int n = std::max(1, (int)wm.lines.size());
+            // CR20261128002：仅多行应用上下留白；单行不因 wrap 变松。
+            float padTerm = (n > 1) ? (2.0f * m_labelWrapPadY) : 0.0f;
+            float textH = n * wm.lineHeight + (n - 1) * m_labelWrapLineGap + padTerm;
+            h = std::max(h, textH);
+        }
         m_rowTops.push_back(top);
         m_rowHeights.push_back(h);
-        // labelX 只依赖 depth/leading 槽（不含 hScroll，保证横向滚动不改列宽）
-        float labelX = LEFT_PADDING + row.depth * m_indentWidth + m_arrowGap;
-        if (row.node->leadingControl) {
-            float ratio = 1.0f;
-            if (auto* actor = dynamic_cast<Actor*>(row.node->leadingControl.get())) {
-                Texture* tex = actor->getTexture();
-                if (tex && tex->height() > 0) ratio = (float)tex->width() / tex->height();
-            }
-            if (ratio == 1.0f) {
-                float ow = row.node->leadingControl->getRect().width;
-                float oh = row.node->leadingControl->getRect().height;
-                if (oh > 0 && ow > 0) ratio = ow / oh;
-            }
-            float slotH = m_rowHeight;
-            float fontH = 0.0f;
-            if (m_font) {
-                float fontPx = (float)getTextRenderer()->getFontHeight(m_font.get());
-                fontH = fontPx / std::max(0.01f, getScaleYY());
-            }
-            if (fontH > 0) slotH = fontH;
-            labelX += slotH * ratio + row.node->leadingGap;
-        }
-        m_maxLabelStart = std::max(m_maxLabelStart, labelX);
         top += h + m_lineSpacing;
     }
     m_contentHeight = m_flatRows.empty() ? 0.0f : std::max(0.0f, top - m_lineSpacing);
@@ -264,34 +348,24 @@ void TreeView::layoutRowEditor(int row, const SRect& cr, float rowDeviceTop,
     auto node = m_flatRows[row].node;
     if (!node || !node->editorControl) return;
 
-    // 标签起点（与 rebuildRowMetrics 同公式，含 leading 槽）
-    float labelX = LEFT_PADDING + m_flatRows[row].depth * m_indentWidth + m_arrowGap;
-    if (node->leadingControl) {
-        float ratio = 1.0f;
-        if (auto* actor = dynamic_cast<Actor*>(node->leadingControl.get())) {
-            Texture* tex = actor->getTexture();
-            if (tex && tex->height() > 0) ratio = (float)tex->width() / tex->height();
-        }
-        if (ratio == 1.0f) {
-            float ow = node->leadingControl->getRect().width;
-            float oh = node->leadingControl->getRect().height;
-            if (oh > 0 && ow > 0) ratio = ow / oh;
-        }
-        float slotH = m_rowHeight;
-        if (m_font) {
-            float fontPx = (float)getTextRenderer()->getFontHeight(m_font.get());
-            float fontH = fontPx / std::max(0.01f, scaleY);
-            if (fontH > 0) slotH = fontH;
-        }
-        labelX += slotH * ratio + node->leadingGap;
-    }
+    auto geom = rowLabelGeom(row, scaleX, scaleY);
+    float labelX = geom.labelX;
 
     float labelW = 0.0f;
     if (m_labelWidth <= 0.0f) {
-        SharedFont f = getNodeFont(node);
-        if (f) {
-            SSize sz = getTextRenderer()->measureText(f.get(), node->label);
-            labelW = sz.width / std::max(0.01f, scaleX);
+        if (m_labelWrap) {
+            const auto& wm = wrapMetricsFor(row, geom.availableW, scaleX, scaleY);
+            SharedFont f = getNodeFont(node);
+            TextRenderer* r = getTextRenderer();
+            for (const auto& line : wm.lines) {
+                if (r && f) labelW = std::max(labelW, r->measureText(f.get(), line).width / std::max(0.01f, scaleX));
+            }
+        } else {
+            SharedFont f = getNodeFont(node);
+            if (f) {
+                SSize sz = getTextRenderer()->measureText(f.get(), node->label);
+                labelW = sz.width / std::max(0.01f, scaleX);
+            }
         }
     }
     float columnEnd = (m_labelWidth > 0.0f) ? editorColumnX() : (labelX + labelW);
@@ -327,6 +401,7 @@ void TreeView::setFont(FontName fontName) {
     m_fontName = fontName;
     m_font.reset();
     m_nodeFonts.clear();  // 逐节点字体缓存随级字体失效
+    clearWrapCache();     // CR20261127005：字体变化使换行失效
     if (m_isCreated) ensureFont();
     rebuildRowMetrics();
     updateScrollBar();
@@ -337,6 +412,7 @@ void TreeView::setFontSize(int size) {
     m_fontSize = size;
     m_font.reset();
     m_nodeFonts.clear();  // 逐节点字体缓存随级字体失效
+    clearWrapCache();     // CR20261127005：字号变化使换行失效
     if (m_isCreated) ensureFont();
     rebuildRowMetrics();
     updateScrollBar();
@@ -351,7 +427,10 @@ void TreeView::refreshScaleWith(float parentXX, float parentYY){
     if (oldScaleX != getScaleXX() || oldScaleY != getScaleYY()) {
         m_font.reset();
         m_nodeFonts.clear();  // 逐节点字体缓存随缩放失效
+        clearWrapCache();     // CR20261127005：DPI/缩放变化使换行失效
         if (m_isCreated) ensureFont();
+        rebuildRowMetrics();
+        updateScrollBar();
     }
 }
 
@@ -449,47 +528,49 @@ void TreeView::draw() {
                 dev->drawRect(SRect(cr.left, y, cr.width, scaledSlotH));
             }
 
+            auto geom = rowLabelGeom(i, scaleX, scaleY);
             float arrowX = leftX + LEFT_PADDING * scaleX + m_flatRows[i].depth * m_indentWidth * scaleX;
-            float labelX = arrowX + m_arrowGap * scaleX;
-
-            if (!m_flatRows[i].node->children.empty())
-                drawArrow(dev, arrowX, y, m_flatRows[i].node->expanded, m_rowHeights[i]);
+            float labelX = cr.left + geom.labelX * scaleX - m_hScrollOffset * scaleX;
 
             SharedFont nodeFont = getNodeFont(m_flatRows[i].node);
             int fontH = (renderer && nodeFont) ? renderer->getFontHeight(nodeFont.get()) : 0;
+
+            // CR20261127005：换行行/文本块几何
+            const std::vector<std::string>* lines = nullptr;
+            NodeWrapCache oneLine;
+            if (m_labelWrap) {
+                lines = &wrapMetricsFor(i, geom.availableW, scaleX, scaleY).lines;
+            } else {
+                oneLine.lines.push_back(m_flatRows[i].node->label);
+                oneLine.lineHeight = (fontH > 0) ? (float)fontH / std::max(0.01f, scaleY)
+                                                 : std::max(1.0f, m_rowHeights[i]);
+                lines = &oneLine.lines;
+            }
+            const float lineH = (m_labelWrap && lines) ? wrapMetricsFor(i, geom.availableW, scaleX, scaleY).lineHeight
+                                                       : ((fontH > 0) ? (float)fontH / std::max(0.01f, scaleY)
+                                                                      : std::max(1.0f, m_rowHeights[i]));
+            const int lineCount = lines ? (int)lines->size() : 0;
+            const float blockH = (lineCount > 0)
+                ? lineCount * lineH + (lineCount - 1) * m_labelWrapLineGap : 0.0f;
+            const float blockTop = y + (scaledRowH - blockH * scaleY) * 0.5f;
+            const float firstLineH = m_labelWrap ? lineH : m_rowHeights[i];
+
+            if (!m_flatRows[i].node->children.empty())
+                drawArrow(dev, arrowX, m_labelWrap ? blockTop : y,
+                          m_flatRows[i].node->expanded, firstLineH);
 
             // 行前置控件（TreeView 增强）：高自适应行高，宽按原始宽高比等比缩放；
             // rect 必须为局部坐标（绝对坐标会经 getDrawRect 二次叠加父偏移 = 双重偏移）
             float textX = labelX;
             if (m_flatRows[i].node->leadingControl) {
                 auto& lc = m_flatRows[i].node->leadingControl;
-                // 宽高比优先取纹理自然尺寸（Actor 等 rect 初始为 0 时仍可等比），
-                // 其次取当前 rect，最后退化 1:1（CheckBox 16x16 → 正方形）
-                float ratio = 1.0f;
-                if (auto* actor = dynamic_cast<Actor*>(lc.get())) {
-                    Texture* tex = actor->getTexture();
-                    if (tex && tex->height() > 0)
-                        ratio = (float)tex->width() / tex->height();
-                }
-                if (ratio == 1.0f) {
-                    float ow = lc->getRect().width;
-                    float oh = lc->getRect().height;
-                    if (oh > 0 && ow > 0) ratio = ow / oh;
-                }
-                // 槽高 = 文字高度（行内垂直居中，行间留空隙）；无字体时回退行高；
-                // fontH 为缩放后像素，先还原逻辑值，后续 slotH*scale 才是像素
-                float slotH = (fontH > 0) ? (float)fontH / scaleY : m_rowHeight;
-                float slotW = slotH * ratio;
-                // 槽起点 = 原文本起点（labelX = arrowX + arrowGap）：
-                // 图片缩进与无容器时文本缩进一致，有箭头行箭头在图片左侧不重叠
-                float slotStartX = labelX;
-                float slotWpx = slotW * scaleX;
-                textX = slotStartX + slotWpx + m_flatRows[i].node->leadingGap * scaleX;
+                float slotH = geom.slotH;
+                float slotW = geom.slotW;
+                // 槽起点 = 文本起点向左让出槽宽+gap；wrap 时按首行带对齐
+                float slotStartX = labelX - (slotW + m_flatRows[i].node->leadingGap) * scaleX;
                 SRect r;
                 r.left = (slotStartX - cr.left) / scaleX;
-                // 槽位垂直对齐（复用 Label 9 宫格，见 LeadingControlSlot.h）：
-                // 水平分量忽略（槽位始终贴文本起点）
-                float slotTopPx = y + (scaledRowH - slotH * scaleY)
+                float slotTopPx = (m_labelWrap ? blockTop : y) + (firstLineH * scaleY - slotH * scaleY)
                                   * LeadingControlSlot::verticalFactor(m_flatRows[i].node->leadingAlign);
                 r.top = (slotTopPx - cr.top) / scaleY;
                 r.width = slotW;
@@ -498,8 +579,7 @@ void TreeView::draw() {
                 lc->draw();
             }
 
-            if (renderer && nodeFont) {
-                float textY = y + (scaledRowH - fontH) / 2;
+            if (renderer && nodeFont && lineCount > 0) {
                 auto& nd = m_flatRows[i].node;
                 // CR20261117002 B7：固定标签列裁剪（设备坐标）
                 const bool clipLabel = m_labelWidth > 0.0f;
@@ -507,13 +587,44 @@ void TreeView::draw() {
                     float clipW = std::max(0.0f, m_maxLabelStart + m_labelWidth - m_hScrollOffset) * scaleX;
                     dev->pushClipRect(SRect(cr.left, y, clipW, scaledRowH));
                 }
-                TextDraw::withShadow(renderer, nodeFont.get(), nd->label,
-                                     textX, textY,
-                                     textX + nd->shadowOffsetX * scaleX, textY + nd->shadowOffsetY * scaleY,
-                                     resolveNodeTextColor(nd.get(), m_textColor, rowSt),   // P0-62②：稀疏回退链
-                                     nd->shadowEnabled,
-                                     ControlImpl::resolveStateColor(nd->textShadowColor, rowSt));             // P032：item 阴影四态
+                const SColor textColor = resolveNodeTextColor(nd.get(), m_textColor, rowSt);
+                const SColor shadowColor = ControlImpl::resolveStateColor(nd->textShadowColor, rowSt);
+                for (int li = 0; li < lineCount; ++li) {
+                    float textY = (m_labelWrap ? (blockTop + li * (lineH + m_labelWrapLineGap) * scaleY)
+                                               : y + (scaledRowH - fontH) * 0.5f);
+                    TextDraw::withShadow(renderer, nodeFont.get(), (*lines)[li],
+                                         textX, textY,
+                                         textX + nd->shadowOffsetX * scaleX, textY + nd->shadowOffsetY * scaleY,
+                                         textColor, nd->shadowEnabled, shadowColor);
+                }
                 if (clipLabel) dev->popClipRect();
+            }
+
+            // CR20261127004：TreeView 水平截断 / max-lines 超限 → Tooltip 候选
+            if (m_context && m_context->tooltip && renderer && nodeFont && lineCount > 0 && !m_flatRows[i].node->label.empty()) {
+                bool truncated = false;
+                if (m_labelWrap) {
+                    truncated = wrapMetricsFor(i, geom.availableW, scaleX, scaleY).truncatedByMaxLines;
+                } else {
+                    float textW = (float)renderer->measureText(nodeFont.get(), m_flatRows[i].node->label).width
+                                  / std::max(0.01f, scaleX);
+                    truncated = textW > geom.availableW + 0.01f;
+                }
+                if (truncated) {
+                    float textW = 0.0f;
+                    if (m_labelWrap) {
+                        const auto& wm = wrapMetricsFor(i, geom.availableW, scaleX, scaleY);
+                        for (const auto& line : wm.lines)
+                            textW = std::max(textW, (float)renderer->measureText(nodeFont.get(), line).width / std::max(0.01f, scaleX));
+                    } else {
+                        textW = (float)renderer->measureText(nodeFont.get(), m_flatRows[i].node->label).width
+                                / std::max(0.01f, scaleX);
+                    }
+                    SRect cand{textX, blockTop, std::min(textW, geom.availableW) * scaleX,
+                               std::max(1.0f, blockH * scaleY)};
+                    m_context->tooltip->addCandidate(this, "row:" + m_flatRows[i].node->id,
+                                                 m_flatRows[i].node->label, cand);
+                }
             }
 
             // CR20261117002：行内编辑器槽（在树裁剪区内；与标签/leading 同帧单次绘制）
@@ -861,6 +972,7 @@ bool TreeView::moveNode(const std::string& id, const std::string& newParentId, i
     if (!detach(m_rootItems)) return false;
     if (index < 0 || index > (int)dst->size()) index = (int)dst->size();
     dst->insert(dst->begin() + index, node);
+    clearWrapCache();
     rebuildFlatRows();
     // 选中/悬停行按 id 重定位（flat 顺序已变）
     m_selectedRow = -1;
@@ -908,6 +1020,7 @@ void TreeView::setItems(const vector<shared_ptr<TreeNode>>& items) {
     for (auto& root : m_rootItems)
         clearNodeRecursive(root);
     m_nodeFonts.clear();  // 旧树节点已销毁，逐节点字体缓存 key 失效
+    clearWrapCache();
 
     m_rootItems = items;
 
@@ -931,6 +1044,7 @@ bool TreeView::addChild(const string& parentId, shared_ptr<TreeNode> node) {
     if (!parent) return false;
 
     parent->children.push_back(node);
+    m_wrapCache.erase(node.get());
     if (!parent->expanded) {
         parent->expanded = true;
         if (m_onExpand) m_onExpand(std::dynamic_pointer_cast<TreeView>(getThis()), parentId);
@@ -944,6 +1058,7 @@ bool TreeView::addRootItem(shared_ptr<TreeNode> node) {
     cancelEditForMutation();
     if (!node) return false;
     m_rootItems.push_back(node);
+    m_wrapCache.erase(node.get());
     rebuildFlatRows();
     return true;
 }
@@ -964,6 +1079,7 @@ bool TreeView::removeNode(const string& id) {
             }
             rebuildFlatRows();
             m_nodeFonts.clear();  // 被删节点销毁，缓存 key 失效
+            clearWrapCache();
             return true;
         }
     }
@@ -981,6 +1097,7 @@ bool TreeView::removeNode(const string& id) {
                 }
                 rebuildFlatRows();
                 m_nodeFonts.clear();  // 被删节点销毁，缓存 key 失效
+                clearWrapCache();
                 return true;
             }
             if (removeRecursive(*it)) return true;
@@ -1131,35 +1248,38 @@ float TreeView::calcContentWidth() {
     if (m_flatRows.empty() || !m_font) return 0;
     float maxW = 0;
     TextRenderer* renderer = getTextRenderer();
-    float scale = getScaleXX();
-    for (auto& row : m_flatRows) {
-        float labelW = 0;
-        SharedFont nodeFont = getNodeFont(row.node);
-        if (renderer) {
-            SSize sz = renderer->measureText(nodeFont.get(), row.node->label);
-            labelW = sz.width / scale;
-        }
-        float rowW = LEFT_PADDING + row.depth * m_indentWidth + m_arrowGap + labelW + RIGHT_GAP;
-        // 前置控件（leadingControl）计入内容宽：与绘制同公式（槽宽 = 行字号高 × 宽高比）
-        if (row.node->leadingControl) {
-            auto& lc = row.node->leadingControl;
-            float ratio = 1.0f;
-            if (auto* actor = dynamic_cast<Actor*>(lc.get())) {
-                Texture* tex = actor->getTexture();
-                if (tex && tex->height() > 0)
-                    ratio = (float)tex->width() / tex->height();
+    float scaleX = getScaleXX();
+    float scaleY = getScaleYY();
+    for (int i = 0; i < (int)m_flatRows.size(); ++i) {
+        auto& row = m_flatRows[i];
+        auto geom = rowLabelGeom(i, scaleX, scaleY);
+        float rowW = 0.0f;
+        if (m_labelWrap) {
+            if (m_labelWidth > 0.0f) {
+                // 标签列宽度固定；文本换行不贡献额外内容宽
+                rowW = geom.columnRight + RIGHT_GAP;
+            } else {
+                const auto& wm = wrapMetricsFor(i, geom.availableW, scaleX, scaleY);
+                SharedFont nodeFont = getNodeFont(row.node);
+                float maxLineW = 0.0f;
+                if (renderer && nodeFont) {
+                    for (const auto& line : wm.lines) {
+                        SSize sz = renderer->measureText(nodeFont.get(), line);
+                        maxLineW = std::max(maxLineW, sz.width / scaleX);
+                    }
+                }
+                rowW = geom.labelX + maxLineW + RIGHT_GAP;
             }
-            if (ratio == 1.0f) {
-                float ow = lc->getRect().width;
-                float oh = lc->getRect().height;
-                if (oh > 0 && ow > 0) ratio = ow / oh;
+        } else {
+            float labelW = 0;
+            SharedFont nodeFont = getNodeFont(row.node);
+            if (renderer && nodeFont) {
+                SSize sz = renderer->measureText(nodeFont.get(), row.node->label);
+                labelW = sz.width / scaleX;
             }
-            float fontH = 0;
-            if (renderer) fontH = renderer->getFontHeight(nodeFont.get());
-            float slotW = (fontH > 0 ? fontH : m_rowHeight) * ratio;
-            rowW += slotW + row.node->leadingGap;
+            rowW = geom.labelX + labelW + RIGHT_GAP;
         }
-        // CR20261117002：编辑器列/固定宽计入横向内容宽
+        // 编辑器列/固定宽计入横向内容宽
         if (row.node->editorControl) {
             float base = (m_labelWidth > 0.0f)
                 ? (m_maxLabelStart + m_labelWidth + row.node->editorGap)
@@ -1175,6 +1295,7 @@ float TreeView::calcContentWidth() {
 void TreeView::setIndentWidth(float px) {    cancelEditForMutation();
 
     m_indentWidth = max(0.0f, px);
+    clearWrapCache();
     rebuildRowMetrics();
     updateScrollBar();
 }
@@ -1183,6 +1304,7 @@ void TreeView::setRowHeight(float px) {    cancelEditForMutation();
 
     m_rowHeight = max(1.0f, px);
     if (m_scrollBar) m_scrollBar->setStepSize(getStride());
+    clearWrapCache();
     rebuildRowMetrics();
     updateScrollBar();
 }
@@ -1191,6 +1313,7 @@ void TreeView::setLineSpacing(float px) {    cancelEditForMutation();
 
     m_lineSpacing = max(0.0f, px);
     if (m_scrollBar) m_scrollBar->setStepSize(getStride());
+    clearWrapCache();
     rebuildRowMetrics();
     updateScrollBar();
 }
@@ -1198,12 +1321,55 @@ void TreeView::setLineSpacing(float px) {    cancelEditForMutation();
 void TreeView::setArrowGap(float px) {    cancelEditForMutation();
 
     m_arrowGap = max(0.0f, px);
+    clearWrapCache();
     rebuildRowMetrics();
     updateScrollBar();
 }
 
 void TreeView::setLabelWidth(float width) {
     m_labelWidth = std::max(0.0f, width);
+    clearWrapCache();
+    rebuildRowMetrics();
+    updateScrollBar();
+}
+
+void TreeView::setLabelWrap(bool wrap) {
+    if (m_labelWrap == wrap) return;
+    cancelEditForMutation();
+    m_labelWrap = wrap;
+    clearWrapCache();
+    rebuildRowMetrics();
+    updateScrollBar();
+}
+
+void TreeView::setLabelWrapMaxLines(int maxLines) {
+    maxLines = std::max(0, maxLines);
+    if (m_labelWrapMaxLines == maxLines) return;
+    cancelEditForMutation();
+    m_labelWrapMaxLines = maxLines;
+    clearWrapCache();
+    rebuildRowMetrics();
+    updateScrollBar();
+}
+
+void TreeView::setLabelWrapPadY(float px) {
+    if (!std::isfinite(px)) return;
+    px = std::clamp(px, 0.0f, 128.0f);
+    if (std::fabs(px - m_labelWrapPadY) < 0.001f) return;
+    cancelEditForMutation();
+    m_labelWrapPadY = px;
+    clearWrapCache();
+    rebuildRowMetrics();
+    updateScrollBar();
+}
+
+void TreeView::setLabelWrapLineGap(float px) {
+    if (!std::isfinite(px)) return;
+    px = std::clamp(px, 0.0f, 128.0f);
+    if (std::fabs(px - m_labelWrapLineGap) < 0.001f) return;
+    cancelEditForMutation();
+    m_labelWrapLineGap = px;
+    clearWrapCache();
     rebuildRowMetrics();
     updateScrollBar();
 }
@@ -1491,6 +1657,7 @@ int TreeView::setPtrProperty(const char* prop, void* value) {
         } else {
             node->leadingControl.reset();   // NULL = 解除容器并摘树
         }
+        m_wrapCache.erase(node.get());
         rebuildRowMetrics();
         syncRowControls();
         updateScrollBar();
@@ -1539,15 +1706,17 @@ int TreeView::setBoolProperty(const char* prop, int value) {
     }
     if (strcmp(prop, PropertyNames::kCycleNavigation) == 0) { setCycleNavigation(value != 0); return 1; }
     if (strcmp(prop, PropertyNames::kDefaultExpand) == 0)   { setDefaultExpand(value != 0);   return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrap) == 0)       { setLabelWrap(value != 0);       return 1; }
     if (strcmp(prop, PropertyNames::kExpandAll) == 0)       { expandAll(); return 1; }
     if (strcmp(prop, PropertyNames::kCollapseAll) == 0)     { collapseAll(); return 1; }
     return ControlImpl::setBoolProperty(prop, value);
 }
 int TreeView::setIntProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kFontSize) == 0) { setFontSize(value); return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrapMaxLines) == 0) { setLabelWrapMaxLines(value); return 1; }
     if (strcmp(prop, PropertyNames::kTreeItemFontSize) == 0) {
         auto node = findNodeById(m_itemTargetId);
-        if (node) { node->fontSize = value; m_nodeFonts.clear(); updateScrollBar(); return 1; }
+        if (node) { node->fontSize = value; m_nodeFonts.clear(); m_wrapCache.erase(node.get()); rebuildRowMetrics(); updateScrollBar(); return 1; }
         return 0;
     }
     return ControlImpl::setIntProperty(prop, value);
@@ -1558,6 +1727,8 @@ int TreeView::setFloatProperty(const char* prop, float value) {
     if (strcmp(prop, PropertyNames::kLineSpacing) == 0) { setLineSpacing(value);  return 1; }
     if (strcmp(prop, PropertyNames::kArrowGap) == 0)    { setArrowGap(value);     return 1; }
     if (strcmp(prop, PropertyNames::kLabelWidth) == 0)  { setLabelWidth(value);   return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrapPadY) == 0)    { if (!std::isfinite(value)) return 0; setLabelWrapPadY(value);    return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrapLineGap) == 0) { if (!std::isfinite(value)) return 0; setLabelWrapLineGap(value); return 1; }
     if (strcmp(prop, PropertyNames::kItemEditorWidth) == 0 ||
         strcmp(prop, PropertyNames::kItemEditorGap) == 0) {
         auto node = findNodeById(m_itemTargetId);
@@ -1575,7 +1746,7 @@ int TreeView::setFloatProperty(const char* prop, float value) {
     }
     if (strcmp(prop, PropertyNames::kTreeItemLeadingGap) == 0) {
         auto node = findNodeById(m_itemTargetId);
-        if (node) { node->leadingGap = value; return 1; }
+        if (node) { node->leadingGap = value; m_wrapCache.erase(node.get()); rebuildRowMetrics(); updateScrollBar(); return 1; }
         return 0;
     }
     if (strcmp(prop, PropertyNames::kTreeItemShadowOffsetX) == 0) {   // P0-26
@@ -1616,7 +1787,7 @@ int TreeView::setEnumProperty(const char* prop, const char* value) {
     }
     if (strcmp(prop, PropertyNames::kTreeItemFont) == 0) {
         auto node = findNodeById(m_itemTargetId);
-        if (node && value) { node->fontName = FontNameFromString(value); m_nodeFonts.clear(); updateScrollBar(); return 1; }
+        if (node && value) { node->fontName = FontNameFromString(value); m_nodeFonts.clear(); m_wrapCache.erase(node.get()); rebuildRowMetrics(); updateScrollBar(); return 1; }
         return 0;
     }
     if (strcmp(prop, PropertyNames::kItemEditorAlign) == 0) {
@@ -1648,10 +1819,12 @@ int TreeView::getBoolProperty(const char* prop, int& out) {
     }
     if (strcmp(prop, PropertyNames::kCycleNavigation) == 0) { out = m_cycleNavigation ? 1 : 0; return 1; }
     if (strcmp(prop, PropertyNames::kDefaultExpand) == 0)   { out = m_defaultExpand ? 1 : 0;   return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrap) == 0)       { out = m_labelWrap ? 1 : 0;       return 1; }
     return ControlImpl::getBoolProperty(prop, out);
 }
 int TreeView::getIntProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kFontSize) == 0) { out = m_fontSize; return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrapMaxLines) == 0) { out = m_labelWrapMaxLines; return 1; }
     if (strcmp(prop, PropertyNames::kTreeItemFontSize) == 0) {
         auto node = findNodeById(m_itemTargetId);
         if (node) { out = node->fontSize; return 1; }
@@ -1697,6 +1870,8 @@ int TreeView::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kLineSpacing) == 0) { out = m_lineSpacing; return 1; }
     if (strcmp(prop, PropertyNames::kArrowGap) == 0)    { out = m_arrowGap;    return 1; }
     if (strcmp(prop, PropertyNames::kLabelWidth) == 0)  { out = m_labelWidth;  return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrapPadY) == 0)    { out = m_labelWrapPadY;    return 1; }
+    if (strcmp(prop, PropertyNames::kLabelWrapLineGap) == 0) { out = m_labelWrapLineGap; return 1; }
     if (strcmp(prop, PropertyNames::kItemEditorWidth) == 0 ||
         strcmp(prop, PropertyNames::kItemEditorGap) == 0 ||
         strcmp(prop, PropertyNames::kItemRowHeight) == 0) {
@@ -1826,39 +2001,40 @@ bool TreeView::nodeLabelRect(const std::string& id, SRect& outRect, bool& fullyV
     const float top = m_rowTops[row] - m_scrollOffset;
     const float rowH = m_rowHeights[row];
 
-    float labelX = LEFT_PADDING + m_flatRows[row].depth * m_indentWidth + m_arrowGap - m_hScrollOffset;
-    float labelW = 0.f;
+    auto geom = rowLabelGeom(row, scaleX, scaleY);
+    const float labelX = geom.labelX - m_hScrollOffset;
     TextRenderer* renderer = getTextRenderer();
     SharedFont font = getNodeFont(node);
-    if (renderer && font) {
+    float labelW = 0.f;
+    float blockH = max(0.f, rowH - 2.f);
+    float blockTop = top + 1.f;
+    if (m_labelWrap) {
+        const auto& wm = wrapMetricsFor(row, geom.availableW, scaleX, scaleY);
+        if (renderer && font) {
+            for (const auto& line : wm.lines) {
+                SSize sz = renderer->measureText(font.get(), line);
+                labelW = std::max(labelW, sz.width / scaleX);
+            }
+        }
+        int n = std::max(1, (int)wm.lines.size());
+        float textH = n * wm.lineHeight + (n - 1) * m_labelWrapLineGap;
+        // 双击/编辑命中包含上下 pad（n>=2）；Tooltip 候选仍只用文本块。
+        float hitH = textH + ((n > 1) ? 2.0f * m_labelWrapPadY : 0.0f);
+        blockH = hitH;
+        blockTop = top + (rowH - hitH) * 0.5f;
+    } else if (renderer && font) {
         SSize sz = renderer->measureText(font.get(), node->label);
         labelW = sz.width / scaleX;
-    }
-    if (node->leadingControl) {
-        float ratio = 1.0f;
-        if (auto* actor = dynamic_cast<Actor*>(node->leadingControl.get())) {
-            Texture* tex = actor->getTexture();
-            if (tex && tex->height() > 0) ratio = (float)tex->width() / tex->height();
-        }
-        if (ratio == 1.0f) {
-            float ow = node->leadingControl->getRect().width;
-            float oh = node->leadingControl->getRect().height;
-            if (oh > 0 && ow > 0) ratio = ow / oh;
-        }
-        float slotH = m_rowHeight;
-        if (renderer && font) {
-            int fh = renderer->getFontHeight(font.get());
-            if (fh > 0) slotH = (float)fh / scaleY;
-        }
-        labelX += slotH * ratio + node->leadingGap;
     }
     float w = max(20.f, labelW + 8.f);
     if (m_labelWidth > 0.0f) {
         float colEnd = m_maxLabelStart + m_labelWidth - m_hScrollOffset;
         w = max(0.f, min(labelX + labelW + 8.f, colEnd) - labelX);
+    } else if (m_labelWrap) {
+        w = max(0.f, min(labelW + 8.f, geom.availableW));
     }
-    outRect = SRect(labelX, top + 1.f, w, max(0.f, rowH - 2.f));
-    fullyVisible = top >= -0.5f && top + rowH <= contentH + 0.5f &&
+    outRect = SRect(labelX, blockTop, w, max(0.f, blockH));
+    fullyVisible = blockTop >= -0.5f && blockTop + blockH <= contentH + 0.5f &&
                    labelX >= -0.5f && labelX + labelW <= contentW + 0.5f;
     return true;
 }
@@ -1928,6 +2104,8 @@ bool TreeView::applyNodeLabelInternal(const std::string& id, const std::string& 
     auto node = findNodeById(id);
     if (!node) return false;
     node->label = label;
+    m_wrapCache.erase(node.get());
+    rebuildRowMetrics();
     updateScrollBar();
     return true;
 }
@@ -1947,8 +2125,27 @@ void TreeView::setEnable(bool enable) {
 void TreeView::setRect(SRect rect) {
     cancelEditForMutation();
     ControlImpl::setRect(rect);
+    // CR20261127005：label-width=0 时可用宽随控件宽变化
+    if (m_labelWrap) {
+        clearWrapCache();
+        rebuildRowMetrics();
+        updateScrollBar();
+    }
 }
 void TreeView::resized(SRect newRect) {
     cancelEditForMutation();
     ControlImpl::resized(newRect);
+    if (m_labelWrap) {
+        clearWrapCache();
+        rebuildRowMetrics();
+        updateScrollBar();
+    }
+}
+void TreeView::setContentPadding(Margin padding) {
+    ControlImpl::setContentPadding(padding);
+    if (m_labelWrap) {
+        clearWrapCache();
+        rebuildRowMetrics();
+        updateScrollBar();
+    }
 }

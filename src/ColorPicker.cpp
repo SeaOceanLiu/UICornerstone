@@ -190,11 +190,16 @@ void ColorPicker::createClosedStateControls() {
         1.0f, 1.0f);
     m_closedLabel->setCaption(m_color.toHex(true));
     m_closedLabel->setFontSize(m_closedFontSize);
+    m_closedLabel->setTooltipHost(this);   // CR20261129003：内部 Label 归宿主
     m_closedLabel->setFont(m_closedFontName);
     m_closedLabel->setMargin({2, 0, 0, 0});
     m_closedLabel->setAlignmentMode(AlignmentMode::AM_MID_LEFT);
     m_closedLabel->setTextNormalStateColor(m_closedTextColor);
     m_closedLabel->setTextDisabledStateColor(m_closedTextColor);
+    // CR20261130003：宿主 shadow/offset/blur（创建/重建恢复）
+    m_closedLabel->setShadow(m_closedShadowEnabled);
+    m_closedLabel->setShadowOffset(m_closedShadowOffset);
+    m_closedLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_closedShadowBlur);
     m_closedLabel->create();   // P0-34①：不再强制禁用（恒 Disabled 导致四态错位）
     addControl(m_closedLabel);
 }
@@ -396,6 +401,7 @@ void ColorPicker::createHexInput() {
     hashLabel->setCaption("#");
     hashLabel->setFontSize(ConstDef::COLORPICKER_HEX_FONT_SIZE);
     hashLabel->setMargin({1, 1, 1, 1});
+    hashLabel->setTooltipHost(this);   // CR20261129003：对话框内部 Label 归宿主
     hashLabel->setTextNormalStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
     hashLabel->setTextDisabledStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
     hashLabel->setEnable(false);
@@ -445,6 +451,7 @@ void ColorPicker::createSliders() {
             1.0f, 1.0f);
         lb->setCaption(ch);
         lb->setFontSize(ConstDef::COLORPICKER_HEX_FONT_SIZE);
+        lb->setTooltipHost(this);   // CR20261129003：对话框内部 Label 归宿主
         lb->setMargin({1, 1, 1, 1});
         lb->setTextNormalStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
         lb->setTextDisabledStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
@@ -741,6 +748,7 @@ void ColorPicker::setTextShadowStateColor(StateColor stateColor) {
 }
 
 int ColorPicker::setColorProperty(const char* prop, SColor color) {
+    if (strcmp(prop, PropertyNames::kColor) == 0) { setColor(color); return 1; }   // CR20261130001：程序化写，不发事件
     if (m_closedLabel && ControlImpl::isTextColorFamilyKey(prop)) {
         m_closedLabel->setColorProperty(prop, color);
         ControlImpl::setColorProperty(prop, color);
@@ -757,9 +765,10 @@ int ColorPicker::setBoolProperty(const char* prop, int value) {
         if (!m_allowExpression) clearExpression(false);   // 程序化关闭：静默清空（复核 §8.3 选项 1）
         return 1;
     }
-    if (strcmp(prop, PropertyNames::kShadow) == 0) {   // P0-26：关闭态文字阴影开关
-        if (m_closedLabel) { m_closedLabel->setShadow(value != 0); return 1; }
-        return 0;
+    if (strcmp(prop, PropertyNames::kShadow) == 0) {   // CR20261130003：宿主持久化
+        m_closedShadowEnabled = (value != 0);
+        if (m_closedLabel) m_closedLabel->setShadow(m_closedShadowEnabled);
+        return 1;
     }
     return Panel::setBoolProperty(prop, value);
 }
@@ -773,13 +782,20 @@ int ColorPicker::setIntProperty(const char* prop, int value) {
 }
 
 int ColorPicker::setFloatProperty(const char* prop, float value) {
-    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {   // P0-26：关闭态文字阴影偏移
-        if (m_closedLabel) { SPoint o = m_closedLabel->getShadowOffset(); o.x = value; m_closedLabel->setShadowOffset(o); return 1; }
-        return 0;
+    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {   // CR20261130003：宿主持久化
+        m_closedShadowOffset.x = value;
+        if (m_closedLabel) m_closedLabel->setShadowOffset(m_closedShadowOffset);
+        return 1;
     }
     if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
-        if (m_closedLabel) { SPoint o = m_closedLabel->getShadowOffset(); o.y = value; m_closedLabel->setShadowOffset(o); return 1; }
-        return 0;
+        m_closedShadowOffset.y = value;
+        if (m_closedLabel) m_closedLabel->setShadowOffset(m_closedShadowOffset);
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) {   // CR20261130003：柔光
+        m_closedShadowBlur = std::max(0.0f, std::min(64.0f, value));
+        if (m_closedLabel) m_closedLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_closedShadowBlur);
+        return 1;
     }
     if (strcmp(prop, PropertyNames::kClosedSwatchSize) == 0) { setClosedSwatchSize(value); return 1; }
     return Panel::setFloatProperty(prop, value);
@@ -801,13 +817,19 @@ int ColorPicker::setStringProperty(const char* prop, const char* value) {
         syncExpressionDisplay();
         return 1;
     }
-    if (strcmp(prop, PropertyNames::kColor) == 0) { setColor(string(value)); return 1; }
+    if (strcmp(prop, PropertyNames::kColor) == 0) {   // CR20261130001：1..8 位 hex；非法返回 0 且不改状态
+        SColor c;
+        if (!value || !SColor::fromHex(value, c)) return 0;
+        setColor(c);
+        return 1;
+    }
     return Panel::setStringProperty(prop, value);
 }
 
 // ── Getter property system overrides ──
 
 int ColorPicker::getColorProperty(const char* prop, SColor& out) {
+    if (strcmp(prop, PropertyNames::kColor) == 0) { out = m_color; return 1; }   // CR20261130001：当前颜色
     if (strcmp(prop, PropertyNames::kClosedText) == 0) { out = m_closedTextColor; return 1; }
     if (strcmp(prop, PropertyNames::kPopupBG) == 0)    { out = m_popupBGColor;    return 1; }
     return Panel::getColorProperty(prop, out);
@@ -816,10 +838,7 @@ int ColorPicker::getColorProperty(const char* prop, SColor& out) {
 int ColorPicker::getBoolProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kAllowExpression) == 0) { out = m_allowExpression ? 1 : 0; return 1; }   // P0-110
     if (strcmp(prop, PropertyNames::kPopupVisible) == 0)    { out = isPopupVisible() ? 1 : 0; return 1; }    // 补齐映射表既有声明
-    if (strcmp(prop, PropertyNames::kShadow) == 0) {
-        if (m_closedLabel) { out = m_closedLabel->isShadowEnabled() ? 1 : 0; return 1; }
-        return 0;
-    }
+    if (strcmp(prop, PropertyNames::kShadow) == 0) { out = m_closedShadowEnabled ? 1 : 0; return 1; }
     return Panel::getBoolProperty(prop, out);
 }
 
@@ -832,14 +851,9 @@ int ColorPicker::getIntProperty(const char* prop, int& out) {
 }
 
 int ColorPicker::getFloatProperty(const char* prop, float& out) {
-    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {
-        if (m_closedLabel) { out = m_closedLabel->getShadowOffset().x; return 1; }
-        return 0;
-    }
-    if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
-        if (m_closedLabel) { out = m_closedLabel->getShadowOffset().y; return 1; }
-        return 0;
-    }
+    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) { out = m_closedShadowOffset.x; return 1; }
+    if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) { out = m_closedShadowOffset.y; return 1; }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) { out = m_closedShadowBlur; return 1; }
     if (strcmp(prop, PropertyNames::kClosedSwatchSize) == 0) { out = m_swatchSize; return 1; }
     return Panel::getFloatProperty(prop, out);
 }
@@ -850,6 +864,12 @@ int ColorPicker::getEnumProperty(const char* prop, const char*& out) {
 }
 
 int ColorPicker::getStringProperty(const char* prop, const char*& out) {
+    if (strcmp(prop, PropertyNames::kColor) == 0) {   // CR20261130001：#RRGGBBAA 读回
+        static thread_local std::string s;
+        s = m_color.toHex(true);
+        out = s.c_str();
+        return 1;
+    }
     if (strcmp(prop, PropertyNames::kColorExpression) == 0) { out = m_colorExpression.c_str(); return 1; }   // P0-110
     return Panel::getStringProperty(prop, out);
 }

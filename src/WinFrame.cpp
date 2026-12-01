@@ -75,6 +75,7 @@ WinFrame::WinFrame(Control* parent, SRect rect, float xScale, float yScale):
         .setEnableExpand(false)   // 裁剪长标题，防止titleLabel的hotRect延伸到WinFrame边缘外
         .setClickable(false)      // 标题栏不可点击，保证MouseDown能穿透到WinFrame的拖拽逻辑
         .build());
+    m_titleLabel->setTooltipHost(this);   // CR20261129003：标题栏 Label 归宿主
 
     SRect clientRect = {0, titleH, m_rect.width, m_rect.height - titleH};
     addControl(m_clientPanel = PanelBuilder(this, clientRect)

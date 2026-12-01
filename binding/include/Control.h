@@ -47,6 +47,7 @@ public:
     float        GetFloat(const char* prop) const;
     std::string  GetString(const char* prop) const;
     std::string  GetEnum(const char* prop) const;
+    // CR20261127003：Button 的 "caption-label" 首次调用懒创建空 Label（副作用），重复返回同一句柄。
     void*        GetPtr(const char* prop) const;
 
     // ── 回调（类型安全 lambda 桥接）──

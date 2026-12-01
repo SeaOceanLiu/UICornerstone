@@ -7,6 +7,8 @@
 #include "EventQueue.h"
 #include "DataContext.h"
 #include "FocusManager.h"
+#include "Dialog.h"
+#include "Tooltip.h"
 #include <atomic>
 #include <cstdio>
 
@@ -25,6 +27,36 @@ std::unordered_set<UIContext*>& UIContext::activeContexts() {
 void UIContext::registerActive(UIContext* ctx) { activeContexts().insert(ctx); }
 void UIContext::unregisterActive(UIContext* ctx) { activeContexts().erase(ctx); }
 bool UIContext::isActive(UIContext* ctx) { return ctx && activeContexts().count(ctx) > 0; }
+
+static bool treeContainsControl(Control* root, Control* target) {
+    auto* impl = dynamic_cast<ControlImpl*>(root);
+    if (!impl) return false;
+    for (auto& child : impl->getChildren()) {
+        Control* c = child.get();
+        if (c == target) return true;
+        if (treeContainsControl(c, target)) return true;
+    }
+    return false;
+}
+
+bool UIContext::ownsControl(Control* target) const {
+    if (!target || !ControlImpl::isLive(target)) return false;
+    for (Control* cur = target; cur != nullptr; ) {
+        if (bench && (cur == bench || treeContainsControl(bench, cur))) return true;
+        for (auto& sp : popupPool)
+            if (sp.get() == cur || treeContainsControl(sp.get(), cur)) return true;
+        for (auto& sp : menuPool)
+            if (sp.get() == cur) return true;
+        for (auto& sp : detachedControls)
+            if (sp.get() == cur || treeContainsControl(sp.get(), cur)) return true;
+        for (auto& sp : handleControls)
+            if (sp.get() == cur || treeContainsControl(sp.get(), cur)) return true;
+        Control* next = cur->getParent();
+        if (next && !ControlImpl::isLive(next)) return false;
+        cur = next;
+    }
+    return false;
+}
 
 bool UIContext::initialize() {
     instanceId = s_nextInstanceId++;
@@ -86,6 +118,7 @@ bool UIContext::initialize() {
     focusManager = new FocusManager();
     bench = new Bench(this);
     bench->show();
+    tooltip = std::make_shared<TooltipManager>(this);
 
     initialized = true;
     quit = false;
@@ -108,6 +141,7 @@ rollback:
 }
 
 void UIContext::destroy() {
+    if (tooltip) { tooltip->dismiss(); tooltip.reset(); }
     if (themeRuntime) { themeRuntime->clear(); themeRuntime.reset(); }
     // CR20261112001：先释放柔光阴影纹理（仍持有 RenderDevice 引用），再关闭后端
     ShadowRenderer::releaseCache(this);

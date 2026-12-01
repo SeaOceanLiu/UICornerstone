@@ -69,6 +69,7 @@ public:
     void setStatusItemOnClick(const string& id, function<void(shared_ptr<StatusItem>)> cb);
 
     StatusItem* getStatusItem(const string& id);
+    const vector<StatusItem>& getStatusItems() const { return m_items; }   // CR20261126002：只读查询（测试/宿主）
     shared_ptr<class MenuPanel> getPopupPanel() const { return m_popupPanel; }
     bool isPopupOpen() const;
 

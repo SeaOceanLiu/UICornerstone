@@ -4,6 +4,7 @@
 // ============================================================================
 #include "StatusBar.h"
 #include "TextDraw.h"
+#include "Tooltip.h"
 #include "Menu.h"
 #include "PropertyNames.h"
 #include "RenderDevice.h"
@@ -360,6 +361,15 @@ void StatusBar::draw(void) {
                 TextDraw::withShadow(renderer, itemFont.get(), item.text,
                                      tx, ty, tx + so.x * sx, ty + so.y * sy,
                                      itemTextColor, shadowOn, sc);
+                // CR20261127004：段文本截断 → Tooltip
+                if (m_context && m_context->tooltip && !item.text.empty()) {
+                    float textW = (float)renderer->measureText(itemFont.get(), item.text).width;
+                    float avail = std::max(0.0f, (ox + (item.hitRect.left + item.hitRect.width) * sx) - tx);
+                    if (textW > avail + 0.01f)
+                        m_context->tooltip->addCandidate(this, "item:" + std::to_string(hoverIdx), item.text,
+                            SRect(tx, oy + item.hitRect.top * sy, std::min(textW, avail),
+                                  item.hitRect.height * sy));
+                }
             }
         }
     }

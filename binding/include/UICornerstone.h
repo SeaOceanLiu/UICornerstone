@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 #include "UICornerstoneAPI.h"
+#include "Control.h"
 
 // 窗口标志（语义命名）。与核心 include/Window.h 的 UIWindowFlags 值保持
 // 一致（Binding 独立发布、不引用核心头，故在此复刻，供 C++ Binding 用户
@@ -112,6 +113,26 @@ public:
     using DropFileCallback = std::function<void(const std::string& path, float x, float y, int isText)>;
     void SetDropFileCallback(DropFileCallback callback);
 
+    // CR20261127004：实例级截断文本 Tooltip
+    bool SetTooltipEnabled(bool enabled);
+    bool GetTooltipEnabled() const;
+    bool SetTooltipDelay(int delayMs);
+    int GetTooltipDelay() const;
+    bool SetTooltipMaxWidth(float maxWidth);
+    float GetTooltipMaxWidth() const;
+    bool DismissTooltip();
+
+    // CR20261129003：控件级 Tooltip Provider（显示前回调；延迟/遮挡门控之后调用）
+    struct TooltipContext {
+        Control control;          // 候选控件（可能无效）
+        std::string key;          // 稳定 key（tooltip/label/closed/row:<id>/…）
+        std::string defaultText;  // 默认文本（静态 tooltip 或自动截断）
+    };
+    enum class TooltipResult { Keep, Replace, Suppress };
+    // Keep=保持默认；Replace=用 out 替换；Suppress=不显示
+    using TooltipProvider = std::function<TooltipResult(const TooltipContext& ctx, std::string& out)>;
+    bool SetTooltipProvider(TooltipProvider provider);
+
     // ── 子视口 ──
     std::unique_ptr<UICornerstone> CreateViewport(float x, float y, float w, float h);
 
@@ -192,6 +213,11 @@ public:
     void MenuPanelAddSeparator(Control& panel);
     int  MenuPanelRemoveItem(Control& panel, Control& item);   // P0-98：1=成功 0=非法/不属于该面板
     void MenuItemSetSubMenu(Control& item, Control& panel);
+    // CR20261126001：MenuItem 前置槽（借用；nullptr=解除）与间距
+    bool MenuItemSetLeadingControl(Control& item, Control* leadingControl);
+    bool MenuItemSetLeadingGap(Control& item, float gap);
+    // CR20261127002：窗口坐标点是否在可见 Popup 族浮层内（含子视口）
+    bool IsPointInVisiblePopup(float x, float y);
     Control CreateScrollBar(float x, float y, float w, float h, int orientation, float xScale = 1.0f, float yScale = 1.0f);
     Control CreateTreeView(float x, float y, float w, float h, float xScale = 1.0f, float yScale = 1.0f);
     // Shape 形状控件（参数经 Control::Set* 属性接口；SetPoints/MapToDrawPoint 走专用方法）
@@ -213,6 +239,7 @@ public:
     bool StatusBarSetItemHoverBackgroundColor(Control& bar, const std::string& id, UIColor color); // P0-64④
     bool StatusBarRemoveItem(Control& bar, const std::string& id);
     bool StatusBarSetItemIcon(Control& bar, const std::string& id, Control& iconControl);
+    bool StatusBarSetItemLeadingInteractive(Control& bar, const std::string& id, bool interactive);   // CR20261126002
     bool StatusBarSetItemMenu(Control& bar, const std::string& id, Control& menuPanel);
 
     // ── ContextMenu 组装/显示 ──
@@ -234,6 +261,7 @@ public:
     bool TabSetPage(Control& tab, int index, Control& page);
     bool TabSetTitle(Control& tab, int index, const std::string& title);
     bool TabSetTabLeadingControl(Control& tab, int index, Control& ctl);
+    bool TabSetTabLeadingInteractive(Control& tab, int index, bool interactive);   // CR20261126002
     void ShapeSetPoints(Control& sh, const std::vector<std::pair<float, float>>& pts); // 本地像素
     std::pair<float, float> ShapeMapToDrawPoint(Control& sh, float lx, float ly);      // 本地 → 全局
     // 多图元（组合图形）：与 C ABI 一一对应（覆盖层：选中框/控点/对齐线，动态改点集）

@@ -20,6 +20,7 @@
 - **Actor 图片系统**：控件可绑定多状态图片（normal/hover/pressed/disabled），支持缩放模式/锚点/透明度/匹配父矩形；LuotiAni 每帧动画即为一个帧 Actor。
 - **三种集成方式**：C ABI 动态库（纯 C 调用）、C++ Binding（现代 C++ 封装）、核心 + 后端源码混合编译。
 - **通用拖拽框架（P0-94）**：控件级 `draggable`/`droppable` 注册、语义化载荷与落点（tree 节点/list 行/tab 页自动填充）、`drag-start`/`drag-over`/`drop`/`drag-end` 事件与默认视觉；`reorderable` 一行开启 tree 换序·换父 / list 行 / tab 页内置换序（`reordered`/`tab-reordered`）。详见 [5.7 拖拽框架](docs/advanced/drag-drop.html)。
+- **通用 Tooltip（CR20261127004/29003）**：截断文本自动提示 + 控件级 `tooltip` 属性 + 显示前 Provider（`SetTooltipProvider`），支持主题 padding/子视口合成。
 - **多实例 / 多视口**：一个进程多个独立 UI 实例、多窗口与子视口渲染（按后端能力位条件化）。
 - **焦点系统**：Tab 环、焦点边界（WinFrame 内循环）、Ctrl+Tab 焦点作用域切换、焦点环绘制。
 - **高 DPI**：内置 `dpiScale` 机制，布局与渲染自动适配。
@@ -216,6 +217,14 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_embedded_label`：Button/CheckBox `caption-label` 内嵌 Label（字段、inner wins、CheckBox recreate、阴影/对齐；CR20261116001，三后端 50/50）；
 - `test_cr_treeview_editor`：TreeView 行内编辑器、逐节点行高、label-width、GetNodeRect（CR20261117002，三后端 29/29）；
 - `test_cr_slot_controls`：声明式槽控件（TreeView editor、ListView 行列、Tab/Status 挂树交互、深度；CR20261121001，三后端 79/79）；
+- `test_cr_menu_item_leading`：MenuItem 运行期 leadingControl（ContextMenu/MenuBar/TreeView 属性一致性、借用/替换/解除、dirty state；CR20261126001，三后端 71/71）；
+- `test_cr_combobox_fontsize`：ComboBox 通用 font-size（Int/Float 交叉读回、范围守卫、bool/string 回退；CR20261127001，三后端 20/20）；
+- `test_cr_popup_absorb`：Popup/Dialog 空白区鼠标/触摸吸收与可见浮层查询（CR20261127002，三后端 22/22）；
+- `test_cr_button_empty_caption`：Button 空 caption 懒创建/复用 caption-label、句柄直设属性保持、JSON 宿主转发/回退、content-padding/空热区（CR20261127003，三后端 86/86）；
+- `test_cr_tooltip`：实例级截断文本 Tooltip（TreeView/Label/ListView、expand 判定、Popup 遮挡、总开关/延迟/最大宽度；CR20261127004，三后端 19/19）；
+- `test_cr_treeview_label_wrap`：TreeView label-wrap / label-wrap-max-lines、行高/编辑器/resize（CR20261127005+28002，三后端 39/39）；
+- `test_cr_splitter_handle_drag`：Splitter 手柄模式多次拖动 1:1、缩放/边界/应用 SetRect（CR20261127006，三后端 12/12）；
+- `test_release_binding_probe`：使用 `release/binding/include` 编译引用 4 个新常量（CR20261128001）；发布前运行 `testing_scripts/check_release_headers.py`；
 - `test_editbox_offset`：EditBox 首帧 placeholder/padding 偏移；
 - `test_window_visibility`：窗口 Hidden/Visible、AlwaysOnTop/Foreground、NoShadow/Utility。
 

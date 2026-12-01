@@ -215,7 +215,12 @@ void ProgressBar::createTextLabel() {
         .build();
 
     m_textLabel->setThemeEligible(false);
+    m_textLabel->setTooltipHost(this);   // CR20261129003：内部文本 Label 归宿主
     m_textLabel->setState(getState());   // P0-35②：状态同步
+    // CR20261130003：宿主 shadow/offset/blur（懒建/文本模式切换重建后恢复）
+    m_textLabel->setShadow(m_textShadowEnabled);
+    m_textLabel->setShadowOffset(m_textShadowOffset);
+    m_textLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_textShadowBlur);
     addControl(m_textLabel);
 }
 
@@ -333,24 +338,33 @@ void ProgressBar::setTextShadowStateColor(StateColor stateColor) {
 }
 
 int ProgressBar::setBoolProperty(const char* prop, int value) {
-    if (strcmp(prop, PropertyNames::kShadow) == 0) {   // P0-26：textLabel 阴影开关（懒建后转发）
+    if (strcmp(prop, PropertyNames::kShadow) == 0) {   // CR20261130003：宿主持久化 + 懒建后转发
+        m_textShadowEnabled = (value != 0);
         updateTextLabel();
-        if (m_textLabel) { m_textLabel->setShadow(value != 0); return 1; }
-        return 0;
+        if (m_textLabel) m_textLabel->setShadow(m_textShadowEnabled);
+        return 1;
     }
     return ControlImpl::setBoolProperty(prop, value);
 }
 
 int ProgressBar::setFloatProperty(const char* prop, float value) {
-    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {   // P0-26：textLabel 阴影偏移（懒建后转发）
+    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {   // CR20261130003：宿主持久化
+        m_textShadowOffset.x = value;
         updateTextLabel();
-        if (m_textLabel) { SPoint o = m_textLabel->getShadowOffset(); o.x = value; m_textLabel->setShadowOffset(o); return 1; }
-        return 0;
+        if (m_textLabel) m_textLabel->setShadowOffset(m_textShadowOffset);
+        return 1;
     }
     if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
+        m_textShadowOffset.y = value;
         updateTextLabel();
-        if (m_textLabel) { SPoint o = m_textLabel->getShadowOffset(); o.y = value; m_textLabel->setShadowOffset(o); return 1; }
-        return 0;
+        if (m_textLabel) m_textLabel->setShadowOffset(m_textShadowOffset);
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) {   // CR20261130003：柔光
+        m_textShadowBlur = std::max(0.0f, std::min(64.0f, value));
+        updateTextLabel();
+        if (m_textLabel) m_textLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_textShadowBlur);
+        return 1;
     }
     if (strcmp(prop, PropertyNames::kValue) == 0)          { setValue(value);                return 1; }
     if (strcmp(prop, PropertyNames::kRangeMin) == 0)       { setRange(value, m_maxValue);    return 1; }
@@ -417,22 +431,14 @@ int ProgressBar::getIntProperty(const char* prop, int& out) {
 }
 
 int ProgressBar::getBoolProperty(const char* prop, int& out) {
-    if (strcmp(prop, PropertyNames::kShadow) == 0) {
-        if (m_textLabel) { out = m_textLabel->isShadowEnabled() ? 1 : 0; return 1; }
-        return 0;
-    }
+    if (strcmp(prop, PropertyNames::kShadow) == 0) { out = m_textShadowEnabled ? 1 : 0; return 1; }
     return ControlImpl::getBoolProperty(prop, out);
 }
 
 int ProgressBar::getFloatProperty(const char* prop, float& out) {
-    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {
-        if (m_textLabel) { out = m_textLabel->getShadowOffset().x; return 1; }
-        return 0;
-    }
-    if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
-        if (m_textLabel) { out = m_textLabel->getShadowOffset().y; return 1; }
-        return 0;
-    }
+    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) { out = m_textShadowOffset.x; return 1; }
+    if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) { out = m_textShadowOffset.y; return 1; }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) { out = m_textShadowBlur; return 1; }
     if (strcmp(prop, PropertyNames::kValue) == 0)          { out = m_value;          return 1; }
     if (strcmp(prop, PropertyNames::kRangeMin) == 0)       { out = m_minValue;       return 1; }
     if (strcmp(prop, PropertyNames::kRangeMax) == 0)       { out = m_maxValue;       return 1; }

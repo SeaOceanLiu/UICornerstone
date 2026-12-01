@@ -73,10 +73,13 @@ void Slider::create(void)
         m_valueLabel->setFont(m_labelFont);
         m_valueLabel->setFontSize(m_labelFontSize);
         m_valueLabel->setThemeEligible(false);
+        m_valueLabel->setTooltipHost(this);   // CR20261129003：内部数值 Label 归宿主
         m_valueLabel->setTextNormalStateColor(m_labelColor);
         m_valueLabel->setEnableExpand(false);
         m_valueLabel->setClickable(false);            // P0-39②：内部标签非交互，状态由滑块统一驱动
         { SPoint so; so.x = m_shadowOffsetX; so.y = m_shadowOffsetY; m_valueLabel->setShadowOffset(so); }   // P0-39①：应用成员缺省
+        m_valueLabel->setShadow(m_shadowEnabled);   // CR20261130003
+        m_valueLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_shadowBlur);
         addControl(m_valueLabel);
         m_valueLabel->create();
         m_valueLabel->setVisible(true);
@@ -368,10 +371,13 @@ void Slider::setShowValueLabel(bool show)
         m_valueLabel->setFont(m_labelFont);
         m_valueLabel->setFontSize(m_labelFontSize);
         m_valueLabel->setThemeEligible(false);
+        m_valueLabel->setTooltipHost(this);   // CR20261129003：内部数值 Label 归宿主
         m_valueLabel->setTextNormalStateColor(m_labelColor);
         m_valueLabel->setEnableExpand(false);
         m_valueLabel->setClickable(false);            // P0-39②：内部标签非交互，状态由滑块统一驱动
         { SPoint so; so.x = m_shadowOffsetX; so.y = m_shadowOffsetY; m_valueLabel->setShadowOffset(so); }   // P0-39①：应用成员缺省
+        m_valueLabel->setShadow(m_shadowEnabled);   // CR20261130003
+        m_valueLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_shadowBlur);
         addControl(m_valueLabel);
         m_valueLabel->create();
         m_valueLabel->setVisible(true);
@@ -864,9 +870,10 @@ int Slider::setBoolProperty(const char* prop, int value) {
     bool b = value != 0;
     if (strcmp(prop, PropertyNames::kReverse) == 0)          { setReverse(b);         return 1; }
     if (strcmp(prop, PropertyNames::kShowValueLabel) == 0)   { setShowValueLabel(b);  return 1; }
-    if (strcmp(prop, PropertyNames::kShadow) == 0) {         // P0-26：valueLabel 阴影开关
-        if (m_valueLabel) { m_valueLabel->setShadow(b); return 1; }
-        return 0;
+    if (strcmp(prop, PropertyNames::kShadow) == 0) {         // CR20261130003：宿主持久化
+        m_shadowEnabled = b;
+        if (m_valueLabel) m_valueLabel->setShadow(b);
+        return 1;
     }
     return ControlImpl::setBoolProperty(prop, value);
 }
@@ -889,6 +896,11 @@ int Slider::setFloatProperty(const char* prop, float value) {
     if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
         m_shadowOffsetY = value;
         if (m_valueLabel) { SPoint o = m_valueLabel->getShadowOffset(); o.y = value; m_valueLabel->setShadowOffset(o); }
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) {   // CR20261130003：柔光
+        m_shadowBlur = std::max(0.0f, std::min(64.0f, value));
+        if (m_valueLabel) m_valueLabel->setFloatProperty(PropertyNames::kTextShadowBlur, m_shadowBlur);
         return 1;
     }
     return ControlImpl::setFloatProperty(prop, value);
@@ -926,10 +938,7 @@ int Slider::getColorProperty(const char* prop, SColor& out) {
 int Slider::getBoolProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kReverse) == 0)        { out = m_reverse ? 1 : 0;         return 1; }
     if (strcmp(prop, PropertyNames::kShowValueLabel) == 0) { out = m_showValueLabel ? 1 : 0;  return 1; }
-    if (strcmp(prop, PropertyNames::kShadow) == 0) {
-        if (m_valueLabel) { out = m_valueLabel->isShadowEnabled() ? 1 : 0; return 1; }
-        return 0;
-    }
+    if (strcmp(prop, PropertyNames::kShadow) == 0) { out = m_shadowEnabled ? 1 : 0; return 1; }
     return ControlImpl::getBoolProperty(prop, out);
 }
 
@@ -947,6 +956,7 @@ int Slider::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {   // P0-39①：读回成员（缺省 2.0）
         out = m_shadowOffsetX; return 1;
     }
+    if (strcmp(prop, PropertyNames::kTextShadowBlur) == 0) { out = m_shadowBlur; return 1; }
     if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
         out = m_shadowOffsetY; return 1;
     }

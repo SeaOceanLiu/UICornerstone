@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.20 Slider - UICornerstone v1.2.0 用户手册</title>
+<title>4.20 Slider - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/slider.html"></script>
 </head>
@@ -46,6 +46,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
 
 
 <h2>4.20.2 控件的属性</h2>
+<p class="note"><b>CR20261130003 文字阴影</b>：<code>shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code>（0~64）由宿主持久化并转发内部 Label；懒建/重建（文本模式切换、显示切换、recreate）后恢复。主题规则使用 type 选择器（如 <code>progress-bar</code>，无点号）。</p>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>

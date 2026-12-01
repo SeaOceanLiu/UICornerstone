@@ -58,7 +58,7 @@
 |---|---|---|---|---|---|---|
 | setCaption | caption | caption | SetString | SetString | ✅ |  |
 | setCaptionSize | caption-size | caption-size | SetFloat | SetFloat | ✅ |  |
-| setCaptionLabel | caption-label | caption-label | GetPtr（读句柄，句柄约定 Control*） | GetPtr + FromHandle | 🔧 |  |
+| setCaptionLabel | caption-label | caption-label | GetPtr（读句柄，句柄约定 Control*） | GetPtr + FromHandle | 🔧 | CR20261127003：空 caption 首次 GetPtr 懒创建；重复同句柄；setCaption("") 不销毁 |
 | setTextShadowEnable | shadow.enabled | shadow | SetBool | SetBool | ✅ | #12 统一键（text-shadow-enable 已删除） |
 | setTextStateColor | colors.text | text | SetStateColor | SetStateColor | ✅ |  |
 | 4个状态Actor | actors.* | normal/hover/pressed/disabled-image | SetString | SetString | ✅路径式 |  |
@@ -325,6 +325,8 @@
 | expandAll/collapseAll | — | expand-all/collapse-all | TreeViewExpandAll/CollapseAll(亦SetBool) | 同 | 🔧 |  |
 | setIndentWidth/RowHeight/LineSpacing/ArrowGap | indentWidth/rowHeight/… | indent-width/row-height/line-spacing/arrow-gap | SetFloat | SetFloat | ✅ |  |
 | setCycleNavigation/DefaultExpand | cycle-navigation / default-expand | cycle-navigation/default-expand | SetBool | SetBool | ✅ |  |
+| setLabelWrap/MaxLines | label-wrap / label-wrap-max-lines | label-wrap / label-wrap-max-lines | SetBool / SetInt | 同 | ✅ | 属性（CR20261127005） |
+| setLabelWrapPadY/LineGap | label-wrap-pad-y / label-wrap-line-gap | 同 | SetFloat | 同 | ✅ | 属性（CR20261128002） |
 | 5个颜色 | bg/border/hover/selected/text | background/border/hover/selected/text | SetColor | SetColor | ✅ |  |
 | setFont/Size | font/size | font/font-size | SetEnum/SetInt | 同 | ✅ |  |
 | item级5配置 | leadingGap/font/size/leadingControl | item-leading-gap/…/item-id定位 | SetString("item-id")+Set* | 同 | ✅ |  |
@@ -535,3 +537,29 @@
 | CR20261116001 | 内嵌控件 Schema 指引与递归属性行 | `button/check-box.caption-label`（内嵌 Label） | — | — | — | ✅（schema 注解 + parser/持久化；无新增 C ABI/Binding；CheckBox 类布局/vtable 变化需同批重编译） |
 | CR20261117002 | TreeView 行内编辑器控件 | `tree-view.label-width` | `kLabelWidth` / `kItemEditor*` / `kItemRowHeight` | `TreeViewSetNodeEditorControl/Layout/Align` / `SetNodeRowHeight` / `SetLabelWidth` / `GetNodeRect` | 同名封装 | ✅（新增 6 个 C ABI + Binding；TreeNode/TreeView 布局变化需同批重编译） |
 | CR20261121001 | 声明式槽控件标准加载器 | `tree-view.items[].editorControl/editorWidth/editorGap/editorAlign/rowHeight`；`list-view.rows/columns[].leadingControl`、`rows[].cellControls[].layout`；`tab-control.tabs[].leadingControl`；`status-bar.items[].leadingControl`；`context-menu.items[].leadingControl/leadingGap`；根级 `max-nest-depth` | — | 复用既有 setter/C ABI（无新增；`cellControls.layout=fill` 复用 `setCellControl`） | 复用既有 | ✅（无新增公开 C ABI/Binding；Tab/Status/Menu/ContextMenu 声明式槽挂树交互） |
+| CR20261127001 | ComboBox 通用 font-size 属性 | `combo-box.font-size`（复用） | `kFontSize`（EditBox Float 别名） | 复用 `SetInt/GetInt/SetFloat/GetFloat` | 复用 | ✅（无新增 C ABI/Binding；ComboBox/int/float/bool/string 回退 EditBox；EditBox 虚表变化需同批重编译） |
+| CR20261127002 | Popup/Dialog 空白区事件吸收 | — | — | `IsPointInVisiblePopup`（Popup 族，递归子视口） | `IsPointInVisiblePopup` | ✅（新增 1 C ABI + Binding；Popup/Finger 事件语义变化；无 schema） |
+| CR20261126001 | MenuItem 运行期 leadingControl | `context-menu.items[].leadingControl/leadingGap`（复用） | `item-leading-control` / `item-leading-gap` | `MenuItemSetLeadingControl` / `MenuItemSetLeadingGap` | 同名封装 | ✅（新增 2 C ABI + Binding；`UIContext::ownsControl` 与 MenuItem 属性/LeadingControlSlot 变化需同批重编译） |
+| CR20261127004 | 实例级截断文本 Tooltip | —（实例配置，非布局属性） | — | `Set/GetTooltipEnabled`、`Set/GetTooltipDelay`、`Set/GetTooltipMaxWidth`、`DismissTooltip` | 同名封装 | ✅（新增 6 C ABI + Binding；默认开启属于行为变化；无 schema/PropertyNames） |
+| CR20261127005 | TreeView 节点标签可选换行 | `tree-view.label-wrap` / `label-wrap-max-lines` | `kLabelWrap` / `kLabelWrapMaxLines` | 复用 `SetBool/GetBool`、`SetInt/GetInt` | 复用 | ✅（无新增专用 ABI；TreeView 布局语义/缓存变化需同批重编译） |
+| CR20261127006 | Splitter 手柄模式拖动加速 | — | — | — | — | ✅（内部修复；无 API/schema 变化） |
+| CR20261128001 | Release binding PropertyNames 头同步 | — | — | — | — | ✅（交付/检查脚本修复；无运行时 API） |
+| CR20261128002 | TreeView label-wrap 间距可调 | `tree-view.label-wrap-pad-y` / `label-wrap-line-gap` | `kLabelWrapPadY` / `kLabelWrapLineGap` | 复用 `SetFloat/GetFloat` | 复用 | ✅（无新增专用 ABI；默认 3/3，范围 0..128） |
+
+## CR20261129001~29003 补充（2026-11-29）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| Tooltip 子视口合成（根帧号门控 + RenderOverlays 补画） | 引擎内部（`Present`/`RenderOverlays` 契约） | 已实施 |
+| Tooltip 主题 padding（number / "v h" / "t r b l" / 对象） | 主题 `.tooltip { padding }` | 已实施 |
+| 控件级显式提示 | 通用属性 `tooltip`（JSON/SetString/GetString） | 已实施 |
+| 显示前 Provider | `UICornerstone_SetTooltipProvider` + Binding `SetTooltipProvider`（TooltipContext/TooltipResult） | 已实施 |
+
+## CR20261126002~30004 补充（2026-12-01）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| Tab/Status 槽运行期交互标志 | `UICornerstone_TabSetTabLeadingInteractive` / `UICornerstone_StatusBarSetItemLeadingInteractive` + Binding 同名方法 | 已实施 |
+| DestroyControl 子树 id 清理 / GetControlId 无断言 | C ABI 行为修正（无新符号） | 已实施 |
+| ColorPicker `color` 读回 | 通用 `GetColor/GetString/SetColor/SetString` | 已实施 |
+| 复合控件 caption 阴影柔光 | 通用 `shadow`/`shadow-offset-x/y`/`text-shadow-blur`（宿主持久化） | 已实施 |

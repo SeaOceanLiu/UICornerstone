@@ -119,6 +119,20 @@ set(UI_TEST_EXECUTABLES
     test_cr_embedded_label
     test_cr_treeview_editor
     test_cr_slot_controls
+    test_cr_menu_item_leading
+    test_cr_combobox_fontsize
+    test_cr_popup_absorb
+    test_cr_button_empty_caption
+    test_cr_splitter_handle_drag
+    test_cr_treeview_label_wrap
+    test_cr_tooltip
+    test_cr_tooltip_cr2900x
+    test_cr_colorpicker_readback
+    test_cr_caption_blur
+    test_cr_leading_interactive
+    test_cr_destroy_id
+    test_cr_theme_bool
+    test_release_binding_probe
     test_window_visibility
     test_slider
     test_shape
@@ -149,6 +163,11 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
         )
 
         target_include_directories(${test_name} PRIVATE ${TEST_INCLUDES})
+        if(${test_name} STREQUAL "test_release_binding_probe")
+            # CR20261128001：必须使用 Release 交付副本，而不是核心 include。
+            target_include_directories(${test_name} BEFORE PRIVATE
+                "${CMAKE_SOURCE_DIR}/release/binding/include")
+        endif()
         target_link_libraries(${test_name} PRIVATE ${TEST_LIBS})
 
         if(${test_name} STREQUAL "test_aniviewer" OR ${test_name} STREQUAL "test_window")

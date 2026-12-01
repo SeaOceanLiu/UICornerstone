@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.7 ContextMenu（右键菜单） - UICornerstone v1.2.0 用户手册</title>
+<title>4.7 ContextMenu（右键菜单） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/contextmenu.html"></script>
 </head>
@@ -114,6 +114,12 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 <h2>4.7.4.1 前置槽控件（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/contextmenu-slot.png" alt="ContextMenu 菜单项前置槽控件（CheckBox / Label，实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p>MenuBar 菜单项、控件级 <code>context-menu</code> 与独立 <code>type:"context-menu"</code> 共用 <code>MenuItem</code> 前置槽：<code>leadingControl</code> 接受任意递归控件 JSON，<code>leadingGap</code> 控制槽与文本间距。槽点击只派发子控件，不触发菜单项 onClick、不关闭菜单。</p>
+
+<pre><code>UIControlHandle item = UICornerstone_ContextMenuAddItemEx(g_inst, menu, "复制", "Ctrl+C");
+UICornerstone_MenuItemSetLeadingControl(g_inst, item, leading); // leading=NULL 解除
+UICornerstone_MenuItemSetLeadingGap(g_inst, item, 10.0f);
+// 通用属性：SetPtr/GetPtr("item-leading-control")、SetFloat/GetFloat("item-leading-gap")</code></pre>
+<p>借用语义：条目句柄在 MenuPanel 存活期有效；调用方保证槽控件生命周期。替换/NULL 解除会摘树并清 focus/capture，挂载后自动重算面板尺寸。MenuBar 与控件级 <code>context-menu</code> 沿用既有 MenuPanel 路径。</p>
 
 <h2>4.7.5 C++ Binding 样例</h2>
 

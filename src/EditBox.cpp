@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
+#include <climits>
 
 EditBox::EditBox(Control *parent, SRect rect, float xScale, float yScale)
     : ControlImpl(parent, xScale, yScale)
@@ -787,6 +789,21 @@ int EditBox::setIntProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kFontSize) == 0) { setFontSize(value); return 1; }
     if (strcmp(prop, PropertyNames::kPasswordChar) == 0) { setPasswordChar(static_cast<char>(value)); return 1; }
     return ControlImpl::setIntProperty(prop, value);
+}
+int EditBox::setFloatProperty(const char* prop, float value) {
+    if (strcmp(prop, PropertyNames::kFontSize) == 0) {
+        // CR20261127001：字号为整数，Float 通道先做 INT 范围守卫再四舍五入
+        const double d = static_cast<double>(value);
+        if (!std::isfinite(d) || d < static_cast<double>(INT_MIN) || d > static_cast<double>(INT_MAX))
+            return 0;
+        setFontSize(static_cast<int>(std::lround(d)));
+        return 1;
+    }
+    return ControlImpl::setFloatProperty(prop, value);
+}
+int EditBox::getFloatProperty(const char* prop, float& out) {
+    if (strcmp(prop, PropertyNames::kFontSize) == 0) { out = static_cast<float>(m_fontSize); return 1; }
+    return ControlImpl::getFloatProperty(prop, out);
 }
 int EditBox::setStringProperty(const char* prop, const char* value) {
     if (strcmp(prop, PropertyNames::kTextContent) == 0)  { setText(value);      return 1; }

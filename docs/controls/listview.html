@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.12 ListView（列表） - UICornerstone v1.2.0 用户手册</title>
+<title>4.12 ListView（列表） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/listview.html"></script>
 </head>
@@ -224,6 +224,7 @@ ui->ListViewClearCellControl(lv, 0, 0);</code></pre>
 <h2>4.12.11 行/列前置槽（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/listview-slot.png" alt="ListView 列头槽、行前置槽与单元格控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。</p>
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
   <a href="label.html">← 4.11 Label</a>
   <a href="luotiani.html">下一节：4.13 LuotiAni（动画） →</a>

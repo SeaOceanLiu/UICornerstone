@@ -113,6 +113,17 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(MenuPanelAddSeparator);
     RESOLVE(MenuPanelRemoveItem);
     RESOLVE(MenuItemSetSubMenu);
+    RESOLVE(MenuItemSetLeadingControl);
+    RESOLVE(MenuItemSetLeadingGap);
+    RESOLVE(IsPointInVisiblePopup);
+    RESOLVE(SetTooltipEnabled);
+    RESOLVE(GetTooltipEnabled);
+    RESOLVE(SetTooltipDelay);
+    RESOLVE(GetTooltipDelay);
+    RESOLVE(SetTooltipMaxWidth);
+    RESOLVE(GetTooltipMaxWidth);
+    RESOLVE(DismissTooltip);
+    RESOLVE(SetTooltipProvider);
     RESOLVE(CreateColorPicker);
     RESOLVE(CreateNumericUpDown);
     RESOLVE(CreateComboBox);
@@ -178,6 +189,7 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(TreeViewSetNodeFont);
     RESOLVE(TreeViewSetNodeHoverBackgroundColor);
     RESOLVE(StatusBarSetItemIcon);
+    RESOLVE(StatusBarSetItemLeadingInteractive);   // CR20261126002
     RESOLVE(StatusBarSetItemMenu);
     RESOLVE(ContextMenuAddItem);
     RESOLVE(ContextMenuAddItemEx);
@@ -193,6 +205,7 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(TabSetPage);
     RESOLVE(TabSetTitle);
     RESOLVE(TabSetTabLeadingControl);
+    RESOLVE(TabSetTabLeadingInteractive);   // CR20261126002：缺失时 API() 为空指针，Binding 方法降级返回 false
     RESOLVE(ShapeSetPoints);
     RESOLVE(ShapeMapToDrawPoint);
     RESOLVE(ShapeAddPrimitive);

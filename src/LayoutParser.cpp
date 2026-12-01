@@ -1145,8 +1145,29 @@ shared_ptr<Button> LayoutParser::parseButton(const json& j, Control* parent) {
         builder.setFont(m_theme.getFontName(PropertyNames::kThemeCatButton));
         builder.setFontSize(m_theme.getFontSize(PropertyNames::kThemeCatButton));
 
+        // CR20261127003：宿主字段转发（顶层显式 font 名/字号 + 宿主文本色），
+        // 主题初值之后、caption-label 字段之前注入，保证内嵌显式值仍 inner wins。
+        const bool hostFontName = j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object() &&
+                                  j[PropertyNames::kFont].contains(PropertyNames::kJsonName) &&
+                                  j[PropertyNames::kFont][PropertyNames::kJsonName].is_string();
+        const bool hostFontSize = (j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object() &&
+                                   j[PropertyNames::kFont].contains(PropertyNames::kJsonSize) &&
+                                   j[PropertyNames::kFont][PropertyNames::kJsonSize].is_number()) ||
+                                  (j.contains(PropertyNames::kFontSize) && j[PropertyNames::kFontSize].is_number());
+        if (hostFontName) {
+            const char* hostFont = nullptr;
+            if (btn->getEnumProperty(PropertyNames::kFont, hostFont) && hostFont)
+                builder.setFont(FontNameFromString(hostFont));
+        }
+        if (hostFontSize) builder.setFontSize((int)btn->getCaptionSize());
+        builder.setTextStateColor(btn->getTextStateColor());
+        builder.setTextShadowStateColor(btn->getTextShadowStateColor());
+
+        // CR20261127003：内嵌未写 caption 时回退顶层 caption；显式内嵌值（含空串）仍 inner wins
         if (cl.contains(PropertyNames::kCaption) && cl[PropertyNames::kCaption].is_string()) {
             builder.setCaption(cl[PropertyNames::kCaption].get<string>());
+        } else if (j.contains(PropertyNames::kCaption) && j[PropertyNames::kCaption].is_string()) {
+            builder.setCaption(j[PropertyNames::kCaption].get<string>());
         }
         if (cl.contains(PropertyNames::kFont) && cl[PropertyNames::kFont].is_object()) {
             const json& font = cl[PropertyNames::kFont];
@@ -1202,7 +1223,7 @@ shared_ptr<Button> LayoutParser::parseButton(const json& j, Control* parent) {
                     if (off.contains(PropertyNames::kJsonY)) btn->setFloatProperty(PropertyNames::kShadowOffsetY, off[PropertyNames::kJsonY].get<float>());
                 }
                 if (shadow.contains(PropertyNames::kBoxShadowBlur) && shadow[PropertyNames::kBoxShadowBlur].is_number())
-                    label->setFloatProperty(PropertyNames::kTextShadowBlur, shadow[PropertyNames::kBoxShadowBlur].get<float>());
+                    btn->setFloatProperty(PropertyNames::kTextShadowBlur, shadow[PropertyNames::kBoxShadowBlur].get<float>());   // CR20261130003：走宿主通道，重建保留
             }
             if (cl.contains(PropertyNames::kFont) && cl[PropertyNames::kFont].is_object()) {
                 const json& font = cl[PropertyNames::kFont];
@@ -2184,8 +2205,10 @@ void LayoutParser::populateMenuPanel(shared_ptr<MenuPanel> panel, const json& it
                 };
             }
             auto lc = parseControl(lcJson, nullptr, 0);
-            if (lc) item->setLeadingControl(lc);
-            else logWarn("menu item leadingControl parse failed, skipped");
+            if (lc) {
+                if (!item->trySetLeadingControl(lc, nullptr))
+                    logWarn("menu item leadingControl rejected by validation, skipped");
+            } else logWarn("menu item leadingControl parse failed, skipped");
         }
         if (itemJson.contains(PropertyNames::kJsonLeadingGap) && itemJson[PropertyNames::kJsonLeadingGap].is_number())
             item->setLeadingGap(itemJson[PropertyNames::kJsonLeadingGap].get<float>());
@@ -2788,6 +2811,15 @@ shared_ptr<TreeView> LayoutParser::parseTreeView(const json& j, Control* parent)
         tv->setRowHeight(j[PropertyNames::kRowHeight].get<float>());
     if (j.contains(PropertyNames::kLabelWidth) && j[PropertyNames::kLabelWidth].is_number())
         tv->setLabelWidth(j[PropertyNames::kLabelWidth].get<float>());
+    // CR20261127005：节点标签换行 / 最大行数
+    if (j.contains(PropertyNames::kLabelWrap) && j[PropertyNames::kLabelWrap].is_boolean())
+        tv->setLabelWrap(j[PropertyNames::kLabelWrap].get<bool>());
+    if (j.contains(PropertyNames::kLabelWrapMaxLines) && j[PropertyNames::kLabelWrapMaxLines].is_number_integer())
+        tv->setLabelWrapMaxLines(j[PropertyNames::kLabelWrapMaxLines].get<int>());
+    if (j.contains(PropertyNames::kLabelWrapPadY) && j[PropertyNames::kLabelWrapPadY].is_number())
+        tv->setLabelWrapPadY(j[PropertyNames::kLabelWrapPadY].get<float>());
+    if (j.contains(PropertyNames::kLabelWrapLineGap) && j[PropertyNames::kLabelWrapLineGap].is_number())
+        tv->setLabelWrapLineGap(j[PropertyNames::kLabelWrapLineGap].get<float>());
     if (j.contains(PropertyNames::kCycleNavigation))
         tv->setCycleNavigation(j[PropertyNames::kCycleNavigation].get<bool>());
     if (j.contains(PropertyNames::kDefaultExpand))
@@ -3112,8 +3144,10 @@ shared_ptr<ContextMenu> LayoutParser::parseContextMenu(const json& j, Control* p
                     };
                 }
                 auto lc = parseControl(lcJson, nullptr, 0);
-                if (lc) item->setLeadingControl(lc);
-                else logWarn("context-menu item \"" + caption + "\" leadingControl parse failed, skipped");
+                if (lc) {
+                    if (!item->trySetLeadingControl(lc, nullptr))
+                        logWarn("context-menu item \"" + caption + "\" leadingControl rejected by validation, skipped");
+                } else logWarn("context-menu item \"" + caption + "\" leadingControl parse failed, skipped");
             }
             if (ij.contains(PropertyNames::kJsonLeadingGap) && ij[PropertyNames::kJsonLeadingGap].is_number())
                 item->setLeadingGap(ij[PropertyNames::kJsonLeadingGap].get<float>());
@@ -3379,6 +3413,10 @@ void LayoutParser::parseCommonProperties(shared_ptr<ControlImpl> ctrl, const jso
         ctrl->setBoolProperty(PropertyNames::kDragVisual, j[PropertyNames::kDragVisual].get<bool>() ? 1 : 0);
     if (j.contains(PropertyNames::kDragThreshold) && j[PropertyNames::kDragThreshold].is_number())
         ctrl->setFloatProperty(PropertyNames::kDragThreshold, j[PropertyNames::kDragThreshold].get<float>());
+
+    // CR20261129003：控件级显式 Tooltip（属性键；主题规则忽略该键）
+    if (j.contains(PropertyNames::kTooltip) && j[PropertyNames::kTooltip].is_string())
+        ctrl->setStringProperty(PropertyNames::kTooltip, j[PropertyNames::kTooltip].get<string>().c_str());
 
     if (j.contains(PropertyNames::kPlaceholder) && j[PropertyNames::kPlaceholder].is_string())
         ctrl->setStringProperty(PropertyNames::kPlaceholder, j[PropertyNames::kPlaceholder].get<string>().c_str());

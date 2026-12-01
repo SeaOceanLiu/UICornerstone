@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.5 ColorPicker - UICornerstone v1.2.0 用户手册</title>
+<title>4.5 ColorPicker - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/colorpicker.html"></script>
 </head>
@@ -27,6 +27,7 @@
   <div class="img-caption">ColorPicker 弹窗布局示意</div>
 </div>
 
+<p class="note"><b>CR20261127002</b>：颜色选择器的 Dialog 空白区吸收鼠标/触摸事件，不再下传画布；子控件（预设/滑块/hex/确定/取消）与 outside-click/Esc 关闭语义不变。底层 hover 可能保留，已文档化。</p>
 <h2>4.5.1 控件的创建</h2>
 
 <pre><code>// C++
@@ -47,6 +48,8 @@ UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 240, 498, 96, 24, "
 
 
 <h2>4.5.2 控件的属性</h2>
+<p class="note"><b>CR20261130001 颜色读回</b>：<code>color</code> 支持 <code>GetColor</code> / <code>GetString</code> 读回（8 位大写 <code>#RRGGBBAA</code>）；<code>SetString("color", hex)</code> 接受 1..8 位（6 位补 FF、alpha 保留），程序化写入不触发 <code>color-changed</code>（仅用户确认取色触发）；非法 hex 返回 0 且不修改颜色。读回为“当前显示色”（含未确认的滑块调整），已提交信号以 <code>color-changed</code> 为准。</p>
+<p class="note"><b>CR20261130003 文字阴影</b>：<code>shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code>（0~64）由宿主持久化并转发关闭态 Label，<code>recreateClosedState</code> 后恢复；主题规则使用 type 选择器 <code>color-picker</code>。</p>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>

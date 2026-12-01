@@ -133,7 +133,7 @@
         },
         "caption-label": {
           "type": "object",
-          "description": "内嵌标题 Label（CR20261116001：属性级 x-embedded-control 指引）",
+          "description": "内嵌标题 Label（CR20261116001：属性级 x-embedded-control 指引；CR20261127003：允许空 caption，未写 caption 时沿用顶层 caption，顶层 font/font-size/colors 转发，显式内嵌值优先）",
           "x-embedded-control": {
             "schema": "label",
             "handle": "caption-label",
@@ -634,6 +634,11 @@
           "type": "boolean",
           "x-default": "true",
           "description": "P0-94：默认视觉开关（ghost/落点指示）"
+        },
+        "tooltip": {
+          "type": "string",
+          "x-default": "",
+          "description": "CR20261129003：控件级显式提示文本（悬停显示；空串回退自动截断提示；与 .tooltip 主题类命名空间不同）"
         }
       }
     },
@@ -2403,6 +2408,31 @@
           "x-default": "0",
           "description": "CR20261117002：标签文本列宽（逻辑 px）；0=逐行自适应；>0 时编辑器为全局列（maxLabelStart + labelWidth + gap）"
         },
+        "label-wrap": {
+          "type": "boolean",
+          "x-default": "false",
+          "description": "CR20261127005：节点标签按标签列可用宽自动换行；行高按行数增长，编辑器整行居中"
+        },
+        "label-wrap-max-lines": {
+          "type": "integer",
+          "minimum": 0,
+          "x-default": "0",
+          "description": "CR20261127005：换行最大行数；0=不限；>0 超限最后一行省略号，完整文本由 Tooltip 兜底"
+        },
+        "label-wrap-pad-y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 128,
+          "x-default": "3",
+          "description": "CR20261128002：多行 label-wrap 文本块上下留白（逻辑 px；单行不叠加）"
+        },
+        "label-wrap-line-gap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 128,
+          "x-default": "3",
+          "description": "CR20261128002：多行 label-wrap 行间距（逻辑 px）"
+        },
         "read-only-ids": {
           "type": "string",
           "description": "P0-112：只读节点 id 逗号串（仍可进入编辑，EditBox 只读）"
@@ -2757,5 +2787,5 @@
       "description": "两态 bg/border（dialog/popup/confirm-popup）"
     }
   },
-  "version": "1.2.0"
+  "version": "1.3.0"
 }

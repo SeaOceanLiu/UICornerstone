@@ -2686,3 +2686,113 @@ Done, 180 frames                        # 帧循环正常完成
 - `test_cr_slot_controls` 三后端 79/79；`validate_layout --strict` PASS。
 
 **相关文件**：test/test_menu_cabi.cpp、test/test_treeview_cabi.cpp、include/FocusManager.h、src/FocusManager.cpp、src/UICornerstoneAPI.cpp。
+
+### 2026-11-26: CR20261126001 MenuItem 运行期 leadingControl（ContextMenu 直显配套）
+
+**背景**：设计器第三批 ContextMenu 画布直显缺少给已有条目挂槽的运行期 ABI；MenuBar 可用 MenuPanel 的 `item-id`+`item-leading-control`，ContextMenu 仅能预览。
+
+**实现**：
+- `UICornerstone_MenuItemSetLeadingControl` / `MenuItemSetLeadingGap`；Binding 同名封装 + DynamicApi。
+- `MenuItem::trySetLeadingControl`（shared_ptr）/`trySetBorrowedLeadingControl`（raw 借用）/`trySetLeadingGap`；`item-leading-control`/`item-leading-gap` 属性；B2-R1 oldCtl/oldAttached 回滚；分离 `m_attached` 与 parent 判据；`detachFrom` 任何路径复位状态。
+- `LeadingControlSlot`：`attachTo` bool + parent==host 快速路径；焦点子树清理独立于 parent，`destroying` 跳过；`detachFrom` 以 parent 为唯一摘除判据。
+- `MenuPanel::setPtrProperty/setFloatProperty` 传播 MenuItem 结果，失败不 recalc；`UICornerstone_SetPtr` 对 `item-leading-control` value 做同实例预校验（TreeView/MenuPanel/MenuItem）。
+- `UIContext::ownsControl`（含 detachedControls 池，覆盖设计器 ghost）；Parser menu item leading 走统一校验。
+- gap 默认统一 6（`getLeadingGap` 无槽返回 6；menu 文档更新）；无槽 gap 仍参与 maxGap（既有语义，文档注明）。
+
+**验证**：`test_cr_menu_item_leading` 三后端 71/71；`test_contextmenu` 19/19；`test_menu_cabi` PASSED；SDL3 全量回归全部通过；`validate_layout --strict` PASS。Release DLL SHA256 `afdbd7f2f447e1a7e6ea23b72a40e64a1ed6fad4755a804ee7c216b4681942eb`。
+
+**相关文件**：include/UIContext.h、src/UIContext.cpp、include/LeadingControlSlot.h、src/LeadingControlSlot.cpp、include/Menu.h、src/Menu.cpp、include/UICornerstoneAPI.h、src/UICornerstoneAPI.cpp、src/LayoutParser.cpp、binding/include/UICornerstone.h、binding/src/UICornerstone.cpp、binding/src/DynamicApi.h/.cpp、test/test_cr_menu_item_leading.cpp、test/test_menu_cabi.cpp、docs/*、design/API_Mapping_Table.md。
+
+### 2026-11-27: CR20261127001 ComboBox font-size + CR20261127002 浮层空白区事件吸收
+
+**CR27001**：`ComboBox` 未命中自有键的 int/float/bool/string 通道回退 `EditBox`；`EditBox` 新增 `font-size` Float 别名（INT 范围守卫 + lround）；修 C ABI/主题 `font-size` 失效。测试 `test_cr_combobox_fontsize` 三后端 20/20。
+
+**CR27002**：`Popup::handleEvent` 统一 `Panel::handleEvent` 后吸收空白区 Mouse/Finger；`m_absorbGesture` 捕获浮层内按下→移出 Move/Up；Wheel 保留 Popup 自身回调；Finger 外部点击关闭；FocusLost/外部 Down/close/hide 复位手势。新增 `UICornerstone_IsPointInVisiblePopup`（递归子视口，仅 Popup 族；MenuPanel 明确缺口）+ Binding。ColorPicker Dialog/ComboBox/ContextMenu 自动继承。T17 定稿：接受底层 hover 可能保留并文档化。测试 `test_cr_popup_absorb` 三后端 22/22。
+
+**验证**：SDL3 全量回归全部通过；strict PASS；Release DLL SHA256 `bbcaf2ce0b683f0dfa7747d69feef6f1ddfe046464ddabfe9e4c9e0ac7c9ebd4`。
+
+**相关文件**：src/EditBox.cpp、include/EditBox.h、src/ComboBox.cpp、src/Dialog.cpp、include/Dialog.h、src/UICornerstoneAPI.cpp、include/UICornerstoneAPI.h、binding/*、test/test_cr_combobox_fontsize.cpp、test/test_cr_popup_absorb.cpp、docs/controls/combobox.html、dialog.html、colorpicker.html、docs/appendix/*、design/API_Mapping_Table.md、README.md。
+
+### 2026-11-27: CR20261127003 Button 空 caption 懒创建/复用 caption-label
+
+**实现**：`Button` 新增 `ensureCaptionLabel()/captionRect()`；`GetPtr("caption-label")` 首次懒创建空文本 Label，重复同句柄；`setCaption` 复用 Label（文本变化不重建，空串只清文本）；`setCaptionLabel(nullptr)` 显式移除并保留最后文本；`getCaption()`/`GetString("caption")` 读 Label 实时文本；`getCaptionRect()` 空文本零矩形；创建/setRect/content-padding 统一内容区矩形。Parser：`caption-label` 未写 `caption` 回退顶层；顶层显式 font 名/字号 + 宿主文本色转发；显式内嵌值仍 inner wins。C ABI/Binding 文档与头注释注明 GetPtr 首次创建副作用；审计内部无渲染/主题批量遍历调用。
+
+**验证**：`test_cr_button_empty_caption` 三后端 86/86；SDL3 `test_colorfixes`/`test_cr_embedded_label` 53/53/`test_button`/`test_layout`/`test_cr_slot_controls` 79/79/`test_layout_advanced` 通过；SDL3 全量回归无 FAILED；`validate_layout --strict` PASS；Release 新测试 86/86；Release DLL SHA256 `d43cd357627245600935d0a3e44015655ba57876654e014bd48b368d9de5f55d`，已同步 `release/` 与 `subModules/UICornerstone`。
+
+**相关文件**：include/Button.h、src/Button.cpp、src/LayoutParser.cpp、include/UICornerstoneAPI.h、binding/include/Control.h、test/test_cr_button_empty_caption.cpp、test/CMakeLists.txt、docs/controls/button.html、docs/appendix/{properties,capi,binding,declarative-syntax}.html、docs/schema/declarative-ui.schema.json、design/Button_Design.md、design/API_Mapping_Table.md、design/CR20261127003_Button_Empty_Caption_Label_Design.md、README.md。
+
+### 2026-11-28: CR20261127004 Tooltip + CR20261127005 TreeView label-wrap + CR20261127006 Splitter 手柄拖动
+
+**CR27004**：新增实例级 `TooltipManager`/`TooltipOverlay`（非树 Label，不参与命中/焦点）；绘制期候选 + 浮层 occluder；覆盖 TreeView/ListView/ComboBox/Tab/Status/Menu/Button/CheckBox/Label；`Set/GetTooltipEnabled/Delay/MaxWidth` + `DismissTooltip` + Binding；默认开启/500ms/420；`.tooltip` 主题类。测试 `test_cr_tooltip` 三后端 19/19。
+
+**CR27005**：TreeView `label-wrap` / `label-wrap-max-lines`（默认 0，设计器 3）；`rowLabelGeom`/`wrapMetricsFor`；行高/绘制/箭头/leading 首行/编辑器整行居中/双击块/滚动/逐节点缓存；通用 SetBool/SetInt。测试 `test_cr_treeview_label_wrap` 三后端 21/21。
+
+**CR27006**：Splitter 手柄模式改为 `m_dragStartLocalPos + delta`，修复累计位移二次加速；linked/引擎模式不变；文档 §8.9 明确公式/应用 SetRect 契约。测试 `test_cr_splitter_handle_drag` 三后端 12/12。
+
+**验证**：SDL3 全量回归无 FAILED；strict PASS；Release DLL SHA256 `d5835b285f1f12bda16acd64c84380887b5f3c3317d554fd43171bbcb7ee63e1`，已同步 `release/` 与 `subModules/UICornerstone`。
+
+**相关文件**：include/Tooltip.h、src/Tooltip.cpp、include/UIContext.h、src/UIContext.cpp、src/Bench.cpp、src/ControlBase.cpp、src/Label.cpp、src/TreeView.cpp、src/ListView.cpp、src/ComboBox.cpp、src/TabControl.cpp、src/StatusBar.cpp、src/Menu.cpp、src/Dialog.cpp、src/ContextMenu.cpp、src/Splitter.cpp、include/PropertyNames.h、include/ConstDef.h、docs/*、design/*、test/test_cr_tooltip.cpp、test/test_cr_treeview_label_wrap.cpp、test/test_cr_splitter_handle_drag.cpp。
+
+### 2026-11-28: CR20261128001 release binding 头同步 + CR20261128002 label-wrap 间距
+
+**CR28001**：`release/binding/include/PropertyNames.h` / `release/tools/PropertyNames.h` 补到 771 常量；新增 `testing_scripts/check_release_headers.py`（默认 build/tools/generated + release；`--submodule-root` 可选）与 `test_release_binding_probe`（固定 release/binding/include）；子模块同步后检查 PASS。
+
+**CR28002**：TreeView 新增 `label-wrap-pad-y` / `label-wrap-line-gap`（默认 ConstDef 3/3，0..128）；单行 n=1 不叠加 pad；多行行高按 pad/gap；nodeLabelRect 命中含 pad，Tooltip 候选仅文本块。`test_cr_treeview_label_wrap` 三后端 39/39。
+
+**验证**：SDL3 全量回归无 FAILED；strict PASS；Release DLL SHA256 `2a663a40f1464af12b3e2cfab7734d450d4872e27c3b64dbc19ea9ff7fb576f7`，已同步 release/subModules。
+
+### 2026-11-29: CR20261129001~29003 Tooltip 三项设计（设计器评审 v1 有条件通过 → 引擎 v2 修订待复核，未实施）
+
+**背景**：设计器第三批 Tooltip 反馈——① 长提示左翻进 Canvas 子视口后被覆盖；② 主题 `.tooltip{padding}` 与浮层尺寸计算不一致；③ 需要控件级显式提示与“显示前回调（Provider）”。按 CR 协作规则本轮只做分析与设计，未改源码（评审门禁）。
+
+**CR29001（bug，绘制阶段）**：根因是 `TooltipManager::endFrame()` 在 `Bench::draw()` 末尾直接 `m_overlay->draw()`；主 UI 先画、子视口 `RenderViewport()` 后画，而 `RenderOverlays()` 不含 Tooltip，左翻进 Canvas 的部分必被覆盖。方案 C：`endFrame()` 只决策，新增 `drawOverlay(bool force)` 纯绘制 + `m_drawnThisFrame` 同帧去重；`RenderOverlays()` 统一补画 owner 并递归子视口 Tooltip（各自 viewport 裁剪）；仅“owner==null 且无子视口”的独立实例保留 `Render()` 内兼容绘制。不新增 `RenderTooltips` ABI，设计器帧序零改动；代价是多视口宿主必须调用 `RenderOverlays()`（头文件/文档已有约定）。测试 T1~T12（跨 Canvas 像素、Popup/Menu、活动视口、嵌套视口、去重、点击穿透、三后端）。
+
+**CR29002（bug，主题 padding）**：根因是“margin + content-padding”双轨——盒子/换行只按 `ConstDef::TOOLTIP_PADDING_X/Y`(8/6)，而 `.tooltip{padding}` 经 `ThemeStyle::applyValue` 映射到 `content-padding`，Label 的 `getMarginedRect()` 两者都扣。方案 C：默认 8/6 放入 `content-padding`、margin 归 0；`showOverlay` 读实际 `getContentPadding()` 计算：`maxTextW=max(1,maxWidth-padL-padR)`、`boxW=min(maxWidth,max(40+padL+padR,textW+padL+padR))`、`boxH=blockH+padT+padB`，翻转/clamp 用新盒子；建议单边 0..256 钳制，运行期主题变化可选即时重排。默认视觉不变、`padding:0` 真正生效；无新 ABI/JSON 字段。测试 T1~T11。
+
+**CR29003（requirement，显式提示 + Provider）**：按 CR 已确认方案 B——`ControlImpl` 通用 `tooltip` 字符串（`PropertyNames::kTooltip`），JSON 通用段 / schema `$defs/common` / 通用 `SetString/GetString`，无专属属性 ABI；候选在 `ControlImpl::beforeDraw` 登记，MenuBar/ContextMenu/MenuPanel 等自定义 draw 补 `registerTooltipCandidate()`；沿用绘制序最深优先，同控件显式压制自动，内部 caption Label 归宿主（`m_tooltipHost`），内部 item 候选不压制；新增实例级 `UICornerstone_SetTooltipProvider`（-1 抑制 / 0 保持 / >0 替换，delay 后每候选首次激活调一次 + token 缓存，2048 首调/超长重试/UTF-8 边界，只读防重入）与 Binding `TooltipContext/TooltipResult/SetTooltipProvider`；稳定 key `tooltip`/`label`/`closed`/`row:<id>`/`cell:<rowId>:<col>`/`header:<col>`/`tab:<i>`/`item:<id>`/`menu:<i>`；容器可设、disabled 仍显示、空串回退自动。测试 T1~T17。
+
+**实施顺序**：29002（尺寸）→ 29001（绘制）→ 29003（属性/Provider）；29001/29002 可先行，29003 依赖最终绘制阶段。
+
+**评审与 v2 修订（2026-11-29）**：设计器评审 v1 结论——29001 有条件通过（A1 本帧决策门控 / A2 force 语义）、29002 有条件通过（B1 2 值语义写反 / B2 主题对象 padding 不生效，附 B3 capture 顺序 / B4 显示中主题变化）、29003 有条件通过（C1 按 5.2 控件清单全量 / C2 Provider 门控与重入 / C3 主题 `tooltip` 键策略 / C4 MenuEntry 无 id 的 key 方案）；三条方案方向均认可。引擎已输出设计 v2：29001 采用 `drawTick` 帧号决策门控 + 隐藏早退 + force 子树相交；29002 修正 `"v h"` 语义、对象归一化、capture 顺序、显示中重排；29003 按 26 类清单 + 内部 caption 全量表 + Provider 门控/重入定案 + 主题忽略 `tooltip` 键 + key 定案。评审意见原文：`Temp/CR20261129001-003_设计评审意见_2026-11-29.md`（设计器 Temp）。
+
+**v2 复核与 v3（2026-11-29）**：设计器复核 v2——29001 需再修订（A1 的 `drawTick` 在各实例 `Bench::draw` 自增属“自参照门控”，未渲染时两侧一起停留，T13 会失败）→ 引擎改**根级帧号**（`UICornerstone_Present(root)` 推进 + 同步实例树）输出 v3，待单点复核；29002 通过（§4.4 1px 残留、T3 值、钳制顺序 3 处修正 + `explicitValueMatches` 顺序/对象部分键建议）；29003 通过（门控首项改实例总开关 `m_enabled`、§4.3.5 重入残留、Dismiss pending 本帧不显示 3 处口径修正 + `MenuPanel::draw` 注册 `item:<i>`/ProgressBar 归宿主定论）。复核意见：`Temp/CR20261129001-003_设计复核意见_v2_2026-11-29.md`。
+
+**门禁**：三篇全部通过复核后再一起实施（当前 29002/29003 已通过待实施，29001 v3 待单点复核）。
+
+**CR20261129004（Provider 边界缺陷，设计待评审）**：设计器代码检视/联调确认 29001~003 实施与设计一致（设计器侧 closed；Debug 零警告、auto=2 513/0、auto=3 REPORT-OK、子模块 SHA256 一致），并发现 Provider 两处边界缺陷——①回调内 Dismiss 未写 `dismissedKey`（下一帧重现）；②Provider 缓存未在候选离出/切换时复位（Suppress 永久粘住 / Replace 旧文本 / Dismiss+再进入不重调）；另有 §4.3.6 Binding API 文档与实现不一致、极端 padding 只钳制盒子的边界项。引擎已输出设计 v1：pending dismiss 记录 key、离开/切换清缓存、极端 padding 应用到 overlay、29003 §4.3.6 API 同步；测试 T1~T8；待评审。
+
+**CR20261130001（ColorPicker 颜色读回，设计待评审）**：设计器反馈当前色只能经 `color-changed` 缓存，无法属性读回。引擎核实：`setStringProperty("color")` 已有、`getColorProperty/getStringProperty("color")` 缺失；`setColor` 程序化路径不发事件（符合要求）。设计采用通用属性通道：补 `getColorProperty/getStringProperty("color")`（`#RRGGBBAA`）+ `setColorProperty("color")` 对称；6/8 位归一、alpha 保留、非法值返回 0；无新增 ABI/schema；测试 T1~T8。设计文档 v1 待评审。
+
+**CR20261130002（主题布尔声明，设计待评审）**：主题 `shadow: true` 不生效——`collectDecls` 把 JSON 布尔序列化为 `"1"` 丢失类型，`applyValue` 无 `setBoolProperty` 通道，Label 阴影仍由 `m_shadowEnabled` 决定；影响所有主题布尔键。设计：`Decl` 增 `isBool` 保真、`applyValue` 布尔优先（JSON 布尔只走 bool；`"true"/"false"` 先 bool；`"0"/"1"` 仅白名单），补显式布尔 capture/replay 保持布局优先，修正 `theme.html` 说明；测试 T1~T8。设计文档 v1 待评审。
+
+**三条设计 v2（2026-11-30 评审修订，待复核）**：设计器评审结论——30001 通过（附建议：短 hex 1..8 位口径、非法值返回 0 确认、补 C ABI 缓冲/Binding/表达式测试）；29004 通过（附实现注意：`setContentPadding` 顺序、`m_lastPadding` 记录钳制值、缓存清理与同帧切换断言）；30002 有条件通过（**阻塞**：explicit 布尔采集所有顶层键会重放 `playing`，导致 LuotiAni 动画帧复位重播）。引擎已修订 v2：30001 统一短 hex 口径 + 手册/测试补充；29004 增 §4.5 实施注意；30002 explicit 采集改白名单（排除 `playing`/`draggable`/`droppable`/`reorderable`/`allow-expression`）、状态布尔语义、T7/T9/T10/T11、Release Notes。清单「引擎」三项置 **设计 v2 待复核**。
+
+**实施闭环（2026-11-30）**：三篇 v2 复核通过（30002 两条非阻塞建议已落实：状态内非状态感知布尔忽略并诊断；对象 `shadow.enabled` 纳入显式采集）。已实施 29004（Provider pending dismiss/缓存复位/padding 回写）、30001（ColorPicker color 读回 + SetColor 对称 + 非法值 0）、30002（Decl.isBool + bool 优先/白名单 + 显式布尔采集）。验证：tooltip 49/49、colorpicker 17/17、theme bool 16/16；全量回归 **84 OK / 0 FAILED**；Schema strict PASS；release + subModules 已同步；三 CR「引擎」置 closed。
+
+**CR20261130003/30004（设计待评审）**：30003——Button/CheckBox/ProgressBar/Slider/ColorPicker 的 `text-shadow-blur` 未转发内部 caption/valueLabel（主题/JSON 均被宿主吞掉），设计为宿主字段 + set/get 转发 + 懒建/重建恢复，测试 T1~T7；30004——`DestroyControl` 未清 `controlsById`，地址复用后 `GetControlId` 返回旧 id，设计为按句柄删除全部条目（先清 map 再摘除），测试 T1~T6（1000 次 create/destroy）。两篇设计 v1 已输出，镜像清单「引擎」置设计待评审。
+
+**CR20261130003/30004 设计 v2（2026-12-01，待复核）**：设计器评审均“有条件通过”。30003 阻塞项——B1 Button 内嵌 `caption-label.shadow.blur` 直写 Label 未同步宿主，重建后被顶层值覆盖；B2 ProgressBar/Slider/ColorPicker 仅补 blur、shadow/offset 仍依赖 Label 已存在（懒建/重建丢失）。v2：内嵌 blur 对 Button/CheckBox 改走宿主通道（内嵌胜出且重建保留）；三类控件 shadow+offset+blur 全部宿主持久化；blur 钳制 0..64；T5 扩展五类 + T8/T9。30004 阻塞项——B1 仅清当前句柄，父销毁连带子 id 残留；B2 T1 与 §1 的 GetString("id") 期望矛盾。v2：销毁后按 `ownsControl` 剪除整棵被销毁子树（保活池保留）；T1 仅断言 GetControlId；补 T3b/T3c/T7、显式地址复用与 map 不增长。清单「引擎」两项置 **设计 v2 待复核**。
+
+**CR20261130003/30004 设计 v3（2026-12-01）**：复核结论——30003 v2 通过（非阻塞：§5 直写措辞、三类控件主题测试、编号整理）；30004 v2 有条件通过（新增 B3：`GetControlId`/`DestroyControl` 仍用 `validateControl`，Debug 对失效句柄断言，T3b/T3c/T7 无法执行）。v3：30003 完成非阻塞整理（T3b、T1~T9 排序）；30004 入口改用无断言 `ownsControl`（失效句柄返回空串、重复销毁 no-op，属性 API 断言契约不变）。30003 待确认、30004 待复核；通过后一起实施。
+
+**CR20261130003/30004 设计 v4（2026-12-01，待复核/可实施）**：复核——30004 v3 通过（B3 闭合；非阻塞：T3b/T7 的“旧句柄为空”断言须在地址复用前执行）；30003 v3 功能通过但测试计划阻塞——`.button`/`.progress-bar` 等 `.` 前缀是 **class 选择器**，控件默认无同名 class，T3/T3b 会空跑。v4：T3/T3b 改用 **type 选择器**（`button`/`check-box`/`progress-bar`/`slider`/`color-picker`）；T4 说明 ColorPicker 无公开 closed-label getter（宿主属性+截图，测试内部 dynamic_cast）；T2 前置重置、编号整理为 T1~T10。30003 待复核、30004 复核通过待实施。
+
+**CR20261130003/30004 实施闭环（2026-12-01）**：两篇 v4 复核通过后一起实施。30003：Button/CheckBox/ProgressBar/Slider/ColorPicker 的 `shadow`/`shadow-offset-x/y`/`text-shadow-blur` 全部宿主持久化，Button/CheckBox 内嵌 `caption-label.shadow.blur` 改走宿主通道（内嵌胜出、重建保留），blur 钳制 0..64；30004：`GetControlId`/`DestroyControl` 改用无断言 `ownsControl`（失效句柄空串 / 重复销毁 no-op），销毁后按归属剪除整棵子树 id（保活池保留）。验证：`test_cr_caption_blur` 24/24、`test_cr_destroy_id` 11/11；全量回归 **86 OK / 0 FAILED**；Schema strict PASS；Release 头文件 PASS；release + subModules 已同步；两 CR「引擎」置 closed。
+
+**CR 状态跨侧核对（2026-12-01）**：设计器清单 47 条 CR 与引擎镜像 47 条一一对应；设计器状态 47/47 一致。恢复镜像中被设计器副本覆盖的 17 项「引擎」closed（12001/12002/13001/16001/16002/17001/17002/19001/26001/27001~27006/28001/28002）。当前：44 条双 closed；2 条双 open（21001 槽控件待视觉联调、26002 待 ABI ghost）；26001 引擎 closed / 设计器 open（等待用户视觉验收，归档门禁未满足）。
+
+**CR20261126002 设计（2026-12-01，待评审）**：补齐此前遗漏的分析设计。根因：内部 `leadingInteractive` 已存在且 parser 对声明式槽置 true，但运行期 CABI 挂载固定复位 false 且无公开 setter，设计器画布 ghost 仍为 legacy 交互。设计：新增 `UICornerstone_TabSetTabLeadingInteractive(tab,index,interactive)` 与 `UICornerstone_StatusBarSetItemLeadingInteractive(bar,id,interactive)` + Binding 两方法；仅已挂载槽可设置；替换/删除槽沿用现有复位规则；无 JSON/schema 变更；测试 T1~T8。设计文档 v1 待评审，镜像清单「引擎」置设计待评审。
+
+**CR20261126002 设计 v2（2026-12-01，待复核）**：评审有条件通过。B1——示例引用了不存在的 `getTabLeadingControl`，改为 `getTabs()[index].leadingControl`；B2——`tabControlOf/statusBarOf` 走 `validateControl`，错误实例在 Debug 会断言，改为无断言 `ownsControl + dynamic_cast` 入口（与 CR30004 契约一致），T6 覆盖错误实例不触发断言；补“先挂槽再 set”“换序后按新索引重设”“重复/空 id”说明。镜像清单「引擎」置设计 v2 待复核。
+
+**CR20261126002 设计 v3（2026-12-01，待复核）**：复核新增 B3——T6 期望“重复 id 返回 0”与 StatusBar 首匹配语义冲突。v3 保持**首匹配**（与 `StatusBarSetItemLeadingControl` 一致）：重复 id 作用于第一个匹配项并返回 1，T6b 断言该语义并注明宿主应使用唯一 id；T6 拆分 id 不存在/槽未挂载/空句柄；补 T9 Binding 降级。镜像清单「引擎」置设计 v3 待复核。
+
+**CR20261126002 实施闭环（2026-12-01）**：v3 复核通过后实施。新增 `UICornerstone_TabSetTabLeadingInteractive` / `UICornerstone_StatusBarSetItemLeadingInteractive`（无断言 `ownsControl` 入口；仅已挂载槽；Tab 经 `getTabs`、Status 首匹配）+ Binding 两方法 + DynamicApi；StatusBar 增只读 `getStatusItems` 供查询/测试；手册 capi/binding/tabcontrol/statusbar 更新。测试 `test_cr_leading_interactive` 22/22（T1~T6b；含错误类型不触发断言、重复 id 仅首个设置）；全量回归 **87 OK / 0 FAILED**；Schema strict PASS；release + subModules 已同步；镜像「引擎」置 closed（设计器待 ghost 回归后关闭）。
+
+**11 月 CR 全量关闭同步（2026-12-01）**：设计器侧 47 条 CR 全部 closed；镜像清单同步后恢复引擎状态，`CR20261121001` 依据“修复复核 79/79 + 设计器视觉验收通过”置引擎 closed（设计器副本引擎行按规则不代改，故保留其 open+注记）。最终：**47/47 双 closed，0 open**；设计器状态 47/47 一致；11 月归档门禁全部满足。
+
+**1.3.0 发布准备（2026-12-01）**：版本从 1.2.0 → **1.3.0**（新增 Tooltip Provider/控件级 tooltip、ColorPicker color 读回、主题布尔、caption 柔光、leadingInteractive ABI 等）。已更新 `CMakeLists.txt`/`APP_VERSION`/55 个手册页标题与 nav/README 特性/API 映射表；schema 版本与 SDL3 元数据同步 1.3.0；随后全量构建、回归、strict、Release 头文件检查并重新打包同步。
+
+**验证（2026-11-29 实施闭环）**：三篇设计 v4 定稿；`test_cr_tooltip_cr2900x` A/B/C/D/P/R 共 38 项通过；全量回归 **82 OK / 0 FAILED**；`validate_layout --strict` PASS；release + subModules 已同步。CR 清单「引擎」三项均置 **closed**。
+
+**相关文件**：design/CR20261129001_Tooltip_SubViewport_Compositing_Design.md、design/CR20261129002_Tooltip_Theme_Padding_Size_Design.md、design/CR20261129003_Control_Tooltip_Property_Provider_Design.md、requirements/UICornerstone_配合修改清单_2026-11.md、design/guidelines/history.md。

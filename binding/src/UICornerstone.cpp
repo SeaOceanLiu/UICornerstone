@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <algorithm>
+#include <cstring>
 
 // 仅需 kernel32 的 FreeLibrary（HMODULE 即 void*），不引入 windows.h，
 // 避免其 UNICODE 条件宏（CreateDialog→CreateDialogA/W 等）污染 API 符号。
@@ -537,6 +538,12 @@ bool UICornerstone::StatusBarSetItemIcon(Control& bar, const std::string& id, Co
     if (!m_impl->instance || !bar.Handle()) return false;
     return Dyn::API().fnStatusBarSetItemIcon(m_impl->instance, bar.Handle(), id.c_str(), iconControl.Handle()) != 0;
 }
+
+// CR20261126002：运行期槽交互标志（函数缺失/句柄无效时降级返回 false）
+bool UICornerstone::StatusBarSetItemLeadingInteractive(Control& bar, const std::string& id, bool interactive) {
+    if (!m_impl->instance || !bar.Handle() || !Dyn::API().fnStatusBarSetItemLeadingInteractive) return false;
+    return Dyn::API().fnStatusBarSetItemLeadingInteractive(m_impl->instance, bar.Handle(), id.c_str(), interactive ? 1 : 0) != 0;
+}
 bool UICornerstone::StatusBarSetItemMenu(Control& bar, const std::string& id, Control& menuPanel) {
     if (!m_impl->instance || !bar.Handle()) return false;
     return Dyn::API().fnStatusBarSetItemMenu(m_impl->instance, bar.Handle(), id.c_str(), menuPanel.Handle()) != 0;
@@ -609,6 +616,12 @@ bool UICornerstone::TabSetTitle(Control& tab, int index, const std::string& titl
 bool UICornerstone::TabSetTabLeadingControl(Control& tab, int index, Control& ctl) {
     if (!m_impl->instance || !tab.Handle()) return false;
     return Dyn::API().fnTabSetTabLeadingControl(m_impl->instance, tab.Handle(), index, ctl.Handle()) != 0;
+}
+
+// CR20261126002：运行期槽交互标志（函数缺失/句柄无效时降级返回 false）
+bool UICornerstone::TabSetTabLeadingInteractive(Control& tab, int index, bool interactive) {
+    if (!m_impl->instance || !tab.Handle() || !Dyn::API().fnTabSetTabLeadingInteractive) return false;
+    return Dyn::API().fnTabSetTabLeadingInteractive(m_impl->instance, tab.Handle(), index, interactive ? 1 : 0) != 0;
 }
 
 // ── Shape 专用（点集与坐标映射） ──
@@ -1228,6 +1241,94 @@ int UICornerstone::MenuPanelRemoveItem(Control& panel, Control& item) {
 void UICornerstone::MenuItemSetSubMenu(Control& item, Control& panel) {
     if (m_impl->instance && item.Handle() && panel.Handle())
         Dyn::API().fnMenuItemSetSubMenu(m_impl->instance, item.Handle(), panel.Handle());
+}
+bool UICornerstone::MenuItemSetLeadingControl(Control& item, Control* leadingControl) {
+    if (!m_impl->instance || !item.Handle() || !Dyn::API().fnMenuItemSetLeadingControl) return false;
+    return Dyn::API().fnMenuItemSetLeadingControl(m_impl->instance, item.Handle(),
+        leadingControl ? leadingControl->Handle() : nullptr) != 0;
+}
+bool UICornerstone::MenuItemSetLeadingGap(Control& item, float gap) {
+    if (!m_impl->instance || !item.Handle() || !Dyn::API().fnMenuItemSetLeadingGap) return false;
+    return Dyn::API().fnMenuItemSetLeadingGap(m_impl->instance, item.Handle(), gap) != 0;
+}
+bool UICornerstone::IsPointInVisiblePopup(float x, float y) {
+    if (!m_impl->instance || !Dyn::API().fnIsPointInVisiblePopup) return false;
+    return Dyn::API().fnIsPointInVisiblePopup(m_impl->instance, x, y) != 0;
+}
+bool UICornerstone::SetTooltipEnabled(bool enabled) {
+    if (!m_impl->instance || !Dyn::API().fnSetTooltipEnabled) return false;
+    return Dyn::API().fnSetTooltipEnabled(m_impl->instance, enabled ? 1 : 0) != 0;
+}
+bool UICornerstone::GetTooltipEnabled() const {
+    int v = 0;
+    return m_impl->instance && Dyn::API().fnGetTooltipEnabled &&
+           Dyn::API().fnGetTooltipEnabled(m_impl->instance, &v) != 0 && v != 0;
+}
+bool UICornerstone::SetTooltipDelay(int delayMs) {
+    if (!m_impl->instance || !Dyn::API().fnSetTooltipDelay) return false;
+    return Dyn::API().fnSetTooltipDelay(m_impl->instance, delayMs) != 0;
+}
+int UICornerstone::GetTooltipDelay() const {
+    int v = 0;
+    if (m_impl->instance && Dyn::API().fnGetTooltipDelay)
+        Dyn::API().fnGetTooltipDelay(m_impl->instance, &v);
+    return v;
+}
+bool UICornerstone::SetTooltipMaxWidth(float maxWidth) {
+    if (!m_impl->instance || !Dyn::API().fnSetTooltipMaxWidth) return false;
+    return Dyn::API().fnSetTooltipMaxWidth(m_impl->instance, maxWidth) != 0;
+}
+float UICornerstone::GetTooltipMaxWidth() const {
+    float v = 0.0f;
+    if (m_impl->instance && Dyn::API().fnGetTooltipMaxWidth)
+        Dyn::API().fnGetTooltipMaxWidth(m_impl->instance, &v);
+    return v;
+}
+bool UICornerstone::DismissTooltip() {
+    if (!m_impl->instance || !Dyn::API().fnDismissTooltip) return false;
+    return Dyn::API().fnDismissTooltip(m_impl->instance) != 0;
+}
+
+// CR20261129003：Tooltip Provider C thunk（Keep/Replace/Suppress ↔ 0/>0/-1）
+static int TooltipProviderThunk(void* user, UIControlHandle ctl, const char* key,
+                                const char* defaultText, char* out, int cap) {
+    auto* impl = static_cast<Impl*>(user);
+    if (!impl || !impl->tooltipProvider || !*impl->tooltipProvider) return 0;
+    UICornerstone::TooltipContext ctx;
+    if (ctl && impl->instance) {
+        auto st = std::make_shared<ControlState>();
+        st->instance = impl->instance;
+        st->handle = ctl;
+        st->ownerImpl = impl;
+        ctx.control = Control(st);
+    }
+    ctx.key = key ? key : "";
+    ctx.defaultText = defaultText ? defaultText : "";
+    std::string result;
+    impl->inTooltipProvider = true;
+    const UICornerstone::TooltipResult r = (*impl->tooltipProvider)(ctx, result);
+    impl->inTooltipProvider = false;
+    if (r == UICornerstone::TooltipResult::Suppress) return -1;
+    if (r == UICornerstone::TooltipResult::Replace) {
+        if (result.empty()) return -1;
+        const int need = (int)result.size() + 1;
+        if (cap <= 0) return need;
+        if (cap < need) return need;
+        std::memcpy(out, result.c_str(), (size_t)need);
+        return need - 1;
+    }
+    return 0;
+}
+
+bool UICornerstone::SetTooltipProvider(TooltipProvider provider) {
+    if (!m_impl->instance || !Dyn::API().fnSetTooltipProvider) return false;
+    if (m_impl->inTooltipProvider) return false;
+    if (provider) {
+        m_impl->tooltipProvider = std::make_shared<TooltipProvider>(std::move(provider));
+        return Dyn::API().fnSetTooltipProvider(m_impl->instance, &TooltipProviderThunk, m_impl.get()) != 0;
+    }
+    m_impl->tooltipProvider.reset();
+    return Dyn::API().fnSetTooltipProvider(m_impl->instance, nullptr, nullptr) != 0;
 }
 
 // ============================================================

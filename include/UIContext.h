@@ -28,6 +28,7 @@ class Popup;
 class BackendManager;
 class Control;
 class ThemeRuntime;
+class TooltipManager;
 namespace ShadowRenderer { class ShadowCache; }
 
 // 实例上下文：聚合一个 UI 实例（窗口或视口）的全部状态。
@@ -78,6 +79,12 @@ struct UIContext {
     // ── CR20261102001/003：CSS-like 主题运行时（实例级；懒创建） ──
     std::shared_ptr<ThemeRuntime> themeRuntime;
     std::string themeRawJson;
+
+    // ── CR20261127004：实例级截断文本 Tooltip ──
+    std::shared_ptr<TooltipManager> tooltip;
+
+    // ── CR20261129001：根级帧号（仅根实例 Present 推进并递归同步实例树） ──
+    uint64_t rootFrame = 0;
 
     // ── CR20261112001：实例级柔光阴影纹理缓存（懒创建；随实例销毁释放） ──
     std::shared_ptr<ShadowRenderer::ShadowCache> shadowCache;
@@ -152,6 +159,9 @@ struct UIContext {
     static void registerActive(UIContext* ctx);
     static void unregisterActive(UIContext* ctx);
     static bool isActive(UIContext* ctx);
+    // CR20261126001：句柄归属检查（bench/popupPool/menuPool/detachedControls/handleControls）。
+    // 无断言；供 C ABI、MenuItem 属性层共用，避免非法句柄崩溃。
+    bool ownsControl(Control* target) const;
 
 private:
     static UIContext* s_lastInstance;

@@ -8,6 +8,8 @@
 #include <cmath>
 #include <string>
 #include <functional>
+#include <vector>
+#include <cstdint>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -867,6 +869,118 @@ inline std::string truncateText(const std::string& text, float maxWidth,
         return ellipsis1;
     }
     return "";
+}
+
+// CR20261127004/CR20261127005：按可用宽度换行（UTF-8 码点安全）。
+// 规则：显式 '\n' 优先；ASCII 单词在空格处断行；CJK/无空格文本按码点断行；
+// 单个超长 token 逐码点兜底；不插入省略号；不丢字符（除行尾空白）。
+inline std::vector<std::string> wrapTextLines(
+    const std::string& text, float maxWidth,
+    const std::function<float(const std::string&)>& measureFn)
+{
+    std::vector<std::string> out;
+    if (text.empty()) { out.push_back(std::string()); return out; }
+    if (!measureFn) { out.push_back(text); return out; }
+
+    auto utf8Len = [](unsigned char c) -> size_t {
+        if ((c & 0x80) == 0) return 1;
+        if ((c & 0xE0) == 0xC0) return 2;
+        if ((c & 0xF0) == 0xE0) return 3;
+        if ((c & 0xF8) == 0xF0) return 4;
+        return 1;
+    };
+    auto isSpace = [](unsigned char c) { return c == ' ' || c == '\t' || c == '\r'; };
+    auto cjk = [](uint32_t cp) -> bool {
+        return (cp >= 0x2E80 && cp <= 0x9FFF) ||   // CJK 部首/统一表意
+               (cp >= 0xAC00 && cp <= 0xD7AF) ||   // 韩文
+               (cp >= 0xF900 && cp <= 0xFAFF) ||   // CJK 兼容
+               (cp >= 0xFF00 && cp <= 0xFFEF) ||   // 全角标点/字符
+               (cp >= 0x3040 && cp <= 0x30FF) ||   // 日文假名
+               (cp >= 0x20000 && cp <= 0x2FA1F);   // 扩展
+    };
+    auto decode = [&](const std::string& s, size_t i, size_t n) -> uint32_t {
+        const unsigned char* p = reinterpret_cast<const unsigned char*>(s.data() + i);
+        if (n == 1) return p[0];
+        if (n == 2) return ((uint32_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+        if (n == 3) return ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+        return ((uint32_t)(p[0] & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) |
+               ((uint32_t)(p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+    };
+    auto trimRight = [](std::string s) {
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) s.pop_back();
+        return s;
+    };
+    auto appendLine = [&](const std::string& line) {
+        if (maxWidth <= 0.0f) { out.push_back(trimRight(line)); return; }
+        if (measureFn(line) <= maxWidth || line.empty()) { out.push_back(trimRight(line)); return; }
+        // 超长不可断 token：逐码点兜底
+        std::string cur;
+        for (size_t i = 0; i < line.size();) {
+            size_t n = utf8Len((unsigned char)line[i]);
+            if (i + n > line.size()) n = 1;
+            std::string next = cur + line.substr(i, n);
+            if (!cur.empty() && measureFn(next) > maxWidth) {
+                out.push_back(trimRight(cur));
+                cur = line.substr(i, n);
+            } else {
+                cur = std::move(next);
+            }
+            i += n;
+        }
+        out.push_back(trimRight(cur));
+    };
+
+    size_t paraStart = 0;
+    while (paraStart <= text.size()) {
+        size_t nl = text.find('\n', paraStart);
+        std::string para = text.substr(paraStart, nl == std::string::npos ? std::string::npos : nl - paraStart);
+        if (para.empty()) {
+            out.push_back(std::string());
+        } else {
+            std::string line;
+            bool pendingSpace = false;
+            size_t i = 0;
+            while (i < para.size()) {
+                unsigned char c = (unsigned char)para[i];
+                if (isSpace(c)) { pendingSpace = !line.empty(); i++; continue; }
+
+                size_t n = utf8Len(c);
+                if (i + n > para.size()) n = 1;
+                uint32_t cp = decode(para, i, n);
+                bool atomIsCjk = cjk(cp);
+
+                // 取 atom：ASCII 连续非空白；CJK/其它码点单字
+                size_t atomLen = n;
+                if (!atomIsCjk && c < 0x80) {
+                    while (i + atomLen < para.size()) {
+                        unsigned char nc = (unsigned char)para[i + atomLen];
+                        if (isSpace(nc) || nc >= 0x80) break;
+                        atomLen++;
+                    }
+                }
+                std::string atom = para.substr(i, atomLen);
+                i += atomLen;
+
+                std::string candidate = line;
+                if (!candidate.empty() && pendingSpace) candidate += ' ';
+                candidate += atom;
+                pendingSpace = false;
+
+                if (maxWidth <= 0.0f || line.empty() || measureFn(candidate) <= maxWidth) {
+                    line = std::move(candidate);
+                } else {
+                    appendLine(line);
+                    line = atom;
+                }
+                // 单 atom 超宽：下一轮 appendLine 兜底；这里保持
+            }
+            appendLine(line);
+        }
+        if (nl == std::string::npos) break;
+        paraStart = nl + 1;
+    }
+    if (out.empty()) out.push_back(std::string());
+    return out;
 }
 
 #endif // UtilityH

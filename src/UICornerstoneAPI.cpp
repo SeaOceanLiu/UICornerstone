@@ -1,6 +1,7 @@
 ﻿#include "UICornerstoneAPI.h"
 #include "DragDrop.h"
 #include "UIContext.h"
+#include "Tooltip.h"
 #include "ShadowRenderer.h"
 #include "SColor.h"
 #include "CallbackAdapters.h"
@@ -118,41 +119,9 @@ static int applyBackendDefaults(UIInstance inst) {
 // 现统一 O(n) 遍历控件树 + popupPool/menuPool/detached/handleControls，
 // 不属于本实例 → 日志 + 拒绝（Debug 另加断言）
 // ============================================================
-static bool treeContains(Control* root, Control* target) {
-    auto* impl = dynamic_cast<ControlImpl*>(root);
-    if (!impl) return false;
-    for (auto& child : impl->getChildren()) {
-        Control* c = child.get();
-        if (c == target) return true;
-        if (treeContains(c, target)) return true;
-    }
-    return false;
-}
-
+// CR20261126001：归属检查统一由 UIContext::ownsControl 提供（无断言，供 MenuItem 属性层复用）
 static bool instanceHoldsControl(UIInstance instance, Control* target) {
-    // 先做无解引用的存活检查：目标可能已被 DestroyControl 释放，直接读 parent 会崩溃
-    if (!ControlImpl::isLive(target)) return false;
-    // 沿 parent 链上溯：菜单面板/项经 setParent 挂靠（不在 children 列表），
-    // 从 target 逐层上溯到 bench 根或池成员即视为本实例持有
-    for (Control* cur = target; cur != nullptr; ) {
-        if (instance->bench && (cur == instance->bench || treeContains(instance->bench, cur)))
-            return true;
-        for (auto& sp : instance->popupPool)
-            if (sp.get() == cur || treeContains(sp.get(), cur)) return true;
-        for (auto& sp : instance->menuPool)
-            if (sp.get() == cur) return true;
-        // P0-50：摘除保活池（RemoveChild 后句柄仍须有效，可反复 attach/detach；
-        // 池内容器后代的句柄经 treeContains 一并有效）
-        for (auto& sp : instance->detachedControls)
-            if (sp.get() == cur || treeContains(sp.get(), cur)) return true;
-        // 句柄控件池（HandleControl 实例级保留）
-        for (auto& sp : instance->handleControls)
-            if (sp.get() == cur || treeContains(sp.get(), cur)) return true;
-        Control* next = cur->getParent();
-        if (next && !ControlImpl::isLive(next)) return false;
-        cur = next;
-    }
-    return false;
+    return instance && instance->ownsControl(target);
 }
 
 static void applyThemeAllRoots(UIInstance instance);
@@ -318,6 +287,37 @@ static bool isOverlayControl(Control* c) {
             return false;
     }
 }
+static bool isPopupControl(Control* c) {
+    if (!c || !c->getVisible()) return false;
+    switch (c->getControlType()) {
+        case ControlType::Popup:
+        case ControlType::ConfirmPopup:
+        case ControlType::Dialog:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool pointInVisiblePopupOnInstance(UIInstance instance, float x, float y) {
+    if (!instance || instance->destroying || !instance->initialized) return false;
+    // 子视口查询：点必须落在该子视口可见区域内，避免把裁剪外 Popup 算入
+    if (instance->owner) {
+        const SRect& vp = instance->viewport;
+        if (x < vp.left || x >= vp.left + vp.width || y < vp.top || y >= vp.top + vp.height)
+            return false;
+    }
+    if (instance->bench) {
+        for (auto& c : instance->bench->getChildren()) {
+            if (isPopupControl(c.get()) && c->isContainsPoint(x, y)) return true;
+        }
+    }
+    for (auto* child : instance->children) {
+        if (pointInVisiblePopupOnInstance(child, x, y)) return true;
+    }
+    return false;
+}
+
 static bool hasVisibleOverlay(UIInstance instance) {
     if (!instance || !instance->bench) return false;
     for (auto& c : instance->bench->getChildren()) {
@@ -1057,6 +1057,9 @@ void UICornerstone_Render(UIInstance instance) {
         instance->renderDevice->fillRect(instance->viewport);
     }
     instance->bench->draw();
+    // CR20261129001：无 owner 且无子视口的独立实例保留 Render 内兼容绘制（根帧号门控/去重）
+    if (instance->tooltip && instance->owner == nullptr && instance->children.empty())
+        instance->tooltip->drawOverlay();
     instance->renderDevice->popClipRect();
 }
 
@@ -1500,6 +1503,38 @@ void DragSetAccept(const Control* ctl, bool accept) {
     if (s && s->dragging && s->target == ctl) s->accept = accept;
 }
 
+// CR20261129001：Tooltip 子树并集（隐藏子树跳过，避免无意义 force）
+static SRect tooltipSubtreeRect(Control* c) {
+    auto* impl = dynamic_cast<ControlImpl*>(c);
+    if (!c || !impl || !c->getVisible()) return SRect(0, 0, 0, 0);
+    SRect r = c->getDrawRect();
+    for (auto& ch : impl->getChildren()) {
+        SRect cr = tooltipSubtreeRect(ch.get());
+        if (cr.width <= 0.0f || cr.height <= 0.0f) continue;
+        const float l = std::min(r.left, cr.left), t = std::min(r.top, cr.top);
+        const float rr = std::max(r.left + r.width, cr.left + cr.width);
+        const float bb = std::max(r.top + r.height, cr.top + cr.height);
+        r = SRect(l, t, rr - l, bb - t);
+    }
+    return r;
+}
+
+static bool tooltipRectsIntersect(const SRect& a, const SRect& b) {
+    return a.left < b.left + b.width && b.left < a.left + a.width &&
+           a.top < b.top + b.height && b.top < a.top + a.height;
+}
+
+// 子视口递归补画（各自 viewport 裁剪；未渲染/隐藏由 A1 根帧号门控跳过）
+static void renderTooltipsRecursive(UIInstance inst) {
+    if (!inst || inst->destroying || !inst->renderDevice) return;
+    if (inst->tooltip && inst->bench && inst->bench->getVisible()) {
+        inst->renderDevice->pushClipRect(inst->viewport);
+        inst->tooltip->drawOverlay();
+        inst->renderDevice->popClipRect();
+    }
+    for (UIContext* child : inst->children) renderTooltipsRecursive(child);
+}
+
 void UICornerstone_RenderOverlays(UIInstance instance) {
     DragRenderOverlay(instance);   // P0-94：拖拽 ghost/落点指示（内部自判）
     if (!instance || !instance->initialized || instance->destroying) return;
@@ -1510,6 +1545,23 @@ void UICornerstone_RenderOverlays(UIInstance instance) {
         if (isOverlayControl(child.get())) child->draw();
     }
     instance->renderDevice->popClipRect();
+
+    // CR20261129001：最终浮层——owner Tooltip（A2：仅兼容路径本帧已画过且子树相交才 force）
+    if (instance->tooltip) {
+        bool force = false;
+        if (instance->tooltip->isVisible() && instance->tooltip->wasDrawnThisFrame()) {
+            const SRect tipRect = instance->tooltip->getOverlayRect();
+            for (auto& child : instance->bench->getChildren()) {
+                if (!isOverlayControl(child.get())) continue;
+                if (tooltipRectsIntersect(tooltipSubtreeRect(child.get()), tipRect)) { force = true; break; }
+            }
+        }
+        instance->renderDevice->pushClipRect(instance->viewport);
+        instance->tooltip->drawOverlay(force);
+        instance->renderDevice->popClipRect();
+    }
+    // 子视口 Tooltip：owner 阶段统一补画（子视口内容已在 RenderViewport 阶段绘制）
+    renderTooltipsRecursive(instance);
 }
 
 void UICornerstone_Clear(UIInstance instance) {
@@ -1519,8 +1571,20 @@ void UICornerstone_Clear(UIInstance instance) {
     instance->renderDevice->clear();
 }
 
+// CR20261129001：根帧号同步（跳过 destroying 实例）
+static void syncRootFrameRecursive(UIContext* ctx, uint64_t frame) {
+    if (!ctx || ctx->destroying) return;
+    ctx->rootFrame = frame;
+    for (UIContext* child : ctx->children) syncRootFrameRecursive(child, frame);
+}
+
 void UICornerstone_Present(UIInstance instance) {
     if (!instance || !instance->initialized || instance->destroying) return;
+    // CR20261129001：仅根实例推进帧号；宿主每帧 Present（RenderOverlays 在其之前）
+    if (!instance->owner) {
+        const uint64_t f = ++instance->rootFrame;
+        for (UIContext* child : instance->children) syncRootFrameRecursive(child, f);
+    }
     if (instance->renderDevice) instance->renderDevice->present();
 }
 
@@ -1569,6 +1633,61 @@ int UICornerstone_Debug_IsControlFocused(UIInstance instance, UIControlHandle co
 int UICornerstone_Debug_ValidateHandle(UIInstance instance, UIControlHandle ctl) {
     if (!instance || !ctl) return 0;
     return instanceHoldsControl(instance, static_cast<Control*>(ctl)) ? 1 : 0;
+}
+
+int UICornerstone_IsPointInVisiblePopup(UIInstance instance, float x, float y) {
+    return pointInVisiblePopupOnInstance(instance, x, y) ? 1 : 0;
+}
+
+int UICornerstone_SetTooltipEnabled(UIInstance instance, int enabled) {
+    if (!instance || instance->destroying) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    instance->tooltip->setEnabled(enabled != 0);
+    return 1;
+}
+int UICornerstone_GetTooltipEnabled(UIInstance instance, int* out) {
+    if (!instance || !out || instance->destroying) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    *out = instance->tooltip->isEnabled() ? 1 : 0;
+    return 1;
+}
+int UICornerstone_SetTooltipDelay(UIInstance instance, int delayMs) {
+    if (!instance || instance->destroying) return 0;
+    if (delayMs < 0 || delayMs > 10000) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    instance->tooltip->setDelayMs(delayMs);
+    return 1;
+}
+int UICornerstone_GetTooltipDelay(UIInstance instance, int* out) {
+    if (!instance || !out || instance->destroying) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    *out = instance->tooltip->getDelayMs();
+    return 1;
+}
+int UICornerstone_SetTooltipMaxWidth(UIInstance instance, float maxWidth) {
+    if (!instance || instance->destroying) return 0;
+    if (!std::isfinite(maxWidth) || maxWidth < 80.0f || maxWidth > 4096.0f) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    instance->tooltip->setMaxWidth(maxWidth);
+    return 1;
+}
+int UICornerstone_GetTooltipMaxWidth(UIInstance instance, float* out) {
+    if (!instance || !out || instance->destroying) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    *out = instance->tooltip->getMaxWidth();
+    return 1;
+}
+int UICornerstone_DismissTooltip(UIInstance instance) {
+    if (!instance || instance->destroying || !instance->tooltip) return 0;
+    instance->tooltip->dismiss();
+    return 1;
+}
+
+int UICornerstone_SetTooltipProvider(UIInstance instance, UITooltipProviderCallback cb, void* user) {
+    if (!instance || instance->destroying) return 0;
+    if (!instance->tooltip) instance->tooltip = std::make_shared<TooltipManager>(instance);
+    return instance->tooltip->setProvider(
+        reinterpret_cast<TooltipManager::ProviderCallback>(cb), user);
 }
 
 int UICornerstone_Debug_RouteMouseTarget(UIInstance instance, float x, float y) {
@@ -2087,6 +2206,13 @@ void UICornerstone_MenuPanelAddSeparator(UIInstance instance, UIControlHandle pa
     if (pnl) pnl->addSeparator();
 }
 
+static MenuItem* menuItemOf(UIInstance instance, UIControlHandle handle) {
+    if (!instance || !handle) return nullptr;
+    Control* ctl = static_cast<Control*>(handle);
+    if (!instance->ownsControl(ctl)) return nullptr;   // 无断言：供属性/测试路径安全返回 0
+    return dynamic_cast<MenuItem*>(ctl);
+}
+
 void UICornerstone_MenuItemSetSubMenu(UIInstance instance, UIControlHandle item, UIControlHandle panel) {
     if (!instance || !item || !panel) return;
     Control* itemV = validateControl(instance, item);
@@ -2096,6 +2222,25 @@ void UICornerstone_MenuItemSetSubMenu(UIInstance instance, UIControlHandle item,
     if (!sp) return;
     auto* it = dynamic_cast<MenuItem*>(itemV);
     if (it) it->setSubMenu(std::dynamic_pointer_cast<MenuPanel>(sp));
+}
+
+int UICornerstone_MenuItemSetLeadingControl(UIInstance instance, UIControlHandle item,
+    UIControlHandle leadingControl)
+{
+    auto* it = menuItemOf(instance, item);
+    if (!it) return 0;
+    Control* leading = nullptr;
+    if (leadingControl) {
+        leading = static_cast<Control*>(leadingControl);
+        if (!instance->ownsControl(leading)) return 0;
+    }
+    return it->trySetBorrowedLeadingControl(leading, instance) ? 1 : 0;
+}
+
+int UICornerstone_MenuItemSetLeadingGap(UIInstance instance, UIControlHandle item, float gap) {
+    auto* it = menuItemOf(instance, item);
+    if (!it) return 0;
+    return it->trySetLeadingGap(gap) ? 1 : 0;
 }
 
 UIControlHandle UICornerstone_CreateActor(UIInstance instance,
@@ -2279,6 +2424,13 @@ static StatusBar* statusBarOf(UIInstance instance, UIControlHandle handle) {
     if (!ctl) return nullptr;
     return dynamic_cast<StatusBar*>(ctl);
 }
+// CR20261126002/B2：无断言入口（错误实例/失效句柄返回 null，不触发 Debug 断言）
+static StatusBar* statusBarOfNoAssert(UIInstance instance, UIControlHandle handle) {
+    if (!instance || !handle) return nullptr;
+    Control* ctl = static_cast<Control*>(handle);
+    if (!instance->ownsControl(ctl)) return nullptr;
+    return dynamic_cast<StatusBar*>(ctl);
+}
 
 UIControlHandle UICornerstone_CreateStatusBar(UIInstance instance,
     float x, float y, float w, float h, float xScale, float yScale)
@@ -2397,6 +2549,17 @@ int UICornerstone_StatusBarSetItemIcon(UIInstance instance, UIControlHandle bar,
     return 1;
 }
 
+int UICornerstone_StatusBarSetItemLeadingInteractive(UIInstance instance,
+    UIControlHandle bar, const char* id, int interactive)
+{
+    auto* v = statusBarOfNoAssert(instance, bar);
+    if (!v || !id || !*id) return 0;
+    auto* item = v->getStatusItem(id);                 // 首匹配（与 StatusBarSetItemLeadingControl 一致）
+    if (!item || !item->leadingControl) return 0;      // 仅对已挂载槽生效
+    v->setStatusItemLeadingInteractive(id, interactive != 0);
+    return 1;
+}
+
 // ── ContextMenu C API ──
 static ContextMenu* contextMenuOf(UIInstance instance, UIControlHandle handle) {
     if (!instance || !handle) return nullptr;
@@ -2486,6 +2649,13 @@ static TabControl* tabControlOf(UIInstance instance, UIControlHandle handle) {
     if (!instance || !handle) return nullptr;
     Control* ctl = validateControl(instance, handle);
     if (!ctl) return nullptr;
+    return dynamic_cast<TabControl*>(ctl);
+}
+// CR20261126002/B2：无断言入口
+static TabControl* tabControlOfNoAssert(UIInstance instance, UIControlHandle handle) {
+    if (!instance || !handle) return nullptr;
+    Control* ctl = static_cast<Control*>(handle);
+    if (!instance->ownsControl(ctl)) return nullptr;
     return dynamic_cast<TabControl*>(ctl);
 }
 
@@ -2599,6 +2769,17 @@ int UICornerstone_TabSetTabLeadingControl(UIInstance instance, UIControlHandle t
     Control* ctl = handle ? validateControl(instance, handle) : nullptr;
     if (handle && !ctl) return 0;
     v->setTabLeadingControl(index, ctl ? ctl->getThis() : nullptr);
+    return 1;
+}
+
+int UICornerstone_TabSetTabLeadingInteractive(UIInstance instance, UIControlHandle tab,
+    int index, int interactive)
+{
+    auto* v = tabControlOfNoAssert(instance, tab);
+    if (!v) return 0;
+    const auto& tabs = v->getTabs();   // TabControl 无 getTabLeadingControl；经 getTabs 读取 TabPage
+    if (index < 0 || index >= (int)tabs.size() || !tabs[index].leadingControl) return 0;
+    v->setTabLeadingInteractive(index, interactive != 0);
     return 1;
 }
 
@@ -3039,8 +3220,9 @@ void UICornerstone_AddChildControl(UIInstance instance, UIControlHandle parent, 
 
 const char* UICornerstone_GetControlId(UIInstance instance, UIControlHandle ctl) {
     if (!instance || !ctl) return "";
-    Control* ctlV = validateControl(instance, ctl);
-    if (!ctlV) return "";
+    Control* ctlV = static_cast<Control*>(ctl);
+    // CR20261130004：无断言入口——失效/已销毁/重复销毁句柄返回空串（Debug 不触发 validateControl 断言）
+    if (!instance->ownsControl(ctlV)) { instance->strBuf.clear(); return instance->strBuf.c_str(); }
     for (const auto& pair : instance->controlsById) {
         if (pair.second == ctl) {
             instance->strBuf = pair.first;
@@ -3053,8 +3235,9 @@ const char* UICornerstone_GetControlId(UIInstance instance, UIControlHandle ctl)
 
 void UICornerstone_DestroyControl(UIInstance instance, UIControlHandle ctl) {
     if (!instance || !ctl) return;
-    Control* ctlV = validateControl(instance, ctl);
-    if (!ctlV) return;
+    Control* ctlV = static_cast<Control*>(ctl);
+    // CR20261130004：无断言入口——无效/重复/已随父销毁句柄安全 no-op
+    if (!instance->ownsControl(ctlV)) return;
     auto* ctrl = dynamic_cast<ControlImpl*>(ctlV);
     if (!ctrl) return;
     try {
@@ -3065,6 +3248,13 @@ void UICornerstone_DestroyControl(UIInstance instance, UIControlHandle ctl) {
             parent->removeControl(sp);
         } else {
             instance->bench->removeControl(sp);
+        }
+        sp.reset();   // 无外部持有时触发实际销毁（含子树）
+        // CR20261130004/B1：剪除不再归属实例的失效句柄（含被销毁子树；保活池/仍托管对象保留）
+        for (auto it = instance->controlsById.begin(); it != instance->controlsById.end();) {
+            if (!instance->ownsControl(static_cast<Control*>(it->second)))
+                it = instance->controlsById.erase(it);
+            else ++it;
         }
     } catch (...) {}
 }
@@ -3832,6 +4022,10 @@ int UICornerstone_SetPtr(UIInstance instance, UIControlHandle ctl, const char* p
     if (!instance || !ctl || !prop) return 0;
     Control* c = validateControl(instance, ctl);
     if (!c) return 0;
+    // CR20261126001：item-leading-control 的 value 必须同实例（TreeView/MenuPanel/MenuItem 通用）
+    if (value && strcmp(prop, PropertyNames::kTreeItemLeadingControl) == 0) {
+        if (!instance->ownsControl(static_cast<Control*>(value))) return 0;
+    }
     return c->setPtrProperty(prop, value);
 }
 

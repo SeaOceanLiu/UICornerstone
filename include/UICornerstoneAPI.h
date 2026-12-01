@@ -378,6 +378,35 @@ UICORNERSTONE_API int      UICornerstone_Debug_IsControlHovered(UIInstance insta
 UICORNERSTONE_API int      UICornerstone_Debug_RouteMouseTarget(UIInstance instance, float x, float y);
 // P0-84c：句柄归属校验（Release 可用；1=属于本实例，0=不属于/非法）——构建期自检/现网取证
 UICORNERSTONE_API int      UICornerstone_Debug_ValidateHandle(UIInstance instance, UIControlHandle ctl);
+
+/* CR20261127002：窗口坐标点是否落在当前实例（含子视口）任一可见 Popup 族浮层内。
+ * Popup 族 = Popup / ConfirmPopup / Dialog（ContextMenu 的 ctlType 为 Popup）。
+ * MenuPanel 不包含（已知缺口，另议）。1=是，0=否/无实例/无可见浮层。
+ * 供宿主原始鼠标轮询在引擎事件前屏蔽拖窗/画布操作。 */
+UICORNERSTONE_API int UICornerstone_IsPointInVisiblePopup(UIInstance instance, float x, float y);
+
+/* ============ CR20261127004：实例级截断文本 Tooltip ============ */
+// 默认开启；关闭后所有截断文本不再显示悬停提示。
+UICORNERSTONE_API int UICornerstone_SetTooltipEnabled(UIInstance instance, int enabled);
+UICORNERSTONE_API int UICornerstone_GetTooltipEnabled(UIInstance instance, int* out);
+// 默认 500ms；0=立即。范围 0..10000。
+UICORNERSTONE_API int UICornerstone_SetTooltipDelay(UIInstance instance, int delayMs);
+UICORNERSTONE_API int UICornerstone_GetTooltipDelay(UIInstance instance, int* out);
+// 默认 420 逻辑 px；范围 80..4096。
+UICORNERSTONE_API int UICornerstone_SetTooltipMaxWidth(UIInstance instance, float maxWidth);
+UICORNERSTONE_API int UICornerstone_GetTooltipMaxWidth(UIInstance instance, float* out);
+// 立即隐藏当前提示（下一次悬停重新计时）。
+UICORNERSTONE_API int UICornerstone_DismissTooltip(UIInstance instance);
+
+/* ============ CR20261129003：控件级 Tooltip Provider ============ */
+// 显示前回调：在悬停延迟到达且候选通过遮挡检查后调用一次（同候选缓存）。
+// 返回 -1=抑制、0=保持默认、>0=替换（out 为 NUL 结尾的替换文本；cap==0 返回所需长度）。
+typedef int (*UITooltipProviderCallback)(void* user, UIControlHandle control,
+                                         const char* key, const char* defaultText,
+                                         char* out, int cap);
+// 设置/解绑（cb=NULL 解绑）。回调内调用返回 0（失败）。
+UICORNERSTONE_API int UICornerstone_SetTooltipProvider(UIInstance instance,
+                                                        UITooltipProviderCallback cb, void* user);
 // 调试鼠标注入（_DEBUG；Release 返回 0 不生效）：用注入坐标替代 Window::getMousePosition
 // 驱动本实例 hover 状态——无人值守测试验证跨窗口/跨视口 hover 隔离。坐标为窗口坐标系绝对坐标。
 UICORNERSTONE_API int      UICornerstone_Debug_SetMousePosition(UIInstance instance, float x, float y);
@@ -454,6 +483,18 @@ UICORNERSTONE_API int UICornerstone_MenuPanelRemoveItem(UIInstance instance,
     UIControlHandle panel, UIControlHandle item);
 UICORNERSTONE_API void UICornerstone_MenuItemSetSubMenu(UIInstance instance,
     UIControlHandle item, UIControlHandle panel);
+
+/* CR20261126001：MenuItem 前置槽运行期挂载/解除（借用语义；调用方保证 leadingControl 生命周期）。
+ * item：ContextMenuAddItemEx / CreateMenuItem / MenuPanel 中的 MenuItem 句柄（存活期内有效）。
+ * leadingControl：任意控件句柄；NULL = 解除。返回 1=成功；0=实例/句柄非法、不是 MenuItem、
+ * separator、leading 已挂其他父、leading 是 item 自身/祖先、或跨实例。 */
+UICORNERSTONE_API int UICornerstone_MenuItemSetLeadingControl(UIInstance instance,
+    UIControlHandle item, UIControlHandle leadingControl);
+
+/* CR20261126001：MenuItem 前置槽与文本间距（局部 px，>=0，默认 6）。
+ * 返回 1=成功；0=实例/句柄非法、不是 MenuItem、separator 或 gap 非法。 */
+UICORNERSTONE_API int UICornerstone_MenuItemSetLeadingGap(UIInstance instance,
+    UIControlHandle item, float gap);
 UICORNERSTONE_API UIControlHandle UICornerstone_CreateColorPicker(UIInstance instance,
     float x, float y, float w, float h, const char* color, float xScale, float yScale);
 UICORNERSTONE_API UIControlHandle UICornerstone_CreateNumericUpDown(UIInstance instance,
@@ -777,6 +818,9 @@ UICORNERSTONE_API int UICornerstone_StatusBarSetItemHoverBackgroundColor(UIInsta
     const char* id, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 UICORNERSTONE_API int UICornerstone_StatusBarSetItemIcon(UIInstance instance, UIControlHandle bar,
     const char* id, UIControlHandle iconControl);
+/* CR20261126002：运行期槽交互标志（见 Tab 同名说明；段按 id 首匹配）。 */
+UICORNERSTONE_API int UICornerstone_StatusBarSetItemLeadingInteractive(UIInstance instance,
+    UIControlHandle bar, const char* id, int interactive);
 
 /* ============ ContextMenu 右键上下文菜单 ============ */
 // 决策点 2/5/6：A 纯 API（Create/AddItem/AddSeparator/Show/Close）+ B 控件绑定走
@@ -817,6 +861,10 @@ UICORNERSTONE_API int UICornerstone_TabSetPage(UIInstance instance, UIControlHan
     int index, UIControlHandle page);
 UICORNERSTONE_API int UICornerstone_TabSetTabLeadingControl(UIInstance instance, UIControlHandle tab,
     int index, UIControlHandle handle);
+/* CR20261126002：运行期槽交互标志。interactive!=0=声明式抑制（Tab 命中不切页/Status 命中不触发段事件）；
+ * 0=legacy；仅对已挂载槽生效；错误实例/失效句柄返回 0 且不触发 Debug 断言。 */
+UICORNERSTONE_API int UICornerstone_TabSetTabLeadingInteractive(UIInstance instance, UIControlHandle tab,
+    int index, int interactive);
 
 // 创建"动画按钮"：Button 承载内嵌 LuotiAni 动画（LuotiAni 仅作为按钮的内部
 // 绘制资源，不响应鼠标事件；按钮自身响应点击并触发 "click" 回调）。
@@ -855,6 +903,8 @@ UICORNERSTONE_API UIControlHandle UICornerstone_GetRoot(UIInstance instance);
    - 要求 child 当前父 == parent（防误摘；已摘除后再调返回 0）；
    - 返回 1 成功 / 0 失败（非法参数 / 关系不匹配）。 */
 UICORNERSTONE_API int UICornerstone_RemoveChild(UIInstance instance, UIControlHandle parent, UIControlHandle child);
+// DestroyControl：销毁控件及其被销毁子树的 id 映射；RemoveChild 保活并保留 id。
+// GetControlId 对失效/已销毁句柄返回空串（无 Debug 断言）；属性 API 仍走归属断言。
 UICORNERSTONE_API void UICornerstone_DestroyControl(UIInstance instance, UIControlHandle ctl);
 UICORNERSTONE_API const char* UICornerstone_GetControlId(UIInstance instance, UIControlHandle ctl);
 
@@ -937,6 +987,8 @@ UICORNERSTONE_API int UICornerstone_GetString(  UIInstance instance, UIControlHa
 UICORNERSTONE_API int UICornerstone_GetEnum(    UIInstance instance, UIControlHandle ctl, const char* prop, char* out, int maxLen);
 
 // 读取指针属性。out 返回属性值。返回 1 成功，0 属性不识别
+// CR20261127003：Button 的 "caption-label" 首次调用会懒创建空文本内嵌 Label（可观察副作用），
+// 重复调用返回同一句柄；不要在每帧/批量遍历中无条件调用。
 UICORNERSTONE_API int UICornerstone_GetPtr(     UIInstance instance, UIControlHandle ctl, const char* prop, void**        out);
 
 // 查询控件运行时类型（如 "check-box" / "image" / "tree-view"，与 JSON "type" 值一致，
