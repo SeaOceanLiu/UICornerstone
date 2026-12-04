@@ -42,6 +42,8 @@ private:
 
 public:
     TextArea(Control *parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
+    // CR20261203002：按字节位置计算光标布局行（公开只读；draw/滚动共用）
+    int getCursorLayoutLine(int cursorByteIndex, int* byteIndexInLine = nullptr) const;
     void update(void) override;
     void draw(void) override;
     bool handleEvent(shared_ptr<Event> event) override;

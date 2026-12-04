@@ -2793,6 +2793,22 @@ Done, 180 frames                        # 帧循环正常完成
 
 **1.3.0 发布准备（2026-12-01）**：版本从 1.2.0 → **1.3.0**（新增 Tooltip Provider/控件级 tooltip、ColorPicker color 读回、主题布尔、caption 柔光、leadingInteractive ABI 等）。已更新 `CMakeLists.txt`/`APP_VERSION`/55 个手册页标题与 nav/README 特性/API 映射表；schema 版本与 SDL3 元数据同步 1.3.0；随后全量构建、回归、strict、Release 头文件检查并重新打包同步。
 
+**CR20261202001 设计（2026-12-02，待评审）**：设计器反馈 ContextMenu 声明顺序早于 Button 时首次弹出被遮挡。根因：`Popup::open` 对已在 bench 的弹层调用 `addControl`，而 `ControlImpl::addControl` 对已存在 child 直接 return；`close` 摘树后第二次 open 才 append 置顶。设计（方案 A）：`Popup::open` 若 self 已在 bench 子列表则先 `removeControl` 再 `addControl`，首次即移到末尾（`stabilizeTopmostChildren` 继续生效）；不改变全局 addControl 语义与 alwaysOnTop。测试 T1~T6（首次/重复开关/Dialog/Confirm/布局容器/事件/三后端）。设计文档 v1 待评审，12 月清单镜像「引擎」置设计待评审。
+
+**CR20261202001 设计 v2（2026-12-02，评审通过待实施）**：评审通过方案 A，无需二次设计评审。v2 落实 D1~D5：准确描述 `Panel::removeControl`/`Bench::addControl` 的布局刷新与 `Popup::setParent` 的缩放刷新（同帧最终一致、开销可接受）；alwaysOnTop 精确表述（弹层在普通控件之上、可见 alwaysOnTop 之下）；补 C ABI 路径 T7（CreateContextMenu 后添加控件首次 Show）；T1 命中/T2 计数不重复/T4 缩放断言；事件 children 快照说明。待实施。
+
+**CR20261202001 实施闭环（2026-12-02）**：v2 复核通过并修正 R1~R3（remove 注释、T2 实例计数、T1 反向命中遍历；T3/T4 限定语）。实施：`Popup::open` 对已在 bench 的自身先 `removeControl` 再 `addControl`，首次即移到末尾，普通控件之上、可见 alwaysOnTop 之下。新增 `test_cr_contextmenu_first_open` 15/15（首次置顶/重复开关/命中/Dialog/C ABI bench 缩放重挂）；全量回归 **88 OK / 0 FAILED**；Schema strict/Release 头文件 PASS；release + subModules 已同步；镜像「引擎」置 closed（设计器 open 待联调）。
+
+**CR20261203001/30002 设计（2026-12-03，待评审）**：30001——WinFrame 构造期 context 未就绪，内部 titleLabel `Label::create` 提前返回（`m_isCreated=false/visible=false`），而 `WinFrame::create` 不补建 → 布局加载后标题为空；设计为 create 内幂等补建 titleBar/titleLabel/closeButton/clientPanel（保留初始隐藏），测试 T1~T6。30002——TextArea `ensureCursorVisible`/`ensureCursorHorizontalVisible` 对 `cursorByteIndex == lineEnd` 无条件取当前行，而 draw 会判断前一字节 `\n` 取下一行；设计提取 `getCursorLayoutLine` 统一三处（含 draw），测试 T1~T6。两篇设计 v1 已输出，12 月清单「引擎」置设计待评审。
+
+**CR20261203001/30002 实施闭环（2026-12-03）**：评审通过后实施。30001：`WinFrame::create` 幂等补建 titleBar/titleLabel/closeButton/clientPanel，补建后回放 `m_title`；测试 12/12。30002：公开只读 `getCursorLayoutLine` 统一 draw/两个 ensure；实施 T1 发现 word-wrap 分支丢弃空行（`line.empty()` 未入 `m_lines/lineStartPositions`）与末尾空行起点 `length()-1`，一并修复（空行参与行高/滚动/光标/绘制）；测试 11/11。全量回归 **90 OK / 0 FAILED**；Schema strict / Release 头文件 PASS；release + subModules 已同步；两 CR「引擎」置 closed（设计器待联调）。
+
+**CR20261203003/30004 设计（2026-12-03，待评审）**：30003——`parseWinFrame` 未调用 `applyFontDecl`，`colors.text` 未映射，`WinFrame::setColorProperty` 缺 normal `kText` 转发，且 `m_titleFontSize/m_titleTextColor` 默认与 title-label 实际值漂移；M1 最小修复（applyFontDecl + colors.text/text-shadow + kText normal + 读回校准），保留 `colors.title-text` 兼容，测试 T1~T7。30004——关闭按钮背景四态硬编码；新增 schema `colors-winframe.close-button`（state-color-4）+ parser 应用到 `m_closeButton`，默认不变，测试 T1~T6。两篇设计 v1 已输出，镜像「引擎」置设计待评审。
+
+**CR20261203005 设计评审（2026-12-03，供设计器修订）**：评审设计器 `design/14_通用内嵌控件能力扩展设计.md` v1.0（参考 `design/11_级构型JSON属性动态行设计.md` §5.8）。结论：方向认可、需修订；阻塞 B1 存储位置/生命周期（建议 `UIContext` 实例级注册表，不给 ControlImpl 加 json）、B2 handle/id 寻址（点号 handle 无效，需白名单/组件前缀规则）、B3 `apply` 模式收敛为 after-create、B4 hostForwarded/inner wins/主题/别名优先级矩阵、B5 schema 注解校验与持久化职责；非阻塞 N1~N8（M1 引用、close-button include、设计 11 安全过滤、ownership、79/79 基线、诊断等）。评审文档：`design/CR20261203005_DesignerDesign_Review.md`。
+
+**CR20261203003/30004 实施闭环 + CR20261203005 v1.1 复核（2026-12-04）**：设计器评审——003 通过（W1~W6）、004 有条件通过（M1 逐键合并/M2 仅四态对象/M3 不用 parseStateColor/M4 部分状态测试）。实施：003 `parseWinFrame` 补 `applyFontDecl` + `colors.text`/`text-shadow` + `kText` normal 转发 + 默认/读回校准，`title-text` 兼容且 `text` 优先；004 `colors.close-button` 逐键 `applyColorGroupPerKey`，未声明状态保持默认。测试 003 **19/19**、004 **9/9**；全量回归 **92 OK / 0 FAILED**；Schema strict/Release 头文件 PASS；release + subModules 已同步；两 CR「引擎」closed。005 设计器 v1.1（14/11）已按 B1~B5/N1~N8 修订，引擎复核通过（`design/CR20261203005_DesignerDesign_Review_v1.1.md`），待 M2 实施。
+
 **验证（2026-11-29 实施闭环）**：三篇设计 v4 定稿；`test_cr_tooltip_cr2900x` A/B/C/D/P/R 共 38 项通过；全量回归 **82 OK / 0 FAILED**；`validate_layout --strict` PASS；release + subModules 已同步。CR 清单「引擎」三项均置 **closed**。
 
 **相关文件**：design/CR20261129001_Tooltip_SubViewport_Compositing_Design.md、design/CR20261129002_Tooltip_Theme_Padding_Size_Design.md、design/CR20261129003_Control_Tooltip_Property_Provider_Design.md、requirements/UICornerstone_配合修改清单_2026-11.md、design/guidelines/history.md。

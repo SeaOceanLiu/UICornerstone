@@ -1953,6 +1953,7 @@ shared_ptr<WinFrame> LayoutParser::parseWinFrame(const json& j, Control* parent)
 
     auto winFrame = make_shared<WinFrame>(parent, rect, xScale, yScale);
     adoptContext(winFrame);   // P0-81：构造即绑定目标实例上下文
+    applyFontDecl(std::static_pointer_cast<ControlImpl>(winFrame), j);   // CR20261203003：font{name,size}/font-size
 
     if (j.contains(PropertyNames::kTitle) && j[PropertyNames::kTitle].is_string()) {
         winFrame->setTitle(j[PropertyNames::kTitle].get<string>());
@@ -1982,8 +1983,19 @@ shared_ptr<WinFrame> LayoutParser::parseWinFrame(const json& j, Control* parent)
                 applyColorGroupPerKey(winFrame->getTitleBar().get(), tb[PropertyNames::kJsonBg], PropertyNames::kBackground);
             }
         }
-        if (colors.contains(PropertyNames::kTitleText)) {
-            applyColorGroupPerKey(winFrame->getTitleLabel().get(), colors[PropertyNames::kTitleText], PropertyNames::kText);
+        if (colors.contains(PropertyNames::kTitleText)) {   // 旧兼容键：
+            applyColorGroupPerKey(winFrame.get(), colors[PropertyNames::kTitleText], PropertyNames::kTitleText);
+        }
+        if (colors.contains(PropertyNames::kText)) {        // CR20261203003：标准 colors.text（后者覆盖 title-text）
+            applyColorGroupPerKey(winFrame.get(), colors[PropertyNames::kText], PropertyNames::kText);
+        }
+        if (colors.contains(PropertyNames::kTextShadow)) {
+            applyColorGroupPerKey(winFrame.get(), colors[PropertyNames::kTextShadow], PropertyNames::kTextShadow);
+        }
+        if (colors.contains(PropertyNames::kCloseButton) && colors[PropertyNames::kCloseButton].is_object() &&
+            winFrame->getCloseButton()) {                    // CR20261203004：逐键合并，未给状态保持默认
+            applyColorGroupPerKey(winFrame->getCloseButton().get(),
+                                  colors[PropertyNames::kCloseButton], PropertyNames::kBackground);
         }
     }
 
@@ -4246,6 +4258,11 @@ void LayoutParser::applyColorGroupPerKey(ControlImpl* ctrl, const json& v, const
     } else if (strcmp(groupKey, PropertyNames::kTextShadow) == 0) {
         kN = PropertyNames::kTextShadow;        kH = PropertyNames::kTextShadowHover;
         kP = PropertyNames::kTextShadowPressed; kD = PropertyNames::kTextShadowDisabled;
+    } else if (strcmp(groupKey, PropertyNames::kTitleText) == 0) {
+        // CR20261203003：旧 title-text normal 走 kTitleText（同步 m_titleTextColor），
+        // 其余状态转发 title-label 的 text 状态
+        kN = PropertyNames::kTitleText;         kH = PropertyNames::kTextHover;
+        kP = PropertyNames::kTextPressed;       kD = PropertyNames::kTextDisabled;
     }
     if (v.is_string()) {   // 字符串 = normal（修复字符串色静默缺省）
         ctrl->setColorProperty(kN, parseColor(v));

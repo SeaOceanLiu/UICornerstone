@@ -153,6 +153,14 @@ void Popup::open() {
     auto self = static_pointer_cast<Control>(getThis());
     // 先挂树再算位置：弹层作为画布内容，复合 = 布局缩放 × 根变换，须在
     // setParent 继承复合后 computeTargetRect 才能得到正确的复合与反查基准
+    // CR20261202001：声明式弹层可能已在 bench 子树（visible=false）；addControl
+    // 对已存在 child 短路，首次 open 不会置顶。先把已在 bench 的自身摘除再挂，
+    // 使其移到末尾（Panel 摘除会触发布局刷新；self 保活，parent 仍为 bench）。
+    {
+        auto& benchChildren = BENCH->getChildren();
+        if (std::find(benchChildren.begin(), benchChildren.end(), self) != benchChildren.end())
+            BENCH->removeControl(self);
+    }
     BENCH->addControl(self);
     SRect target = computeTargetRect();
     applyOpenRect(target);

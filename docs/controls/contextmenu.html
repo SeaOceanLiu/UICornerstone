@@ -139,8 +139,7 @@ UICornerstone_SetPtr(g_inst, lbl, "context-menu", m);   // 右键绑定</code></
 <p class="note"><b>CR20261110003</b>：任意控件经 <code>context-menu</code> 键或 <code>SetPtr("context-menu", ...)</code> 绑定后，右键在事件派发边界统一优先打开；父子同时绑定为子控件优先、父菜单兜底。未绑定菜单的控件保持原右键行为（Button 不触发左键 click/pressed）。</p>
 <p class="note"><b>CR20261110004</b>：LuotiAni/Actor 等纯显示控件按 <code>getDrawRect()</code> 矩形命中右键菜单（含透明区域），普通事件仍不参与命中；HandleControl V1 不支持右键菜单。</p>
 
-</body>
-</html>
+
 
 <details class="methods">
 <summary>4.7.7 控件的方法（核心引擎内部 API，点击展开）</summary>

@@ -2710,6 +2710,9 @@
         },
         "text-shadow": {
           "$ref": "#/$defs/state-color-4"
+        },
+        "close-button": {
+          "$ref": "#/$defs/state-color-4"
         }
       },
       "additionalProperties": false,

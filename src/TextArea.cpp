@@ -159,6 +159,10 @@ void TextArea::rebuildLines() {
         }
 
         if (m_wordWrap && availableWidth > 0 && getTextRenderer() && getFont()) {
+            if (line.empty()) {   // CR20261203002：空行也必须占一行（原实现跳过）
+                m_lines.push_back("");
+                m_lineStartPositions.push_back(lineStartInText);
+            }
             std::string remaining = line;
             int wrapStartInLine = 0;
             while (!remaining.empty()) {
@@ -225,7 +229,7 @@ void TextArea::rebuildLines() {
     std::string fullText = getText();
     if (!fullText.empty() && fullText.back() == '\n') {
         m_lines.push_back("");
-        m_lineStartPositions.push_back((int)fullText.length() - 1);
+        m_lineStartPositions.push_back((int)fullText.length());   // CR20261203002：末尾空行起点=文本长度
     }
 }
 
@@ -564,49 +568,8 @@ void TextArea::draw(void) {
 
     int cursorByteIndex = getCursorPosition();
 
-    int currentLine = 0;
     int byteIndexInLine = 0;
-
-    if (!m_lines.empty() && !m_lineStartPositions.empty() && getTotalLines() > 0) {
-        for (int i = 0; i < getTotalLines() && i < (int)m_lineStartPositions.size(); ++i) {
-            int lineStart = m_lineStartPositions[i];
-            int lineEnd;
-            if (i + 1 < getTotalLines() && i + 1 < (int)m_lineStartPositions.size()) {
-                lineEnd = m_lineStartPositions[i + 1];
-            } else {
-                lineEnd = (int)getText().length();
-            }
-
-            if (cursorByteIndex >= lineStart && cursorByteIndex < lineEnd) {
-                currentLine = i;
-                byteIndexInLine = cursorByteIndex - lineStart;
-                break;
-            }
-
-            if (cursorByteIndex == lineEnd) {
-                if (cursorByteIndex > 0 && m_text[cursorByteIndex - 1] == '\n') {
-                    if (i + 1 < getTotalLines()) {
-                        currentLine = i + 1;
-                        byteIndexInLine = 0;
-                    } else {
-                        currentLine = i;
-                        byteIndexInLine = (int)m_lines[i].length();
-                    }
-                } else {
-                    currentLine = i;
-                    if (i < (int)m_lines.size()) {
-                        byteIndexInLine = (int)m_lines[i].length();
-                    }
-                }
-                break;
-            }
-        }
-
-        if (cursorByteIndex > (int)getText().length()) {
-            currentLine = getTotalLines() - 1;
-            byteIndexInLine = 0;
-        }
-    }
+    int currentLine = getCursorLayoutLine(cursorByteIndex, &byteIndexInLine);
 
     float cursorY = drawRect.top + (currentLine * m_lineHeight) * scaleY - m_scrollY * scaleY + marginY;
     float cursorH = fontHeight;
@@ -1239,6 +1202,35 @@ void TextArea::scrollToBottom() {
     setScrollY(targetScroll);
 }
 
+int TextArea::getCursorLayoutLine(int cursorByteIndex, int* byteIndexInLine) const {
+    const int totalLines = getTotalLines();
+    int line = 0, col = 0;
+    if (totalLines > 0 && !m_lineStartPositions.empty()) {
+        for (int i = 0; i < totalLines && i < (int)m_lineStartPositions.size(); ++i) {
+            const int lineStart = m_lineStartPositions[i];
+            const int lineEnd = (i + 1 < totalLines) ? m_lineStartPositions[i + 1]
+                                                     : (int)m_text.length();
+            if (cursorByteIndex >= lineStart && cursorByteIndex < lineEnd) {
+                line = i; col = cursorByteIndex - lineStart;
+                break;
+            }
+            if (cursorByteIndex == lineEnd) {
+                if (cursorByteIndex > 0 && m_text[cursorByteIndex - 1] == '\n' &&
+                    i + 1 < totalLines) {
+                    line = i + 1; col = 0;          // 回车后：光标在新行行首
+                } else {
+                    line = i;
+                    col = (i < (int)m_lines.size()) ? (int)m_lines[i].length() : 0;
+                }
+                break;
+            }
+        }
+        if (cursorByteIndex > (int)m_text.length()) { line = totalLines - 1; col = 0; }
+    }
+    if (byteIndexInLine) *byteIndexInLine = col;
+    return line;
+}
+
 void TextArea::ensureCursorHorizontalVisible() {
     if (!m_hScrollBar) return;
 
@@ -1260,32 +1252,16 @@ void TextArea::ensureCursorHorizontalVisible() {
 
     if (availableWidth <= 0) return;
 
-    int cursorLine = 0;
-    int cursorByteIndex = getCursorPosition();
+    int cursorByteIndexInLine = 0;
+    int cursorLine = getCursorLayoutLine(getCursorPosition(), &cursorByteIndexInLine);
     int totalLines = getTotalLines();
-
-    if (totalLines > 0 && !m_lineStartPositions.empty()) {
-        for (int i = 0; i < totalLines && i < (int)m_lineStartPositions.size(); ++i) {
-            int lineStart = m_lineStartPositions[i];
-            int lineEnd = (i + 1 < totalLines) ? m_lineStartPositions[i + 1] : (int)m_text.length();
-
-            if (cursorByteIndex >= lineStart && cursorByteIndex < lineEnd) {
-                cursorLine = i;
-                break;
-            }
-            if (cursorByteIndex == lineEnd) {
-                cursorLine = i;
-                break;
-            }
-        }
-    }
 
     if (cursorLine >= totalLines || cursorLine >= (int)m_lines.size()) {
         return;
     }
     if (cursorLine < 0) return;
 
-    int byteIndexInLine = cursorByteIndex - m_lineStartPositions[cursorLine];
+    int byteIndexInLine = cursorByteIndexInLine;
     if (byteIndexInLine < 0) byteIndexInLine = 0;
 
     std::string textBeforeCursor = m_lines[cursorLine].substr(0, std::min(byteIndexInLine, (int)m_lines[cursorLine].length()));
@@ -1343,25 +1319,8 @@ void TextArea::ensureCursorVisible() {
         m_scrollY = maxScroll;
     }
 
-    int cursorLine = 0;
-    int cursorByteIndex = getCursorPosition();
+    int cursorLine = getCursorLayoutLine(getCursorPosition());
     int totalLines = getTotalLines();
-
-    if (totalLines > 0 && !m_lineStartPositions.empty()) {
-        for (int i = 0; i < totalLines && i < (int)m_lineStartPositions.size(); ++i) {
-            int lineStart = m_lineStartPositions[i];
-            int lineEnd = (i + 1 < totalLines) ? m_lineStartPositions[i + 1] : (int)m_text.length();
-
-            if (cursorByteIndex >= lineStart && cursorByteIndex < lineEnd) {
-                cursorLine = i;
-                break;
-            }
-            if (cursorByteIndex == lineEnd) {
-                cursorLine = i;
-                break;
-            }
-        }
-    }
 
     if (m_autoScroll && cursorLine >= totalLines - 1) {
         scrollToBottom();

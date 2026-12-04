@@ -87,6 +87,8 @@ public:
     void setWinFrameBorderColor(const SColor& color);
     void setTitleBarBGColor(const SColor& color);
     void setTitleTextColor(const SColor& color);
+    // CR20261203004：关闭按钮背景四态（颜色别名 / 内嵌 fixture 共用）
+    void setCloseButtonBackgroundStateColor(const StateColor& sc);
 
     void setEdgeMargin(float margin) { m_edgeMargin = margin; }
     float getEdgeMargin() const { return m_edgeMargin; }

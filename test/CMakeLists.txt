@@ -129,6 +129,11 @@ set(UI_TEST_EXECUTABLES
     test_cr_tooltip_cr2900x
     test_cr_colorpicker_readback
     test_cr_caption_blur
+    test_cr_contextmenu_first_open
+    test_cr_textarea_cursor_newline
+    test_cr_winframe_title_create
+    test_cr_winframe_close_bg
+    test_cr_winframe_title_style
     test_cr_leading_interactive
     test_cr_destroy_id
     test_cr_theme_bool

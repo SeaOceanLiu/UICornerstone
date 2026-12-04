@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>8 C ABI 速查表 - UICornerstone v1.1.1 用户手册</title>
+<title>8 C ABI 速查表 - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/capi.html"></script>
 </head>
@@ -360,18 +360,7 @@ UICornerstone_CreateImage(inst, "provider:cross-up", 20, 70, 0, 0, 1.0f, 1.0f);<
 
 <div class="note">调用契约：Render 之后、Present 之前调用（帧内读回）；out 由调用方分配 w*h*4 字节；像素为 R,G,B,A 字节序、top-down 行序；坐标零换算（viewport 已含 anchor/scale）。默认布局下 bench 根容器背景覆盖视口背景色，截图像素以根容器/控件为准。</div>
 
-<div class="chapter-nav">
-  <a href="properties.html">← 7 属性速查表</a>
-  <a href="debugging.html">下一节：9 问题定位手段 →</a>
-</div>
-
-</div>
-
-</div>
-</body>
-</html>
-
-<h2>窗口可见性（CR20261105003）</h2>
+<h2>8.11 窗口可见性（CR20261105003）</h2>
 <table>
 <tr><th>C ABI</th><th>说明</th></tr>
 <tr><td><code>UICornerstone_SetWindowVisible(inst, int visible)</code></td><td>1 显示 / 0 隐藏；仅 owner 独立窗口实例有效；子视口/共享实例返回 0；幂等。</td></tr>
@@ -379,7 +368,7 @@ UICornerstone_CreateImage(inst, "provider:cross-up", 20, 70, 0, 0, 1.0f, 1.0f);<
 <tr><td><code>UICORN_WINDOW_FLAG_HIDDEN</code></td><td>0x8，创建期隐藏（对齐 SDL_WINDOW_HIDDEN）；SFML 构造后隐藏，raylib 创建期 flag。</td></tr>
 </table>
 
-<h2>窗口外观（CR20261105004）</h2>
+<h2>8.12 窗口外观（CR20261105004）</h2>
 <table>
 <tr><td><code>UICORN_WINDOW_FLAG_BORDERLESS</code></td><td>0x10，创建期无标题栏/关闭按钮；不承诺去除 OS 阴影。</td></tr>
 <tr><td><code>UICORN_WINDOW_FLAG_UTILITY</code></td><td>0x00020000，创建期任务栏/窗口列表隐藏；SDL3 原生，SFML/raylib 诊断忽略。</td></tr>
@@ -389,3 +378,12 @@ UICornerstone_CreateImage(inst, "provider:cross-up", 20, 70, 0, 0, 1.0f, 1.0f);<
 </table>
 <p><b>CR20261108001</b>：<code>UICORN_WINDOW_FLAG_NO_SHADOW</code>（0x08000000，应用层保留位）创建期请求无系统阴影；仅 SDL3 Windows best-effort，其他后端/平台诊断忽略。仅创建期生效，无运行期 API。</p>
 <p><b>CR20261109001</b>：<code>UICORN_WINDOW_FLAG_UTILITY</code> 创建期不显示在任务栏/窗口列表；SDL3 原生 <code>SDL_WINDOW_UTILITY</code>，Windows 由 backend 幂等补 <code>WS_EX_TOOLWINDOW</code>；SFML/raylib 忽略。无运行期 API。</p>
+
+<div class="chapter-nav">
+  <a href="properties.html">← 7 属性速查表</a>
+  <a href="debugging.html">下一节：9 问题定位手段 →</a>
+</div>
+
+</div>
+</body>
+</html>

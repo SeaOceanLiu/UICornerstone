@@ -76,6 +76,9 @@ WinFrame::WinFrame(Control* parent, SRect rect, float xScale, float yScale):
         .setClickable(false)      // 标题栏不可点击，保证MouseDown能穿透到WinFrame的拖拽逻辑
         .build());
     m_titleLabel->setTooltipHost(this);   // CR20261129003：标题栏 Label 归宿主
+    // CR20261203003：宿主字段与 title-label 实际初始值对齐（原 14/白 vs 26/#DBDBDB 漂移）
+    m_titleFontSize = m_titleLabel->getFontSize();
+    m_titleTextColor = m_titleLabel->getTextStateColor().getNormal();
 
     SRect clientRect = {0, titleH, m_rect.width, m_rect.height - titleH};
     addControl(m_clientPanel = PanelBuilder(this, clientRect)
@@ -95,6 +98,17 @@ void WinFrame::create() {
     bool vis = m_visible;
     ControlImpl::create();
     m_visible = vis;
+
+    // CR20261203001：构造期 context 未就绪时内部 Label/Panel/Button 的 create 提前返回；
+    // context 就绪后的 create 中幂等补建（父 WinFrame 自身可见性已保留）。
+    if (m_titleBar)    m_titleBar->create();
+    if (m_titleLabel) {
+        m_titleLabel->create();
+        m_titleLabel->setCaption(m_title);   // W2：补建后回放 title（setTitle 可能早于 create）
+    }
+    if (m_closeButton) m_closeButton->create();
+    if (m_clientPanel) m_clientPanel->create();
+
     FocusManager* fm = m_context ? m_context->focusManager : nullptr;
     if (fm) fm->registerBoundary(this);
 }
@@ -414,6 +428,10 @@ void WinFrame::setTitleBarBGColor(const SColor& color) {
     }
 }
 
+void WinFrame::setCloseButtonBackgroundStateColor(const StateColor& sc) {
+    if (m_closeButton) m_closeButton->setBackgroundStateColor(sc);
+}
+
 void WinFrame::setTitleTextColor(const SColor& color) {
     m_titleTextColor = color;
     if (m_titleLabel) {
@@ -447,6 +465,11 @@ int WinFrame::setColorProperty(const char* prop, SColor color) {
     if (strcmp(prop, PropertyNames::kWinFrameBorder) == 0) { setWinFrameBorderColor(color); return 1; }
     if (strcmp(prop, PropertyNames::kTitleBarBG) == 0)     { setTitleBarBGColor(color);     return 1; }
     if (strcmp(prop, PropertyNames::kTitleText) == 0)      { setTitleTextColor(color);      return 1; }
+    if (strcmp(prop, PropertyNames::kText) == 0 && m_titleLabel) {   // CR20261203003：标题 normal 文字色
+        m_titleLabel->setTextNormalStateColor(color);
+        m_titleTextColor = color;
+        return 1;
+    }
     // P032：background 单态键 → ClientPanel；border 单态键 → 整体窗框
     if (strcmp(prop, PropertyNames::kBackground) == 0 && m_clientPanel) { m_clientPanel->setNormalStateBGColor(color); return 1; }
     if (strcmp(prop, PropertyNames::kStateHover) == 0 && m_clientPanel) { m_clientPanel->setHoverStateBGColor(color);  return 1; }
@@ -496,7 +519,10 @@ int WinFrame::setEnumProperty(const char* prop, const char* value) {
     return Panel::setEnumProperty(prop, value);
 }
 int WinFrame::getEnumProperty(const char* prop, const char*& out) {
-    if (strcmp(prop, PropertyNames::kFont) == 0) { out = FontNameToString(m_fontName); return 1; }
+    if (strcmp(prop, PropertyNames::kFont) == 0) {
+        if (m_titleLabel) { out = FontNameToString(m_titleLabel->getFontName()); return 1; }
+        out = FontNameToString(m_fontName); return 1;
+    }
     return Panel::getEnumProperty(prop, out);
 }
 int WinFrame::setIntProperty(const char* prop, int value) {
@@ -508,7 +534,10 @@ int WinFrame::setIntProperty(const char* prop, int value) {
     return Panel::setIntProperty(prop, value);
 }
 int WinFrame::getIntProperty(const char* prop, int& out) {
-    if (strcmp(prop, PropertyNames::kFontSize) == 0) { out = m_titleFontSize; return 1; }
+    if (strcmp(prop, PropertyNames::kFontSize) == 0) {
+        if (m_titleLabel) { out = m_titleLabel->getFontSize(); return 1; }
+        out = m_titleFontSize; return 1;
+    }
     return Panel::getIntProperty(prop, out);
 }
 
@@ -545,6 +574,9 @@ int WinFrame::getColorProperty(const char* prop, SColor& out) {
     if (strcmp(prop, PropertyNames::kWinFrameBorder) == 0) { out = m_winFrameBorderColor; return 1; }
     if (strcmp(prop, PropertyNames::kTitleBarBG) == 0)     { out = m_titleBarBg;          return 1; }
     if (strcmp(prop, PropertyNames::kTitleText) == 0)      { out = m_titleTextColor;      return 1; }
+    if (strcmp(prop, PropertyNames::kText) == 0 && m_titleLabel) {
+        out = m_titleLabel->getTextStateColor().getNormal(); return 1;
+    }
     if (strcmp(prop, PropertyNames::kBackground) == 0 && m_clientPanel) { out = m_clientPanel->getBackgroundStateColor().getNormal(); return 1; }
     if (strcmp(prop, PropertyNames::kStateHover) == 0 && m_clientPanel) { out = m_clientPanel->getBackgroundStateColor().getHover();  return 1; }
     if (strcmp(prop, PropertyNames::kBorder) == 0)      { out = m_borderColor.getNormal(); return 1; }
