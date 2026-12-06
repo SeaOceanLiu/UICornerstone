@@ -2835,7 +2835,7 @@ Done, 180 frames                        # 帧循环正常完成
 
 **CR20261206002 实施闭环（2026-12-06）**：导出工程 `onSplitterMoved` handler 的 `ctl` 为 `nullptr`，`GetFloat("ratio")` 恒 0。根因：`LayoutParser::parseEvents` 对 Splitter（以及 ListView/TabControl/TreeView/ColorPicker/NumericUpDown/ContextMenu MenuItem）调用 `handler(nullptr)`，丢弃 Control sender。实施：所有 Control sender 事件改为 `handler(sender)`；StatusItem 非 Control 保留 nullptr；不改 `UIActionCallback` ABI；`test_cr_layout_event_sender` **18/18**（E1/E2 + Tab/Numeric/ListView/Tree/ContextMenu sender 抽查；ColorPicker 由设计器 UI smoke）；全量回归 **97 OK / 0 FAILED**；Schema/Release 头文件 PASS；release + subModules 已同步（DLL `eb3c3472…`）；`splitter.html` 补 C ABI ctl+GetFloat("ratio")、StatusBar 补 ctl=nullptr 说明；12 月镜像「引擎」closed。
 
-**12 月 CR 设计器状态同步（2026-12-06）**：CR20261203008/50001/60001/60002 设计器侧均 closed（3008 v7 DLL、50001 DLL 8b0b、60001 DLL 8b0b、60002 DLL eb3c 复验）；CR20261203007 设计器仍 open（UI 清空复验）。镜像清单「设计器」状态已同步，引擎侧状态保持不变。
+**12 月 CR 设计器状态同步（2026-12-06）**：CR20261203007 设计器已 closed（DLL eb3c，清空 linked 即时生效，auto=2 632/0）；CR20261203008/50001/60001/60002 设计器侧均 closed（3008 v7 DLL、50001 DLL 8b0b、60001 DLL 8b0b、60002 DLL eb3c 复验）。镜像清单「设计器」状态已同步，引擎侧状态保持不变；12 月 CR 双方全部 closed。
 
 **验证（2026-11-29 实施闭环）**：三篇设计 v4 定稿；`test_cr_tooltip_cr2900x` A/B/C/D/P/R 共 38 项通过；全量回归 **82 OK / 0 FAILED**；`validate_layout --strict` PASS；release + subModules 已同步。CR 清单「引擎」三项均置 **closed**。
 

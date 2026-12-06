@@ -529,7 +529,7 @@ CR20261203003 的 kebab 字体名已生效：探针 `font.name=muyao-softbrush` 
 
 ### CR状态
 
-#### 设计器：open（null 清理调用已发送；引擎实现 10/10，待 UI 清空复验）
+#### 设计器：closed（DLL eb3c…；属性面板清空 linked 即时生效，auto=2 632/0）
 #### 引擎：closed（2026-12-04 实施并验证：null 清空 linked；测试 10/10）
 
 
