@@ -1033,7 +1033,11 @@ Anchor 布局将子控件锚定到容器的特定边角或中心，支持偏移�
 | `bottom-stretch` | 底部拉伸   | 宽度填满容器，底部固定                                      |
 | `left-stretch`   | 左侧拉伸   | 高度填满容器（减去`offset.top+offset.bottom`），左侧固定    |
 | `right-stretch`  | 右侧拉伸   | 高度填满容器，右侧固定                                      |
+| `stretch-x`      | 横向拉伸   | X/宽度填满容器（减 offset.left+right），Y/高度不变；CR20261205001 |
+| `stretch-y`      | 纵向拉伸   | Y/高度填满容器（减 offset.top+bottom），X/宽度不变；CR20261205001 |
 | `FILL`           | 填满容器   | 宽高均填满容器（减去四边偏移量）                            |
+
+> CR20261205001：`stretch-x` / `stretch-y` 为跨轴-only anchor，用于 Splitter linked 的“跨轴固定、轴向可调”；Splitter 组级模式 `linked-layout-mode=manual|flow|priority`，组内无 anchor/三成员同跨轴-only → manual；h/v-flow → flow；其他 anchor/grid → priority（linked 自动拉伸禁用）。
 
 ##### 偏移量说明
 

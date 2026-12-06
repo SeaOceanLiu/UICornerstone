@@ -8,6 +8,7 @@
 #include "PlatformUtils.h"
 #include "EventQueue.h"
 #include <algorithm>
+#include <cmath>
 
 Splitter::Splitter(Control* parent, const SRect& rect,
                    float xScale, float yScale)
@@ -53,6 +54,12 @@ void Splitter::create() {
     m_isCreated = true;
 }
 
+void Splitter::setParent(Control* parent) {
+    ControlImpl::setParent(parent);
+    // CR20261203008：链接先于 parent 挂载时，pending union 在挂父后补一次
+    consumePendingOrientation();
+}
+
 void Splitter::draw() {
     if (!m_visible) return;
     auto* dev = getRenderDevice();
@@ -78,7 +85,8 @@ bool Splitter::handleEvent(shared_ptr<Event> event) {
     // - 引擎模式（布局引擎容器内）/ 手柄模式（无 linked）：无面板也可拖
     //   （手柄模式：拖动自身 + 上报 ratio，布局由应用侧维护——见 Splitter_Design §8.9）
     bool hasLinked = (m_first || m_second);
-    if (!m_dragging && !isEngineManaged() && hasLinked && !ensureControls()) return false;
+    if (!m_dragging && getLinkedLayoutMode() == LinkedLayoutMode::Manual &&
+        hasLinked && !ensureControls()) return false;
 
     if (m_dragging) {
         if (event->m_type == EventType::MouseMove) {
@@ -148,23 +156,60 @@ void Splitter::onMouseLeave(float x, float y) {
 }
 
 void Splitter::setRect(SRect rect) {
-    if (rect == m_lastRect) return;
-    m_lastRect = rect;
+    // CR20261203008：linked 模式即使 rect 与缓存相同也需重新归一跨轴（外部可能改了
+    // first/second 几何）；无 linked 时沿用早退以抑制递归。
+    if (rect == m_lastRect && !(m_first && m_second)) return;
     ControlImpl::setRect(rect);
-    // 引擎模式：rect 由引擎写入，仅拖拽权重触发重排（不自动联动）；
-    // 引擎外：linked 自动布局（first/second 独占父容器）
-    if (!isEngineManaged() && m_first && m_second) applySplitRatio(m_splitRatio);
+    m_lastRect = rect;
+    // 引擎/布局模式由各自逻辑处理；仅 Manual 做 linked 自动布局
+    if (getLinkedLayoutMode() == LinkedLayoutMode::Manual && m_first && m_second)
+        applySplitRatio(m_splitRatio);
 }
 
 void Splitter::setOrientation(bool horizontal) {
+    const bool changed = (m_orientation != horizontal);
+    if (!changed) return;   // CR20261203008：保留自定义 thickness/几何
     m_orientation = horizontal;
-    m_thickness = horizontal ? ConstDef::SPLITTER_THICKNESS_H : ConstDef::SPLITTER_THICKNESS_V;
+    if (!m_thicknessExplicit)
+        m_thickness = horizontal ? ConstDef::SPLITTER_THICKNESS_H
+                                 : ConstDef::SPLITTER_THICKNESS_V;
+
+    const LinkedLayoutMode mode = getLinkedLayoutMode();
+    if (mode != LinkedLayoutMode::Manual) {
+        // 布局优先：不 union/不改几何；链接未齐时保留 pending 等 attach 后判定
+        m_orientationPending = !(m_first && m_second);
+        m_orientationDirty = false;
+        return;
+    }
+
+    Control* p = getParent();
+    if (!(m_first && m_second && p &&
+          m_first->getParent() == p && m_second->getParent() == p)) {
+        m_orientationPending = true;   // 链接未齐：attach 后 union
+        m_orientationDirty = false;
+        return;
+    }
+
+    // CR20261206001：先校验新方向 groupEdge；无效不 union、不改跨轴
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS)) {
+        m_orientationPending = false;
+        m_orientationDirty = true;     // 待 groupEdge 恢复后下一次 apply 归一
+        return;
+    }
+
+    m_orientationPending = false;
+    m_orientationDirty = false;
+    normalizeOrientationUnion();
+    applySplitRatio(m_splitRatio);
 }
 
 void Splitter::setLinkedControls(shared_ptr<Control> first, shared_ptr<Control> second) {
     m_firstWeak = first; m_secondWeak = second;
     m_first = first.get(); m_second = second.get();
-    applySplitRatio(m_splitRatio);
+    if (!consumePendingOrientation() &&
+        getLinkedLayoutMode() == LinkedLayoutMode::Manual)
+        applySplitRatio(m_splitRatio);
 }
 
 void Splitter::clearLinkedControls() {
@@ -174,37 +219,51 @@ void Splitter::clearLinkedControls() {
 
 void Splitter::setFirstControl(shared_ptr<Control> first) {
     m_firstWeak = first; m_first = first.get();
+    consumePendingOrientation();
 }
 
 void Splitter::setSecondControl(shared_ptr<Control> second) {
     m_secondWeak = second; m_second = second.get();
-    if (m_first && m_second) applySplitRatio(m_splitRatio);
+    if (!consumePendingOrientation() &&
+        getLinkedLayoutMode() == LinkedLayoutMode::Manual &&
+        m_first && m_second)
+        applySplitRatio(m_splitRatio);
 }
 
 void Splitter::setMinSize(float a, float b) { m_minFirst = a; m_minSecond = b; }
-void Splitter::setThickness(float px) { m_thickness = px; }
+void Splitter::setThickness(float px) {
+    m_thickness = px;
+    m_thicknessExplicit = true;   // CR20261203008：显式 thickness 不随方向切换重置
+}
 
 void Splitter::setSplitRatio(float ratio) {
-    float oldRatio = m_splitRatio;
+    const float oldRatio = m_splitRatio;
     m_splitRatio = std::clamp(ratio, 0.0f, 1.0f);
-    if (m_first && m_second) {
-        applySplitRatio(m_splitRatio);
-        // 根据实际像素位置重算 ratio（避免 clamp 后仍为 0/1）
-        Control* p = getParent();
-        if (p) {
-            float ps = m_orientation ? p->getScaleXX() : p->getScaleYY();
-            float total = (m_orientation
-                ? p->getDrawRect().width
-                : p->getDrawRect().height) / ps - m_thickness;
-            if (total > 0) {
-                float actual = m_orientation
-                    ? m_first->getRect().width
-                    : m_first->getRect().height;
-                m_splitRatio = std::clamp(actual / total, 0.0f, 1.0f);
+    bool fireMoved = false;
+
+    if (getLinkedLayoutMode() == LinkedLayoutMode::Manual) {
+        if (m_first && m_second) {
+            float origin, span, minF, minS;
+            if (computeAvailableSpan(origin, span, minF, minS)) {
+                applySplitRatio(m_splitRatio);
+                // 根据实际布局重算 ratio（避免 min clamp 后仍为 0/1）
+                if (computeAvailableSpan(origin, span, minF, minS) && span > 0.0f) {
+                    const float actual = m_orientation ? m_first->getRect().width
+                                                       : m_first->getRect().height;
+                    m_splitRatio = std::clamp(actual / span, 0.0f, 1.0f);
+                    fireMoved = (m_splitRatio != oldRatio);
+                }
             }
+            // 无效退化 / span=0：只更新 ratio 读回，不 moved
+        } else if (!m_first && !m_second) {
+            // CR20261206001：手柄模式（明确双侧都无 linked）只读回 + moved
+            fireMoved = (m_splitRatio != oldRatio);
         }
+        // 只有单侧 linked：半链接，不 apply/不 moved
     }
-    if (m_splitRatio != oldRatio) {
+    // FlowEngine / LayoutPriority：只更新 ratio 读回，不 moved、不改几何
+
+    if (fireMoved) {
         if (m_onSplitterMoved)
             m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
         fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
@@ -216,10 +275,42 @@ void Splitter::setOnSplitterMoved(OnSplitterMovedHandler h) { m_onSplitterMoved 
 
 // ── Private ──
 
-bool Splitter::isEngineManaged() {
-    // 父容器为布局引擎容器（Panel + layoutEngine）→ 引擎分段模式（设计 §8.3）
-    auto* pid = dynamic_cast<Panel*>(getParent());
-    return pid && pid->getLayoutEngine() != nullptr;
+Splitter::LinkedLayoutMode Splitter::getLinkedLayoutMode() {
+    auto* p = dynamic_cast<Panel*>(getParent());
+    if (!p || !p->getLayoutEngine()) return LinkedLayoutMode::Manual;
+
+    const std::string type = p->getLayoutEngine()->getType();
+    if (type == PropertyNames::kLayoutTypeHFlow ||
+        type == PropertyNames::kLayoutTypeVFlow) {
+        return LinkedLayoutMode::FlowEngine;
+    }
+    if (type != PropertyNames::kLayoutTypeAnchor)
+        return LinkedLayoutMode::LayoutPriority;   // grid/未知
+
+    AnchorInfo a, b, s;
+    const bool ha = m_first && p->getChildAnchorProps(m_first, a);
+    const bool hb = m_second && p->getChildAnchorProps(m_second, b);
+    const bool hs = p->getChildAnchorProps(this, s);
+    if (!ha && !hb && !hs) return LinkedLayoutMode::Manual;  // 根 anchor 服务其它控件
+
+    if (!(ha && hb && hs)) return LinkedLayoutMode::LayoutPriority;
+
+    const char* need = m_orientation ? PropertyNames::kJsonAnchorStretchY
+                                     : PropertyNames::kJsonAnchorStretchX;
+    if (a.anchor != need || b.anchor != need || s.anchor != need)
+        return LinkedLayoutMode::LayoutPriority;
+
+    const auto same = [](float x, float y) { return std::fabs(x - y) < 1e-4f; };
+    if (m_orientation) {
+        if (!same(a.offset.top, b.offset.top) || !same(a.offset.bottom, b.offset.bottom) ||
+            !same(a.offset.top, s.offset.top) || !same(a.offset.bottom, s.offset.bottom))
+            return LinkedLayoutMode::LayoutPriority;
+    } else {
+        if (!same(a.offset.left, b.offset.left) || !same(a.offset.right, b.offset.right) ||
+            !same(a.offset.left, s.offset.left) || !same(a.offset.right, s.offset.right))
+            return LinkedLayoutMode::LayoutPriority;
+    }
+    return LinkedLayoutMode::Manual;
 }
 
 void Splitter::updateEngineDrag(float deltaLogic) {
@@ -328,46 +419,137 @@ bool Splitter::ensureControls() {
     return m_first && m_second;
 }
 
+bool Splitter::computeAvailableSpan(float& origin, float& span,
+                                    float& minFirst, float& minSecond) {
+    if (getLinkedLayoutMode() != LinkedLayoutMode::Manual) return false;
+    Control* p = getParent();
+    if (!p || !m_first || !m_second) return false;
+    if (m_first->getParent() != p || m_second->getParent() != p) return false;
+
+    const SRect fr = m_first->getRect();
+    const SRect sr = m_second->getRect();
+    const float parentSize = m_orientation ? p->getRect().width
+                                           : p->getRect().height;
+    const float firstEdge = m_orientation ? fr.left + fr.width : fr.top + fr.height;
+    const float secondEdge = m_orientation ? sr.left + sr.width : sr.top + sr.height;
+
+    // CR20261205001：组边界 = first/second union，且不超过 parent；
+    // 正常不重叠时等于 second 原右/下边界，重叠/异常时保留右侧成员。
+    const float groupEdge = std::max(0.0f,
+        std::min(parentSize, std::max(firstEdge, secondEdge)));
+    if (groupEdge < m_thickness) return false;   // 无效退化：不 apply/不改几何
+
+    const float maxOrigin = std::max(0.0f, groupEdge - m_thickness);
+    origin = std::clamp(m_orientation ? fr.left : fr.top, 0.0f, maxOrigin);
+    span = std::max(0.0f, groupEdge - origin - m_thickness);
+
+    minFirst = std::clamp(m_minFirst, 0.0f, span);
+    minSecond = std::clamp(m_minSecond, 0.0f, span - minFirst);
+    return true;
+}
+
+void Splitter::normalizeOrientationUnion() {
+    if (!m_first || !m_second) return;
+    Control* p = getParent();
+    if (!p) return;
+    const SRect fr = m_first->getRect();
+    const SRect sr = m_second->getRect();
+
+    if (m_orientation) {          // 竖条：Y 为 cross-axis，X 为 axis
+        const float top = std::max(0.0f, std::min(fr.top, sr.top));
+        const float bottom = std::min(p->getRect().height,
+            std::max(fr.top + fr.height, sr.top + sr.height));
+        m_rect.top = top;
+        m_rect.height = std::max(0.0f, bottom - top);
+        m_rect.width = m_thickness;
+    } else {                      // 横条：X 为 cross-axis，Y 为 axis
+        const float left = std::max(0.0f, std::min(fr.left, sr.left));
+        const float right = std::min(p->getRect().width,
+            std::max(fr.left + fr.width, sr.left + sr.width));
+        m_rect.left = left;
+        m_rect.width = std::max(0.0f, right - left);
+        m_rect.height = m_thickness;
+    }
+    m_lastRect = m_rect;
+}
+
+bool Splitter::consumePendingOrientation() {
+    if (!m_orientationPending) return false;
+    Control* p = getParent();
+    if (!p || !m_first || !m_second) return false;
+    if (getLinkedLayoutMode() != LinkedLayoutMode::Manual) {
+        m_orientationPending = false;   // 布局优先：丢弃 pending
+        m_orientationDirty = false;
+        return false;
+    }
+    if (m_first->getParent() != p || m_second->getParent() != p) return false; // 保留 pending
+
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS)) {
+        // 同父但 groupEdge 无效：消费 pending，待恢复后由 apply 归一
+        m_orientationPending = false;
+        m_orientationDirty = true;
+        return true;
+    }
+
+    m_orientationPending = false;
+    m_orientationDirty = false;
+    normalizeOrientationUnion();
+    applySplitRatio(m_splitRatio);
+    return true;
+}
+
+void Splitter::recoverOrientationDirty() {
+    if (!m_orientationDirty) return;
+    if (getLinkedLayoutMode() != LinkedLayoutMode::Manual) {
+        m_orientationDirty = false;
+        return;
+    }
+    Control* p = getParent();
+    if (!p || !m_first || !m_second) return;
+    if (m_first->getParent() != p || m_second->getParent() != p) return;
+
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS)) return; // 仍无效：保持 dirty
+
+    m_orientationDirty = false;
+    normalizeOrientationUnion();
+}
+
 void Splitter::applySplitRatio(float ratio) {
     // 重入保护：引擎 reflow 写回 first/second rect 时防止递归死循环
-    // （此前 m_lastRect 被清空导致引擎↔splitter 互相触发直至栈溢出，见 Splitter_Design §8.1）
     if (m_applyingRatio) return;
+    recoverOrientationDirty();
     m_applyingRatio = true;
 
-    if (!m_first || !m_second) { m_applyingRatio = false; return; }
-    Control* p = getParent();
-    if (!p) { m_applyingRatio = false; return; }
-
-    float sx = getScaleXX(), sy = getScaleYY();
-    float thickPx = m_thickness * (m_orientation ? sx : sy);
-    SRect pr = p->getDrawRect();
-
-    float total, minFirstPx, minSecondPx;
-    SRect fr, sr;
-    if (m_orientation) {
-        total = pr.width - thickPx;
-        minFirstPx = m_minFirst * sx;
-        minSecondPx = m_minSecond * sx;
-    } else {
-        total = pr.height - thickPx;
-        minFirstPx = m_minFirst * sy;
-        minSecondPx = m_minSecond * sy;
+    float origin, span, minFirst, minSecond;
+    if (!computeAvailableSpan(origin, span, minFirst, minSecond)) {
+        m_applyingRatio = false;
+        return;
     }
-    float firstPx = std::clamp(total * ratio, minFirstPx, total - minSecondPx);
-    float secondPx = total - firstPx;
 
-    if (m_orientation) {
-        fr = m_first->getRect(); sr = m_second->getRect();
-        m_first->setRect({fr.left, fr.top, firstPx / sx, fr.height});
-        m_second->setRect({fr.left + firstPx / sx + m_thickness, sr.top, secondPx / sx, sr.height});
-        m_rect.left = fr.left + firstPx / sx;
-    } else {
-        fr = m_first->getRect(); sr = m_second->getRect();
-        m_first->setRect({fr.left, fr.top, fr.width, firstPx / sy});
-        m_second->setRect({sr.left, fr.top + firstPx / sy + m_thickness, sr.width, secondPx / sy});
-        m_rect.top = fr.top + firstPx / sy;
+    const float r = std::clamp(ratio, 0.0f, 1.0f);
+    // minFirst + minSecond <= span；上界再取 max 防御浮点舍入，保证 lo <= hi
+    const float hi = std::max(minFirst, span - minSecond);
+    const float firstSize = std::clamp(span * r, minFirst, hi);
+    const float secondSize = span - firstSize;
+
+    if (m_orientation) {   // 竖条：左右分栏；跨轴 top/height 以 Splitter 为准
+        SRect fr = m_first->getRect(), sr = m_second->getRect();
+        fr.top = sr.top = m_rect.top;
+        fr.height = sr.height = m_rect.height;
+        m_first->setRect({origin, fr.top, firstSize, fr.height});
+        m_second->setRect({origin + firstSize + m_thickness, sr.top, secondSize, sr.height});
+        m_rect.left = origin + firstSize;
+    } else {               // 横条：上下分行；跨轴 left/width 以 Splitter 为准
+        SRect fr = m_first->getRect(), sr = m_second->getRect();
+        fr.left = sr.left = m_rect.left;
+        fr.width = sr.width = m_rect.width;
+        m_first->setRect({fr.left, origin, fr.width, firstSize});
+        m_second->setRect({sr.left, origin + firstSize + m_thickness, sr.width, secondSize});
+        m_rect.top = origin + firstSize;
     }
-    m_lastRect = SRect();
+    m_lastRect = m_rect;
     m_applyingRatio = false;
 }
 
@@ -393,24 +575,37 @@ void Splitter::startDrag(const SPoint& mousePos) {
 void Splitter::updateDrag(const SPoint& mousePos) {
     if (!m_dragging) return;
 
-    // 坐标换算：视口（绘制）坐标 → 画布/逻辑坐标（经 mapViewportToCanvas，
-    // 含控件/视口缩放全链）——保证任意缩放(zoom/DPI/fit)下 1:1 跟手。
-    // 两次 map 的基准偏移相同，差值即逻辑位移。
-    SPoint curLocal = mapViewportToCanvas(mousePos);
-    SPoint startLocal = mapViewportToCanvas(m_dragStartMousePos);
-    float delta = m_orientation ? (curLocal.x - startLocal.x)
-                                : (curLocal.y - startLocal.y);
+    Control* p = getParent();
+    if (!p) return;
+    // CR20261203008：屏幕位移 ÷ 父复合 scale = 父局部逻辑位移；
+    // Splitter 自身 scale 只影响绘制，不参与 delta 换算。
+    float ps = m_orientation ? p->getScaleXX() : p->getScaleYY();
+    if (ps <= 0.0f) ps = 1.0f;
+    float delta = m_orientation
+        ? (mousePos.x - m_dragStartMousePos.x) / ps
+        : (mousePos.y - m_dragStartMousePos.y) / ps;
 
-    // 引擎模式：拖拽只调整"前段弹性权重"并请引擎重排（引擎统一计算整链位置）
-    if (isEngineManaged()) {
+    // CR20261205001：组级布局模式
+    const LinkedLayoutMode mode = getLinkedLayoutMode();
+    if (mode == LinkedLayoutMode::FlowEngine) {
         updateEngineDrag(delta);
         return;
     }
+    if (mode == LinkedLayoutMode::LayoutPriority) {
+        return;   // 布局优先：linked 自动拉伸禁用
+    }
+    recoverOrientationDirty();   // 无效方向切换恢复后，下一次拖拽先归一跨轴
 
-    // 手柄模式（无 linked）：仅移动自身并上报 ratio，布局由应用侧（onSplitterMoved）维护
-    if (!m_first || !m_second) {
-        Control* p = getParent();
-        if (!p) return;
+    // 手柄模式（无 linked / linked 面板未同父 attach）：仅移动自身并上报 ratio，
+    // 布局由应用侧（onSplitterMoved）维护。F2 跨视口用例依赖该降级路径。
+    float origin, span, minF, minS;
+    const bool hasBoth = (m_first && m_second);
+    const bool linkedLayout = hasBoth && computeAvailableSpan(origin, span, minF, minS);
+    if (hasBoth && !linkedLayout && p &&
+        m_first->getParent() == p && m_second->getParent() == p) {
+        return;   // Manual 无效 groupEdge：不改几何、不降级手柄
+    }
+    if (!hasBoth || !linkedLayout) {
         SRect pr = p->getRect();
         if (m_orientation) {
             float inner = pr.width - m_thickness;
@@ -437,31 +632,22 @@ void Splitter::updateDrag(const SPoint& mousePos) {
         return;
     }
 
-    Control* p = getParent();
-    if (!p) return;
-    float ps = m_orientation ? p->getScaleXX() : p->getScaleYY();
+    if (span <= 0.0f) return;
 
-    // delta 已为画布/逻辑位移（updateDrag 顶部 mapViewportToCanvas 换算），不再 /ps
-    float rawNewPos = m_dragStartLocalPos + delta;
+    float newPos = std::clamp(m_dragStartLocalPos + delta,
+                              origin + minF,
+                              origin + std::max(minF, span - minS));
+    float firstSize = newPos - origin;
+    float secondSize = span - firstSize;
 
     if (m_orientation) {
-        float firstLeft = m_first->getRect().left;
-        float minL = m_minFirst + firstLeft;
-        float maxL = (p->getDrawRect().width / ps) - m_minSecond - m_thickness + firstLeft;
-        m_rect.left = std::clamp(rawNewPos, minL, maxL);
-        m_first->setRect({firstLeft, m_first->getRect().top,
-            m_rect.left - firstLeft, m_first->getRect().height});
-        m_second->setRect({m_rect.left + m_thickness, m_second->getRect().top,
-            (p->getDrawRect().width / ps) - m_thickness - (m_rect.left - firstLeft), m_second->getRect().height});
+        m_rect.left = newPos;
+        m_first->setRect({origin, m_rect.top, firstSize, m_rect.height});
+        m_second->setRect({newPos + m_thickness, m_rect.top, secondSize, m_rect.height});
     } else {
-        float firstTop = m_first->getRect().top;
-        float minL = m_minFirst + firstTop;
-        float maxL = (p->getDrawRect().height / ps) - m_minSecond - m_thickness + firstTop;
-        m_rect.top = std::clamp(rawNewPos, minL, maxL);
-        m_first->setRect({m_first->getRect().left, firstTop,
-            m_first->getRect().width, m_rect.top - firstTop});
-        m_second->setRect({m_second->getRect().left, m_rect.top + m_thickness,
-            m_second->getRect().width, (p->getDrawRect().height / ps) - m_thickness - (m_rect.top - firstTop)});
+        m_rect.top = newPos;
+        m_first->setRect({m_rect.left, origin, m_rect.width, firstSize});
+        m_second->setRect({m_rect.left, newPos + m_thickness, m_rect.width, secondSize});
     }
     m_lastRect = SRect();
 }
@@ -474,38 +660,25 @@ void Splitter::endDrag(float x, float y) {
         m_hovered = inside;
         updateCursor(inside);
     };
-    // 引擎模式：拖拽期间权重已实时生效（每帧 reflow），无收尾联动
-    if (isEngineManaged()) { finishCursor(); return; }
+    const LinkedLayoutMode mode = getLinkedLayoutMode();
+    if (mode == LinkedLayoutMode::FlowEngine ||
+        mode == LinkedLayoutMode::LayoutPriority) {
+        finishCursor();
+        return;
+    }
     if (!m_first || !m_second) { finishCursor(); return; }
 
-    ::SRect fRect = m_first->getRect();
-    float firstSize, secondSize;
-    Control* p = getParent();
-    float parentTotal = 0;
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS)) { finishCursor(); return; }
 
-    if (m_orientation) {
-        firstSize = m_rect.left - fRect.left;
-        if (p) parentTotal = (p->getDrawRect().width / p->getScaleXX()) - m_thickness;
-        secondSize = parentTotal - firstSize;
-        m_first->setRect({fRect.left, fRect.top, firstSize, fRect.height});
-        m_second->setRect({m_rect.left + m_thickness, m_second->getRect().top, secondSize, m_second->getRect().height});
-    } else {
-        firstSize = m_rect.top - fRect.top;
-        if (p) parentTotal = (p->getDrawRect().height / p->getScaleYY()) - m_thickness;
-        secondSize = parentTotal - firstSize;
-        m_first->setRect({fRect.left, fRect.top, fRect.width, firstSize});
-        m_second->setRect({m_second->getRect().left, m_rect.top + m_thickness, m_second->getRect().width, secondSize});
-    }
+    float firstSize = m_orientation ? (m_rect.left - origin)
+                                    : (m_rect.top - origin);
+    firstSize = std::clamp(firstSize, minF, std::max(minF, span - minS));
 
-    float oldRatio = m_splitRatio;
-    if (p && parentTotal > 0)
-        m_splitRatio = std::clamp(firstSize / parentTotal, 0.0f, 1.0f);
-
-    if (m_splitRatio != oldRatio) {
-        if (m_onSplitterMoved)
-            m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
-        fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
-    }
+    const float candidate = (span > 0.0f)
+        ? std::clamp(firstSize / span, 0.0f, 1.0f)
+        : m_splitRatio;
+    setSplitRatio(candidate);   // 复用 apply + 实际 ratio 反算；moved 只在释放时触发
 
     // 不在此处 removeBeforeEventHandlingWatcher：
     // endDrag() 可能从 beforeEventHandlingWatcher 内部调用，
@@ -537,16 +710,14 @@ bool Splitter::beforeEventHandlingWatcher(shared_ptr<Event> event) {
 }
 
 void Splitter::handleKeyEvent(shared_ptr<Event> event) {
+    if (getLinkedLayoutMode() != LinkedLayoutMode::Manual) return;
     if (!m_first || !m_second) return;
     float step = ConstDef::SPLITTER_KEY_STEP;
     if (isModSet(event->keyEvent.mod, KeyMod::Shift)) step = ConstDef::SPLITTER_KEY_FINE_STEP;
 
-    Control* p = getParent();
-    if (!p) return;
-    float total = m_orientation
-        ? ((p->getDrawRect().width / p->getScaleXX()) - m_thickness)
-        : ((p->getDrawRect().height / p->getScaleYY()) - m_thickness);
-    float ratioStep = (total > 0) ? step / total : 0;
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS) || span <= 0.0f) return;
+    float ratioStep = step / span;
 
     switch (event->keyEvent.keycode) {
         case KeyCode::Left:  if (m_orientation) setSplitRatio(m_splitRatio - ratioStep); break;
@@ -644,6 +815,33 @@ int Splitter::setCallbackProperty(const char* event, void (*cb)(void*, const voi
     return ControlImpl::setCallbackProperty(event, cb, userData);
 }
 
+int Splitter::setEnumProperty(const char* prop, const char* value) {
+    if (strcmp(prop, PropertyNames::kLinkedLayoutMode) == 0)
+        return 0;   // CR20261205001：只读
+    if (strcmp(prop, PropertyNames::kOrientation) == 0) {   // CR20261203008
+        if (!value) return 0;
+        if (strcmp(value, PropertyNames::kOrientVertical) == 0)   { setOrientation(true);  return 1; }
+        if (strcmp(value, PropertyNames::kOrientHorizontal) == 0) { setOrientation(false); return 1; }
+        return 0;
+    }
+    return ControlImpl::setEnumProperty(prop, value);
+}
+int Splitter::getEnumProperty(const char* prop, const char*& out) {
+    if (strcmp(prop, PropertyNames::kLinkedLayoutMode) == 0) {   // CR20261205001
+        switch (getLinkedLayoutMode()) {
+            case LinkedLayoutMode::Manual:       out = PropertyNames::kLinkedLayoutManual; break;
+            case LinkedLayoutMode::FlowEngine:   out = PropertyNames::kLinkedLayoutFlow; break;
+            default:                              out = PropertyNames::kLinkedLayoutPriority; break;
+        }
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kOrientation) == 0) {
+        out = m_orientation ? PropertyNames::kOrientVertical : PropertyNames::kOrientHorizontal;
+        return 1;
+    }
+    return ControlImpl::getEnumProperty(prop, out);
+}
+
 int Splitter::setBoolProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kHorizontal) == 0) { setOrientation(value != 0); return 1; }
     return ControlImpl::setBoolProperty(prop, value);
@@ -655,13 +853,21 @@ int Splitter::getBoolProperty(const char* prop, int& out) {
 
 int Splitter::setPtrProperty(const char* prop, void* value) {
     if (strcmp(prop, PropertyNames::kFirstLinked) == 0) {
+        if (!value) {   // CR20261203007：null 明确清空
+            m_firstWeak.reset(); m_first = nullptr; return 1;
+        }
         auto* impl = dynamic_cast<ControlImpl*>(static_cast<Control*>(value));
-        if (impl) setFirstControl(impl->shared_from_this());
+        if (!impl) return 0;
+        setFirstControl(impl->shared_from_this());
         return 1;
     }
     if (strcmp(prop, PropertyNames::kSecondLinked) == 0) {
+        if (!value) {
+            m_secondWeak.reset(); m_second = nullptr; return 1;
+        }
         auto* impl = dynamic_cast<ControlImpl*>(static_cast<Control*>(value));
-        if (impl) setSecondControl(impl->shared_from_this());
+        if (!impl) return 0;
+        setSecondControl(impl->shared_from_this());
         return 1;
     }
     return ControlImpl::setPtrProperty(prop, value);
@@ -687,7 +893,7 @@ SplitterBuilder::SplitterBuilder(Control* parent, const SRect& rect, float xScal
 SplitterBuilder& SplitterBuilder::setOrientation(bool h) { m_splitter->m_orientation = h; return *this; }
 SplitterBuilder& SplitterBuilder::setLinkedControls(shared_ptr<Control> f, shared_ptr<Control> s) { m_splitter->setLinkedControls(f, s); return *this; }
 SplitterBuilder& SplitterBuilder::setMinSize(float a, float b) { m_splitter->m_minFirst = a; m_splitter->m_minSecond = b; return *this; }
-SplitterBuilder& SplitterBuilder::setThickness(float px) { m_splitter->m_thickness = px; return *this; }
+SplitterBuilder& SplitterBuilder::setThickness(float px) { m_splitter->setThickness(px); return *this; }
 SplitterBuilder& SplitterBuilder::setSplitRatio(float r) { m_splitter->m_splitRatio = r; return *this; }
 SplitterBuilder& SplitterBuilder::setColor(SColor n, SColor h, SColor d) { m_splitter->m_colorNormal = n; m_splitter->m_colorHover = h; m_splitter->m_colorDrag = d; return *this; }
 SplitterBuilder& SplitterBuilder::setOnSplitterMoved(Splitter::OnSplitterMovedHandler cb) { m_splitter->m_onSplitterMoved = cb; return *this; }

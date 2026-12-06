@@ -358,6 +358,18 @@ void AnchorLayout::applyAnchor(const SRect& containerRect,
             y = innerTop + offset.top;
             w = innerWidth - offset.left - offset.right;
             h = innerHeight - offset.top - offset.bottom;
+        } else if (anchor == PropertyNames::kJsonAnchorStretchX) {
+            // CR20261205001：横向拉伸，X/width 填满，Y/height 保持
+            x = innerLeft + offset.left;
+            y = childRect.top;
+            w = innerWidth - offset.left - offset.right;
+            h = childRect.height;
+        } else if (anchor == PropertyNames::kJsonAnchorStretchY) {
+            // CR20261205001：纵向拉伸，Y/height 填满，X/width 保持
+            x = childRect.left;
+            y = innerTop + offset.top;
+            w = childRect.width;
+            h = innerHeight - offset.top - offset.bottom;
         }
 
         child->setRect(SRect{x, y, w, h});

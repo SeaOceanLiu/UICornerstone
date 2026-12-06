@@ -598,6 +598,7 @@
             "mid-left", "center", "mid-right",
             "bottom-left", "bottom-center", "bottom-right",
             "top-stretch", "bottom-stretch", "left-stretch", "right-stretch",
+            "stretch-x", "stretch-y",
             "fill"
           ],
           "description": "子控件锚点（P0-59：父容器 layout.type=anchor 时生效；运行期经 child-id + anchor 读写）"

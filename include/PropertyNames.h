@@ -391,6 +391,11 @@ PROP_CONSTEXPR const char* kAnchor            = "anchor";             // 枚举
 PROP_CONSTEXPR const char* kContent             = "content";
 PROP_CONSTEXPR const char* kFirstLinked         = "first-linked";
 PROP_CONSTEXPR const char* kSecondLinked        = "second-linked";
+// CR20261205001：Splitter linked 布局模式（只读枚举）
+PROP_CONSTEXPR const char* kLinkedLayoutMode    = "linked-layout-mode";
+PROP_CONSTEXPR const char* kLinkedLayoutManual  = "manual";
+PROP_CONSTEXPR const char* kLinkedLayoutFlow    = "flow";
+PROP_CONSTEXPR const char* kLinkedLayoutPriority = "priority";
 
 // -- Enum 属性名 --
 PROP_CONSTEXPR const char* kAlign               = "align";
@@ -819,6 +824,8 @@ PROP_CONSTEXPR const char* kJsonAnchorBottomStretch = "bottom-stretch";
 PROP_CONSTEXPR const char* kJsonAnchorLeftStretch  = "left-stretch";
 PROP_CONSTEXPR const char* kJsonAnchorRightStretch = "right-stretch";
 PROP_CONSTEXPR const char* kJsonAnchorFill         = "fill";
+PROP_CONSTEXPR const char* kJsonAnchorStretchX     = "stretch-x";
+PROP_CONSTEXPR const char* kJsonAnchorStretchY     = "stretch-y";
 
 // 字体样式
 PROP_CONSTEXPR const char* kFontStyleNormal        = "normal";

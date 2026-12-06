@@ -46,6 +46,13 @@ public:
         return (it != m_flowItemProps.end()) ? it->second.flexWeight : 0.0f;
     }
     void setChildAnchorProps(Control* child, AnchorInfo props) { m_anchorItemProps[child] = props; }
+    // CR20261205001：只读查询；未显式 anchor / 仅 offset 返回 false（sparse 语义）
+    bool getChildAnchorProps(const Control* child, AnchorInfo& out) const {
+        auto it = m_anchorItemProps.find(const_cast<Control*>(child));
+        if (it == m_anchorItemProps.end() || !it->second.hasAnchor) return false;
+        out = it->second;
+        return true;
+    }
     void setChildGridProps(Control* child, GridItemProps props) { m_gridItemProps[child] = props; }
     void reflowChildren();
     void resolveChildPercentages();

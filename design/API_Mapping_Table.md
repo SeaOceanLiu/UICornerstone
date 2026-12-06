@@ -289,6 +289,7 @@
 | 内部API | JSON | 属性 | CABI | Binding | 缺口 | 补 |
 |---|---|---|---|---|---|---|
 | setOrientation | orientation | horizontal | SetBool | SetBool | ✅ |  |
+| getLinkedLayoutMode | —（运行期只读） | linked-layout-mode（manual/flow/priority） | GetEnum | GetEnum | ✅（CR20261205001） |  |
 | setLinkedControls/… | first-linked / second-linked | first-linked/second-linked | SetPtr | SetPtr | ✅ |  |
 | setSplitRatio | ratio | ratio | SetFloat | SetFloat | ✅ |  |
 | setMinSize | first-min / second-min | first-min/second-min | SetFloat | SetFloat | ✅ |  |

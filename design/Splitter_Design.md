@@ -323,203 +323,195 @@ bool Splitter::ensureControls() {
 #### 4.3.1 水平分割（纵向分栏）
 
 ```
-parentWidth = parentRect.width
-firstWidth  = clamp(mouseX - first.left,   m_minFirst, parentWidth - m_minSecond - m_thickness)
-secondWidth = parentWidth - firstWidth - m_thickness
+groupEdge   = min(parent.width, max(first.right, second.right))
+origin      = clamp(first.left, 0, groupEdge - thickness)
+span        = max(0, groupEdge - origin - thickness)
+firstWidth  = clamp(span * ratio, minFirst, max(minFirst, span - minSecond))
+secondWidth = span - firstWidth
 
-first.setRect({ first.left, first.top, firstWidth, first.height })
-second.setRect({ first.left + firstWidth + m_thickness, second.top, secondWidth, second.height })
+first.setRect({ origin, first.top, firstWidth, first.height })
+second.setRect({ origin + firstWidth + thickness, second.top, secondWidth, second.height })
 ```
+
+`groupEdge` 是 first/second 的 union 边界；正常不重叠时等于 second 原右边界，超过 parent 时 clamp parent。
 
 #### 4.3.2 垂直分割（横向分行）
 
 ```
-parentHeight = parentRect.height
-firstHeight  = clamp(mouseY - first.top,    m_minFirst, parentHeight - m_minSecond - m_thickness)
-secondHeight = parentHeight - firstHeight - m_thickness
+groupEdge   = min(parent.height, max(first.bottom, second.bottom))
+origin      = clamp(first.top, 0, groupEdge - thickness)
+span        = max(0, groupEdge - origin - thickness)
+firstHeight = clamp(span * ratio, minFirst, max(minFirst, span - minSecond))
+secondHeight = span - firstHeight
 
-first.setRect({ first.left, first.top, first.width, firstHeight })
-second.setRect({ first.left, first.top + firstHeight + m_thickness, second.width, secondHeight })
+first.setRect({ first.left, origin, first.width, firstHeight })
+second.setRect({ first.left, origin + firstHeight + thickness, second.width, secondHeight })
 ```
 
 #### 4.3.3 分割比例计算
 
 ```cpp
-void Splitter::applySplitRatio(float ratio) {
-    if (!m_first || !m_second) return;
+bool Splitter::computeAvailableSpan(float& origin, float& span,
+                                    float& minFirst, float& minSecond) {
+    if (getLinkedLayoutMode() != LinkedLayoutMode::Manual) return false;
     Control* p = getParent();
-    if (!p) return;
+    if (!p || !m_first || !m_second) return false;
+    if (m_first->getParent() != p || m_second->getParent() != p) return false;
 
-    float sx = getScaleXX(), sy = getScaleYY();
-    float thickPx = m_thickness * (m_orientation ? sx : sy);
-    SRect pr = p->getDrawRect();
+    const SRect fr = m_first->getRect();
+    const SRect sr = m_second->getRect();
+    const float parentSize = m_orientation ? p->getRect().width : p->getRect().height;
+    const float firstEdge = m_orientation ? fr.left + fr.width : fr.top + fr.height;
+    const float secondEdge = m_orientation ? sr.left + sr.width : sr.top + sr.height;
+    const float groupEdge = std::max(0.0f,
+        std::min(parentSize, std::max(firstEdge, secondEdge)));
+    if (groupEdge < m_thickness) return false;
 
-    float total, minFirstPx, minSecondPx;
-    SRect fr, sr;
-    if (m_orientation) {
-        total = pr.width - thickPx;
-        minFirstPx = m_minFirst * sx;
-        minSecondPx = m_minSecond * sx;
-    } else {
-        total = pr.height - thickPx;
-        minFirstPx = m_minFirst * sy;
-        minSecondPx = m_minSecond * sy;
+    const float maxOrigin = std::max(0.0f, groupEdge - m_thickness);
+    origin = std::clamp(m_orientation ? fr.left : fr.top, 0.0f, maxOrigin);
+    span = std::max(0.0f, groupEdge - origin - m_thickness);
+    minFirst = std::clamp(m_minFirst, 0.0f, span);
+    minSecond = std::clamp(m_minSecond, 0.0f, span - minFirst);
+    return true;
+}
+
+void Splitter::applySplitRatio(float ratio) {
+    float origin, span, minFirst, minSecond;
+    if (!computeAvailableSpan(origin, span, minFirst, minSecond)) return;
+
+    const float r = std::clamp(ratio, 0.0f, 1.0f);
+    const float hi = std::max(minFirst, span - minSecond);
+    const float firstSize = std::clamp(span * r, minFirst, hi);
+    const float secondSize = span - firstSize;
+
+    if (m_orientation) {   // 竖条：跨轴 Y，axis X
+        SRect fr = m_first->getRect(), sr = m_second->getRect();
+        fr.top = sr.top = m_rect.top;
+        fr.height = sr.height = m_rect.height;
+        m_first->setRect({origin, fr.top, firstSize, fr.height});
+        m_second->setRect({origin + firstSize + m_thickness, sr.top, secondSize, sr.height});
+        m_rect.left = origin + firstSize;
+    } else {               // 横条：跨轴 X，axis Y
+        SRect fr = m_first->getRect(), sr = m_second->getRect();
+        fr.left = sr.left = m_rect.left;
+        fr.width = sr.width = m_rect.width;
+        m_first->setRect({fr.left, origin, fr.width, firstSize});
+        m_second->setRect({sr.left, origin + firstSize + m_thickness, sr.width, secondSize});
+        m_rect.top = origin + firstSize;
     }
-    float firstPx = std::clamp(total * ratio, minFirstPx, total - minSecondPx);
-    float secondPx = total - firstPx;
-
-    if (m_orientation) {
-        fr = m_first->getRect(); sr = m_second->getRect();
-        m_first->setRect({fr.left, fr.top, firstPx / sx, fr.height});
-        m_second->setRect({fr.left + firstPx / sx + m_thickness, sr.top, secondPx / sx, sr.height});
-        m_rect.left = fr.left + firstPx / sx;
-    } else {
-        fr = m_first->getRect(); sr = m_second->getRect();
-        m_first->setRect({fr.left, fr.top, fr.width, firstPx / sy});
-        m_second->setRect({sr.left, fr.top + firstPx / sy + m_thickness, sr.width, secondPx / sy});
-        m_rect.top = fr.top + firstPx / sy;
-    }
-    m_lastRect = SRect();  // 触发下一帧 setRect 更新
+    m_lastRect = m_rect;
 }
 ```
 
-计算时使用缩放系数 `sx/sy` 在像素域操作，再除回到未缩放坐标赋给控件的 `setRect`。`m_rect` 同步更新以保持自身位置准确。
+所有计算均在**父局部逻辑坐标**完成，不再使用 `getDrawRect()`/scale；`groupEdge` 不缓存，每次从 first/second 当前 rect 采样，外部移动/缩放 second 后下一次操作生效。
 
-### 4.4 dir 处理
+### 4.4 拖拽处理
 
 ```cpp
-void Splitter::startDrag(const SPoint& mousePos) {
-    m_dragging = true;
-    // 首次拖拽时注册 watcher（注册后永久保留，不拖拽时检查 m_dragging 直接 return）
-    if (!m_dragWatcherRegistered) {
-        EventQueue* eq = EventQueue::getInstance();
-        eq->addBeforeEventHandlingWatcher(EventType::MouseDown, getThis());
-        eq->addBeforeEventHandlingWatcher(EventType::MouseMove, getThis());
-        eq->addBeforeEventHandlingWatcher(EventType::MouseUp, getThis());
-        m_dragWatcherRegistered = true;
-    }
-    ensureCursors();
-    if (m_cursorResize) Cursor::setCurrent(m_cursorResize);
-    m_dragStartMousePos = mousePos;
-    m_dragStartRatio = m_splitRatio;
-    m_dragStartLocalPos = m_orientation ? m_rect.left : m_rect.top;
-}
-
 void Splitter::updateDrag(const SPoint& mousePos) {
-    if (!m_dragging || !m_first || !m_second) return;
-
-    float cur = m_orientation ? mousePos.x : mousePos.y;
-    float start = m_orientation ? m_dragStartMousePos.x : m_dragStartMousePos.y;
-    float delta = cur - start;
-
+    if (!m_dragging) return;
     Control* p = getParent();
     if (!p) return;
     float ps = m_orientation ? p->getScaleXX() : p->getScaleYY();
-    float rawNewPos = m_dragStartLocalPos + delta / ps;
+    if (ps <= 0.0f) ps = 1.0f;
+    float delta = m_orientation
+        ? (mousePos.x - m_dragStartMousePos.x) / ps
+        : (mousePos.y - m_dragStartMousePos.y) / ps;
 
+    const LinkedLayoutMode mode = getLinkedLayoutMode();
+    if (mode == LinkedLayoutMode::FlowEngine) { updateEngineDrag(delta); return; }
+    if (mode == LinkedLayoutMode::LayoutPriority) return;   // 布局优先，不改 linked 几何
+
+    float origin, span, minF, minS;
+    const bool hasBoth = (m_first && m_second);
+    const bool linkedLayout = hasBoth && computeAvailableSpan(origin, span, minF, minS);
+    if (hasBoth && !linkedLayout && p &&
+        m_first->getParent() == p && m_second->getParent() == p) return; // 无效 groupEdge
+    if (!hasBoth || !linkedLayout) {
+        // 手柄模式 / 非兄弟：只移动自身并上报 ratio（F2 跨视口续拖）
+        SRect pr = p->getRect();
+        float inner = m_orientation ? (pr.width - m_thickness) : (pr.height - m_thickness);
+        if (m_orientation)
+            m_rect.left = std::clamp(m_dragStartLocalPos + delta, 0.0f, std::max(0.0f, inner));
+        else
+            m_rect.top = std::clamp(m_dragStartLocalPos + delta, 0.0f, std::max(0.0f, inner));
+        m_lastRect = SRect();
+        return;
+    }
+    if (span <= 0.0f) return;
+
+    float newPos = std::clamp(m_dragStartLocalPos + delta,
+                              origin + minF,
+                              origin + std::max(minF, span - minS));
+    float firstSize = newPos - origin;
+    float secondSize = span - firstSize;
     if (m_orientation) {
-        float firstLeft = m_first->getRect().left;
-        float minL = m_minFirst + firstLeft;
-        float maxL = (p->getDrawRect().width / ps) - m_minSecond - m_thickness + firstLeft;
-        m_rect.left = std::clamp(rawNewPos, minL, maxL);
-        m_first->setRect({firstLeft, m_first->getRect().top,
-            m_rect.left - firstLeft, m_first->getRect().height});
-        m_second->setRect({m_rect.left + m_thickness, m_second->getRect().top,
-            (p->getDrawRect().width / ps) - m_thickness - (m_rect.left - firstLeft), m_second->getRect().height});
+        m_rect.left = newPos;
+        m_first->setRect({origin, m_rect.top, firstSize, m_rect.height});
+        m_second->setRect({newPos + m_thickness, m_rect.top, secondSize, m_rect.height});
     } else {
-        float firstTop = m_first->getRect().top;
-        float minL = m_minFirst + firstTop;
-        float maxL = (p->getDrawRect().height / ps) - m_minSecond - m_thickness + firstTop;
-        m_rect.top = std::clamp(rawNewPos, minL, maxL);
-        m_first->setRect({m_first->getRect().left, firstTop,
-            m_first->getRect().width, m_rect.top - firstTop});
-        m_second->setRect({m_second->getRect().left, m_rect.top + m_thickness,
-            m_second->getRect().width, (p->getDrawRect().height / ps) - m_thickness - (m_rect.top - firstTop)});
+        m_rect.top = newPos;
+        m_first->setRect({m_rect.left, origin, m_rect.width, firstSize});
+        m_second->setRect({m_rect.left, newPos + m_thickness, m_rect.width, secondSize});
     }
     m_lastRect = SRect();
 }
 
-void Splitter::endDrag() {
+void Splitter::endDrag(float x, float y) {
     if (!m_dragging) return;
     m_dragging = false;
-    if (!m_first || !m_second) return;
+    auto finishCursor = [&]() { m_hovered = isContainsPoint(x, y); updateCursor(m_hovered); };
+    const LinkedLayoutMode mode = getLinkedLayoutMode();
+    if (mode == LinkedLayoutMode::FlowEngine ||
+        mode == LinkedLayoutMode::LayoutPriority) { finishCursor(); return; }
+    if (!m_first || !m_second) { finishCursor(); return; }
 
-    ::SRect fRect = m_first->getRect();
-    float firstSize, secondSize;
-    Control* p = getParent();
-    float parentTotal = 0;
-
-    if (m_orientation) {
-        firstSize = m_rect.left - fRect.left;
-        if (p) parentTotal = (p->getDrawRect().width / p->getScaleXX()) - m_thickness;
-        secondSize = parentTotal - firstSize;
-        m_first->setRect({fRect.left, fRect.top, firstSize, fRect.height});
-        m_second->setRect({m_rect.left + m_thickness, m_second->getRect().top, secondSize, m_second->getRect().height});
-    } else {
-        firstSize = m_rect.top - fRect.top;
-        if (p) parentTotal = (p->getDrawRect().height / p->getScaleYY()) - m_thickness;
-        secondSize = parentTotal - firstSize;
-        m_first->setRect({fRect.left, fRect.top, fRect.width, firstSize});
-        m_second->setRect({m_second->getRect().left, m_rect.top + m_thickness, m_second->getRect().width, secondSize});
-    }
-
-    if (p && parentTotal > 0)
-        m_splitRatio = std::clamp(firstSize / parentTotal, 0.0f, 1.0f);
-
-    if (m_onSplitterMoved)
-        m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
-
-    // 不在此处 removeBeforeEventHandlingWatcher：
-    // endDrag() 可能从 beforeEventHandlingWatcher 内部调用，
-    // 此时 EventQueue 已持有 m_mtxForBeforeEventHandlingWatcher，递归 lock → UB。
-    // 不拖拽时 watcher 检查 m_dragging 直接返回 false，是安全的。
-    // std::weak_ptr 在 EventQueue 内部确保 watcher 不延长控件生命周期。
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS)) { finishCursor(); return; }
+    float firstSize = m_orientation ? (m_rect.left - origin) : (m_rect.top - origin);
+    firstSize = std::clamp(firstSize, minF, std::max(minF, span - minS));
+    const float candidate = (span > 0.0f)
+        ? std::clamp(firstSize / span, 0.0f, 1.0f) : m_splitRatio;
+    setSplitRatio(candidate);   // 复用 apply + 实际 ratio 反算
+    finishCursor();
 }
 ```
 
 **设计要点**：
-- **Watcher 注册**：首次拖拽时注册 MouseDown/MouseMove/MouseUp 的 `beforeEventHandlingWatcher`，确保拖拽中即使鼠标移出控件区域也能收到事件。注册后永久保留，不拖拽时 watcher 检查 `m_dragging` 立即返回 `false`。
-- **不移除 watcher**：`endDrag` 中不移除 watcher（同 Dialog 既有模式），避免递归锁死 `EventQueue` 的 `m_mtxForBeforeEventHandlingWatcher`。
-- **像素坐标计算**：拖拽增量先除以父容器缩放系数转为未缩放局部坐标，以 `m_dragStartLocalPos` 为基准，再用 `firstPanelLeft`/`firstTop` 钳位确保最小尺寸。
-- **最终状态计算**：`endDrag` 从像素位置反算 `m_splitRatio`，确保下次拖拽起始比例与拖拽结束位置一致。
+
+- delta 用“屏幕位移 ÷ 父复合 scale”得到父局部逻辑位移；Splitter 自身 scale 只影响绘制；
+- `Manual` 使用 `computeAvailableSpan` 的组边界；FlowEngine 走 `updateEngineDrag`；LayoutPriority 不改 linked 几何；
+- 无效 `groupEdge`（`groupEdge < thickness`）不降级手柄移动，保持布局稳定；
+- `endDrag` 委托 `setSplitRatio`，moved 只在实际 ratio 变化时触发；
+- watcher 首次拖拽注册后永久保留，不拖拽时直接返回，避免递归锁问题。
 
 ### 4.5 键盘处理
 
 ```cpp
 void Splitter::handleKeyEvent(shared_ptr<Event> event) {
-    if (event->m_type != EventType::KeyDown) return;
+    if (getLinkedLayoutMode() != LinkedLayoutMode::Manual) return;
+    if (!m_first || !m_second) return;
 
-    float step = 5.0f;
-    bool shift = isModSet(event->keyEvent.mod, KeyMod::Shift);
-    if (shift) step = 1.0f;
+    float step = ConstDef::SPLITTER_KEY_STEP;
+    if (isModSet(event->keyEvent.mod, KeyMod::Shift))
+        step = ConstDef::SPLITTER_KEY_FINE_STEP;
 
-    Control* parent = getParent();
-    float total = m_orientation
-        ? (parent->getDrawRect().width - m_thickness)
-        : (parent->getDrawRect().height - m_thickness);
-    float ratioStep = step / total;
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS) || span <= 0.0f) return;
+    const float ratioStep = step / span;
 
     switch (event->keyEvent.keycode) {
-        case KeyCode::Left:
-            if (m_orientation) setSplitRatio(m_splitRatio - ratioStep);
-            break;
-        case KeyCode::Right:
-            if (m_orientation) setSplitRatio(m_splitRatio + ratioStep);
-            break;
-        case KeyCode::Up:
-            if (!m_orientation) setSplitRatio(m_splitRatio - ratioStep);
-            break;
-        case KeyCode::Down:
-            if (!m_orientation) setSplitRatio(m_splitRatio + ratioStep);
-            break;
-        case KeyCode::Home:
-            setSplitRatio(0.5f);
-            break;
-        default:
-            break;
+        case KeyCode::Left:  if (m_orientation) setSplitRatio(m_splitRatio - ratioStep); break;
+        case KeyCode::Right: if (m_orientation) setSplitRatio(m_splitRatio + ratioStep); break;
+        case KeyCode::Up:    if (!m_orientation) setSplitRatio(m_splitRatio - ratioStep); break;
+        case KeyCode::Down:  if (!m_orientation) setSplitRatio(m_splitRatio + ratioStep); break;
+        case KeyCode::Home:  setSplitRatio(0.5f); break;
+        default: break;
     }
 }
 ```
+
+键盘只在 Manual 生效；span 使用组边界/父局部坐标，FlowEngine/LayoutPriority 不改 linked 几何。
 
 ### 4.6 双击检测
 
@@ -593,7 +585,7 @@ void Splitter::draw() {
 
 ### 5.2 分割条自身定位
 
-Splitter 的 `m_rect` 由 LayoutParser 或父容器根据 linked panels 的位置计算。通常 Splitter 的 rect 在 JSON 中不直接指定，而是由 `firstPanel` + `secondPanel` 的边界推导。
+Splitter 的 `m_rect` 由 LayoutParser 或父容器根据 linked panels 的位置计算。通常 Splitter 的 rect 在 JSON 中不直接指定，而是由 `first-linked` + `second-linked` 的边界推导。
 
 ```cpp
 void Splitter::setRect(SRect rect) {
@@ -631,7 +623,7 @@ else if (type == "Splitter") {
 
 ```cpp
 shared_ptr<Splitter> LayoutParser::parseSplitter(const json& j, Control* parent) {
-    // Splitter 的 rect 由 firstPanel/secondPanel 推导
+    // Splitter 的 rect 由 first-linked/second-linked 推导
     // 也可以由 JSON 的 rect 显式指定（覆盖）
     SRect rect = {0, 0, 10, 10};
     if (j.contains("rect")) rect = parseRect(j["rect"]);
@@ -648,9 +640,9 @@ shared_ptr<Splitter> LayoutParser::parseSplitter(const json& j, Control* parent)
     }
 
     // 关联控件（必须在 parseChildren 时已解析）
-    if (j.contains("firstPanel") && j.contains("secondPanel")) {
-        string firstId = j["firstPanel"].get<string>();
-        string secondId = j["secondPanel"].get<string>();
+    if (j.contains("first-linked") && j.contains("second-linked")) {
+        string firstId = j["first-linked"].get<string>();
+        string secondId = j["second-linked"].get<string>();
         auto first = findControlById(firstId);
         auto second = findControlById(secondId);
         if (first && second) {
@@ -669,10 +661,10 @@ shared_ptr<Splitter> LayoutParser::parseSplitter(const json& j, Control* parent)
     }
 
     // 最小尺寸
-    if (j.contains("minFirst"))
-        splitter->setMinSize(j["minFirst"].get<float>(), splitter->getMinSecond());
-    if (j.contains("minSecond"))
-        splitter->setMinSize(splitter->getMinFirst(), j["minSecond"].get<float>());
+    if (j.contains("first-min"))
+        splitter->setMinSize(j["first-min"].get<float>(), splitter->getMinSecond());
+    if (j.contains("second-min"))
+        splitter->setMinSize(splitter->getMinFirst(), j["second-min"].get<float>());
 
     // 厚度
     if (j.contains("thickness"))
@@ -727,10 +719,10 @@ if (auto sp = dynamic_pointer_cast<Splitter>(ctrl)) {
             "type": "splitter",
             "id": "split1",
             "orientation": "vertical",
-            "firstPanel": "leftPanel",
-            "secondPanel": "rightPanel",
-            "minFirst": 150,
-            "minSecond": 300,
+            "first-linked": "leftPanel",
+            "second-linked": "rightPanel",
+            "first-min": 150,
+            "second-min": 300,
             "thickness": 6,
             "ratio": 0.21,
             "events": { "onSplitterMoved": "onSplitChanged" }
@@ -744,7 +736,7 @@ if (auto sp = dynamic_pointer_cast<Splitter>(ctrl)) {
 }
 ```
 
-**注意事项**：Splitter 必须在 JSON children 中排在 `firstPanel` 和 `secondPanel` **之后**，因为 `parseChildren` 按顺序解析，Splitter 需要引用已解析的控件 ID。
+**注意事项**：Splitter 必须在 JSON children 中排在 first/second 面板 **之后**，因为 `parseChildren` 按顺序解析，Splitter 需要引用已解析的控件 ID。CR20261205001 起 linked 组边界取 second 原右/下边界（union 且不超过 parent），不再强制 parent 边缘；有布局时按 `linked-layout-mode` 走 FlowEngine/LayoutPriority。
 
 ## 8. C ABI（UICornerstoneAPI.h/.cpp）
 
@@ -758,21 +750,40 @@ UIControlHandle UICornerstone_CreateSplitter(float x, float y, float w, float h,
 
 ### 8.2 配置函数
 
+Splitter 运行期统一走通用属性通道，不再提供专用 `UICornerstone_SetSplitter*` 函数：
+
 ```c
-void UICornerstone_SetSplitterLinkedControls(UIControlHandle ctl, UIControlHandle first, UIControlHandle second);
-void UICornerstone_SetSplitterMinSize(UIControlHandle ctl, float firstMin, float secondMin);
-void UICornerstone_SetSplitterThickness(UIControlHandle ctl, float thickness);
-void UICornerstone_SetSplitterRatio(UIControlHandle ctl, float ratio);
-float UICornerstone_GetSplitterRatio(UIControlHandle ctl);
-void UICornerstone_SetSplitterColor(UIControlHandle ctl, const char* normal, const char* hover, const char* drag);
+// 关联/清空
+UICornerstone_SetPtr(inst, sp, "first-linked", first);
+UICornerstone_SetPtr(inst, sp, "second-linked", second);
+UICornerstone_SetPtr(inst, sp, "second-linked", NULL);   // CR20261203007
+
+// 配置
+UICornerstone_SetEnum(inst, sp, "orientation", "vertical"); // vertical/horizontal
+UICornerstone_SetFloat(inst, sp, "thickness", 6.0f);
+UICornerstone_SetFloat(inst, sp, "ratio", 0.5f);
+UICornerstone_SetFloat(inst, sp, "first-min", 20.0f);
+UICornerstone_SetFloat(inst, sp, "second-min", 20.0f);
+
+// CR20261205001：只读布局模式
+char mode[16];
+UICornerstone_GetEnum(inst, sp, "linked-layout-mode", mode, sizeof(mode));
+// manual / flow / priority
 ```
+
+`linked-layout-mode` 为只读；`SetEnum` 该键返回 0。C++ Binding 使用同名 `SetPtr/SetEnum/GetEnum/SetFloat`。
 
 ### 8.3 事件回调
 
+通过通用回调属性绑定 `moved`（`onSplitterMoved` 等价）：
+
 ```c
-typedef void (*UISplitterMovedCallback)(void* userData, float ratio);
-void UICornerstone_SetOnSplitterMoved(UIControlHandle ctl, UISplitterMovedCallback cb, void* userData);
+UICornerstone_SetCallback(inst, sp, "moved", cb, userData);
 ```
+
+回调参数为 ratio（0~1）。Manual 下实际 ratio 变化才触发；LayoutPriority 下 `setSplitRatio` 只更新读回、不触发；FlowEngine 拖拽实际权重变化时触发。
+
+CR20261206002：导出工程的 C ABI handler 通过 `ctl` 读 `GetFloat("ratio")`（ctl 为实际 Splitter，非空）；C++ Binding 用 `Event::GetMovedPosition()`。StatusBar StatusItem 的 `ctl` 仍为 `nullptr`（非 Control）。
 
 ## 9. 测试方案
 
@@ -866,10 +877,10 @@ assert(fabs(firstDelta - 25.0f) < 0.5f);
 
 | 要素 | 缩放处理 | 说明 |
 |------|---------|------|
-| `m_thickness` | 不缩放，渲染时乘以 sx | 与 Slider 的 `m_trackThickness` 一致 |
-| 鼠标偏移 | 屏幕坐标直接使用，无需缩放转换 | delta 是屏幕像素，`total` 通过 `getDrawRect().width` 已缩放 |
-| linked panel rect | `setRect` 接收未缩放值 | 拖拽计算的像素增量需 `/ sx` 转为未缩放坐标 |
-| 最小尺寸 | 不缩放 | `m_minFirst` 是未缩放值，与 `m_rect` 同坐标系 |
+| `m_thickness` | 父局部逻辑单位，渲染时乘自身/父 scale | 布局计算不乘 scale |
+| 鼠标偏移 | 屏幕位移 ÷ 父复合 scale | 得到父局部逻辑 delta；Splitter 自身 scale 只影响绘制 |
+| linked panel rect | 父局部逻辑坐标 | apply/drag 在局部域计算，不 `/ sx` |
+| 最小尺寸 | 父局部逻辑单位 | `m_minFirst/m_minSecond` 与 `m_rect` 同域 |
 
 ### 9.4 C ABI 测试（test_splitter_cabi.cpp）
 
@@ -906,10 +917,10 @@ assert(fabs(firstDelta - 25.0f) < 0.5f);
             "type": "splitter",
             "id": "splitter1",
             "orientation": "vertical",
-            "firstPanel": "leftPanel",
-            "secondPanel": "rightPanel",
-            "minFirst": 100,
-            "minSecond": 100,
+            "first-linked": "leftPanel",
+            "second-linked": "rightPanel",
+            "first-min": 100,
+            "second-min": 100,
             "thickness": 6,
             "ratio": 0.3,
             "events": { "onSplitterMoved": "onSplitterMoved" }
@@ -1042,30 +1053,32 @@ draw() / updateDrag():
 
 ```cpp
 void Splitter::setSplitRatio(float ratio) {
+    const float oldRatio = m_splitRatio;
     m_splitRatio = std::clamp(ratio, 0.0f, 1.0f);
-    if (m_first && m_second) {
-        applySplitRatio(m_splitRatio);
-        // 根据实际像素位置重算 ratio（避免 clamp 后仍为 0/1）
-        Control* p = getParent();
-        if (p) {
-            float ps = m_orientation ? p->getScaleXX() : p->getScaleYY();
-            float total = (m_orientation
-                ? p->getDrawRect().width
-                : p->getDrawRect().height) / ps - m_thickness;
-            if (total > 0) {
-                float actual = m_orientation
-                    ? m_first->getRect().width
-                    : m_first->getRect().height;
-                m_splitRatio = std::clamp(actual / total, 0.0f, 1.0f);
+    bool fireMoved = false;
+
+    if (getLinkedLayoutMode() == LinkedLayoutMode::Manual && m_first && m_second) {
+        float origin, span, minF, minS;
+        if (computeAvailableSpan(origin, span, minF, minS)) {
+            applySplitRatio(m_splitRatio);
+            if (computeAvailableSpan(origin, span, minF, minS) && span > 0.0f) {
+                float actual = m_orientation ? m_first->getRect().width
+                                             : m_first->getRect().height;
+                m_splitRatio = std::clamp(actual / span, 0.0f, 1.0f);
+                fireMoved = (m_splitRatio != oldRatio);
             }
         }
     }
-    if (m_onSplitterMoved)
-        m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
+    // FlowEngine / LayoutPriority / 无效退化：只更新 ratio 读回，不改几何、不 moved
+    if (fireMoved) {
+        if (m_onSplitterMoved)
+            m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
+        fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
+    }
 }
 ```
 
-先 `clamp` 到 [0,1]，调用 `applySplitRatio` 后再根据像素位置反算实际比例，确保 `m_splitRatio` 反映真实的像素状态（受最小尺寸限制后可能不等于输入值）。同时触发 `m_onSplitterMoved` 回调。
+Manual 下先 apply 再按组边界 `span` 反算实际比例；min clamp 后读回真实值。FlowEngine/LayoutPriority 或无效 `groupEdge` 只更新 ratio 读回，不触发 moved，避免“moved 但没动”。
 
 ### 12.4 父容器 resize 后的恢复
 
@@ -1115,7 +1128,7 @@ Splitter 应在两侧控件的 **中间**。父容器的 children 顺序应为�
 
 - **引擎统一管理结构，Splitter 不做布局**：Splitter 位于有布局引擎的父容器时成为引擎
   **一等元素**（分段模型）；拖拽只更新"前段权重"并请引擎重排，splitter/面板 rect 全部由引擎计算。
-- **引擎外保留现有 linked 自动模式**（二元独占容器，无引擎环境）。
+- **引擎外 Manual linked**：absolute/无布局、anchor 组内无 anchor、三成员同跨轴-only 时按组边界联动；GroupEdge 为 first/second union，不强制 parent 边缘。
 - **防重入防护**：linked 模式的 `applySplitRatio` 增 `m_applyingRatio` 守卫（修复卡死，双保险）。
 
 ### 8.3 引擎分段模型（H/V flow 共用）
@@ -1136,8 +1149,7 @@ Splitter 应在两侧控件的 **中间**。父容器的 children 顺序应为�
 
 ### 8.4 拖拽（引擎模式）
 
-- `updateDrag`：坐标先经 `mapViewportToCanvas`（当前与起点各 map 一次，差值即画布/逻辑
-  delta，含根/视口缩放全链）→ 两式语义（见 8.3 尾部）：
+- `updateDrag`：delta = 屏幕位移 ÷ 父复合 scale（父局部逻辑坐标；Splitter 自身 scale 只影响绘制）→ 两式语义（见 8.3 尾部）：
   - 前段固定 → `updateEngineDrag` 以**固定基准** `target = 拖拽起始前段宽 + 累计 delta`
     （拖拽起始宽在 startDrag 时记录；**禁止**以"当前已含 delta 的宽"+累计 delta 计算，
     否则每帧双重累加造成超动滚雪球——user 实测 5.7× 超动问题源头）；
@@ -1150,9 +1162,10 @@ Splitter 应在两侧控件的 **中间**。父容器的 children 顺序应为�
 
 ### 8.5 linked 自动模式（引擎外）保留与防护
 
-- 父容器无布局引擎 → 维持现有"linked 面板自动布局"（first/second 占满父容器）。
+- **Manual 模式**（absolute/无布局、anchor 组内无 anchor、三成员同跨轴-only）→ 按组边界自动布局；second.right/bottom 保持 second 原边界（不超过 parent）。
+- **FlowEngine**（h/v-flow）→ 权重/分段拖拽；**LayoutPriority**（其他 anchor/grid）→ linked 自动拉伸禁用。
 - `applySplitRatio` 首行 guard：`if (m_applyingRatio) return;` 设置时见 8.6 —— 只影响引擎模式。
-- JSON 中同时提供 `firstPanel/secondPanel` + splitter 在 flow 容器 → `first/second` 仅作
+- JSON 中同时提供 `first-linked/second-linked` + splitter 在 flow 容器 → `first/second` 仅作
   **只读参考**（供应用取面板 id/宽度），引擎模式不自动写（8.3 接管）。
 
 ### 8.6 防重入 guard
@@ -1171,7 +1184,7 @@ void Splitter::applySplitRatio(float ratio) {
 | 项 | 行为 |
 |---|---|
 | JSON 字段 | 无新增；splitter 在 flow children 即自动引擎模式（flowWeight 语义沿用） |
-| API | `setLinkedControls` 引擎模式下不触发自动写（只保存引用）；`setSplitRatio` 引擎模式 = 设定前段权重后 reflow |
+| API | `setLinkedControls` 仅 Manual 触发 linked apply；Flow 只保存引用；Priority 只保存引用。`setSplitRatio`：Manual apply+实际变化 moved；Flow/Priority 只更新 ratio 读回、不 moved |
 | 既有 test_splitter | 引擎外路径不改，全部保留 |
 | 性能 | 拖拽每帧一次 reflow（原代码同样 setRect 面板），数量级相同 |
 
@@ -1184,20 +1197,28 @@ void Splitter::applySplitRatio(float ratio) {
 - v-flow 纵向：`[top | spv | bottom(fw1)]` 高度链式。
 - JSON 解析用例（loadLayout 后 splitter 布局生效，不再卡死）。
 - linked 自动模式（引擎外）：防重入 guard 后原用例（setRect 往返）不再死循环。
+- CR20261205001：`test_cr_splitter_group_boundary` 覆盖组边界/外部 second 采样/退化/Priority/anchor stretch；CR3008 方向/统一跨度/显式 thickness；全量回归 96 OK。
 ### 8.9 手柄模式（无 linked、无引擎容器）
 
 - Splitter 无 linked 面板时仍可作为"纯手柄"工作：无引擎容器 + 无 linked →
   拖拽仅移动自身矩形（clamp 在父容器范围内）+ 上报 `onSplitterMoved` ratio；
   布局由应用侧维护（CornerstoneDesigner 早期绕行方案的**正式支持**）。
-- 三类模式互斥优先级：**引擎模式**（父容器有布局引擎）> **linked 自动模式**（引擎外且有面板）
-  > **手柄模式**（其余）。所有模式拖拽均 1:1 跟手（坐标经 mapViewportToCanvas
-  换算，含根/视口缩放（zoom/fit/stretch/DPI）全链）。
+- 三类模式互斥优先级（CR20261205001 更新）：**FlowEngine**（父 h-flow/v-flow）> **Manual**（absolute/无布局、anchor 组内无 anchor、三成员同跨轴-only）> **LayoutPriority**（其他 anchor/grid）；无 linked 时走手柄模式。所有模式拖拽均 1:1 跟手（delta 为“屏幕位移 ÷ 父复合 scale”的父局部逻辑位移，含根/视口缩放全链）。
 - **CR20261127006 手柄模式公式**：`L = clamp(m_dragStartLocalPos + delta, 0, parentSize - thickness)`；
   `delta` 为从按下点起的累计逻辑位移。不得写成 `m_rect.left += delta`（累计量重复累加，
   会随 MouseMove 次数二次加速）。应用侧拖拽期间只维护两侧布局；若同步 Splitter 位置，
   必须与 ratio 一致（幂等校准），不要移动到冲突位置。
-- **跟手换算修复**：`updateDrag` 由"鼠标 delta ÷ 父 scale"改为
-  `mapViewportToCanvas(当前)-mapViewportToCanvas(起点)` 差值（视口像素 → 画布逻辑），
-  消除缩放模式下的比例偏差（CornerstoneDesigner zoom 25%~200% 场景）。
+- **跟手换算修复（CR20261203008）**：`updateDrag` 的 delta 使用“屏幕位移 ÷ 父复合 scale”，
+  Splitter 自身 scale 只影响绘制；非兄弟/链接未 attach 时降级手柄模式（F2）。
 
-**文档版本**：v1.1（2026-08-28）
+### 8.10 CR20261205001 组边界与布局参与模式
+
+- **组边界**：`groupEdge = min(parentEdge, max(firstEdge, secondEdge))`；正常不重叠时等于 second 原右/下边界，apply 后 `second.right/bottom=groupEdge`，不再强制 parent 边缘；`groupEdge` 每次采样，不缓存。
+- **模式**：`LinkedLayoutMode { Manual, FlowEngine, LayoutPriority }`；`getLinkedLayoutMode()` 动态读取 parent layout 与组内 anchor。
+- **只读属性**：`linked-layout-mode` → `manual|flow|priority`（GetEnum；SetEnum 返回 0）。
+- **anchor 扩展**：`stretch-x`（X/width 填满、Y/height 不变）用于横条跨轴；`stretch-y`（Y/height 填满、X/width 不变）用于竖条跨轴；schema 14→16。
+- **模式行为**：Manual 组边界 linked；FlowEngine 保留 `updateEngineDrag`；LayoutPriority 禁用 linked 自动拉伸，`setSplitRatio` 只更新 ratio 读回、不 moved。
+- **退化**：`groupEdge < thickness` 不 apply/不改几何；`origin+thickness>groupEdge` clamp origin 后 second.right=groupEdge。
+- **测试**：`test_cr_splitter_group_boundary` 47/47、CR3008 73/73、全量回归 96 OK。
+
+**文档版本**：v1.1（2026-08-28；CR20261205001 章节 2026-12-06 刷新）

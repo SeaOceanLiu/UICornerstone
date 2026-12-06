@@ -16,6 +16,7 @@
 - **窗口控制**：创建期 `Hidden`/`Borderless`/`NoShadow`/`Utility`，运行期显示隐藏、AlwaysOnTop、Foreground；跨后端能力按矩阵降级（NoShadow/Utility 仅 SDL3，Utility Windows 任务栏隐藏）。
 - **纯显示控件右键目标**：LuotiAni/Actor 绑定 `context-menu` 后按 `getDrawRect()` 矩形命中，普通事件仍不参与命中；HandleControl V1 不支持右键菜单。
 - **Splitter 光标 owner 仲裁**：进入/离开/禁用/隐藏/拖拽释放均正确恢复或保持 resize 光标，不覆盖其它自定义光标控件。
+- **Splitter linked 组边界与布局模式**：无布局时保持 second 原右/下边界（组边界，不强制 parent 边缘）；`linked-layout-mode` 只读区分 manual/flow/priority；`stretch-x`/`stretch-y` 跨轴-only anchor；Priority 下禁用 linked 自动拉伸。
 - **LuotiAni 动画引擎**：基于 JSON 关键帧描述（translate/scale/rotate/opacity/visible + 缓动与轨迹），支持多实例共享烘焙帧数据。
 - **Actor 图片系统**：控件可绑定多状态图片（normal/hover/pressed/disabled），支持缩放模式/锚点/透明度/匹配父矩形；LuotiAni 每帧动画即为一个帧 Actor。
 - **三种集成方式**：C ABI 动态库（纯 C 调用）、C++ Binding（现代 C++ 封装）、核心 + 后端源码混合编译。
@@ -224,6 +225,7 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_tooltip`：实例级截断文本 Tooltip（TreeView/Label/ListView、expand 判定、Popup 遮挡、总开关/延迟/最大宽度；CR20261127004，三后端 19/19）；
 - `test_cr_treeview_label_wrap`：TreeView label-wrap / label-wrap-max-lines、行高/编辑器/resize（CR20261127005+28002，三后端 39/39）；
 - `test_cr_splitter_handle_drag`：Splitter 手柄模式多次拖动 1:1、缩放/边界/应用 SetRect（CR20261127006，三后端 12/12）；
+- `test_cr_splitter_group_boundary`：Splitter 组边界（右侧/下侧留白、external second 采样、退化/重叠）、linked-layout-mode 三模式、stretch-x/stretch-y（CR20261205001，三后端 47/47）；
 - `test_release_binding_probe`：使用 `release/binding/include` 编译引用 4 个新常量（CR20261128001）；发布前运行 `testing_scripts/check_release_headers.py`；
 - `test_editbox_offset`：EditBox 首帧 placeholder/padding 偏移；
 - `test_window_visibility`：窗口 Hidden/Visible、AlwaysOnTop/Foreground、NoShadow/Utility。

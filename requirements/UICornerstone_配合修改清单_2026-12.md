@@ -96,7 +96,7 @@
 ### CR状态
 
 #### 设计器：closed
-#### 引擎：closed（2026-12-02 按引擎确认同步，测试 15/15）
+#### 引擎：closed（2026-12-02 实施并验证：Popup::open 首次置顶；测试 15/15）
 
 
 ## CR20261203001 WinFrame 布局加载后标题 Label 不可见
@@ -147,7 +147,7 @@
 ### CR状态
 
 #### 设计器：closed
-#### 引擎：closed（2026-12-03 按引擎确认同步，测试 12/12）
+#### 引擎：closed（2026-12-03 实施并验证：WinFrame create 补建内部控件；测试 12/12）
 
 
 ## CR20261203002 TextArea 回车后新行/光标不跟随滚动
@@ -209,7 +209,7 @@
 ### CR状态
 
 #### 设计器：closed
-#### 引擎：closed（2026-12-03 按引擎确认同步，测试 11/11）
+#### 引擎：closed（2026-12-03 实施并验证：getCursorLayoutLine 统一 + 空行布局修复；测试 11/11）
 
 
 
@@ -287,9 +287,24 @@
 - W6：`colors.title-text` 当前直接写 label，未同步 `m_titleTextColor`；改走 `setColorProperty(kTitleText)` 或显式同步，补旧布局 getter 断言。
 - 结论：设计通过，实施时落实 W1/W2/W6，测试补 W3/W4；无需二次设计评审。
 
+#### 2026-12-04 设计器联调验证：closed
+
+- 引擎交付：`parseWinFrame` 补 `applyFontDecl`（顶层 `font-size` 优先）、`colors.text`/`text-shadow` 四态、`kText` normal 转发/同步、默认值/读回校准、`colors.title-text` 兼容；`test_cr_winframe_title_style` **19/19**。
+- 子模块 DLL SHA256 `9eea6f1a…` 与引擎 release 一致；探针实测 `muyao/33/#000000` 正确回读。
+- 设计器修复：`applyModelToEngine` 兼容打开工程后的 `font{name,size}` 对象形态（此前只处理字符串，重开丢标题字体）；自测新增标题字体/字号/文字色模型回放、序列化/重载断言。
+- 验证：auto=2 **597/0**、auto=3 REPORT-OK、strict PASS、Debug/Release 零警告。
+- 结论：设计器/引擎均 closed（2026-12-04 按引擎确认同步）。
+
+#### 2026-12-04 字体名兼容性补充
+
+- kebab 字体名（`muyao-softbrush` 等）已像素级验证生效；旧式 `Muyao_Softbrush` 等会被 `applyFontDecl` 回退默认，登记 **CR20261203006**（后按 2026-12-04 决策改为数据迁移，引擎不实施，CR closed）。
+- 设计器已在 `applyModelToEngine`/`modelPropsJson` 将旧式名归一化为 kebab，打开/保存/导出不再丢名；引擎直接加载外部旧布局仍待 CR006。
+- 2026-12-04 复验：`Temp/WinFrame testing.csd`（11:37）的 `win_2.font.name` 已为 `muyao-softbrush`（size 18）；此前 08:18 版本缺失 name，重新选择/保存后恢复。导出 C++ 工程运行验证通过。
+- 本补充不改变 CR20261203003 的 kebab 结论。
+
 ### CR状态
 
-#### 设计器：open
+#### 设计器：closed
 #### 引擎：closed（2026-12-03 实施并验证：WinFrame 标题字体/字号/colors.text + 读回校准；测试 19/19）
 
 
@@ -345,9 +360,17 @@ SColor(0x50,0x50,0x50,0xFF)  // disabled
 - 设计器侧：`writeColorSlotTo`/`applyModelToEngine` 需对 `grpName=="close-button"` 特判到 `GetPtr("close-button")` 的 `background`，不能走 WinFrame 宿主默认路径。
 - 结论：方案通过，修正 M1~M4 后可直接实施，无需二次设计评审。
 
+#### 2026-12-04 设计器联调验证：closed
+
+- 引擎交付：schema `colors-winframe.close-button`（仅 state-color-4）+ parser `applyColorGroupPerKey` 逐键合并；`test_cr_winframe_close_bg` **9/9**。
+- 子模块 DLL SHA256 `9eea6f1a…` 与引擎 release 一致；normal/hover/pressed/disabled 与部分状态默认保持均通过。
+- 设计器实现：WinFrame 颜色组新增 `close-button` 四态色槽（背景色组），`writeColorSlotTo`/`applyModelToEngine` 特判到 `GetPtr("close-button")` 的 `background[.state]`；模型仍持久化 `colors.close-button`。
+- 自测：关闭按钮色槽行存在、hover 写入、normal 默认保持、模型/序列化/重载往返；auto=2 **597/0**、auto=3 REPORT-OK、strict PASS、Debug/Release 零警告。
+- 结论：设计器/引擎均 closed（2026-12-04 按引擎确认同步，测试 9/9）。
+
 ### CR状态
 
-#### 设计器：open
+#### 设计器：closed
 #### 引擎：closed（2026-12-03 实施并验证：colors.close-button 逐键合并；测试 9/9）
 
 
@@ -398,7 +421,474 @@ CR20261116001 已完成 `x-embedded-control` 契约与 Button/CheckBox `caption-
 - B1~B5/N1~N8 逐项响应索引见设计 14 §6.1。
 - 结论：设计已修订，待引擎复核 v1.1；引擎实施未开始，CR 状态保持 open。
 
+#### 2026-12-04 引擎 v1.1 复核通过
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261203005_DesignerDesign_Review_v1.1.md`；结论 **通过，可进入 M2 实施**。
+- B1~B5/N1~N8 全部确认有落点；`design/14` 补 §5.4.2 实施注意（注册先于 create、防重入、清理顺序、主题显式值、类型校验、strict 元校验、性能、caption 79/79 回归）。
+- 引擎首批 M2 fixture：WinFrame `title-label` / `close-button`；`colors.close-button` 别名保留、内嵌优先。
+- 设计器状态保持 open，待 M2 实现与联调；引擎状态为「复核通过，待 M2 实施」。
+
 ### CR状态
 
 #### 设计器：open
 #### 引擎：设计复核通过（v1.1，2026-12-03）· 待 M2 实施
+
+
+## CR20261203006 applyFontDecl 不识别旧式 FontName 字体名
+
+### 现状
+
+CR20261203003 的 kebab 字体名已生效：探针 `font.name=muyao-softbrush` 的 title-label 像素哈希与默认 Harmony 不同，`title-label.font=muyao-softbrush`；引擎测试 19/19 也覆盖 kebab。
+
+但旧工程/旧布局可能仍使用 `FontName` 枚举旧名（下划线大写）：
+
+- `Muyao_Softbrush`
+- `HarmonyOS_Sans_SC_Thin`
+- `MapleMono_NF_CN_Regular`
+- `Asul_Bold`
+- `Quando_Regular`
+
+实测 `font.name=Muyao_Softbrush`：
+
+```text
+期望：title-label.font=muyao-softbrush，像素哈希 AF00038F8B13E36F
+实际：title-label.font=harmonyos-sans-sc-regular，像素哈希 4DD7775900123053（与默认一致）
+```
+
+根因：
+
+- `LayoutParser::applyFontDecl` 对 `font.name` 使用 `FontNameFromString`；
+- `FontNameFromString` 只识别 schema 的 kebab 值，不识别 `LayoutParser::parseFontName` 已支持的旧式枚举名；
+- WinFrame 及其他走 `applyFontDecl` 的控件因此回退默认 Harmony 字体。CR20261203003 的 kebab 路径正确，本 CR 只补旧式名兼容。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-04 初次提交CR
+
+- 建议/要求：
+  1. `applyFontDecl` 解析 `font.name` 时改用 `LayoutParser::parseFontName`（已支持旧式名 + kebab），或扩展 `FontNameFromString` 接受旧式别名；
+  2. 保持 kebab 路径行为不变；
+  3. 补测试：旧式 `Muyao_Softbrush` / `HarmonyOS_Sans_SC_Thin` 映射到对应字体；kebab 仍正确；WinFrame 标题像素或字体名读回断言。
+- 设计器侧已处理：`applyModelToEngine` 与 `modelPropsJson` 对旧式名归一化为 kebab，打开/保存/导出不再丢名；引擎仍需兼容外部旧布局直接 `LoadLayout`。
+- 验收：
+  - 旧式字体名布局加载后 title-label 字体为目标字体；
+  - kebab 字体名不回归；
+  - strict/schema 现有 kebab 值不变。
+
+#### 2026-12-04 决策：不要求引擎兼容，迁移现有数据
+
+- 现有使用者仅本项目；后续统一使用 schema 的 kebab 字体名。
+- 设计器保留 `normalizeFontName` 作为旧 `.csd` 的兼容归一化，但不再要求引擎 `applyFontDecl` 支持旧式枚举名。
+- 已迁移现有 `.csd`/设计器布局中的旧式字体名为 kebab；新保存/导出只写 kebab。
+- CR 关闭（引擎不实施）。
+
+### CR状态
+
+#### 设计器：closed（数据已迁移 + 设计器归一化）
+#### 引擎：closed（按决策不实施；设计器已迁移 kebab 字体名）
+
+
+## CR20261203007 Splitter 清空 first-linked/second-linked 不生效
+
+### 现状
+
+设计器 Splitter 属性面板把“第一侧控件 id / 第二侧控件 id”选为“（未设置）”后：
+
+- 模型 `extended["first-linked"]/["second-linked"]` 已删除；
+- 但编辑画布上的 Splitter 仍持有旧 linked 指针，继续拖动仍会调整旧面板；
+- 重新选中 Splitter 时 UI 显示空，实际交互仍按旧链接执行。
+
+根因（引擎侧只读分析）：
+
+- `Splitter::setPtrProperty` 只在 `value` 为有效控件时调用 `setFirstControl/setSecondControl`；
+- `value == nullptr` 时没有 `clear` 分支，直接返回 1；
+- 设计器已按“空值 → `SetPtr(key, nullptr)`”调用，但引擎忽略 null，无法解除 `m_first/m_second`。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-04 初次提交CR
+
+- 建议/要求：`Splitter::setPtrProperty` 对 `first-linked`/`second-linked` 的 `nullptr` 明确清理对应弱引用/裸指针；至少支持单侧清空，两侧都空时回到无 linked 的“手柄模式”。
+- 验收：
+  - `SetPtr("second-linked", nullptr)` 后 `GetPtr("second-linked")` 返回空；
+  - 拖拽不再调整旧 second 面板；
+  - 单侧清空不影响另一侧链接；
+  - 设计器选择“（未设置）”后即时生效；保存/重开一致；
+  - 不改变非空 linked 的现有行为。
+
+#### 2026-12-04 设计评审 v1：通过
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261203007_Splitter_ClearLinked_Design.md`（v1）；完整意见见 `Temp/CR20261203007_Splitter_ClearLinked_Design_评审意见.md`。
+- 方案 A 通过：null 时同时 reset weak/raw，单侧清空不影响另一侧，两侧空回到手柄模式；非空错误类型返回 0 可接受。
+- 实施确认：T3 断言拖拽不再调整旧面板；T4 覆盖重新链接；补 C ABI `SetPtr(NULL)` 路径。
+- 无需二次设计评审。
+
+### CR状态
+
+#### 设计器：open（null 清理调用已发送；引擎实现 10/10，待 UI 清空复验）
+#### 引擎：closed（2026-12-04 实施并验证：null 清空 linked；测试 10/10）
+
+
+## CR20261203008 Splitter linked 模式 orientation/live rect 不一致
+
+### 现状
+
+设计器 `Splitter testing.csd`：
+
+- `orientation:"vertical"`，`first-linked:"panel_1"`，`second-linked:"panel_2"`；
+- 预览模式三者位置正常；
+- 设计画布重新打开后，`panel_2` 可被对齐到 `panel_1` 右侧，但 Splitter 自身仍停在旧 `y`（panel_1 下方）；点击面板后又会按 Splitter 的旧 y 拉回。
+
+设计器侧已确认：
+
+- `SetEnum("orientation", "vertical")` 不被引擎 Splitter 运行时属性支持（引擎只有 `horizontal` bool）；
+- 设计器已改为 `SetBool("horizontal", false)`；
+- 但 linked 状态下对 Splitter live 控件调用 `SetRect(..., y=first.y, ...)` 后，`GetRect()` 仍返回旧 y；模型和 JSON 坐标是正确的，预览由 LayoutParser 重新推导 Splitter rect 所以正常。
+
+结论：JSON/parser 已支持 `orientation`，问题在引擎 **Splitter 运行时属性 + linked 模式 live rect/跨轴几何**：
+
+1. 运行时没有 `orientation` enum 读写；
+2. linked 模式下 `setRect`/`applySplitRatio` 没有稳定维护 Splitter 自身 rect 与 second 面板跨轴位置，导致设计器直接设置 live rect 无效或随后被重排回旧值。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-04 初次提交CR
+
+- 建议/要求：
+  1. `Splitter` 运行时属性支持 `orientation` enum（`setEnumProperty/getEnumProperty`，vertical/horizontal），`horizontal` bool 保留兼容；
+  2. linked 模式下 `setRect`/`applySplitRatio` 明确维护：vertical 时 Splitter 与 first 同 y/高、second 在右侧；horizontal 时同 x/宽、second 在下方；
+  3. 确保设置 Splitter rect 后 `GetRect` 立即反映，不被旧 `m_lastRect`/旧比例重排覆盖；
+  4. 保持 JSON 解析、无 linked 手柄模式、h-flow/v-flow 引擎模式不回归。
+- 验收：
+  - 设计器打开 `Splitter testing.csd` 后，Splitter、panel_1、panel_2 在竖直方向对齐，Splitter 位于两面板之间；
+  - 拖动分割条、切换 orientation、保存/重开、预览一致；
+  - `SetEnum("orientation","vertical")` 与 `SetBool("horizontal",1)` 等价（竖条/左右分栏；原写 0 的方向已更正）；
+  - 无 linked / flow 容器模式回归。
+- 设计器当前状态：已做 orientation bool 映射与模型/预览对齐，但 live canvas 仍依赖此 CR；保持 open。
+
+#### 2026-12-04 设计评审 v1：通过（语义确认）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261203008_Splitter_Linked_Orientation_Design.md`（v1）；完整意见见 `Temp/CR20261203008_Splitter_Linked_Orientation_Design_评审意见.md`。
+- 确认引擎语义：`orientation:"vertical"` = 竖条/左右分栏 = `horizontal:true`；原 CR 验收中的 `horizontal:0` 写反，已更正。设计器已同步修正 orientation 属性行/创建路径/applyModel/跨轴对齐。
+- 方案 A（orientation enum + linked 跨轴归一 + setRect 立即生效）通过；`horizontal` bool 保留兼容。
+- 实施确认：`setRect` linked 模式每次 apply 需 `m_applyingRatio` 防重入；`m_lastRect` apply 后同步；T2/T3 断言 live rect 与 first/second 跨轴一致；补真实 `Splitter testing.csd` 打开/保存/点击回归。
+- 2026-12-04 设计器复验：修正 `vertical=horizontal:true` 映射后，`Splitter testing.csd` 打开 live Splitter rect=(718,160,6,397)，second 在右侧；点击面板不再回旧 y。auto=2 609/0。
+- 2026-12-04 追加评审（非零 first 偏移）：`applySplitRatio` 的可用跨度当前只取 `parent.width/height - thickness`，忽略 `first.left/top`；first.x>0 时 second 右边界会超出 parent。实施前需改为 `parent.right - first.left - thickness` / `parent.bottom - first.top - thickness`，并补 T9/T10；否则 `second-linked` 后面板宽度会异常放大。
+- 本追加项为实施前阻断点；设计器侧已记录，待引擎修订后复核。
+- 无需二次设计评审（补 T9/T10 后）。
+
+#### 2026-12-04 实现联调复验：仍未通过（非零偏移）
+
+- 引擎 DLL SHA256 `f5870c88…`；`test_cr_splitter_clear_links` **10/10**、`test_cr_splitter_linked_orientation` **17/17**、`test_cr_splitter_handle_drag` **12/12**。
+- 但探针（first.x=80、parent.width=1280、thickness=6、vertical linked）实测 `p2.rect.right=1362 > 1280`；源码 `applySplitRatio` 仍用 `total=parent.width-thickness`，未减 `first.left`。
+- 结论：CR20261203008 实现未覆盖评审追加的 T9/T10，second 宽度/右边界异常仍存在；引擎需补“非零 first 偏移的可用跨度”后再验证关闭。
+- CR 状态保持 open（设计器/引擎）。
+
+#### 2026-12-05 设计 v3 复核：未通过（坐标域/拖拽路径/边界）
+
+- 复核对象：`design/CR20261203008_Splitter_Linked_Orientation_Design.md` v3；完整意见见 `Temp/CR20261203008_Splitter_Linked_Orientation_Design_评审意见.md`。
+- 方向正确，但 `P.right() - FR.left` 混用 `getDrawRect()` 全局屏幕域与 `getRect()` 父局部域；父容器 left≠0 或 scale≠1 时仍会越界。T9/T10 只覆盖 parent.left=0/scale=1，无法发现。
+- 要求统一局部逻辑坐标：`availW = max(0, parentWLocal - first.left - thickness)`；`availH = max(0, parentHLocal - first.top - thickness)`；并同步 `setSplitRatio`/拖拽/键盘/setRect 所有路径。
+- 更关键：v3 假设“拖拽复用 applySplitRatio”，但 `updateDrag`/`endDrag` 自算跨度，`second.right = parentW + first.left`；只改 apply 时真实拖拽仍越界。要求抽 `computeAvailableSpan()` 统一 apply/ratio 反算/拖拽/键盘，并补真实拖拽断言。
+- 补 min 边界：`avail < minFirst+minSecond` 时 `std::clamp` 的 lo>hi 未定义，需明确降级。
+- 补 T11~T13：非零父偏移、scale=2/0.5、min 总和超跨度。
+- 设计器侧已就绪：`applySplitterDragRatio` 用 `first 实宽/实高 ÷ 当前 ratio` 反推跨度，不依赖 `parent-thickness`；引擎 v3 落地后设计器无需再改公式，本次阻断仅剩引擎实现。
+- 结论：v3 未通过复核，修正后再复核；不进入实现。
+
+#### 2026-12-05 设计 v4 复核：核心通过（T14 时序/T4 跨轴契约需修正）
+
+- 复核对象：`design/CR20261203008_Splitter_Linked_Orientation_Design.md` v4；完整意见见 `Temp/CR20261203008_Splitter_Linked_Orientation_Design_评审意见.md`。
+- v3 三项阻断均已解决：坐标域统一父局部（`p->getRect().width/height` + `first->getRect()` + 局部 thickness/min）；`computeAvailableSpan` 被 apply/setSplitRatio/updateDrag/endDrag/handleKeyEvent 共用；min 超跨度安全降级（first 优先，second 可为 0，`hi=max` 防 lo>hi）。
+- T9/T10/T13 算术正确：1280-80-6=1194→597/597；800-60-6=734→367/367；span=194→120/74、span=44→44/0；second 右/下边界等于 parent。
+- 实施前必须修正 T14：`updateDrag` 不同步 `m_splitRatio`，MouseMove 期间 `GetFloat("ratio")` 仍是起点值；T14 的“每一步 ratio 一致”会失败。建议改为 MouseUp/键盘后断言，保持 moved 只在释放时触发。
+- 实施前需明确 T4 契约：仅 `SetEnum("orientation")` 时 `applySplitRatio` 跨轴仍取旧 `m_rect`，first/second 跨轴尺寸与命中厚度会错；现有 T4 只查 `p2.left > p1.left`。要么 `setOrientation` 先归一 splitter rect 再 apply，要么明确“SetEnum 后宿主 SetRect”，T4 按契约补厚度/命中/跨轴断言。
+- 非阻塞：`updateDrag` 的 delta 除的是 Splitter 复合 scale（仅自身 scale=1 时等于父局部）；`span=0` 的 ratio 语义；`origin > parentSize-thickness` 时 second.left 仍可能越界（建议 T13 补 origin 越界）。
+- 结论：v4 核心设计通过，实施前完成 T14 时序与 T4 跨轴契约修正；CR 状态保持 open，未改源码。
+
+#### 2026-12-05 设计 v5 复核：未通过（orientation 跨轴取 first 份额；T12b 期望错误）
+
+- 复核对象：`design/CR20261203008_Splitter_Linked_Orientation_Design.md` v5；完整意见见 `Temp/CR20261203008_Splitter_Linked_Orientation_Design_评审意见.md`。
+- 已解决：T14 时序（Move 期间 ratio 保持起点、moved=0，MouseUp/键盘后更新）、delta 改父复合 scale、origin 夹取、span=0 ratio 保持请求值；v4 核心 helper/apply/min/拖拽/键盘保持。
+- 阻断 1：`setOrientation` 的 cross-axis 取 first 是 first 在旧方向的分割份额，不是整组新跨轴尺寸。竖条 first 80..718、second 724..1280、parent 1280，切横条会被归一成 `left=80,width=638`，右侧 562px 空出；应取 union（`max(first.right,second.right)-min(first.left,second.left)`，约 1200）或明确 parent 契约。T4 的 `splitter.width==first.width` 会固化错误，需改为组宽/组高并补“切换前后组尺寸保持”。
+- 阻断 2：设计器 `alignSplitterLinkedLayout` 同样 first-based，且只更新 splitter/second；方向行 `SetBool` 后调用它，会用 first 份额 `SetRect` 覆盖引擎 union，因此“两种契约不冲突”不成立。需 align 改 union 并同步 first/second/splitter 模型+live，或方向切换后不 align、由引擎归一后从 live 回写模型。
+- T12b 期望错误：`getDrawRect().left = m_rect.left * parentScale + parentDraw.left`，own scale 只影响 width；parent scale=1、own scale=2、+100 屏幕/父局部时，绘制位置 +100、绘制宽度 2×thickness，不是“绘制 +200”。
+- 非阻塞：`setOrientation` 在 changed=false 时仍重置自定义 thickness；`parentSize < thickness` 仍声明为无效退化；T4 命中测试建议同时断言 axis 厚度与 union 跨轴长度。
+- 结论：v5 未通过复核，修正 10.2/10.3/10.4 后再复核；当前不进入实现，未改源码。
+
+#### 2026-12-05 设计 v6 复核：未通过（changed=true 重置 thickness；§4.11 链接顺序）
+
+- 复核对象：`design/CR20261203008_Splitter_Linked_Orientation_Design.md` v6；完整意见见 `Temp/CR20261203008_Splitter_Linked_Orientation_Design_评审意见.md`。
+- 已解决：orientation 改为 first/second union（80..718 + 724..1280 → 80..1280/1200，不再是 638）；设计器方向路径不再调用 first-based align；T12b 绘制位置 +100/宽度 2×；T4c changed=false 保留自定义 thickness；T14/delta/origin/span=0 保持。
+- 阻断 1：`changed==true` 仍执行 `m_thickness=H/V` 默认。`Splitter testing.csd` 显式 thickness=6：横→竖后 H=4，union/axis/sync 把 splitter rect 改成 4，而模型 extended["thickness"] 仍 6，编辑器与预览/导出一致性破坏。T4c 只测 changed=false。要求引擎加 `m_thicknessExplicit`（setThickness 置 true；setOrientation 仅未显式时用默认），或设计器 SetBool 后回放 thickness；补 T4d（setThickness(9)→切换方向→仍 9，axis=9）。
+- 阻断 2：§4.11 `applyModelToEngine` 保持 `SetBool → applyLink`；若方向变化时链接尚未 attach（新建/重建或同一 apply 换方向+链接），`setOrientation` 在 `!m_first||!m_second` 处返回，union 不发生；随后 applyLink 按旧 m_rect apply，末尾 sync 写回旧跨轴。“同一帧方向+链接以 SetBool 后 union 为基准”不成立。要求先 attach 链接再 SetBool，或 applyLink 后显式 union；补“链接为空+同帧改方向+链接”测试。
+- 测试措辞：T4 表“组宽/组高保持”应为“新跨轴组尺寸保持”；轴向按 parent available span 重算（竖 1200×397 → 横 1200×556），不要同时断言两方向都保持。T4 详细条目正确。
+- 结论：v6 未通过复核，修正 11.2/11.3 并补 T4d/顺序测试后再复核；未改源码。
+
+#### 2026-12-05 设计 v7 复核：通过（附非阻塞：链接替换/556 示例/parentless pending）
+
+- 复核对象：`design/CR20261203008_Splitter_Linked_Orientation_Design.md` v7；完整意见见 `Temp/CR20261203008_Splitter_Linked_Orientation_Design_评审意见.md`。
+- 已解决：`m_thicknessExplicit` 保护显式 thickness（setThickness/SetFloat/Builder 置 true，setOrientation 仅未显式用 H/V 默认；T4d 9→切换→9/axis=9）；`m_orientationPending` 覆盖 SetEnum 时链接未齐/非兄弟，setFirst/setSecond/setLinkedControls attach 后先 union 再 apply（T4e 空链接→SetEnum→SetPtr）；T4 措辞改为“新跨轴组尺寸保持”，轴向按 parent available span 重算。T12b/T4c/T14/delta/origin/span=0 保持。
+- 非阻塞 1（链接替换）：pending 只在 SetEnum 时链接未齐/非兄弟置位；旧链接已齐但同帧替换为新面板+方向时，SetBool union 仍按旧面板，setSecond 后按旧 union apply。实际方向行/链接行分开、加载重建为空链接，风险低；建议补 T4f（旧→新+方向）或明确“替换链接先 attach 再 SetBool”/保留 orientation-dirty 到下一次 attach。
+- 非阻塞 2（示例算术）：`1200×397 → 1200×556` 只在 thickness=4 时成立；parentH=720、first.top=160、thickness=6 时为 554。T4 详细 bullet 不按轴向断言，但示例应统一。
+- 非阻塞 3（parentless attach）：`consumePendingOrientation` 在 `!getParent()` 时保持 pending；若先 attach 链接后挂 parent，挂载路径不 consume。正常构造传 parent 不受影响；建议先挂 parent 再 attach，或在 create/setParent 后补 consume。
+- 结论：v7 通过复核，引擎先实施并交付 v7 DLL；设计器 §4.11 在新 DLL 到位后同步（当前 v2 DLL 下提前去 align 会方向切换回退）。CR 状态保持 open，未改源码。
+
+#### 2026-12-05 v7 实施联调：设计器 closed
+
+- 引擎交付：`UICornerstone.dll` SHA256 `814bb4b6e4c4934d0dd619cae772b74b2cfe876471d27e3e13ab26220afb39a4`；`test_cr_splitter_linked_orientation` 73/73、`test_cr_splitter_clear_links` 10/10、`test_cr_splitter_handle_drag` 12/12、全量 94 OK/0 FAILED、strict/Release 头文件 PASS。
+- 设计器方向路径（§4.11）：方向属性行不再调用 first-based `alignSplitterLinkedLayout`，改走 `applySplitterOrientation`（SetBool + union 归一 + 定向回写 splitter/first/second 模型）；`fillPropertyPanel` 延迟到 tick，避免 ComboBox 回调内重入。`applyModelToEngine` 方向变化分支改为 SetBool → attach → union/回写；通用 extended 循环跳过 splitter `orientation`，避免 schema enum 先 SetEnum 导致 old==new、union 不触发。
+- 画布根 `layout=anchor` 使顶层 Splitter 被判 `isEngineManaged()`，v7 `setOrientation` union 会 early-out；设计器新增 `normalizeSplitterUnionGeometry` 兜底：用 first/second live union 设 Splitter rect，再 `SetFloat("ratio")` 触发 `applySplitRatio`（该路径不受 isEngineManaged 拦截），最后定向 sync。
+- 正常链接/打开路径：`alignSplitterLinkedLayout` 改为只对齐跨轴，轴向交给引擎 ratio；live linked 时 SetFloat+定向 sync，避免 second 被钉回模型宽度而越过 parent。
+- 自测新增：方向行竖→横组宽保持（80..1280/1200）；横→竖组高保持；三模型与 live 一致；空链接 SetEnum→SetPtr union；正常链接 second.right=1280；auto=2 **616/0**、auto=3 REPORT-OK、strict PASS、Debug/Release 零警告。
+- 非阻塞：v7 T4f（旧链接替换+方向同帧）在设计器 applyModel 路径已由“按模型链接 pre-normalize”覆盖，引擎测试仍可补；v7 示例 556 在 thickness=6 时应为 554，属文档示例算术，不影响实现。
+- 结论：CR3008 设计器项 **closed**；引擎项以引擎镜像 closed 为准（本清单引擎行由引擎方维护，不代改）。
+
+### CR状态
+
+#### 设计器：closed（v7 DLL 814b…；方向 union/align/链接路径联调通过）
+#### 引擎：closed（2026-12-05 实施并验证：thickness 显式保留 + orientation union/pending + 统一跨度/拖拽/键盘；测试 73/73，回归 94 OK）
+
+## CR20261205001 Splitter linked 组边界与布局参与（含 stretch-x/stretch-y）
+
+### 现状
+
+用户将两个 Panel 放在画布根下，中间放 Splitter 调整。两个 Panel 未铺满画布（第二个 Panel 右侧有留白）。拖动 Splitter / 设 ratio 后，第二个 Panel 的右边界被扩展到画布右边缘（`second.right = parent.right`），而用户期望保持链接组原来的右边界。
+
+设计器 v3.66 + 引擎 v7 已按 CR20261203008 的“second.right = parent.right”契约实现；该行为是 v7 设计/T9/T10 的显式验收，不是实现回归。用户已确认新语义：**保持第二面板原右边界**。
+
+讨论过程、根 anchor 场景、布局参与规则、组合/测试矩阵见 `Temp/CR20261205001_Splitter_Linked_GroupBoundary_设计讨论.md`。关键核查：当前 anchor 枚举没有“只约束跨轴、轴向完全自由”的取值（9 宫格/stretch/fill 都会约束分割轴位置或尺寸）。用户已确认：**扩展 anchor，一起做**（新增跨轴-only anchor，已定名 `stretch-x`/`stretch-y`）。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-05 初次提交CR
+
+- 建议/要求：
+  1. `computeAvailableSpan` 增加组边界：竖条 `groupRight = min(parent.right, max(first.right, second.right))`；横条 `groupBottom = min(parent.bottom, max(first.bottom, second.bottom))`；`span = groupBound - origin - thickness`。
+  2. `applySplitRatio` / `setSplitRatio` 反算 / `updateDrag` / `endDrag` / `handleKeyEvent` / orientation union 全部使用该组边界；`second.right/bottom = groupBound`，且不越过 parent。
+  3. 首次链接/加载时以 second 的原始 rect 为组边界；后续 apply 保持；外部移动/缩放 second 时更新组边界。
+  4. 现有“组铺满 parent”布局结果不变（groupBound = parent edge）。
+- 验收：
+  - 两个 Panel 在 parent 内且 second 右侧留白时，拖 Splitter / 设 ratio / 键盘调整，`second.right` 保持原右边界，first 宽度变化；
+  - `second.right/bottom` 不超过 parent；
+  - orientation 切换保持新跨轴组尺寸；
+  - T9/T10 改为断言 groupBound；新增 T16 右侧留白、T17 下侧留白；
+  - 设计器打开/保存/重开、预览一致。
+- 设计器当前状态：v3.66 已实现 CR3008 v7；该新语义需引擎交付后同步设计器 `applySplitterDragRatio`/align/自测（当前自测仍按 `second.right=1280`）。保持 open。
+- 关联：CR20261203008（已 closed）；本 CR 是其“组边界取 parent 边界”的语义补充，不 reopen。
+
+#### 2026-12-05 规则定稿：扩展 anchor + 布局参与判定
+
+- 用户决策：扩展 anchor，一起做；新增跨轴-only anchor（已定名 `stretch-x` / `stretch-y`）：
+  - `stretch-x`：`x=innerLeft+offset.left`、`width=innerWidth-offset.left-offset.right`，`y/height` 不变；
+  - `stretch-y`：`y=innerTop+offset.top`、`height=innerHeight-offset.top-offset.bottom`，`x/width` 不变。
+- 布局参与判定（按组，不做半布局）：
+  1. 父 absolute/无布局，或无成员 anchor：手工 linked；组边界取 second 原 right/bottom（≤ parent）。
+  2. 父 anchor，且 Splitter/first/second 三者都有同一个兼容跨轴-only anchor + 跨轴 offset 一致：linked 轴向可用；跨轴由 anchor 固定；轴向组边界保持。
+  3. 父 anchor，其他任何 anchor 组合（9 宫格/stretch/fill、单侧、混合、offset 不一致、轴向 anchor）：布局优先；linked 自动拉伸禁用；UI 提示。
+  4. 父 h-flow/v-flow：布局优先/引擎权重；linked 组边界不适用。grid：布局优先，Splitter 行为待引擎定义（建议禁用 linked + 提示）。
+  5. orientation 切换重新判定兼容性；例如竖条 stretch-y 切横条后变成轴向约束，转布局优先。
+- 影响面：schema/parser/AnchorLayout、设计器 14 项 anchor 数组→16 项、Splitter `isEngineManaged`/`computeAvailableSpan`/apply/ratio/drag/keyboard/orientation、测试 G1~G22。
+- 完整讨论、组合矩阵、测试矩阵见 `Temp/CR20261205001_Splitter_Linked_GroupBoundary_设计讨论.md`。
+- 已确认：短名 `stretch-x`/`stretch-y`；跨轴-only 采用“三成员全同 + 跨轴 offset 全同”才允许 linked 轴向，其他组合布局优先 + 提示；后续遇到实际场景再讨论放宽。
+- 待确认：grid 下 Splitter 行为（建议禁用 linked 自动拉伸 + 提示，待引擎定义）。
+
+#### 2026-12-05 设计 v1 评审：通过（附实施前澄清 + 补测）
+
+- 评审对象：`design/CR20261205001_Splitter_Linked_GroupBoundary_Design.md` v1；完整意见见 `Temp/CR20261205001_Splitter_Linked_GroupBoundary_Design_评审意见.md`。
+- 通过项：groupEdge 方向正确（正常布局=second 原边界，≤ parent）；Manual/FlowEngine/LayoutPriority 组级判定；stretch-x/stretch-y axis 映射；apply/ratio/拖拽/键盘/orientation 统一；T9/T10 显式 parent 边缘、T16/T17 留白、G13/G14 跨轴-only、G19/G20 schema/重开。
+- 实施前必须明确 2.1：设计器是 C ABI 客户端，无法调用 C++ `getLinkedLayoutMode()`；需提供只读属性（如 `linked-layout-mode`，GetEnum/GetString，不新增 C ABI 函数）或给出设计器可执行的完整矩阵 + 同矩阵测试。当前设计器 v3.66 host union 只跳过 flow，未按 Priority 拦截，必须 gate。
+- 2.2：LayoutPriority 下 setSplitRatio 是否触发 moved/更新 ratio 读回需明确；建议 Priority 只读 ratio、不触发 moved；G4~G7 补 geometry/ratio/事件断言。
+- 2.3：groupEdge 用 max(first,second) 与“second 原边界”表述不完全一致（重叠时 first 可拉大）；groupEdge < thickness 时 second.right=groupEdge 可能不成立；外部移动 second 的采样需 G23。
+- 补测：G23 外部移动采样、G24 groupEdge 退化、G25 仅 offset 无 anchor、G26 Priority→Manual、G27 Priority ratio/事件、G28 设计器/引擎矩阵一致。
+- 其他：§4.4 normalizeOrientationUnion 的 cross-axis 竖条用 top/bottom、横条用 left/right，避免写反；方向双向切换都测。
+- 结论：v1 核心设计通过，完成 2.1/2.2/2.3 澄清并补 G23~G28 后可进入实现；CR 设计器/引擎保持 open。
+
+#### 2026-12-05 设计 v2 复核：通过（附实施注意）
+
+- 评审对象：`design/CR20261205001_Splitter_Linked_GroupBoundary_Design.md` v2；完整意见见 `Temp/CR20261205001_Splitter_Linked_GroupBoundary_Design_评审意见.md`。
+- v1 关注点已解决：只读属性 `linked-layout-mode`（manual/flow/priority）供设计器 GetEnum/按模式 gate；Priority/Flow `setSplitRatio` 只更新 ratio 读回、不 moved/几何；groupEdge 正常=secondEdge、重叠=union；`groupEdge<thickness` 无效、origin clamp 后退化；cross-axis 竖条 Y/横条 X；G23~G28 与探针 P1~P3。
+- 实施注意（非阻塞）：①设计器 `normalizeSplitterUnionGeometry` 除 mode 外还要检查 invalid groupEdge，避免 engine no-op 但 host union 改几何（G24 设计器项）；②`alignSplitterLinkedLayout`/链接行回放同样按 mode gate，Priority 不写 second/splitter linked rect（G28）；③orientation 在 invalid/Priority 时早退；④G23 的 second.right=900 夹具需保证 firstEdge<900，否则 groupEdge=max 会>900，应断言 union；⑤链接未 attach 时 mode 可能受 splitter anchor 影响，UI/回放 attach 后重新 GetEnum；⑥确认既有调用方不再依赖 Flow/Priority `setSplitRatio` 触发 moved；⑦设计器 anchor 数组 14→16 与 schema/parser/strict 同步。
+- 结论：v2 通过复核，可启动 anchor 扩展与组边界实施；实施时补设计器 G24/G28 与 P2/G23 夹具说明。CR 设计器/引擎保持 open。
+
+#### 2026-12-06 设计器联调：closed
+
+- 引擎交付：DLL SHA256 `8b0b093e…`（CR6001 补丁后仍含 CR5001 全部实现）；engine 57/57、全量 96 OK/0 FAILED。
+- 设计器：anchor 数组/标签 14→16（`stretch-x`/`stretch-y`）；`linked-layout-mode` 只读属性 GetEnum 接入 `isSplitterLinkedManual`，`normalizeSplitterUnionGeometry`/`alignSplitterLinkedLayout`/`applySplitterDragRatio`/`applyModelToEngine` 方向分支按 manual gate；host union 增加 groupEdge<thickness 早退；不再复制 parent/anchor 矩阵。
+- 自测：second.right=1000 留白组边界、设计器 drag 保持 1000、Priority 模式 host union/方向切换不改几何、anchor 列表含 stretch-x/y；auto=2 **620/0**、auto=3 REPORT-OK、strict PASS、Debug/Release 零警告。
+- 结论：CR20261205001 设计器项 **closed**；引擎项以引擎镜像 closed 为准（本清单不代改引擎行）。
+
+### CR状态
+
+#### 设计器：closed（DLL 8b0b…；anchor 16/mode gate/组边界 620/0）
+#### 引擎：closed（2026-12-06 实施并验证：组边界 + stretch-x/stretch-y + linked-layout-mode/三模式；测试 47/47，回归 96 OK）
+
+## CR20261206001 Splitter 无 linked 手柄模式 setSplitRatio 不再触发 moved
+
+### 现状
+
+CR20261205001 引擎 v2 实施后，设计器 `auto=2` 出现回归：
+
+- `designer: property label splitter drag follows 1:1` FAIL；
+- 属性面板标签列 Splitter 是**无 linked 面板的手柄模式**（`CreateSplitter` 后仅移动自身，由宿主 moved 回调更新 label-width）；
+- 该自测通过 `SetRect(+40)` + `SetFloat("ratio", 0.58)` 触发 moved，但 v2 的 `Splitter::setSplitRatio` 只在 `Manual && m_first && m_second` 分支内计算 `fireMoved`：
+  ```cpp
+  if (getLinkedLayoutMode() == LinkedLayoutMode::Manual && m_first && m_second) { ... fireMoved ... }
+  // 无 linked 手柄模式：ratio 更新，但 fireMoved 永远为 false
+  ```
+- v7 行为是无 linked 时 ratio 变化也触发 moved；`Splitter_Design §8.9` 手柄模式与 moved 回调契约依赖该行为。设计 v2 表格也把 Manual 标为“apply + moved”，未排除无 linked 手柄模式。
+
+另发现一个边界：`setOrientation`/`consumePendingOrientation` 在 `groupEdge<thickness` 时先调用 `normalizeOrientationUnion()`，再 `applySplitRatio()` 失败；跨轴仍被 union 修改，违反“无效退化不改几何”。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-06 初次提交CR
+
+- 建议/要求：
+  1. `setSplitRatio` 在 `LinkedLayoutMode::Manual` 且无 first/second（手柄模式）时，若 ratio 实际变化，触发 moved（不 apply/不改几何）；Flow/Priority/无效退化继续不 moved。
+  2. `setOrientation`/`consumePendingOrientation` 在 Manual 下先调用 `computeAvailableSpan`；无效（`groupEdge<thickness`/无同父）时直接返回，不调用 `normalizeOrientationUnion`，不修改跨轴。
+  3. 补引擎测试：无 linked `setSplitRatio` 触发 moved 一次；无效 groupEdge + orientation 不改任何 rect/moved。
+- 验收：
+  - 设计器 `auto=2` 的 `property label splitter drag follows 1:1` 恢复；
+  - 无 linked 手柄模式 `SetFloat(ratio)` 触发 moved，拖拽仍 1:1；
+  - 无效 groupEdge + 方向切换不改几何、不 moved；
+  - CR20261205001 的 G1~G28 与全量回归不回归。
+- 设计器当前状态：已开始 anchor 16/mode gate 改动；组边界自测夹具已改为 second 原右 1280，auto=2 现为 **615/1**，仅剩 property label splitter moved 回归；未完成、未提交。
+- 关联：CR20261205001（v2 已 closed；本 CR 为其手柄模式回归/退化边界补丁）。
+
+#### 2026-12-06 设计 v1 评审：通过（附实施注意 + 补测）
+
+- 评审对象：`design/CR20261206001_Splitter_HandleMoved_InvalidOrientation_Design.md` v1；完整意见见 `Temp/CR20261206001_Splitter_HandleMoved_InvalidOrientation_Design_评审意见.md`。
+- 通过项：无 linked 手柄 `setSplitRatio` 恢复 moved（ratio 读回、一次、无几何）；有 linked Manual 保持 v2；Flow/Priority 不 moved；orientation/consume 先 `computeAvailableSpan`，无效不 union/不 apply；H1~H11 覆盖方向正确。
+- 实施注意：①手柄分支应显式 `!m_first && !m_second`，单侧 linked 不要落入 `else` 手柄分支；补单侧用例。②无效 orientation 清 pending 后，groupEdge 恢复 valid 时不会自动重新 union；需明确宿主 SetRect/重设方向或保留 orientation-dirty，补 H7b。③consumePending 区分链接未齐（保留 pending/false）、同父无效（清 pending/true）、非同一父（保留 pending/false）；H8 细分。④H7 只断言 rect 不变，视觉/命中厚度会随方向/厚度变化。⑤H10 注意首次 SetFloat(0.62) 会 moved 但 boundary 未变，断言按 SetRect+SetFloat(0.58) 的 label-width。⑥H6 补 no-link Flow/Priority 子用例。
+- 结论：v1 通过，澄清 2.1/2.2/2.3 并补 H1/H6/H7b/H8 后可实施；CR 设计器/引擎保持 open。
+
+#### 2026-12-06 设计器联调：closed
+
+- 引擎交付：DLL SHA256 `8b0b093e…`；`test_cr_splitter_group_boundary` 57/57、全量 96 OK/0 FAILED、strict/Release 头文件 PASS。
+- 引擎实现：无 linked 手柄 Manual `setSplitRatio` 恢复 moved（ratio 读回、一次、无几何）；单侧半链接只读回/no moved；linked 合法 v2/无效 no moved；Flow/Priority no moved；`m_orientationDirty` 无效 orientation 记录，后续 groupEdge 恢复下一次 apply 自动 union。
+- 设计器：`property label splitter drag follows 1:1` 恢复；auto=2 **620/0**（含 CR5001 的 anchor 16/mode gate/组边界测试）；auto=3 REPORT-OK、strict PASS、Debug/Release 零警告。
+- 结论：CR20261206001 设计器项 **closed**；引擎项以引擎镜像 closed 为准（本清单不代改引擎行）。
+
+### CR状态
+
+#### 设计器：closed（DLL 8b0b…；手柄 moved/半链接联调 620/0）
+#### 引擎：closed（2026-12-06 实施并验证：手柄 moved 恢复 + invalid orientation 早退；测试 57/57，回归 96 OK）
+
+## CR20261206002 LayoutParser onSplitterMoved 传 nullptr，导出工程读不到 ratio
+
+### 现状
+
+从 `Splitter testing.csd` 导出 C++ 工程，绑定 `onSplitterMoved` 后拖动 Splitter，日志 ratio 始终为 0。
+
+源码核实 `LayoutParser.cpp` Splitter 事件绑定：
+
+```cpp
+sp->setOnSplitterMoved([handler](shared_ptr<Splitter>, float) {
+    handler(nullptr);   // 丢弃 Splitter 控制与 ratio
+});
+```
+
+导出宿主通过 `UICornerstone_RegisterAction` 注册的 `UIActionCallback` 只收到 `UIControlHandle ctl`；这里 `ctl=nullptr`，handler 内 `UICornerstone_GetFloat(inst, ctl, "ratio", &r)` 返回失败/0。
+
+设计器事件面板已补齐 `onSplitterMoved` 注册项（history 529），但导出工程仍受引擎参数传递影响。设计期桥接只打印 handler 名，不涉及 ratio。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-06 初次提交CR
+
+- 建议/要求：
+  1. `LayoutParser` 的 Splitter `onSplitterMoved` 绑定把实际 Splitter 传给 handler：
+     ```cpp
+     sp->setOnSplitterMoved([handler, sp](shared_ptr<Splitter>, float) {
+         handler(sp);
+     });
+     ```
+     这样导出 handler 可通过 `ctl` 读回 `ratio`；不改变 `UIActionCallback` ABI。
+  2. 若希望 handler 直接拿 ratio 参数，需要另行设计 action payload/新 ABI；本 CR 先按“有效 ctl + ratio 读回”验收，避免扩大 ABI。
+  3. 检查同一 `LayoutParser` 其它事件是否也有 `handler(nullptr)` 丢 sender 的情况；至少 Splitter 修正。
+- 验收：
+  - 导出 C++ 工程绑定 `onSplitterMoved`，拖动后 `ctl` 非空、`GetFloat("ratio")` 与 Splitter 实际比例一致（0~1），日志不再恒 0；
+  - C 导出工程 `UICornerstone_GetFloat(inst, ctl, "ratio")` 同理；
+  - 设计器事件面板绑定/导出 event_list 保持；
+  - 无 linked 手柄/半链接/Flow/Priority 的 moved 语义不受影响。
+- 设计器当前状态：事件面板已可绑定（history 529）；无需额外设计器代码，等引擎修正/新 DLL 后复验导出工程。
+- 关联：CR20261206001（moved 手柄语义）、history 529（事件面板补注册项）。
+
+#### 2026-12-06 设计 v1 评审：通过（附实施注意 + 补测）
+
+- 评审对象：`design/CR20261206002_LayoutParser_EventSender_Design.md` v1；完整意见见 `Temp/CR20261206002_LayoutParser_EventSender_Design_评审意见.md`。
+- 通过项：根因准确；方案 A（lambda sender 传 handler）不改 ABI；审计覆盖 StatusItem、ContextMenu MenuItem、ListView column/cell、Tab、Tree node edit、ColorPicker、NumericUpDown、Splitter；StatusItem 保留 nullptr；E1~E7 方向正确。
+- 实施注意：①所有审计事件都有 sender 参数，直接在 lambda 使用 sender；不要捕获 owning shared_ptr（self-cycle 泄漏），§4.3 的捕获建议需限定/删除；②ContextMenu MenuItem 的 handler 放在 try/catch 内，保持菜单关闭；③E1/E2 按模式构造 ratio 断言（linked 可能反算，不必然等于请求值）；④E5 逐一覆盖 6 类 sender 非空/类型正确；⑤文档补导出 handler 的 ctl+GetFloat("ratio")/GetMovedPosition 示例；⑥StatusItem ctl=null 的用户手册说明。
+- 结论：v1 通过，按 2.1~2.6 实施并补测后可交付；CR 设计器/引擎保持 open。
+
+#### 2026-12-06 设计器复验：closed
+
+- 引擎交付：DLL SHA256 `eb3c3472ec8194648d454536164a90d27e22c1daccaac7a10fad25ce05a0a40d`；已同步 Debug/Release 构建输出。检视 `LayoutParser.cpp`：Splitter、ContextMenu MenuItem、ListView column+cell、TabControl、TreeView node edit、ColorPicker、NumericUpDown 均把回调 sender 传给 handler；StatusBar StatusItem 保持 `handler(nullptr)`；未改 `UIActionCallback` ABI。
+- 设计器导出链路：`Temp/cr6002_export_harness` 加载 `Temp/Splitter testing.csd`，经 `CanvasPane::OpenProject` + `ExportCodeCpp` 生成 `Temp/cr6002_export_cpp`（生成后仅增加模拟拖动打印，未改 handler 逻辑）；`layout.json` 携带 `events.onSplitterMoved`，`main.cpp` 注册 action，`events.cpp` handler 通过 `ctl` 读 `ratio`。
+- 拖动复验：模拟左键拖动 `split_3` +60px → `ctl` 非空、ratio **58.008011%**；`split_7` -50px → `ctl` 非空、ratio **63.016754%**；`GetMovedPosition()` 探针返回 **0.630168**。导出工程内 `UICornerstone.dll` SHA256 同为 `eb3c3472…`。
+- 回归：引擎专项 `test_cr_layout_event_sender` 本机复跑 **18/18**；auto=2 **621/0**、auto=3 REPORT-OK、strict PASS；Debug/Release 构建零警告；Release auto=2 **621/0**、auto=3 REPORT-OK。
+- 观察（不阻塞本 CR）：`TreeView onSelect` 仍捕获 `tv`、数据绑定 CheckBox 捕获强引用 `weakCB`，存在 self-cycle 泄漏；已另登记 **CR20261206003**，本 CR 验收不受影响。
+- 结论：CR20261206002 设计器项 **closed**；引擎项以引擎镜像 closed 为准（本清单不代改引擎行）。
+
+### CR状态
+
+#### 设计器：closed（DLL eb3c…；导出工程 ctl 非空、ratio 58.008/63.017、GetMovedPosition 0.630168）
+#### 引擎：closed（2026-12-06 实施并验证：LayoutParser Control sender 修复；测试 18/18，回归 97 OK）
+
+## CR20261206003 LayoutParser 回调仍存在 self-cycle 强引用
+
+### 现状
+
+CR20261206002 检视时发现两处回调 lambda 捕获 owning shared_ptr，形成 control → callback → control 引用环，控件析构无法执行：
+
+1. `LayoutParser.cpp` TreeView `onSelect`：
+   ```cpp
+   tv->setOnSelect([handler, tv](shared_ptr<TreeView>, const string&) {
+       handler(tv);
+   });
+   ```
+   `TreeView::selectNode` 已传入 `dynamic_pointer_cast<TreeView>(getThis())`，sender 非空，无需捕获 `tv`。
+2. 数据绑定 CheckBox `onCheckChanged`：
+   ```cpp
+   shared_ptr<CheckBox> weakCB = cb;
+   cb->setOnCheckChanged([s, dataContext, weakCB](shared_ptr<CheckBox>, CheckState, CheckState newState) {
+       ...
+   });
+   ```
+   变量名 `weakCB` 实为强引用，且 lambda 体内未使用；CheckBox 持有回调、回调持有 CheckBox，形成引用环。
+
+CR20261206002 评审已要求“有 sender 时直接使用 sender，不捕获 owning shared_ptr（self-cycle 泄漏）”；本项为同类遗漏，不影响 CR6002 的 ratio 功能验收。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-06 初次提交CR
+
+- 建议/要求：
+  1. TreeView `onSelect` 改为 `[handler](shared_ptr<TreeView> sender, const string&) { handler(sender); }`。
+  2. CheckBox 数据绑定删除未使用的 `weakCB` 捕获；若确需保活，改用 `weak_ptr` 并在回调内 lock。
+  3. 顺带审计 `LayoutParser.cpp` 其它 lambda 的 owning shared_ptr 捕获（`[handler, ...]`/数据绑定）。
+- 验收：
+  - TreeView onSelect handler 收到非空/类型正确 sender；
+  - 加载含 TreeView onSelect / CheckBox 双向绑定的布局并销毁实例后，控件可析构（可用弱引用/存活计数/泄漏检测验证）；
+  - CR20261206002 的 18/18 与全量回归不回归。
+- 设计器当前状态：无需设计器代码改动；CR20261206002 导出 ratio 已通过。
+- 关联：CR20261206002（sender 修复/评审注意①）。
+
+### CR状态
+
+#### 设计器：closed（无需设计器改动）
+#### 引擎：open

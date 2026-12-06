@@ -11,6 +11,8 @@ class Splitter : public ControlImpl {
     friend class SplitterBuilder;
 public:
     using OnSplitterMovedHandler = std::function<void(shared_ptr<Splitter>, float ratio)>;
+    // CR20261205001：组级布局参与模式
+    enum class LinkedLayoutMode { Manual, FlowEngine, LayoutPriority };
 
 private:
     bool m_orientation;
@@ -20,10 +22,13 @@ private:
     Control* m_second;
 
     float m_thickness;
+    bool  m_thicknessExplicit = false;   // CR20261203008：显式 thickness 不被方向切换重置
     float m_minFirst;
     float m_minSecond;
 
     float m_splitRatio;
+    bool  m_orientationPending = false;  // CR20261203008：方向已变但链接未齐，attach 后 union
+    bool  m_orientationDirty = false;    // CR20261206001：无效 groupEdge 下方向已变，待恢复 union
 
     bool   m_dragging;
     bool   m_dragWatcherRegistered;
@@ -58,6 +63,7 @@ public:
     void create() override;
     void draw() override;
     bool handleEvent(shared_ptr<Event> event) override;
+    void setParent(Control* parent) override;
     void setRect(SRect rect) override;
     void setVisible(bool visible) override;
     void setEnable(bool enable) override;
@@ -66,6 +72,8 @@ public:
 
     void  setOrientation(bool horizontal);
     bool  isHorizontal() const { return m_orientation; }
+    LinkedLayoutMode getLinkedLayoutMode();
+    bool isLinkedManual() { return getLinkedLayoutMode() == LinkedLayoutMode::Manual; }
 
     void  setLinkedControls(shared_ptr<Control> first, shared_ptr<Control> second);
     void  setFirstControl(shared_ptr<Control> first);
@@ -98,6 +106,8 @@ public:
     int setBoolProperty(const char* prop, int value) override;
     int setFloatProperty(const char* prop, float value) override;
     int setPtrProperty(const char* prop, void* value) override;
+    int setEnumProperty(const char* prop, const char* value) override;
+    int getEnumProperty(const char* prop, const char*& out) override;
     int getColorProperty(const char* prop, SColor& out) override;
     int getBoolProperty(const char* prop, int& out) override;
     int getFloatProperty(const char* prop, float& out) override;
@@ -111,9 +121,14 @@ private:
     void endDrag(float x, float y);
     void handleKeyEvent(shared_ptr<Event> event);
     void applySplitRatio(float ratio);
+    // CR20261203008：linked 布局统一跨度（父局部逻辑坐标）
+    bool computeAvailableSpan(float& origin, float& span,
+                              float& minFirst, float& minSecond);
+    void normalizeOrientationUnion();
+    bool consumePendingOrientation();
+    void recoverOrientationDirty();
     void handleDoubleClick();
     // 布局引擎容器内的 Splitter：拖拽改为"改前段弹性权重 + 引擎重排"（见 Splitter_Design §8.3/8.4）
-    bool isEngineManaged();
     void updateEngineDrag(float delta);
     bool m_applyingRatio = false;   // applySplitRatio 重入保护（引擎 reflow 写回时）
     void ensureCursors();

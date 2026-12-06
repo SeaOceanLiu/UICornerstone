@@ -238,7 +238,7 @@
   "colors":{"line":{"normal":"#808080FF"}} }</code></pre>
 <p>引擎模式（v1.1.1）：splitter 置于 flow 容器（v-flow/h-flow）children 内即自动分段布局——
 两侧面板为前后邻居、任意数量链式累计、拖拽两式（固定前段/后段改宽、引擎重排）、
-无面板即"手柄模式"（拖自身+上报 ratio）。详见 <a href="../controls/splitter.html#4-21-7">4.21.7</a>。</p>
+无面板即"手柄模式"（拖自身+上报 ratio）。详见 <a href="../controls/splitter.html#4-21-8">4.21.8</a>。</p>
 
 <h3>status-bar（VSCode 风格状态栏）</h3>
 <pre><code>{ "type":"status-bar", "id":"sb", "rect": { "x": 0, "y": 876, "w": 1400, "h": 24 }, "font-size":13,
@@ -353,6 +353,7 @@
 //   top-left top-center top-right / mid-left center mid-right
 //   bottom-left bottom-center bottom-right
 //   top-stretch bottom-stretch left-stretch right-stretch fill
+//   stretch-x stretch-y（CR20261205001：跨轴-only，轴向留给 linked）
 // 含义见下方「anchor 取值含义」表
 // 运行期（P0-59）：SetEnum("layout", "absolute|h-flow|v-flow|anchor|grid") 切换容器布局模式
 //   （absolute/空串=清除引擎回到自由布局；gap/padding 默认 0）；GetEnum("layout") 读回（无引擎返回 "absolute"）。
@@ -376,8 +377,11 @@
 <tr><td><code>bottom-stretch</code></td><td>底部拉伸：宽度填满容器，底部固定</td></tr>
 <tr><td><code>left-stretch</code></td><td>左侧拉伸：高度填满容器（扣 <code>offset.top+bottom</code>），左侧固定</td></tr>
 <tr><td><code>right-stretch</code></td><td>右侧拉伸：高度填满容器，右侧固定</td></tr>
+<tr><td><code>stretch-x</code></td><td>横向拉伸：X/宽度填满容器（扣 <code>offset.left+right</code>），Y/高度不变（横条 Splitter 的跨轴-only）</td></tr>
+<tr><td><code>stretch-y</code></td><td>纵向拉伸：Y/高度填满容器（扣 <code>offset.top+bottom</code>），X/宽度不变（竖条 Splitter 的跨轴-only）</td></tr>
 <tr><td><code>fill</code></td><td>填满容器内边距区域（宽高均填满，扣四边 <code>offset</code> 与布局 <code>padding</code>）</td></tr>
 </table>
+<p class="note">CR20261205001：<code>stretch-x</code>/<code>stretch-y</code> 为跨轴-only；竖条 Splitter 用 <code>stretch-y</code> 固定跨轴、横条用 <code>stretch-x</code>，三成员同 anchor 且跨轴 offset 一致时 linked 轴向可调。</p>
 
 <h3>grid</h3>
 <pre><code>"layout": { "type": "grid",

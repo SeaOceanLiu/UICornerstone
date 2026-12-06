@@ -124,6 +124,10 @@ set(UI_TEST_EXECUTABLES
     test_cr_popup_absorb
     test_cr_button_empty_caption
     test_cr_splitter_handle_drag
+    test_cr_splitter_linked_orientation
+    test_cr_splitter_group_boundary
+    test_cr_layout_event_sender
+    test_cr_splitter_clear_links
     test_cr_treeview_label_wrap
     test_cr_tooltip
     test_cr_tooltip_cr2900x

@@ -54,14 +54,19 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 <tr><td><code>second-linked</code></td><td><code>kSecondLinked</code></td><td>Ptr</td><td>null</td><td>关联控件句柄（setPtrProperty）</td></tr>
 <tr><td><code>first-min</code></td><td><code>kFirstMin</code></td><td>Float</td><td>20</td><td>两侧最小尺寸（get 别名 <code>range-min</code> / <code>range-max</code>）</td></tr>
 <tr><td><code>second-min</code></td><td><code>kSecondMin</code></td><td>Float</td><td>20</td><td>两侧最小尺寸（get 别名 <code>range-min</code> / <code>range-max</code>）</td></tr>
-<tr><td><code>horizontal</code></td><td><code>kHorizontal</code></td><td>Bool</td><td>—</td><td>true=水平分割</td></tr>
+<tr><td><code>horizontal</code></td><td><code>kHorizontal</code></td><td>Bool</td><td>—</td><td>true=水平分割（左右分栏，竖条）；false=上下分行（横条）</td></tr>
+<tr><td><code>orientation</code></td><td><code>kOrientation</code></td><td>Enum</td><td>vertical</td><td>CR20261203008：<code>vertical</code>=竖条/左右分栏（等价 <code>horizontal=true</code>）；<code>horizontal</code>=横条/上下分行（等价 <code>horizontal=false</code>）</td></tr>
+<tr><td><code>first-linked</code>/<code>second-linked</code> 置空</td><td><code>kFirstLinked</code>/<code>kSecondLinked</code></td><td>Ptr=null</td><td>—</td><td>CR20261203007：<code>SetPtr(key,nullptr)</code> 清空对应链接；单侧清空不影响另一侧</td></tr>
 <tr><td><code>background</code></td><td><code>kBackground</code></td><td>Color / StateColor</td><td>同 line 缺省</td><td>把手线色（三态：normal/hover/disabled）；<code>line*</code> 专用键优先</td></tr>
 <tr><td><code>line</code></td><td><code>kLine</code></td><td>Color</td><td>灰 / 蓝 / 深蓝</td><td>三态颜色（专用键优先于 background）</td></tr>
 <tr><td><code>line-hover</code></td><td><code>kLineHover</code></td><td>Color</td><td>灰 / 蓝 / 深蓝</td><td>三态颜色</td></tr>
 <tr><td><code>line-drag</code></td><td><code>kLineDrag</code></td><td>Color</td><td>灰 / 蓝 / 深蓝</td><td>三态颜色</td></tr>
 <tr><td><code>ratio</code></td><td><code>kRatio</code></td><td>Float</td><td>0.5</td><td>分割比例（set→setSplitRatio；get 别名 <code>value</code>）</td></tr>
 <tr><td><code>thickness</code></td><td><code>kThickness</code></td><td>Float</td><td>4 / 6</td><td>分割条厚度</td></tr>
+<tr><td><code>linked-layout-mode</code></td><td><code>kLinkedLayoutMode</code></td><td>Enum（只读）</td><td>manual</td><td>CR20261205001：<code>manual</code>=组边界 linked；<code>flow</code>=h/v-flow 权重；<code>priority</code>=anchor/grid 布局优先（linked 自动拉伸禁用）</td></tr>
 </table>
+<div class="note">CR20261203008：显式设置 <code>thickness</code> 后切换 <code>orientation</code> 保持该值；未显式设置时按方向默认（vertical=4，horizontal=6）。切换方向时 first/second 的“新跨轴”组尺寸保持 union（竖→横保组宽、横→竖保组高），轴向按父容器可用空间重算。</div>
+<div class="note">CR20261205001：无布局时 linked 组边界取 second 原右/下边界（不强制 parent 边缘）；<code>stretch-x</code>/<code>stretch-y</code> 为跨轴-only anchor；<code>linked-layout-mode</code> 为 <code>priority</code> 时布局优先，Splitter 拖拽不改 linked 几何。</div>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 
@@ -70,6 +75,7 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
 <tr><td><code>moved</code></td><td><code>kEventMoved</code></td><td>拖拽结束（endDrag）及 setSplitRatio 后（回调名 <code>onSplitterMoved</code>）</td><td><code>void(shared_ptr&lt;Splitter&gt;, float ratio)</code></td></tr>
+<tr><td colspan="4">C ABI/Binding：<code>onSplitterMoved</code> handler 的 <code>ctl</code> 为实际 Splitter（非空），用 <code>GetFloat("ratio")</code> 或 Binding <code>GetMovedPosition()</code> 读 ratio；StatusBar <code>StatusItem onClick</code> 的 <code>ctl</code> 仍为 <code>nullptr</code>（非 Control）。</td></tr>
 </table>
 
 
@@ -112,9 +118,32 @@ UICornerstone_SetPtr(g_inst, sp, "first-linked", left);
 UICornerstone_SetPtr(g_inst, sp, "second-linked", right);
 UICornerstone_SetFloat(g_inst, sp, "ratio", 0.4f);
 
-static void onMoved(UIControlHandle ctl, const UIEventData* ev, void* ud) { }
+static void onMoved(UIControlHandle ctl, const UIEventData* ev, void* ud) {
+    float r = 0.0f;
+    UICornerstone_GetFloat(g_inst, ctl, "ratio", &r);   // CR20261206002：ctl 非空
+    printf("splitter ratio = %.3f
+", r);
+}
 UICornerstone_SetCallback(g_inst, sp, "moved", onMoved, NULL);</code></pre>
-<h2>4.21.7 布局引擎模式（v1.1.1 增强）</h2>
+<h2>4.21.7 linked 组边界与布局参与（CR20261205001）</h2>
+<p>无布局/手动 linked 时，组边界取 first/second 的 union，且不超过 parent：</p>
+<pre><code>groupEdge = min(parentEdge, max(firstEdge, secondEdge))
+origin    = clamp(first.axisStart, 0, groupEdge - thickness)
+span      = max(0, groupEdge - origin - thickness)
+// apply 后 second.right/bottom = groupEdge，不再强制 parent 边缘</code></pre>
+<p>运行期只读属性 <code>linked-layout-mode</code> 返回：</p>
+<ul>
+<li><code>manual</code>：组边界 linked；适合 absolute/无布局、anchor 父但组内无 anchor、三成员同跨轴-only anchor；</li>
+<li><code>flow</code>：父 h-flow/v-flow，走引擎权重/分段拖拽；</li>
+<li><code>priority</code>：其他 anchor 组合或 grid，布局优先；linked 自动拉伸禁用，<code>setSplitRatio</code> 只更新 ratio 读回、不触发 moved。</li>
+</ul>
+<pre><code>// absolute：second 右侧留白，拖拽/ratio 后保持 second.right=1000
+"rect": {"x": 80, "y": 0, "w": 638, "h": 400},
+"first-linked": "panelFirst",
+"second-linked": "panelSecond"   // panelSecond.right = 1000（parent 1280）</code></pre>
+<p>跨轴-only anchor：竖条用 <code>stretch-y</code>（Y/height 固定），横条用 <code>stretch-x</code>（X/width 固定）；三成员需同 anchor 且跨轴 offset 一致，否则进入 <code>priority</code>。</p>
+
+<h2>4.21.8 布局引擎模式（v1.1.1 增强）</h2>
 
 <p>Splitter 放在 <strong>布局引擎容器</strong>（panel + v-flow / h-flow）的 children 中即自动进入<strong>引擎模式</strong>：成为引擎的一等元素，不再需要 <code>firstPanel/secondPanel</code> 关联——两侧面板就是它的前后邻居，任意数量 Splitter 按链式累计布局（三分栏、四栏、嵌套弹性面板内再放两条水平 Splitter 均支持）。</p>
 
@@ -132,19 +161,20 @@ UICornerstone_SetCallback(g_inst, sp, "moved", onMoved, NULL);</code></pre>
 <ul>
 <li><strong>分段</strong>：Splitter 占自身 <code>thickness</code> 宽（高）且与邻居之间不计 gap；流内固定/弹性分配语义不变（<code>flow-weight</code> 生效）。</li>
 <li><strong>两式拖拽</strong>：前段（左/上）固定 → 改前段固定宽；前段弹性且后段固定 → 改后段固定宽（前段自动弹性补偿）；双侧弹性 → 前段锁定为固定（基础保护）。每次拖拽触发引擎整链重排，多个/嵌套 Splitter 位置始终链式正确、互不覆盖。</li>
-<li><strong>1:1 跟手</strong>：拖拽位移以<strong>拖拽起点为基准 + 累计增量</strong>换算（固定基准，避免逐帧叠加），坐标经画布/视口缩放全链换算——窗口缩放（DPI / fit / stretch）下依然 1:1。</li>
+<li><strong>1:1 跟手</strong>：拖拽位移以<strong>拖拽起点为基准 + 累计增量</strong>换算（固定基准，避免逐帧叠加），delta 为“屏幕位移 ÷ 父复合 scale”的父局部逻辑位移（Splitter 自身 scale 只影响绘制）——窗口缩放（DPI / fit / stretch）下依然 1:1。</li>
 <li><strong>手柄模式</strong>：无关联面板（无 <code>first-linked/second-linked</code>）且无链接对象时，Splitter 仅作为"拖拽手柄"：拖动自身位置并经 <code>onSplitterMoved</code> 上报 ratio（0~1），布局由应用侧维护。</li>
 <li><strong>CR20261127006 跟手契约</strong>：手柄模式位置为 <code>L = clamp(startLocal + delta, 0, parentSize - thickness)</code>（delta 为从按下点起的累计逻辑位移，含缩放/DPI 换算），多次/快速 MouseMove 均 1:1。应用侧可每帧将 Splitter <code>SetRect</code> 到与 ratio 一致的位置作为幂等校准；不要在拖拽中移动到与 ratio 不一致的位置。</li>
-<li><strong>引擎外自动模式</strong>：放在普通容器（无 layoutEngine）且设置 <code>first-linked/second-linked</code> → 原有自动联动（左右面板独占父容器）不变。</li>
+<li><strong>引擎外 Manual 模式</strong>：放在普通容器（无 layoutEngine）或 anchor 组内无 anchor，且设置 <code>first-linked/second-linked</code> → 按组边界联动（保持 second 原右/下边界，不强制 parent 边缘）。</li>
 </ul>
 
-<p>三种模式互斥优先级：<strong>引擎模式</strong>（布局引擎容器内）&gt; <strong>linked 自动模式</strong>（引擎外 + 有面板）&gt; <strong>手柄模式</strong>（其余）。</p>
+<p>组级模式优先级（CR20261205001）：<strong>FlowEngine</strong>（h-flow/v-flow）&gt; <strong>Manual</strong>（absolute/无布局、anchor 组内无 anchor、三成员同跨轴-only）&gt; <strong>LayoutPriority</strong>（其他 anchor/grid）；无 linked 时走手柄模式。运行期用只读 <code>linked-layout-mode</code> 查询。</p>
+<p class="note">CR20261206001：无 linked 手柄模式 <code>SetFloat("ratio",...)</code> 只更新 ratio 读回并在实际变化时触发 <code>moved</code>，不 apply/不改 rect；宿主用 <code>SetRect</code> 与回调维护位置。单侧 linked 视为半链接，不 apply/不 moved。</p>
 
 <div class="note">历史修复：拖拽"超动/不跟手"根因为逐帧以"当前宽（已含上一帧增量）+ 累计增量"双重累加（实测 5.7× 超动）；已改为"拖拽起点宽 + 累计增量"固定基准。鼠标路过非分条区域光标残留箭头问题同批修复（默认光标改为独立创建的系统默认光标，不再取"当前光标"缓存）。
 <br>光标 owner：引擎使用全局光标 owner 仲裁；其他控件/ListView 的隐藏、失焦、MouseLeave 不会清除 Splitter 当前 EW/NS resize 光标，仅当前 owner 恢复默认。</div>
 
 <details class="methods">
-<summary>4.21.8 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.21.9 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>

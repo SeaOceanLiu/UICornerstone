@@ -54,6 +54,7 @@ UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
 <tr><td><code>onClick</code></td><td><code>kEventStatusItemClick</code>（<code>"status-item-click"</code>）</td><td>点击无菜单段</td><td>intVal = 段索引（从左起）</td></tr>
 </table>
 
+<div class="note">CR20261206002：<code>StatusItem onClick</code> 的 <code>ctl</code> 仍为 <code>nullptr</code>——StatusItem 不是 Control，接口无可传控件；事件参数以段索引/宿主状态为准。</div>
 <div class="note">图标槽几何居中（内容无关基准）；文字型图标受字体基线偏移影响，建议用 Shape 等几何内容。弹窗菜单点击项自动关闭；外部点击/Esc 关闭为后续增强。</div>
 
 

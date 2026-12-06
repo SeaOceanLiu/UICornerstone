@@ -3190,9 +3190,9 @@ shared_ptr<ContextMenu> LayoutParser::parseContextMenu(const json& j, Control* p
                     logMissingHandler(action, cmId);
                 } else {
                     auto handler = hit->second;
-                    item->setOnClick([handler](shared_ptr<MenuItem>) {
+                    item->setOnClick([handler](shared_ptr<MenuItem> sender) {
                         try {
-                            handler(nullptr);
+                            handler(sender);
                         } catch (const std::exception& e) {
                             fprintf(stderr, "ContextMenu handler exception: %s\n", e.what());
                         } catch (...) {
@@ -3716,8 +3716,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                lv->setOnColumnSort([handler](shared_ptr<ListView>, int, bool) {
-                    handler(nullptr);
+                lv->setOnColumnSort([handler](shared_ptr<ListView> sender, int, bool) {
+                    handler(sender);
                 });
             }
         }
@@ -3734,9 +3734,9 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
                 if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);
                 if (it != m_handlers.end()) {
                     auto handler = it->second;
-                    (lv.get()->*(ev.second))([handler](shared_ptr<ListView>, int, int,
+                    (lv.get()->*(ev.second))([handler](shared_ptr<ListView> sender, int, int,
                                                        const std::string&, const std::string&, bool) {
-                        handler(nullptr);
+                        handler(sender);
                     });
                 }
             }
@@ -3751,8 +3751,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                tc->setOnTabChange([handler](shared_ptr<TabControl>, int) {
-                    handler(nullptr);
+                tc->setOnTabChange([handler](shared_ptr<TabControl> sender, int) {
+                    handler(sender);
                 });
             }
         }
@@ -3784,9 +3784,9 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
                 if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);
                 if (it != m_handlers.end()) {
                     auto handler = it->second;
-                    (tv.get()->*(ev.second))([handler](shared_ptr<TreeView>, const std::string&,
+                    (tv.get()->*(ev.second))([handler](shared_ptr<TreeView> sender, const std::string&,
                                                        const std::string&, const std::string&, bool) {
-                        handler(nullptr);
+                        handler(sender);
                     });
                 }
             }
@@ -3846,8 +3846,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);   // P0-89
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                cp->setOnColorChanged([handler](shared_ptr<ColorPicker>, const SColor&) {
-                    handler(nullptr);
+                cp->setOnColorChanged([handler](shared_ptr<ColorPicker> sender, const SColor&) {
+                    handler(sender);
                 });
             }
         }
@@ -3861,8 +3861,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                cp->setOnExpressionChanged([handler](shared_ptr<ColorPicker>, const string&) {
-                    handler(nullptr);
+                cp->setOnExpressionChanged([handler](shared_ptr<ColorPicker> sender, const string&) {
+                    handler(sender);
                 });
             }
         }
@@ -3952,8 +3952,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);   // P0-89
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                nud->setOnValueChanged([handler](shared_ptr<NumericUpDown>, double) {
-                    handler(nullptr);
+                nud->setOnValueChanged([handler](shared_ptr<NumericUpDown> sender, double) {
+                    handler(sender);
                 });
             }
         }
@@ -3967,8 +3967,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);   // P0-89
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                sp->setOnSplitterMoved([handler](shared_ptr<Splitter>, float) {
-                    handler(nullptr);
+                sp->setOnSplitterMoved([handler](shared_ptr<Splitter> sender, float) {
+                    handler(sender);
                 });
             }
         }
