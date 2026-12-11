@@ -738,6 +738,12 @@
           "type": "number",
           "x-default": "28"
         },
+        "button-order": {
+          "type": "string",
+          "enum": ["cancel-confirm", "confirm-cancel"],
+          "x-default": "cancel-confirm",
+          "description": "CR20261210001：Dialog 按钮顺序；仅两个按钮都未显式 rect 时生效"
+        },
         "cancel-button": {
           "type": "object"
         },
@@ -2037,11 +2043,23 @@
           "type": "object",
           "properties": {
             "size": { "type": "number" },
+            "shape": {
+              "type": "string",
+              "enum": ["square", "circle"],
+              "x-default": "square",
+              "description": "CR20261209002：滑块形状；circle 取短边保持正圆"
+            },
             "color": { "$ref": "#/$defs/state-color-4" },
             "border": { "$ref": "#/$defs/state-color-4" },
             "hover": { "$ref": "#/$defs/state-color-4" }
           },
           "additionalProperties": false
+        },
+        "thumb-shape": {
+          "type": "string",
+          "enum": ["square", "circle"],
+          "x-default": "square",
+          "description": "CR20261209002：thumb.shape 的扁平别名（C ABI 属性键）"
         },
         "value": {
           "type": "number",

@@ -19,6 +19,11 @@ enum class DialogResult {
     Cancelled
 };
 
+enum class DialogButtonOrder {
+    CancelConfirm,   // 默认：取消左、确认右
+    ConfirmCancel    // Windows/KDE：确认左、取消右
+};
+
 // ==================== Popup (no buttons) ====================
 
 class Popup : public Panel {
@@ -61,6 +66,8 @@ public:
 
     virtual void open();
     virtual void close(DialogResult result = DialogResult::Cancelled);
+    // CR20261211001：reload 非用户关闭；默认隐藏，不触发 close 回调
+    virtual void detachForReload();
     bool isPopupVisible() { return getVisible() && m_result == DialogResult::None; }
     DialogResult getResult() const { return m_result; }
 
@@ -122,7 +129,7 @@ public:
     void create() override;
     void open() override;
 
-    void setConfirmButtonVisible(bool v) { m_showConfirmButton = v; }
+    void setConfirmButtonVisible(bool v);
     void setConfirmButtonText(const string& text) { m_btnConfirmText = text; if (m_btnConfirm) m_btnConfirm->setCaption(text); }
     void setConfirmButtonRect(SRect rect) { m_btnConfirmRect = rect; }
     shared_ptr<Button> getConfirmButton() { return m_btnConfirm; }
@@ -148,6 +155,7 @@ private:
     shared_ptr<Button> m_btnCancel;
     string m_btnCancelText = u8"取消";
     SRect m_btnCancelRect;
+    DialogButtonOrder m_buttonOrder = DialogButtonOrder::CancelConfirm;
 
     OnCancelHandler m_onCancel;
 
@@ -167,6 +175,9 @@ public:
     void setCancelButtonRect(SRect rect) { m_btnCancelRect = rect; }
     shared_ptr<Button> getCancelButton() { return m_btnCancel; }
 
+    void setButtonOrder(DialogButtonOrder order);
+    DialogButtonOrder getButtonOrder() const { return m_buttonOrder; }
+
     void recreateButtons();
     void setOnCancel(OnCancelHandler handler) { m_onCancel = handler; }
 
@@ -178,6 +189,8 @@ public:
     int getFloatProperty(const char* prop, float& out) override;
     int getStringProperty(const char* prop, const char*& out) override;
     int getPtrProperty(const char* prop, void*& out) override;
+    int setEnumProperty(const char* prop, const char* value) override;
+    int getEnumProperty(const char* prop, const char*& out) override;
     int setCallbackProperty(const char* event, void (*cb)(void*, const void*, void*), void* userData) override;
 
     bool handleEvent(shared_ptr<Event> event) override;
@@ -227,6 +240,7 @@ public:
 
     DialogBuilder& setCancelButtonText(const string& text);
     DialogBuilder& setCancelButtonRect(SRect rect);
+    DialogBuilder& setButtonOrder(DialogButtonOrder order);
     DialogBuilder& setOnCancel(Dialog::OnCancelHandler handler);
     DialogBuilder& setOnConfirm(ConfirmPopup::OnConfirmHandler handler);
     DialogBuilder& setBackgroundStateColor(StateColor stateColor);

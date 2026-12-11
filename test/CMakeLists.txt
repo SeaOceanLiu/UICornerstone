@@ -127,6 +127,10 @@ set(UI_TEST_EXECUTABLES
     test_cr_splitter_linked_orientation
     test_cr_splitter_group_boundary
     test_cr_layout_event_sender
+    test_cr_layout_animation_event
+    test_cr_slider_thumb_shape
+    test_cr_dialog_button_order
+    test_cr_layout_popup_lifetime
     test_cr_splitter_clear_links
     test_cr_treeview_label_wrap
     test_cr_tooltip

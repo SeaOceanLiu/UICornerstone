@@ -228,6 +228,11 @@ void ContextMenu::close(DialogResult result) {
     Popup::close(result);
 }
 
+void ContextMenu::detachForReload() {
+    if (m_menuPanel) m_menuPanel->hide();
+    Popup::detachForReload();
+}
+
 void ContextMenu::addItem(shared_ptr<MenuItem> item) {
     ensureSizeCallback();
     if (!item || !m_menuPanel) return;

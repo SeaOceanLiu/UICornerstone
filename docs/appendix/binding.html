@@ -140,7 +140,7 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>Root()</code></td><td>取根句柄（P0-61：本实例 bench；根级布局/锚定入口，配合 child-id + <code>SetEnum/SetFloat("layout"/"anchor"/…)</code>）</td></tr>
 <tr><td><code>Control AddChild(Control child)</code></td><td>挂子控件（P0-50：返回 child；自动摘旧父）</td></tr>
 <tr><td><code>bool RemoveChild(Control child)</code></td><td>摘除子控件（P0-50：不销毁，保活可再挂）</td></tr>
-<tr><td><code>void Destroy()</code></td><td>销毁控件</td></tr>
+<tr><td><code>void Destroy()</code></td><td>销毁控件；CR20261211001：布局弹窗/Popup 族在关闭后仍由实例池保活，只有 Destroy 才真正释放并剪除 id</td></tr>
 <tr><td><code>void SetCallback(const char* event, EventCallback)</code></td><td>类型安全事件回调（lambda）；空 <code>EventCallback</code>=解绑（P0-86，传 nullptr 给引擎 erase）</td></tr>
 <tr><td><code>void SetRect(float x, float y, float w, float h)</code></td><td>调整布局矩形</td></tr>
 </table>
@@ -314,7 +314,7 @@ lbl.SetPtr(PropertyNames::kPropContextMenu, menu.Handle());</code></pre>
 <tr><td>list-selection-changed</td><td><code>IsListSelectionChanged()</code> → <code>GetGridRow()</code> / <code>GetGridCol()</code></td></tr>
 <tr><td>item-click</td><td><code>IsItemClick()</code> → <code>GetGridRow()</code> / <code>GetGridCol()</code></td></tr>
 <tr><td>column-sort</td><td><code>IsColumnSort()</code> → <code>GetGridRow()</code> / <code>GetGridCol()</code> / <code>GetGridAsc()</code></td></tr>
-<tr><td>animation-ended</td><td><code>IsAnimationEnded()</code> → <code>GetAnimationEndedId()</code>（int）</td></tr>
+<tr><td>animation-ended</td><td><code>IsAnimationEnded()</code> → <code>GetAnimationEndedId()</code>（int，数值 id，默认 -1；非 JSON 字符串 id）</td></tr>
 <tr><td>status-item-click</td><td><code>IsStatusItemClick()</code> → <code>GetStatusItemIndex()</code>（int）</td></tr>
 <tr><td>tab-changed</td><td><code>IsTabChanged()</code> → <code>GetTabChangedIndex()</code>（int）</td></tr>
 <tr><td>click</td><td><code>IsClick()</code>（无负载）</td></tr>

@@ -244,6 +244,7 @@ void LayoutParser::clear() {
     m_controlsById.clear();
     m_menuBars.clear();
     m_dialogs.clear();
+    m_popupLifetime.clear();
     m_currentJsonPath.clear();
     m_currentLineNo = 0;
     m_rawJsonContent.clear();
@@ -599,6 +600,9 @@ shared_ptr<Control> LayoutParser::parseAnimation(const json& j, Control* parent)
     if (j.contains(PropertyNames::kPlaying)) {
         ani->setBoolProperty(PropertyNames::kPlaying, j[PropertyNames::kPlaying].get<bool>() ? 1 : 0);
     }
+    // CR20261209001：事件绑定放在 path 分支之外，占位动画（无 path）也先绑定；
+    // load 失败已提前返回 nullptr，不注册悬挂回调。
+    parseEvents(ani, j);
     return ani;
 }
 
@@ -2644,6 +2648,9 @@ shared_ptr<Slider> LayoutParser::parseSlider(const json& j, Control* parent) {
         const json& thumb = j[PropertyNames::kThumb];
         if (thumb.contains(PropertyNames::kJsonSize) && thumb[PropertyNames::kJsonSize].is_number())
             slider->setThumbSize(thumb[PropertyNames::kJsonSize].get<float>());
+        if (thumb.contains(PropertyNames::kShape) && thumb[PropertyNames::kShape].is_string())
+            slider->setEnumProperty(PropertyNames::kThumbShape,
+                                    thumb[PropertyNames::kShape].get<string>().c_str());
         if (thumb.contains(PropertyNames::kColor) && thumb[PropertyNames::kColor].is_object())
             slider->setThumbColor(parseSingleColor(thumb[PropertyNames::kColor]));
         if (thumb.contains(PropertyNames::kJsonBorderColor) && thumb[PropertyNames::kJsonBorderColor].is_object())
@@ -2651,6 +2658,14 @@ shared_ptr<Slider> LayoutParser::parseSlider(const json& j, Control* parent) {
         if (thumb.contains(PropertyNames::kJsonHoverColor) && thumb[PropertyNames::kJsonHoverColor].is_object())
             slider->setThumbHoverColor(parseSingleColor(thumb[PropertyNames::kJsonHoverColor]));
     }
+    // CR20261209002：扁平拇指属性键兼容（C ABI 属性名）；thumb.shape 优先，非法值不回退
+    const bool hasNestedThumbShape =
+        j.contains(PropertyNames::kThumb) && j[PropertyNames::kThumb].is_object() &&
+        j[PropertyNames::kThumb].contains(PropertyNames::kShape);
+    if (!hasNestedThumbShape &&
+        j.contains(PropertyNames::kThumbShape) && j[PropertyNames::kThumbShape].is_string())
+        slider->setEnumProperty(PropertyNames::kThumbShape,
+                                j[PropertyNames::kThumbShape].get<string>().c_str());
 
     if (j.contains(PropertyNames::kShowValueLabel) && j[PropertyNames::kShowValueLabel].is_boolean())
         slider->setShowValueLabel(j[PropertyNames::kShowValueLabel].get<bool>());
@@ -3092,6 +3107,7 @@ shared_ptr<Popup> LayoutParser::parsePopup(const json& j, Control* parent) {
 
     parseChildren(popup, j);
     popup->create();
+    m_popupLifetime.push_back(popup);
     return popup;
 }
 
@@ -3214,6 +3230,7 @@ shared_ptr<ContextMenu> LayoutParser::parseContextMenu(const json& j, Control* p
 
     cm->create();
     cm->syncSize();   // CR20261112002/B3：create 后字体真实可用，强制重算并同步外框
+    m_popupLifetime.push_back(cm);
     return cm;
 }
 
@@ -3268,6 +3285,7 @@ shared_ptr<ConfirmPopup> LayoutParser::parseConfirmPopup(const json& j, Control*
 
     parseChildren(cp, j);
     cp->create();
+    m_popupLifetime.push_back(cp);
     return cp;
 }
 
@@ -3295,6 +3313,12 @@ shared_ptr<Dialog> LayoutParser::parseDialog(const json& j, Control* parent) {
         dlg->setCloseOnEsc(j[PropertyNames::kCloseOnEsc].get<bool>());
     if (j.contains(PropertyNames::kCloseOnClickOutside) && j[PropertyNames::kCloseOnClickOutside].is_boolean())
         dlg->setCloseOnClickOutside(j[PropertyNames::kCloseOnClickOutside].get<bool>());
+
+    // CR20261210001：按钮顺序（仅 Dialog）；默认 cancel-confirm 保持旧外观
+    if (j.contains(PropertyNames::kButtonOrder) && j[PropertyNames::kButtonOrder].is_string()) {
+        dlg->setEnumProperty(PropertyNames::kButtonOrder,
+                             j[PropertyNames::kButtonOrder].get<string>().c_str());
+    }
 
     // confirm button
     if (j.contains(PropertyNames::kConfirmButton) && j[PropertyNames::kConfirmButton].is_object()) {
@@ -3337,6 +3361,7 @@ shared_ptr<Dialog> LayoutParser::parseDialog(const json& j, Control* parent) {
     if (j.value(PropertyNames::kVisible, false)) {
         dlg->open();
     }
+    m_popupLifetime.push_back(dlg);
     return dlg;
 }
 
@@ -3789,6 +3814,24 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
                         handler(sender);
                     });
                 }
+            }
+        }
+    }
+
+    // LuotiAni: onAnimationEnded（CR20261209001）
+    if (auto ani = dynamic_pointer_cast<LuotiAni>(ctrl)) {
+        if (events.contains(PropertyNames::kEventKeyAnimationEnded) &&
+            events[PropertyNames::kEventKeyAnimationEnded].is_string()) {
+            string handlerName =
+                events[PropertyNames::kEventKeyAnimationEnded].get<string>();
+            auto it = m_handlers.find(handlerName);
+            if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);
+            if (it != m_handlers.end()) {
+                auto handler = it->second;
+                ani->setOnAnimationEnded(
+                    [handler](shared_ptr<LuotiAni> sender, int) {
+                        handler(sender);
+                    });
             }
         }
     }

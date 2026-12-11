@@ -174,6 +174,9 @@ PROP_CONSTEXPR const char* kStep                = "step";
 PROP_CONSTEXPR const char* kValue               = "value";
 PROP_CONSTEXPR const char* kTrackThickness      = "track-thickness";
 PROP_CONSTEXPR const char* kThumbSize           = "thumb-size";
+PROP_CONSTEXPR const char* kThumbShape          = "thumb-shape";
+PROP_CONSTEXPR const char* kThumbShapeSquare    = "square";
+PROP_CONSTEXPR const char* kThumbShapeCircle    = "circle";
 PROP_CONSTEXPR const char* kTickInterval        = "tick-interval";
 PROP_CONSTEXPR const char* kTickLength          = "tick-length";
 PROP_CONSTEXPR const char* kLabelGap            = "label-gap";
@@ -192,6 +195,9 @@ PROP_CONSTEXPR const char* kArrowWidth          = "arrow-width";
 PROP_CONSTEXPR const char* kItemHeight          = "item-height";
 PROP_CONSTEXPR const char* kButtonHeight        = "button-height";
 PROP_CONSTEXPR const char* kButtonGap           = "button-gap";
+PROP_CONSTEXPR const char* kButtonOrder         = "button-order";
+PROP_CONSTEXPR const char* kButtonOrderCancelConfirm = "cancel-confirm";
+PROP_CONSTEXPR const char* kButtonOrderConfirmCancel = "confirm-cancel";
 PROP_CONSTEXPR const char* kPadding             = "padding";
 PROP_CONSTEXPR const char* kContentPadding      = "content-padding";
 PROP_CONSTEXPR const char* kCornerRadius        = "corner-radius";
@@ -728,6 +734,7 @@ PROP_CONSTEXPR const char* kEventKeyNodeEdited      = "onNodeEdited";
 PROP_CONSTEXPR const char* kEventKeyNodeEditCancel  = "onNodeEditCancel";
 PROP_CONSTEXPR const char* kEventKeyColumnSort      = "onColumnSort";   // ListView 列头排序
 PROP_CONSTEXPR const char* kEventKeyTabChange       = "onTabChange";    // TabControl 页签切换
+PROP_CONSTEXPR const char* kEventKeyAnimationEnded  = "onAnimationEnded"; // CR20261209001：LuotiAni 非循环结束
 
 // -- 控件类型名（布局 JSON type 字段，小写 kebab-case）--
 PROP_CONSTEXPR const char* kControlTypeLabel = "label";

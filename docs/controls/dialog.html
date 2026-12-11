@@ -22,6 +22,16 @@
   <figcaption>Dialog 的内容区、确认和取消按钮。</figcaption>
 </figure>
 
+<figure>
+  <img src="../assets/controls/dialog-button-order.png" alt="Dialog button-order=confirm-cancel（Windows/KDE 风格：确认左、取消右）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>CR20261210001：<code>button-order=confirm-cancel</code>，确认在左、取消在右；默认 <code>cancel-confirm</code> 保持取消左、确认右。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/dialog-button-order-default.png" alt="Dialog button-order=cancel-confirm（默认：取消左、确认右）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>默认 <code>button-order=cancel-confirm</code>：取消在左、确认在右，与旧工程一致。</figcaption>
+</figure>
+
 <h2>4.8.1 控件的创建</h2>
 
 <pre><code>// C++
@@ -40,9 +50,10 @@ dialog.AddChild(vp->CreateLabel("Are you sure?", 14.0f, 20, 30, 240, 60));</code
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>button-height</code></td><td><code>kButtonHeight</code></td><td>Float</td><td>28 / 8 / 10</td><td>布局参数</td></tr>
-<tr><td><code>button-gap</code></td><td><code>kButtonGap</code></td><td>Float</td><td>28 / 8 / 10</td><td>布局参数</td></tr>
-<tr><td><code>padding</code></td><td><code>kPadding</code></td><td>Float</td><td>28 / 8 / 10</td><td>布局参数</td></tr>
+<tr><td><code>button-height</code></td><td><code>kButtonHeight</code></td><td>Float</td><td>28</td><td>布局参数</td></tr>
+<tr><td><code>button-gap</code></td><td><code>kButtonGap</code></td><td>Float</td><td>8</td><td>布局参数</td></tr>
+<tr><td><code>button-order</code></td><td><code>kButtonOrder</code></td><td>Enum</td><td><code>cancel-confirm</code></td><td>Dialog 按钮顺序：<code>cancel-confirm</code>（取消左、确认右，默认）/ <code>confirm-cancel</code>（确认左、取消右，Windows/KDE 风格）</td></tr>
+<tr><td><code>padding</code></td><td><code>kPadding</code></td><td>Float</td><td>10</td><td>布局参数</td></tr>
 <tr><td><code>centered-mode</code></td><td><code>kCenteredMode</code></td><td>Enum</td><td>—</td><td><code>"centered"</code> → setCentered()</td></tr>
 <tr><td><code>close-on-click-outside</code></td><td><code>kCloseOnClickOutside</code></td><td>Bool</td><td>1</td><td>点击外部关闭</td></tr>
 <tr><td><code>close-on-esc</code></td><td><code>kCloseOnEsc</code></td><td>Bool</td><td>1</td><td>ESC 关闭</td></tr>
@@ -53,6 +64,8 @@ dialog.AddChild(vp->CreateLabel("Are you sure?", 14.0f, 20, 30, 240, 60));</code
 <tr><td><code>visible</code></td><td><code>kVisible</code></td><td>Bool</td><td>0</td><td>置 1 = open()，置 0 = close()（Popup 专属语义）</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<p class="note"><strong>布局弹窗生命周期（CR20261211001）</strong>：<code>controls</code>/<code>dialogs</code> 中由 LayoutParser 创建的 Popup/Dialog/ConfirmPopup/ContextMenu 由实例布局池保活；<code>close()</code> 只隐藏/摘树，句柄仍有效，可再次 <code>SetBool("visible",1)</code> 打开。只有 <code>UICornerstone_DestroyControl</code> 才真正释放并剪除 id；重复 <code>LoadLayout</code> 会清理上一布局的根/弹窗（不误清 C ABI 手工池）。</p>
+<p class="note"><strong>button-order（CR20261210001）</strong>：仅 <code>Dialog</code> 响应；<code>ConfirmPopup</code>/<code>Popup</code> 设置返回 0。两个按钮都未显式设置 <code>confirm-button.rect</code>/<code>cancel-button.rect</code> 时按 order 自动布局；显式 rect 优先。单侧显式时显式侧固定、另一侧优先自然槽位，冲突换另一槽；两槽均冲突时显式优先、允许重叠。极窄 Dialog 按钮可能溢出客户区，由宿主调整尺寸或显式 rect。默认 <code>cancel-confirm</code> 与旧工程 rect/内容区完全一致。CR20261210001 同时补齐运行期 <code>confirm-visible</code> 的隐藏/恢复。</p>
 
 
 <h2>4.8.3 控件的回调</h2>
@@ -71,6 +84,7 @@ dialog.AddChild(vp->CreateLabel("Are you sure?", 14.0f, 20, 30, 240, 60));</code
   "type": "dialog", "id": "colorDlg",
   "centered": true,
   "rect": { "x": 0, "y": 0, "w": 296, "h": 440 },
+  "button-order": "confirm-cancel",
   "colors": { "background": { "normal": "#E0E0E0FF" } },
   "confirm-button": { "text": "OK" },
   "cancel-button": { "text": "Cancel" },
@@ -103,6 +117,8 @@ dialog.SetCallback(PropertyNames::kEventConfirm, [](const Event& e) {
 dialog.SetCallback(PropertyNames::kEventCancel, [](const Event&) {
     printf("cancelled\n");
 });
+dialog.SetEnum(PropertyNames::kButtonOrder,
+               PropertyNames::kButtonOrderConfirmCancel);   // Windows/KDE 风格
 dialog.SetBool(PropertyNames::kVisible, true);   // 打开弹窗</code></pre>
 
 <div class="note">数据取回：内容控件经 <code>getContent()</code> + <code>dynamic_pointer_cast</code> 读取。一次只弹一个弹窗，嵌套需自行管理。</div>
@@ -114,6 +130,7 @@ dialog.SetBool(PropertyNames::kVisible, true);   // 打开弹窗</code></pre>
 
 UICornerstone_SetString(g_inst, dlg, "confirm-text", "好的");
 UICornerstone_SetBool(g_inst, dlg, "close-on-esc", 1);
+UICornerstone_SetEnum(g_inst, dlg, "button-order", "confirm-cancel");
 
 static void onConfirm(UIControlHandle ctl, const UIEventData* ev, void* ud) {
     /* 用户点击确定 */
@@ -134,6 +151,7 @@ UICornerstone_SetCallback(g_inst, dlg, "cancel", onCancel, NULL);</code></pre>
 <tr><td><code>ConfirmPopup::setConfirmButtonVisible(bool)</code> / <code>setConfirmButtonText(string)</code> / <code>setConfirmButtonRect(SRect)</code> / <code>getConfirmButton()</code></td><td>确定按钮配置（默认文字「确定」）</td></tr>
 <tr><td><code>ConfirmPopup::setOnConfirm(OnConfirmHandler)</code></td><td>确定回调 <code>void(shared_ptr&lt;ConfirmPopup&gt;)</code></td></tr>
 <tr><td><code>Dialog::setCancelButtonText(string)</code> / <code>setCancelButtonRect(SRect)</code> / <code>getCancelButton()</code> / <code>recreateButtons()</code> / <code>setOnCancel(OnCancelHandler)</code></td><td>取消按钮配置（默认「取消」）与取消回调</td></tr>
+<tr><td><code>Dialog::setButtonOrder(DialogButtonOrder)</code> / <code>getButtonOrder()</code></td><td>按钮顺序（CancelConfirm 默认 / ConfirmCancel）</td></tr>
 <tr><td><code>isPopupVisible()</code> / <code>getResult()</code></td><td>可见（且 result==None）/ 查询结果（None/Confirmed/Cancelled）</td></tr>
 <tr><td><code>onEscPressed() / onOutsideClicked() / onConfirmAction() / onCancelAction() / layoutContent()</code></td><td>可重写虚方法（子类定制行为）</td></tr>
 <tr><td><code>open()</code></td><td>打开：计算位置、注册事件 watcher、挂到 BENCH 顶层、注册焦点边界、聚焦首个内容控件</td></tr>

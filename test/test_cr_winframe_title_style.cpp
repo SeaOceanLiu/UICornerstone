@@ -96,11 +96,21 @@ void runChecks() {
               "T5c default text color");
     }
 
-    // T6 setRect 后不丢
-    w->setRect(SRect(20, 20, 360, 220));
-    CHECK(w->getTitleLabel()->getFontSize() == 33 &&
-          w->getTitleLabel()->getTextStateColor().getNormal().toHex(true) == "#000000FF",
-          "T6 setRect keeps style");
+    // T6 setRect 后不丢（CR20261211001：LoadLayout 会释放旧布局，重新加载 T1 夹具）
+    UICornerstone_LoadLayout(g_uiInstance, R"({"controls":[
+        {"type":"win-frame","id":"wf1","rect":{"x":20,"y":20,"w":320,"h":200},"title":"Probe",
+         "font":{"name":"harmonyos-sans-sc-thin","size":20},"font-size":33,
+         "colors":{"text":{"normal":"#000000FF","hover":"#112233FF","pressed":"#445566FF","disabled":"#778899FF"},
+                   "text-shadow":{"normal":"#00000080","hover":"#00000040","pressed":"#00000060","disabled":"#00000020"}}}
+    ]})");
+    w = wf("wf1");
+    CHECK(w != nullptr, "T6 reload fixture");
+    if (w) {
+        w->setRect(SRect(20, 20, 360, 220));
+        CHECK(w->getTitleLabel()->getFontSize() == 33 &&
+              w->getTitleLabel()->getTextStateColor().getNormal().toHex(true) == "#000000FF",
+              "T6 setRect keeps style");
+    }
 
     printf("== CR20261203003 checks: pass=%d fail=%d ==\n", g_pass, g_fail);
 }

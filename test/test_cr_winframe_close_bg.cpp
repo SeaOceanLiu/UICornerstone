@@ -79,7 +79,14 @@ void runChecks() {
     CHECK(tr && tr->getCloseButton()->getBackgroundStateColor().getNormal().alpha() == 0.0f,
           "T3 transparent normal");
 
-    // T4 点击关闭行为不变
+    // T4 点击关闭行为不变（CR20261211001：LoadLayout 会释放旧布局，重新加载 T1 夹具再取句柄）
+    UICornerstone_LoadLayout(g_uiInstance, R"({"controls":[
+        {"type":"win-frame","id":"wf_cb","rect":{"x":20,"y":20,"w":320,"h":200},"title":"CB",
+         "colors":{"close-button":{"normal":"#112233FF","hover":"#223344FF","pressed":"#334455FF","disabled":"#445566FF"}}}
+    ]})");
+    w = wf("wf_cb");
+    CHECK(w != nullptr, "T4 reload fixture");
+    if (!w) { printf("== CR20261203004 checks: pass=%d fail=%d ==\n", g_pass, g_fail); return; }
     w->show();
     clickClose(w->getCloseButton().get());
     CHECK(!w->getVisible(), "T4 close button still hides win-frame");

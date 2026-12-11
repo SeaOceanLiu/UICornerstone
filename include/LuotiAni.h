@@ -15,6 +15,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <functional>
 
 #include "nlohmann/json.hpp"
 #include "Actor.h"
@@ -214,6 +215,9 @@ public:
 class LuotiAni: public Material{
 friend class LuotiAniBuilder;
 public:
+    using OnAnimationEndedHandler =
+        std::function<void(shared_ptr<LuotiAni> sender, int animationId)>;
+
     class OpData{
     public:
         SRect dRect;
@@ -250,15 +254,13 @@ private:
         {}
     };
 private:
-    int m_id;
-
     uint64_t m_lastFrameMsTick;
     uint64_t m_frameMSDuration;
     bool m_isLoaded;
     bool m_isPrepared;
     bool m_isPlaying;
     bool m_playAfterPrepare = false;   // 两阶段：prepare 前收到 playing=1 → 记录请求，prepare 完成后自动播放
-
+    OnAnimationEndedHandler m_onAnimationEnded;   // CR20261209001：非循环结束类型化回调
     shared_ptr<char[]>m_pJsonFileContent;
     json m_jsonAniDesc;
 
@@ -316,10 +318,10 @@ public:
         m_isLoaded(false),
         m_isPrepared(false),
         m_isPlaying(false),
-        m_frameBilinearFilter(false),
-        m_id(-1)
+        m_frameBilinearFilter(false)
     {
         m_ctlType = ControlType::Animation;
+        m_id = -1;              // CR20261209001：动画数值 id 缺省 -1（基类默认 INT_MAX）
         setTransparent(true);   // P0-26：缺省无底色；显式设背景色自动取消透明
     }
     ~LuotiAni(){
@@ -357,6 +359,11 @@ public:
     // 帧位图纹理采样过滤开关（true=双线性，false=最近邻）；在 prepare/纹理创建时生效
     void setFrameFilter(bool bilinear) { m_frameBilinearFilter = bilinear; }
     bool getFrameFilter() const { return m_frameBilinearFilter; }
+
+    // CR20261209001：非循环结束类型化回调；sender 为实际 LuotiAni，animationId 为数值 id
+    void setOnAnimationEnded(OnAnimationEndedHandler handler) {
+        m_onAnimationEnded = std::move(handler);
+    }
 
     // ── 属性系统重写（控件化 §6.3，分发惯例同 Button.cpp:335-353）──
     int setStringProperty(const char* prop, const char* value) override;  // "animation"

@@ -1,0 +1,115 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
+      "colors": {
+        "background": { "normal": "#10141C" }
+      },
+      "children": [
+        {
+          "type": "label", "id": "title",
+          "rect": { "x": 32, "y": 18, "w": 500, "h": 32 },
+          "caption": "Slider thumb-shape: square / circle",
+          "font": { "size": 22 },
+          "colors": { "text": { "normal": "#F5F8FF" } }
+        },
+        {
+          "type": "label", "id": "sqLabel",
+          "rect": { "x": 32, "y": 88, "w": 96, "h": 24 },
+          "caption": "square",
+          "font": { "size": 16 },
+          "colors": { "text": { "normal": "#AFC3DD" } }
+        },
+        {
+          "type": "slider", "id": "thumbSquare",
+          "rect": { "x": 136, "y": 76, "w": 360, "h": 48 },
+          "range": { "min": 0, "max": 100 }, "value": 50, "step": 1,
+          "style": "horizontal",
+          "track": {
+            "thickness": 6,
+            "color": { "normal": "#2B3648" },
+            "fill": { "normal": "#22C55E" }
+          },
+          "thumb": {
+            "size": 28, "shape": "square",
+            "color": { "normal": "#FFFFFF" },
+            "border": { "normal": "#22C55E" },
+            "hover": { "normal": "#D9FBE5" }
+          }
+        },
+        {
+          "type": "label", "id": "ciLabel",
+          "rect": { "x": 32, "y": 166, "w": 96, "h": 24 },
+          "caption": "circle",
+          "font": { "size": 16 },
+          "colors": { "text": { "normal": "#AFC3DD" } }
+        },
+        {
+          "type": "slider", "id": "thumbCircle",
+          "rect": { "x": 136, "y": 154, "w": 360, "h": 48 },
+          "range": { "min": 0, "max": 100 }, "value": 50, "step": 1,
+          "style": "horizontal",
+          "track": {
+            "thickness": 6,
+            "color": { "normal": "#2B3648" },
+            "fill": { "normal": "#38BDF8" }
+          },
+          "thumb": {
+            "size": 28, "shape": "circle",
+            "color": { "normal": "#FFFFFF" },
+            "border": { "normal": "#38BDF8" },
+            "hover": { "normal": "#E0F2FE" }
+          }
+        },
+        {
+          "type": "label", "id": "vsLabel",
+          "rect": { "x": 548, "y": 62, "w": 60, "h": 20 },
+          "caption": "V square",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#AFC3DD" } }
+        },
+        {
+          "type": "slider", "id": "thumbVSquare",
+          "rect": { "x": 548, "y": 84, "w": 40, "h": 200 },
+          "range": { "min": 0, "max": 100 }, "value": 60, "step": 1,
+          "style": "vertical",
+          "track": {
+            "thickness": 6,
+            "color": { "normal": "#2B3648" },
+            "fill": { "normal": "#22C55E" }
+          },
+          "thumb": {
+            "size": 24, "shape": "square",
+            "color": { "normal": "#FFFFFF" },
+            "border": { "normal": "#22C55E" }
+          }
+        },
+        {
+          "type": "label", "id": "vcLabel",
+          "rect": { "x": 628, "y": 62, "w": 60, "h": 20 },
+          "caption": "V circle",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#AFC3DD" } }
+        },
+        {
+          "type": "slider", "id": "thumbVCircle",
+          "rect": { "x": 628, "y": 84, "w": 40, "h": 200 },
+          "range": { "min": 0, "max": 100 }, "value": 60, "step": 1,
+          "style": "vertical",
+          "track": {
+            "thickness": 6,
+            "color": { "normal": "#2B3648" },
+            "fill": { "normal": "#38BDF8" }
+          },
+          "thumb": {
+            "size": 24, "shape": "circle",
+            "color": { "normal": "#FFFFFF" },
+            "border": { "normal": "#38BDF8" }
+          }
+        }
+      ]
+    }
+  ]
+}

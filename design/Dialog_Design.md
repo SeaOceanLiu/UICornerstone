@@ -398,7 +398,7 @@ if (popup->getResult() == DialogResult::Confirmed) {
 │  │                         │    │
 │  └─────────────────────────┘    │
 │         ┌──────┐ ┌──────┐      │
-│         │确定  │ │取消  │      │
+│         │取消  │ │确定  │      │
 │         └──────┘ └──────┘      │
 └─────────────────────────────────┘
 ```
@@ -406,7 +406,11 @@ if (popup->getResult() == DialogResult::Confirmed) {
 - 弹窗宽度 `rect.w`，高度 `rect.h`
 - 内容区域：`(padding, padding)` 到 `(w - padding, h - padding - btnArea)`
 - 按钮区域高度：`btnH + padding`
-- 按钮位置：确定在右下角左侧，取消在确定右侧，间距 `btnGap`
+- 默认按钮位置：取消在左、确认在右（`button-order=cancel-confirm`），间距 `btnGap`
+- `button-order=confirm-cancel`：确认在左、取消在右（Windows/KDE 风格）
+- 仅两个按钮都未显式设置 rect 时 order 生效；显式 rect 优先。单侧显式时显式侧固定，另一侧优先自然槽位，冲突换另一槽；两槽均冲突时显式优先、允许重叠，不向弹窗外移动
+- `confirm-visible=false` 时确认按钮不参与布局，取消按钮落右下槽位；内容区保留按钮行高度
+- 极窄 Dialog 按钮可能溢出客户区，由宿主调整尺寸或显式 rect
 
 ### 7.2 自定义位置
 
@@ -433,6 +437,14 @@ btn->setFontSize(14);
 dlg->setConfirmButtonVisible(false);  // 仅在特定条件下显示按钮
 ```
 
+### 7.4 布局弹窗生命周期（CR20261211001）
+
+- LayoutParser 创建的 `Popup`/`Dialog`/`ConfirmPopup`/`ContextMenu` 由 `UIContext::layoutPopupPool` 保活；
+- `close()` 只隐藏/摘树，不释放对象；`FindControl` 句柄仍有效，可再次 `open()` / `SetBool("visible",1)`（ContextMenu 用 `show()`）；
+- `UICornerstone_DestroyControl` 才真正释放，并剪除控件及子树 id；销毁 root 会递归清理子树内 Popup/ContextMenu；
+- `ConfirmPopup::setConfirmButtonVisible` 运行期 false/true 会同步按钮可见性与补建；
+- 重复 `LoadLayout` 按 popup→root 顺序清理旧布局；不清理 C ABI 手工弹窗池。
+
 ---
 
 ## 8. 样式
@@ -444,7 +456,7 @@ dlg->setConfirmButtonVisible(false);  // 仅在特定条件下显示按钮
 | 内边距 | 10px | 内容区域距离边框 |
 | 确定按钮文字 | "确定" | ConfirmPopup |
 | 取消按钮文字 | "取消" | Dialog |
-| 按钮默认位置 | 右下 | 确定在左，取消在右 |
+| 按钮默认位置 | 右下 | 取消左、确认右（`cancel-confirm` 默认；可切 `confirm-cancel`） |
 | 按钮默认尺寸 | 80×28 | 可通过 setRect 覆盖 |
 
 ---

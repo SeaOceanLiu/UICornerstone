@@ -529,7 +529,9 @@ void LuotiAni::update(void) {
                     m_frameToDraw = 0;
                     m_isPlaying = false;
 
+                    auto self = std::static_pointer_cast<LuotiAni>(shared_from_this());
                     { auto evt = make_shared<Event>(EventType::Custom); evt->customInt = static_cast<int>(EventName::AnimationEnded); evt->customPtr = reinterpret_cast<void*>(static_cast<intptr_t>(m_id)); triggerEvent(evt); }
+                    if (m_onAnimationEnded) m_onAnimationEnded(self, m_id);
                     fireCCallback(PropertyNames::kEventAnimationEnded, CCallbackData::Int, &m_id);
                     return;
                 }

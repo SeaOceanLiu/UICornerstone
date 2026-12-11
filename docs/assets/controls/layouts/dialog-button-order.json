@@ -1,0 +1,41 @@
+{
+  "_visible": [
+    { "id": "orderDlg", "on": true }
+  ],
+  "controls": [
+    {
+      "type": "panel", "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
+      "colors": { "background": { "normal": "#10141C" } },
+      "children": [
+        {
+          "type": "label", "id": "title",
+          "rect": { "x": 32, "y": 20, "w": 656, "h": 30 },
+          "caption": "Dialog button-order = confirm-cancel (Windows/KDE)",
+          "font": { "size": 20 },
+          "colors": { "text": { "normal": "#F5F8FF" } }
+        }
+      ]
+    }
+  ],
+  "dialogs": [
+    {
+      "type": "dialog", "id": "orderDlg",
+      "rect": { "x": 0, "y": 0, "w": 320, "h": 180 },
+      "button-order": "confirm-cancel",
+      "colors": { "background": { "normal": "#242B38FF" } },
+      "confirm-button": { "text": "确定" },
+      "cancel-button": { "text": "取消" },
+      "children": [
+        {
+          "type": "label", "id": "msg",
+          "rect": { "x": 20, "y": 24, "w": 280, "h": 50 },
+          "caption": "Confirm is on the left.\nCancel is on the right.",
+          "alignment": "center",
+          "font": { "size": 16 },
+          "colors": { "text": { "normal": "#E8EEF9" } }
+        }
+      ]
+    }
+  ]
+}

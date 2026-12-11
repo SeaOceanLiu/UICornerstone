@@ -257,7 +257,7 @@ UICornerstone_SetFloat( inst, tree, "indent-width", 20.0f);</code></pre>
 <tr><td><code>UICornerstone_GetRoot(inst)</code></td><td>取根句柄（P0-61：本实例 bench；子视口实例返回其自身 bench）——根级布局/锚定入口（配合 child-id + layout/anchor/anchor-offset-x/y）</td></tr>
 <tr><td><code>UICornerstone_AddChildControl(inst, parent, child)</code></td><td>挂载/重挂子控件（P0-50：任意旧父自动摘除，跨容器 reparent 无双挂载；非 Panel 父/自身/祖先环 → 静默 no-op）</td></tr>
 <tr><td><code>UICornerstone_RemoveChild(inst, parent, child)</code></td><td>摘除子控件（P0-50：<b>不销毁</b>，实例级保活可反复挂载；要求 child 当前父 == parent；返回 1/0）</td></tr>
-<tr><td><code>UICornerstone_DestroyControl(inst, ctl)</code></td><td>销毁控件</td></tr>
+<tr><td><code>UICornerstone_DestroyControl(inst, ctl)</code></td><td>销毁控件；CR20261211001：布局弹窗/Popup 族在 <code>close</code> 后仍由实例池保活，只有本函数真正释放并剪除 id（含 root 子树内 Popup/ContextMenu）</td></tr>
 <tr><td><code>const char* UICornerstone_GetControlId(inst, ctl)</code></td><td>控件 id（只读；字符串属性 <code>id</code> 的 C ABI 通道）</td></tr>
 <tr><td><code>UICornerstone_GetControlType(inst, ctl, char*, maxLen)</code></td><td>控件运行时类型名（与 JSON <code>"type"</code> 值一致，如 <code>"check-box"</code> / <code>"image"</code>；<code>"menu-item"</code> / <code>"menu-panel"</code> / <code>"handle-control"</code> 仅查询返回，实现见 design/CABI_Property_Design.md §8.2）</td></tr>
 <tr><td><code>UICornerstone_SetRect(inst, ctl, x, y, w, h)</code> / <code>GetRect(inst, ctl, float* x, *y, *w, *h)</code></td><td>位置尺寸读/写（rect 不含缩放）</td></tr>
@@ -286,7 +286,7 @@ floatVal / doubleVal / intVal / strVal / ptrVal / selection{idx,val}
 <tr><td><code>kEventListSelectionChanged</code></td><td>list-selection-changed</td><td>grid{row,col}</td><td>ListView</td></tr>
 <tr><td><code>kEventItemClick</code></td><td>item-click</td><td>grid{row,col}</td><td>ListView</td></tr>
 <tr><td><code>kEventColumnSort</code></td><td>column-sort</td><td>grid{row=列,col=升序}</td><td>ListView</td></tr>
-<tr><td><code>kEventAnimationEnded</code></td><td>animation-ended</td><td>intVal（m_id）</td><td>LuotiAni</td></tr>
+<tr><td><code>kEventAnimationEnded</code></td><td>animation-ended</td><td>intVal = 数值 id（<code>getId()</code>，默认 -1；非 JSON 字符串 id）；ctl = 实际 LuotiAni</td><td>LuotiAni（非循环结束一次）</td></tr>
 <tr><td><code>kEventStatusItemClick</code></td><td>status-item-click</td><td>intVal（段索引）</td><td>StatusBar</td></tr>
 <tr><td><code>kEventTabChanged</code></td><td>tab-changed</td><td>intVal（新页索引）</td><td>TabControl</td></tr>
 </table>

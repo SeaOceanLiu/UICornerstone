@@ -8,6 +8,7 @@
 #include "DataContext.h"
 #include "FocusManager.h"
 #include "Dialog.h"
+#include "ContextMenu.h"
 #include "Tooltip.h"
 #include <atomic>
 #include <cstdio>
@@ -45,6 +46,10 @@ bool UIContext::ownsControl(Control* target) const {
         if (bench && (cur == bench || treeContainsControl(bench, cur))) return true;
         for (auto& sp : popupPool)
             if (sp.get() == cur || treeContainsControl(sp.get(), cur)) return true;
+        for (auto& sp : layoutPopupPool)
+            if (sp.get() == cur || treeContainsControl(sp.get(), cur)) return true;
+        for (auto& sp : layoutRootPool)
+            if (sp.get() == cur || treeContainsControl(sp.get(), cur)) return true;
         for (auto& sp : menuPool)
             if (sp.get() == cur) return true;
         for (auto& sp : detachedControls)
@@ -56,6 +61,74 @@ bool UIContext::ownsControl(Control* target) const {
         cur = next;
     }
     return false;
+}
+
+// CR20261211001：宿主控件的 contextMenu 属性不进入 layoutPool，但同样可能在 show()
+// 后注册 FocusManager boundary；reload/DestroyControl 前必须递归 detach。
+void UIContext::detachEmbeddedContextMenus(Control* root) {
+    if (!root) return;
+    auto* impl = dynamic_cast<ControlImpl*>(root);
+    if (!impl) return;
+    if (auto menu = impl->getContextMenu()) {
+        if (focusManager) {
+            Control* focused = focusManager->getCurrentFocused();
+            if (focused && (focused == menu.get() || treeContainsControl(menu.get(), focused)))
+                focusManager->clearFocus();
+            focusManager->unregisterBoundary(menu.get());
+        }
+        menu->detachForReload();
+        Control* parent = menu->getParent();
+        if (parent) parent->removeControl(menu);
+        else if (bench) bench->removeControl(menu);
+    }
+    for (auto& child : impl->getChildren())
+        detachEmbeddedContextMenus(child.get());
+}
+
+// CR20261211001：reload 不是用户 close；不触发 m_onClose/fireCCallback。
+void UIContext::detachLayoutPopup(const std::shared_ptr<Popup>& popup) {
+    if (!popup) return;
+    detachEmbeddedContextMenus(popup.get());
+    // 显式清理当前焦点（可能在 popup 子控件内），避免依赖析构顺序
+    if (focusManager) {
+        Control* focused = focusManager->getCurrentFocused();
+        if (focused && (focused == popup.get() || treeContainsControl(popup.get(), focused)))
+            focusManager->clearFocus();
+        focusManager->unregisterBoundary(popup.get());
+    }
+    popup->detachForReload();                 // 默认 setVisible(false)，ContextMenu 同时隐藏 menuPanel
+    Control* parent = popup->getParent();
+    if (parent) parent->removeControl(popup);
+    else if (bench) bench->removeControl(popup);
+}
+
+void UIContext::detachLayoutRoot(const std::shared_ptr<Control>& root) {
+    if (!root) return;
+    detachEmbeddedContextMenus(root.get());
+    if (focusManager) {
+        Control* focused = focusManager->getCurrentFocused();
+        if (focused && (focused == root.get() || treeContainsControl(root.get(), focused)))
+            focusManager->clearFocus();
+    }
+    root->setVisible(false);
+    Control* parent = root->getParent();
+    if (parent) parent->removeControl(root);
+    else if (bench) bench->removeControl(root);
+}
+
+void UIContext::releaseLayout() {
+    // 不变量：先 detach popup（其 parent 可能是 root），再 detach root；
+    // 先清 popup 池，再清 root 池。
+    for (auto& popup : layoutPopupPool) detachLayoutPopup(popup);
+    for (auto& root : layoutRootPool) detachLayoutRoot(root);
+    layoutPopupPool.clear();
+    layoutRootPool.clear();
+    // 池清理后剪除失效布局 id；bench/手工池持有的同 id 控件保留
+    for (auto it = controlsById.begin(); it != controlsById.end();) {
+        if (!ownsControl(reinterpret_cast<Control*>(it->second)))
+            it = controlsById.erase(it);
+        else ++it;
+    }
 }
 
 bool UIContext::initialize() {
@@ -146,6 +219,7 @@ void UIContext::destroy() {
     // CR20261112001：先释放柔光阴影纹理（仍持有 RenderDevice 引用），再关闭后端
     ShadowRenderer::releaseCache(this);
     quit = true;
+    releaseLayout();          // CR20261211001：先 popup→root，并 unregisterBoundary/清焦点
     popupPool.clear();
     menuPool.clear();
     detachedControls.clear();   // P0-50：摘除保活池随实例销毁级联释放

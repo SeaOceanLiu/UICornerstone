@@ -67,6 +67,8 @@ public:
 
     const vector<shared_ptr<MenuBar>>& getMenuBars() const;
     const vector<shared_ptr<Popup>>& getDialogs() const { return m_dialogs; }
+    // CR20261211001：LayoutParser 创建的所有 Popup 子类（含 ContextMenu）
+    const vector<shared_ptr<Popup>>& getPopupLifetime() const { return m_popupLifetime; }
 
     void clear();
 
@@ -90,6 +92,7 @@ private:
     unordered_map<string, function<void(shared_ptr<Control>)>> m_handlers;
     vector<shared_ptr<MenuBar>> m_menuBars;
     vector<shared_ptr<Popup>> m_dialogs;
+    vector<shared_ptr<Popup>> m_popupLifetime;   // CR20261211001：controls/dialogs 全路径 Popup 子类
 
     // Component system
     unordered_map<string, json> m_components;

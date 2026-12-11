@@ -2420,6 +2420,14 @@ g_reloader.poll();
 | `visible`     | `setVisible()`     | 所有控件               | ❌                                    |
 | `enabled`     | `setEnable()`      | 所有控件               | ❌                                    |
 
+### 8.4.1 布局弹窗生命周期（CR20261211001）
+
+- `LayoutParser` 创建的所有 `Popup` 子类（Popup/Dialog/ConfirmPopup/ContextMenu）由 `UIContext::layoutPopupPool` 保活；
+- 顶层布局根/平级根/菜单栏由 `layoutRootPool` 保活，reload 时先 detach popup、再 detach root、先清 popup 池、再清 root 池；
+- `Popup::close()` 只隐藏/摘树；`FindControl` 句柄保留，可重复打开；
+- `DestroyControl` 递归清理目标子树内 Popup/ContextMenu 并 `unregisterBoundary`，之后才销毁；
+- 解析失败保留旧布局；`layoutRootPool` 跳过 Popup root，避免与 `layoutPopupPool` 双持。
+
 ### 8.5 绑定生命周期
 
 - 绑定在 `parseLayout()` 解析控件时创建，watcher 注册到 DataContext

@@ -47,7 +47,7 @@ UI_EVENT_WINDOW_RESIZE, UI_EVENT_WINDOW_CLOSE, UI_EVENT_FOCUS_GAINED, UI_EVENT_F
 <tr><td><code>color-changed</code></td><td>取色器提交颜色</td><td>颜色负载</td></tr>
 <tr><td><code>confirm</code> / <code>cancel</code> / <code>close</code></td><td>弹窗确认/取消/关闭</td><td><code>GetCloseResult()</code></td></tr>
 <tr><td><code>enter</code></td><td>输入框回车</td><td>—</td></tr>
-<tr><td><code>moved</code></td><td>分割条拖拽结束</td><td><code>GetMovedPosition()</code></td></tr>
+<tr><td><code>moved</code></td><td>Splitter 拖拽中每次实际 ratio 变化（Manual/Flow/Handle；Priority 不触发；松开同值不重复）</td><td><code>GetMovedPosition()</code></td></tr>
 <tr><td><code>position-changed</code></td><td>滚动条位置变化</td><td><code>GetPositionChanged()</code></td></tr>
 <tr><td><code>mouse-wheel</code></td><td>Panel 容器级滚轮（面板内且子控件未消费；载荷 Float=scrollY，+1 向上 / -1 向下）</td><td><code>GetValueChanged()</code></td></tr>
 <tr><td><code>select</code> / <code>expand</code> / <code>collapse</code></td><td>树视图选中/展开/折叠</td><td><code>GetNodeId()</code> / <code>GetNodeUserData()</code></td></tr>

@@ -15,9 +15,12 @@
 - **菜单 / 右键 / 状态栏事件**：MenuBar 菜单项支持 `events.onClick`；独立 ContextMenu 支持声明式 `items[]`，外框随内容自动同步且 `rect` 持久化位置——显式 `rect`/`SetRect` 后为绝对定位，设计态 `visible=1` 与重复显隐均不会被视口居中重置，`show(x,y)` 才做视口钳制；StatusBar 支持 `items[].events.onClick`；任意控件可通过 `context-menu` 键或 `SetPtr("context-menu")` 绑定右键菜单（子控件优先、父兜底）。
 - **窗口控制**：创建期 `Hidden`/`Borderless`/`NoShadow`/`Utility`，运行期显示隐藏、AlwaysOnTop、Foreground；跨后端能力按矩阵降级（NoShadow/Utility 仅 SDL3，Utility Windows 任务栏隐藏）。
 - **纯显示控件右键目标**：LuotiAni/Actor 绑定 `context-menu` 后按 `getDrawRect()` 矩形命中，普通事件仍不参与命中；HandleControl V1 不支持右键菜单。
+- **Dialog 按钮顺序**：`button-order=cancel-confirm`（默认，取消左/确认右）/ `confirm-cancel`（确认左/取消右，Windows/KDE 风格）；显式 rect 优先，运行期 `confirm-visible` 支持隐藏/恢复。
+- **布局弹窗生命周期**：LayoutParser 创建的 Popup/Dialog/ConfirmPopup/ContextMenu 由实例布局池保活；close 后可重复打开，DestroyControl 真正释放并递归清理子树弹窗；重复 LoadLayout 清理旧布局且保留 C ABI 手工池。
 - **Splitter 光标 owner 仲裁**：进入/离开/禁用/隐藏/拖拽释放均正确恢复或保持 resize 光标，不覆盖其它自定义光标控件。
 - **Splitter linked 组边界与布局模式**：无布局时保持 second 原右/下边界（组边界，不强制 parent 边缘）；`linked-layout-mode` 只读区分 manual/flow/priority；`stretch-x`/`stretch-y` 跨轴-only anchor；Priority 下禁用 linked 自动拉伸。
-- **LuotiAni 动画引擎**：基于 JSON 关键帧描述（translate/scale/rotate/opacity/visible + 缓动与轨迹），支持多实例共享烘焙帧数据。
+- **LuotiAni 动画引擎**：基于 JSON 关键帧描述（translate/scale/rotate/opacity/visible + 缓动与轨迹），支持多实例共享烘焙帧数据；`animation-ended` 非循环结束一次，布局 `events.onAnimationEnded` 可直接导出。
+- **Slider 方形/圆形手柄**：`thumb-shape=square`（默认）/ `circle`；圆形取短边保持正圆，缓存网格绘制，拖拽不重建。
 - **Actor 图片系统**：控件可绑定多状态图片（normal/hover/pressed/disabled），支持缩放模式/锚点/透明度/匹配父矩形；LuotiAni 每帧动画即为一个帧 Actor。
 - **三种集成方式**：C ABI 动态库（纯 C 调用）、C++ Binding（现代 C++ 封装）、核心 + 后端源码混合编译。
 - **通用拖拽框架（P0-94）**：控件级 `draggable`/`droppable` 注册、语义化载荷与落点（tree 节点/list 行/tab 页自动填充）、`drag-start`/`drag-over`/`drop`/`drag-end` 事件与默认视觉；`reorderable` 一行开启 tree 换序·换父 / list 行 / tab 页内置换序（`reordered`/`tab-reordered`）。详见 [5.7 拖拽框架](docs/advanced/drag-drop.html)。
@@ -173,6 +176,7 @@ sample_cpp_multiinstance.exe auto=4            # 无人值守冒烟（auto=<秒>
 | test_checkbox | 复选框（三态）测试 |
 | test_colorpicker | 颜色选择器测试 |
 | test_dialog | Dialog/Popup 弹窗测试 |
+| test_cr_dialog_button_order | CR20261210001：Dialog button-order、显式 rect、confirm-visible 运行期布局 |
 | test_editbox | 输入框测试（placeholder / 密码模式 / 禁用 / 2x 缩放 / TextArea 多行滚动与清除） |
 | test_graphtool | 图形工具绘制测试（几何图元、线型、填充） |
 | test_handlecontrol | HandleControl 句柄调整控件测试 |
@@ -185,6 +189,9 @@ sample_cpp_multiinstance.exe auto=4            # 无人值守冒烟（auto=<秒>
 | test_multi_instance | 多实例隔离（静态链接，事件/Action/生命周期隔离） |
 | test_multiviewport | 多视口 + 键盘跨视口导航（K1-K8，静态链接） |
 | test_progressbar | 进度条动画测试 |
+| test_cr_layout_popup_lifetime | CR20261211001：布局 Popup/Dialog/ConfirmPopup/ContextMenu 生命周期、reload、DestroyControl |
+| test_cr_layout_animation_event | CR20261209001：布局 `events.onAnimationEnded` 导出绑定、sender/数值 id |
+| test_cr_slider_thumb_shape | CR20261209002：Slider square/circle 属性、像素、非等比缩放与性能探针 |
 | test_slider | 滑块控件测试（含刻度线/值标签） |
 | test_splitter | 分割条控件测试 |
 | test_treeview | 树控件测试 |

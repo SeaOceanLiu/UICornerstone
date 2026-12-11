@@ -54,8 +54,20 @@ Control ani = ui->CreateAnimation("animations/breath/breath.jsonc", 20, 20, 0, 0
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>AnimationEnded</code>（Custom 事件）</td><td><code>kEventAnimationEnded</code>（<code>"animation-ended"</code>）</td><td>非循环播放到最后一帧后</td><td>intVal = 动画 id（m_id，-1 为未指定）</td></tr>
+<tr><td><code>AnimationEnded</code>（Custom 事件）</td><td><code>kEventAnimationEnded</code>（<code>"animation-ended"</code>）</td><td><strong>非循环</strong>播放到最后一帧后触发<strong>一次</strong>；循环播放不触发；暂停/跳帧/手动 draw 不触发；结束后重复 <code>update()</code> 不重复触发。handler 内 <code>play()</code> 属于新周期，下一次非循环结束可再次触发。</td><td><code>intVal</code> = 动画<strong>数值 id</strong>（<code>getId()</code>，默认 <code>-1</code> 表示未指定），<strong>不是</strong> JSON 字符串 <code>id</code>。C ABI 的 <code>ctl</code> 为实际 <code>LuotiAni</code>，可用 <code>GetString("id")</code> 读取布局中的字符串 id。</td></tr>
 </table>
+
+<p>JSON 布局绑定：</p>
+
+<pre><code>{
+  "type": "animation", "id": "ani1",
+  "rect": { "x": 20, "y": 20, "w": 200, "h": 200 },
+  "path": "animations/breath/breath.jsonc",
+  "loop": false,
+  "events": { "onAnimationEnded": "onAniEnd" }
+}</code></pre>
+
+<p>导出 C/C++ handler 与设计器预览使用同一事件名；C ABI 经 <code>UICornerstone_SetCallback(inst, ani, "animation-ended", ...)</code> 注册。数值 id 默认 <code>-1</code>，需要区分多个动画时请读取字符串 <code>id</code> 或宿主自行 <code>setId()</code>。</p>
 
 
 <h2>4.13.4 JSON 动画文件语法</h2>

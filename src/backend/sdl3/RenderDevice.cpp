@@ -147,14 +147,16 @@ public:
     // === 复杂图元 ===
     void drawTriangles(const Vertex* vertices, int count) override {
         if (!m_renderer || count < 3) return;
-        std::vector<SDL_Vertex> sdlVerts(count);
+        if (static_cast<int>(m_triangleScratch.size()) < count)
+            m_triangleScratch.resize(static_cast<size_t>(count));
+        SDL_Vertex* sdlVerts = m_triangleScratch.data();
         for (int i = 0; i < count; ++i) {
             sdlVerts[i].position = { vertices[i].x, vertices[i].y };
             sdlVerts[i].color = { vertices[i].color.red(), vertices[i].color.green(),
                                   vertices[i].color.blue(), vertices[i].color.alpha() };
             sdlVerts[i].tex_coord = { 0, 0 };
         }
-        SDL_RenderGeometry(m_renderer, nullptr, sdlVerts.data(), count, nullptr, 0);
+        SDL_RenderGeometry(m_renderer, nullptr, sdlVerts, count, nullptr, 0);
     }
 
     void drawTriangleStrip(const Vertex* vertices, int count) override {
@@ -431,6 +433,7 @@ private:
 
     SDL_Renderer* m_renderer;
     std::vector<SRect> m_clipStack;
+    std::vector<SDL_Vertex> m_triangleScratch;   // CR20261209002：drawTriangles 复用，避免每帧分配
     bool m_clipSuspended = false;
     bool m_suspendedClipEnabled = false;
     SRect m_suspendedClipRect;

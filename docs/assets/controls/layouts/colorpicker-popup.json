@@ -1,0 +1,26 @@
+{
+  "_clicks": [
+    { "x": 648, "y": 92 }
+  ],
+  "controls": [
+    {
+      "type": "panel", "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 520 },
+      "colors": { "background": { "normal": "#10141C" } },
+      "children": [
+        {
+          "type": "label", "id": "title",
+          "rect": { "x": 24, "y": 470, "w": 650, "h": 30 },
+          "caption": "ColorPicker popup: confirm/cancel re-created",
+          "font": { "size": 18 },
+          "colors": { "text": { "normal": "#F5F8FF" } }
+        },
+        {
+          "type": "color-picker", "id": "cp",
+          "rect": { "x": 600, "y": 80, "w": 96, "h": 24 },
+          "color": "#FF0000"
+        }
+      ]
+    }
+  ]
+}

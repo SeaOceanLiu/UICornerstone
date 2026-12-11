@@ -22,6 +22,7 @@ Slider::Slider(Control* parent, SRect rect, float xScale, float yScale):
     m_focusWatcherRegistered(false),
     m_trackThickness(ConstDef::SLIDER_TRACK_THICKNESS),
     m_thumbSize(ConstDef::SLIDER_THUMB_SIZE),
+    m_thumbShape(SliderThumbShape::Square),
     m_trackColor(ConstDef::SLIDER_TRACK_COLOR),
     m_trackFillColor(ConstDef::SLIDER_TRACK_FILL_COLOR),
     m_thumbColor(ConstDef::SLIDER_THUMB_COLOR),
@@ -150,6 +151,88 @@ SRect Slider::getThumbRect()
         float thumbH = m_thumbSize * getScaleYY();
         return {cx - thumbW / 2.0f, cy - thumbH / 2.0f, thumbW, thumbH};
     }
+}
+
+// CR20261209002：圆形滑块缓存网格（填充扇形 + 圆环带）。
+// 仅在形状/直径/边框宽/颜色/段数变化时重建；每帧只做 scratch 平移复制。
+void Slider::ensureCircleMesh(float diameter, float borderWidth, SColor fill, SColor border)
+{
+    if (diameter <= 0.5f) {
+        m_circleMesh.clear();
+        m_circleMeshDiameter = -1.0f;
+        return;
+    }
+
+    const int segments = std::clamp(static_cast<int>(diameter * 0.75f), 24, 64);
+    const float r = diameter * 0.5f;
+    float bw = std::max(1.0f, borderWidth);
+    bw = std::min(bw, r * 0.5f);                 // 避免内半径 <= 0 / 自交
+    const float inner = r - bw;
+
+    if (m_circleMeshDiameter == diameter &&
+        m_circleMeshBorder == bw &&
+        m_circleMeshSegments == segments &&
+        m_circleMeshFill == fill &&
+        m_circleMeshBorderColor == border &&
+        !m_circleMesh.empty()) {
+        return;
+    }
+
+    constexpr float kPi = 3.14159265358979323846f;
+    m_circleMesh.clear();
+    m_circleMesh.reserve(static_cast<size_t>(segments) * 9);
+    for (int i = 0; i < segments; ++i) {
+        const float a0 = 2.0f * kPi * i / segments;
+        const float a1 = 2.0f * kPi * (i + 1) / segments;
+        const float c0 = std::cos(a0), s0 = std::sin(a0);
+        const float c1 = std::cos(a1), s1 = std::sin(a1);
+
+        // 填充扇形（圆心 + 外缘两点）
+        m_circleMesh.push_back({0.0f, 0.0f, fill});
+        m_circleMesh.push_back({r * c0, r * s0, fill});
+        m_circleMesh.push_back({r * c1, r * s1, fill});
+
+        // 圆环带（外缘/内缘各两点）
+        const RenderDevice::Vertex outer0{r * c0, r * s0, border};
+        const RenderDevice::Vertex outer1{r * c1, r * s1, border};
+        const RenderDevice::Vertex inner0{inner * c0, inner * s0, border};
+        const RenderDevice::Vertex inner1{inner * c1, inner * s1, border};
+        m_circleMesh.push_back(outer0);
+        m_circleMesh.push_back(inner0);
+        m_circleMesh.push_back(outer1);
+        m_circleMesh.push_back(inner0);
+        m_circleMesh.push_back(inner1);
+        m_circleMesh.push_back(outer1);
+    }
+
+    m_circleMeshDiameter = diameter;
+    m_circleMeshBorder = bw;
+    m_circleMeshSegments = segments;
+    m_circleMeshFill = fill;
+    m_circleMeshBorderColor = border;
+
+    m_circleScratch.clear();
+    m_circleScratch.reserve(m_circleMesh.size());
+    m_circleScratch.resize(m_circleMesh.size());
+}
+
+void Slider::drawCircleThumb(const SRect& thumbR, SColor fill)
+{
+    const float d = std::min(thumbR.width, thumbR.height);
+    const float bw = std::max(1.0f, std::min(getScaleXX(), getScaleYY()));
+    ensureCircleMesh(d, bw, fill, m_thumbBorderColor);
+    if (m_circleMesh.empty()) return;
+
+    const float cx = thumbR.left + thumbR.width * 0.5f;
+    const float cy = thumbR.top + thumbR.height * 0.5f;
+    for (size_t i = 0; i < m_circleMesh.size(); ++i) {
+        RenderDevice::Vertex v = m_circleMesh[i];
+        v.x += cx;
+        v.y += cy;
+        m_circleScratch[i] = v;
+    }
+    GET_RENDERDEVICE->drawTriangles(m_circleScratch.data(),
+                                    static_cast<int>(m_circleScratch.size()));
 }
 
 void Slider::setValue(float value)
@@ -546,10 +629,14 @@ void Slider::draw(void)
         }
 
         // Thumb
-        rd->setDrawColor(thumbCol);
-        rd->fillRect(thumbR);
-        rd->setDrawColor(m_thumbBorderColor);
-        rd->drawRect(thumbR);
+        if (m_thumbShape == SliderThumbShape::Circle) {
+            drawCircleThumb(thumbR, thumbCol);
+        } else {
+            rd->setDrawColor(thumbCol);
+            rd->fillRect(thumbR);
+            rd->setDrawColor(m_thumbBorderColor);
+            rd->drawRect(thumbR);
+        }
     } else {
         float trackX = dr.left + dr.width / 2.0f - trackThick / 2.0f;
         SRect trackRect = {trackX, dr.top, trackThick, dr.height};
@@ -600,10 +687,14 @@ void Slider::draw(void)
         }
 
         // Thumb
-        rd->setDrawColor(thumbCol);
-        rd->fillRect(thumbR);
-        rd->setDrawColor(m_thumbBorderColor);
-        rd->drawRect(thumbR);
+        if (m_thumbShape == SliderThumbShape::Circle) {
+            drawCircleThumb(thumbR, thumbCol);
+        } else {
+            rd->setDrawColor(thumbCol);
+            rd->fillRect(thumbR);
+            rd->setDrawColor(m_thumbBorderColor);
+            rd->drawRect(thumbR);
+        }
     }
 
     // Draw children (value label)
@@ -818,6 +909,9 @@ SliderBuilder& SliderBuilder::setStyle(SliderStyle style)
 SliderBuilder& SliderBuilder::setReverse(bool reverse)
 { m_slider->setReverse(reverse); return *this; }
 
+SliderBuilder& SliderBuilder::setThumbShape(SliderThumbShape shape)
+{ m_slider->setThumbShape(shape); return *this; }
+
 SliderBuilder& SliderBuilder::setTrackThickness(float thickness)
 { m_slider->setTrackThickness(thickness); return *this; }
 
@@ -912,6 +1006,17 @@ int Slider::setStringProperty(const char* prop, const char* value) {
 }
 
 int Slider::setEnumProperty(const char* prop, const char* value) {
+    if (strcmp(prop, PropertyNames::kThumbShape) == 0) {
+        if (_stricmp(value, PropertyNames::kThumbShapeSquare) == 0) {
+            setThumbShape(SliderThumbShape::Square);
+            return 1;
+        }
+        if (_stricmp(value, PropertyNames::kThumbShapeCircle) == 0) {
+            setThumbShape(SliderThumbShape::Circle);
+            return 1;
+        }
+        return 0;   // 未知值拒绝，保持原值
+    }
     if (strcmp(prop, PropertyNames::kSliderStyle) == 0) {
         if (_stricmp(value, PropertyNames::kOrientHorizontal) == 0) { setStyle(SliderStyle::Horizontal); return 1; }
         if (_stricmp(value, PropertyNames::kOrientVertical) == 0)   { setStyle(SliderStyle::Vertical);   return 1; }
@@ -969,6 +1074,10 @@ int Slider::getStringProperty(const char* prop, const char*& out) {
 }
 
 int Slider::getEnumProperty(const char* prop, const char*& out) {
+    if (strcmp(prop, PropertyNames::kThumbShape) == 0) {
+        out = SliderThumbShapeToString(m_thumbShape);
+        return 1;
+    }
     if (strcmp(prop, PropertyNames::kSliderStyle) == 0) {
         out = (m_style == SliderStyle::Horizontal) ? PropertyNames::kOrientHorizontal : PropertyNames::kOrientVertical;
         return 1;

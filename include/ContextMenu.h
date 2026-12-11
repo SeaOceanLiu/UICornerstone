@@ -42,6 +42,7 @@ public:
     void setRect(SRect rect) override;          // P0-37：resize 传播 menu panel
 
     void close(DialogResult result = DialogResult::Cancelled) override;
+    void detachForReload() override;   // CR20261211001：隐藏内部 MenuPanel，不触发 close 回调
 
 protected:
     void applyChromeSuppression();              // 菜单视觉全权由 MenuPanel 负责

@@ -190,9 +190,11 @@
 <pre><code>{ "type":"dialog", "id":"colorDlg",
   "centered":true,                                        // 居中；rect 相对窗口/父容器
   "rect":{"x":0,"y":0,"w":296,"h":440},
+  "button-order":"confirm-cancel",                        // cancel-confirm（默认）/ confirm-cancel（仅 Dialog）
   "confirm-button":{"text":"OK"},                          // 确认按钮文字
   "cancel-button":{"text":"Cancel"},                       // 取消按钮文字（confirm-popup/dialog）
   "events":{"onConfirm":"onDlgConfirm","onCancel":"onDlgCancel","onClose":"onDlgClose"} }</code></pre>
+<p>CR20261210001：<code>button-order</code> 仅 Dialog 生效；两个按钮都未显式 rect 时决定左右槽位，显式 rect 优先；单侧显式时显式侧固定、自动侧优先自然槽位，冲突换另一槽（两槽均冲突时显式优先、允许重叠）。</p>
 
 <h3>progress-bar</h3>
 <pre><code>{ "type":"progress-bar", "id":"load",
@@ -227,7 +229,8 @@
   "style":"horizontal",                                    // horizontal/vertical
   "reverse":false, "show-value-label":true,
   "track":{"thickness":4,"color":{"normal":"#3C3C3CFF"}},
-  "thumb":{"size":12,"color":{"normal":"#888888FF"}} }</code></pre>
+  "thumb":{"size":12,"shape":"circle","color":{"normal":"#888888FF"}} }</code></pre>
+<p>CR20261209002：<code>thumb.shape</code> 支持 <code>square</code>（默认）/ <code>circle</code>；也可用扁平键 <code>thumb-shape</code>（嵌套优先）。圆形取短边保持正圆，命中仍用包围盒。</p>
 
 <h3>splitter</h3>
 <pre><code>{ "type":"splitter", "id":"spl",
@@ -417,6 +420,7 @@ parser.registerHandler("handleSubmit", [](shared_ptr&lt;Control&gt; ctl){ /* ...
 <tr><td><code>onTabChange</code></td><td>TabControl</td></tr>
 <tr><td><code>onSelect</code></td><td>TreeView</td></tr>
 <tr><td><code>onSplitterMoved</code></td><td>Splitter</td></tr>
+<tr><td><code>onAnimationEnded</code></td><td>Animation（非循环结束一次；intVal=数值 id，默认 -1）</td></tr>
 <tr><td><code>onTextChanged</code> / <code>onEnter</code></td><td>EditBox / TextArea</td></tr>
 <tr><td><code>onValueChanged</code></td><td>ProgressBar / Slider / NumericUpDown</td></tr>
 </table>

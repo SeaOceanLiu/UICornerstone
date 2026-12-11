@@ -124,6 +124,37 @@ static bool instanceHoldsControl(UIInstance instance, Control* target) {
     return instance && instance->ownsControl(target);
 }
 
+// CR20261211001：目标子树内 popup 判定（用于 DestroyControl 池清理）
+static bool controlTreeContains(Control* root, Control* target) {
+    if (!root || !target) return false;
+    if (root == target) return true;
+    auto* impl = dynamic_cast<ControlImpl*>(root);
+    if (!impl) return false;
+    for (auto& child : impl->getChildren()) {
+        if (controlTreeContains(child.get(), target)) return true;
+    }
+    return false;
+}
+
+static void dropPopupPoolsForControl(UIInstance instance, Control* target) {
+    if (!instance || !target) return;
+    // 控件 contextMenu 属性创建的内嵌菜单不在池中，但可能已 show/注册 boundary
+    instance->detachEmbeddedContextMenus(target);
+    auto drop = [&](std::vector<std::shared_ptr<Popup>>& pool) {
+        for (auto it = pool.begin(); it != pool.end();) {
+            Popup* popup = it->get();
+            if (controlTreeContains(target, popup)) {
+                popup->detachForReload();
+                if (instance->focusManager)
+                    instance->focusManager->unregisterBoundary(popup);
+                it = pool.erase(it);
+            } else ++it;
+        }
+    };
+    drop(instance->layoutPopupPool);
+    drop(instance->popupPool);
+}
+
 static void applyThemeAllRoots(UIInstance instance);
 
 static Control* validateControl(UIInstance instance, UIControlHandle ctl) {
@@ -1768,6 +1799,8 @@ static void applyThemeAllRoots(UIInstance instance) {
         rt->setBenchActive(none);
         rt->applyAll(instance->bench, none);
         for (auto& pop : instance->popupPool) rt->applyAll(pop.get(), none);
+        for (auto& pop : instance->layoutPopupPool) rt->applyAll(pop.get(), none);
+        for (auto& root : instance->layoutRootPool) rt->applyAll(root.get(), none);
         for (auto& mb : instance->menuPool) rt->applyAll(mb.get(), none);
         return;
     }
@@ -1777,6 +1810,14 @@ static void applyThemeAllRoots(UIInstance instance) {
     for (auto& pop : instance->popupPool) {
         auto c = rt->evaluateConditions(pop.get(), w, h, scale);
         rt->applyAll(pop.get(), c);
+    }
+    for (auto& pop : instance->layoutPopupPool) {
+        auto c = rt->evaluateConditions(pop.get(), w, h, scale);
+        rt->applyAll(pop.get(), c);
+    }
+    for (auto& root : instance->layoutRootPool) {
+        auto c = rt->evaluateConditions(root.get(), w, h, scale);
+        rt->applyAll(root.get(), c);
     }
     for (auto& mb : instance->menuPool) {
         auto c = rt->evaluateConditions(mb.get(), w, h, scale);
@@ -1892,9 +1933,21 @@ int UICornerstone_LoadLayout(UIInstance instance, const char* jsonContent) {
     }
 
     auto root = parser.parseLayout(std::string(jsonContent));
-    if (!root) return 0;
+    if (!root) return 0;                    // 解析失败保留旧布局（L6b）
 
+    // CR20261211001：先 popup→root 清旧布局，再挂新根
+    instance->releaseLayout();
     instance->bench->addControl(root);
+
+    auto keepLayoutRoot = [&](const shared_ptr<Control>& ctl) {
+        if (!ctl) return;
+        // 可能是 root 的 Popup 由 layoutPopupPool 持有，避免双池/主题双重遍历
+        if (dynamic_pointer_cast<Popup>(ctl)) return;
+        if (std::find(instance->layoutRootPool.begin(), instance->layoutRootPool.end(), ctl) ==
+            instance->layoutRootPool.end())
+            instance->layoutRootPool.push_back(ctl);
+    };
+    keepLayoutRoot(root);
 
     // 多平级根控件布局：parseLayout 只返回最后一个控件，其余未挂载
     // （无父）的控件若随 parser 析构销毁，FindControl 会返回悬垂句柄。
@@ -1903,16 +1956,21 @@ int UICornerstone_LoadLayout(UIInstance instance, const char* jsonContent) {
         auto ctl = parser.findControlById(id);
         if (ctl && ctl != root && ctl->getParent() == nullptr) {
             instance->bench->addControl(ctl);
+            keepLayoutRoot(ctl);
         }
     }
 
     for (auto& mb : parser.getMenuBars()) {
         instance->bench->addControl(mb);
+        keepLayoutRoot(mb);
     }
 
-    // 将 JSON 定义的 Dialog 加入 popupPool 保持生命期
-    for (auto& pop : parser.getDialogs()) {
-        instance->popupPool.push_back(pop);
+    // CR20261211001：布局创建的 Popup 子类（含 ContextMenu）进入独立布局池，
+    // 保留 close 后句柄；顶层 root/平级根/菜单栏进入 layoutRootPool 供 reload 清理。
+    for (auto& pop : parser.getPopupLifetime()) {
+        if (std::find(instance->layoutPopupPool.begin(), instance->layoutPopupPool.end(), pop) ==
+            instance->layoutPopupPool.end())
+            instance->layoutPopupPool.push_back(pop);
     }
 
     for (auto& id : parser.getAllControlIds()) {
@@ -3242,6 +3300,17 @@ void UICornerstone_DestroyControl(UIInstance instance, UIControlHandle ctl) {
     if (!ctrl) return;
     try {
         auto sp = ctrl->shared_from_this();
+        // CR20261211001：递归清 target 子树内的布局/手工 popup 池；root 目标一并清
+        dropPopupPoolsForControl(instance, ctlV);
+        for (auto it = instance->layoutRootPool.begin(); it != instance->layoutRootPool.end();) {
+            if (it->get() == ctlV) it = instance->layoutRootPool.erase(it);
+            else ++it;
+        }
+        if (auto* pop = dynamic_cast<Popup*>(ctlV)) {
+            pop->detachForReload();
+            if (instance->focusManager)
+                instance->focusManager->unregisterBoundary(pop);
+        }
         detachPoolTake(instance, ctl);   // P0-50：保活池解除持有（池内对象此后随本函数归零销毁）
         Control* parent = ctrl->getParent();
         if (parent && parent != instance->bench) {

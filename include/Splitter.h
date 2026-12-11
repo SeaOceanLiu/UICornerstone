@@ -27,6 +27,7 @@ private:
     float m_minSecond;
 
     float m_splitRatio;
+    float m_lastDragRatio = 0.5f;        // CR20261208001：最后实际发射的 ratio（拖拽去重）
     bool  m_orientationPending = false;  // CR20261203008：方向已变但链接未齐，attach 后 union
     bool  m_orientationDirty = false;    // CR20261206001：无效 groupEdge 下方向已变，待恢复 union
 
@@ -121,6 +122,7 @@ private:
     void endDrag(float x, float y);
     void handleKeyEvent(shared_ptr<Event> event);
     void applySplitRatio(float ratio);
+    void emitMoved(float ratio);
     // CR20261203008：linked 布局统一跨度（父局部逻辑坐标）
     bool computeAvailableSpan(float& origin, float& span,
                               float& minFirst, float& minSecond);

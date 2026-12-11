@@ -527,6 +527,13 @@ CR20261203003 的 kebab 字体名已生效：探针 `font.name=muyao-softbrush` 
 - 实施确认：T3 断言拖拽不再调整旧面板；T4 覆盖重新链接；补 C ABI `SetPtr(NULL)` 路径。
 - 无需二次设计评审。
 
+#### 2026-12-06 设计器复验：closed
+
+- 引擎镜像已 closed（`test_cr_splitter_clear_links` 10/10）；当前 DLL `eb3c3472…` 已同步 Debug/Release。
+- 设计器自测新增 CR3007 复验（`SelfTestIo`）：选中 linked Splitter → 属性面板 `split:first-linked`/`split:second-linked` 行选“（未设置）”；断言模型链接删除、live `GetPtr` 即时为空、单侧清空保留另一侧、两侧清空回手柄模式、清空后 `SetFloat("ratio")` 不再带动旧面板、保存/重开不复活。auto=2 **632/0**（新增 11 项）。
+- 回归：auto=3 REPORT-OK、strict PASS、Debug/Release 零警告；Release auto=2 **632/0**、auto=3 REPORT-OK。
+- 结论：CR20261203007 设计器项 **closed**；引擎项以引擎镜像 closed 为准（本清单不代改引擎项）。
+
 ### CR状态
 
 #### 设计器：closed（DLL eb3c…；属性面板清空 linked 即时生效，auto=2 632/0）
@@ -892,3 +899,298 @@ CR20261206002 评审已要求“有 sender 时直接使用 sender，不捕获 ow
 
 #### 设计器：closed（无需设计器改动）
 #### 引擎：open
+
+## CR20261208001 Splitter moved 触发频率需统一（Manual/Flow/Handle）
+
+### 现状
+
+用户复验 `Temp/Splitter testing.csd` 导出的 C++ 工程：
+
+- `split_3`/`split_7` 为 Manual linked（`first-linked/second-linked`，普通父容器），`onSplitterMoved` 只在松开鼠标时触发一次；
+- `split_10` 为 FlowEngine（父 `panel_8` 为 h-flow，邻居 `panel_9`/`panel_11` 通过 `flow-weight` 弹性补偿），拖动期间几乎每次 MouseMove 都触发 `onSplitterMoved`。
+
+源码核对：
+
+- Manual：`updateDrag` 只改 first/second/splitter 几何，不更新 `m_splitRatio`，也不 fire；`endDrag` 调用 `setSplitRatio(candidate)`，实际比例变化时触发一次 moved。
+- FlowEngine：`updateDrag` 直接 `updateEngineDrag(delta)`；该函数末尾按 splitter 中线计算 ratio，`r != m_splitRatio` 时每次 MouseMove 都触发 `m_onSplitterMoved` + CCallback。
+- 手柄模式：`updateDrag` 中 ratio 变化时也即时触发 moved。
+- LayoutPriority：拖拽不改几何、不触发 moved。
+
+该行为与 CR20261205001 设计一致（FlowEngine “实际权重变化时 moved”），但 `docs/controls/splitter.html` 的 moved 行只写“拖拽结束（endDrag）及 setSplitRatio 后”，未说明 FlowEngine/手柄模式在拖拽期间多次触发，导致用户误以为导出器或回调有问题。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-08 初次提交CR
+
+- 建议/要求：
+  1. 更新 `docs/controls/splitter.html` 的 moved 触发时机：按 Manual / FlowEngine / Handle / Priority 分别说明频率；补充导出 handler 可能被多次调用、应轻量/幂等/自行节流。
+  2. 引擎测试补“频率”断言：FlowEngine 拖拽期间 moved 次数 >1（或至少每次实际比例变化一次），Manual linked 松开后恰好 1 次，Priority 0 次；现有 `test_splitter` 只断言 `>=1`。
+  3. 设计器随后明确要求统一触发语义（见下一修订记录）；本条仅记录初始文档不一致，不接受“仅补文档”作为最终结论。不改 ABI/回调签名。
+- 验收：
+  - 文档与实现一致；
+  - 测试覆盖 Flow/Manual 的频率差异；
+  - 现有 moved/ratio、CR20261205001、CR20261206001、CR20261206002 回归不回归。
+
+#### 2026-12-08 设计器要求：统一触发频率（不接受仅补文档）
+
+- 背景：同样绑定 `onSplitterMoved`，Manual linked 只在松开时回调一次，FlowEngine/Handle 在拖动中多次回调；开发用户无法用同一套 handler 假设处理，容易重复执行/漏执行。仅修文档不能消除困惑，要求引擎统一语义。
+- 建议/要求：
+  1. **统一为“拖动期间每次实际 ratio 变化触发”**：Manual linked、FlowEngine、无 linked 手柄模式一致；比例未变化/鼠标未动不触发。
+  2. 松开时若最终 ratio 与最后一次已触发值不同，补一次；相同则不重复。避免“最后一次移动已触发、松开又重复同值”。
+  3. 本次统一范围是“拖拽”：Manual/Flow/Handle 均按拖动中实际 ratio 变化触发；Priority 不触发。程序化 `setSplitRatio` 保持现有模式语义（Manual apply + 实际变化 moved；Flow/Priority 只读回、不 moved），文档单独说明；若后续要求 setter 也统一，另立 CR。三种可拖动模式不得再出现“一个拖动结束一次、另一个每变化一次”。
+  4. 不新增 ABI/回调参数。若引擎坚持“所有模式只在松开触发一次”，则必须另设实时事件（如 `moving`）承载拖动中的 ratio，否则会破坏 Flow/handle 现有实时消费者（设计器属性标签列、宿主实时布局）。
+  5. 更新 `docs/controls/splitter.html` 与测试：明确“moved = 实际 ratio 变化”；补频率断言（Manual/Flow/Handle 对同一段拖动产生相同次数；Priority 0；松开同值不重复）。
+- 验收：
+  - 导出 C++ 工程对 `split_3`/`split_7`（Manual）与 `split_10`（Flow）做相同轨迹拖动，回调次数模式一致，ratio 序列一致；
+  - 手柄模式同轨迹一致；Priority 不触发；
+  - 松开不重复同值；程序化 `setSplitRatio` 行为文档/测试一致；
+  - 现有 CR20261205001/6001/6002 与全量回归不回归；不改 ABI。
+- 设计器当前状态：`control-testing.md` 暂按当前实现说明；等引擎统一/DLL 后更新频率与验收，设计器项保持 open。
+- 关联：CR20261205001（Flow/Manual/Priority 模式）、CR20261206001（手柄 moved）、CR20261206002（sender/ratio 读回）。
+
+#### 2026-12-08 设计 v1 评审：未通过（需 v2）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261208001_Splitter_MovedFrequency_Design.md` v1；完整意见见 `Temp/CR20261208001_Splitter_MovedFrequency_Design_评审意见.md`。
+- 通过项：目标/方案 A 正确；Manual-Flow-Handle 频率统一、Priority 0、程序化 setSplitRatio 保持、文档/F1~F10 方向正确；不新增 ABI。
+- 阻断项：
+  1. `m_splitRatio` 不能同时是“当前 ratio 读回”和“最后发射值”：Flow/Priority/半链接/无效 setter 会更新读回但不 moved，破坏去重不变量。需分离 last-emitted/baseline（建议 `m_lastDragRatio`，startDrag 重置，emit 更新）。
+  2. `setSplitRatio` 复用 helper 的时序未写清：先写 m_splitRatio 再算 actual 会导致 min clamp 回原值时误发；需保留 old/current，actual 与 baseline 比较后再更新。
+  3. 半链接拖拽缺失：当前 `!hasBoth` 分支会把手柄和半链接都算进去，helper 化后半链接可能 moved，违背 CR6001；需显式 `!m_first && !m_second` 区分并补 F11。
+  4. F6 用 MouseUp 位置构造“最终值不同”不成立：endDrag 用 m_rect/span，不用 Up 坐标；需用外部几何变化/测试入口构造，或说明为不可达防御路径。
+- 非阻断：F1~F3 需固定夹具保证每步超过 epsilon；补 handler `SetFloat/SetRect` 重入；F9 覆盖 GetMovedPosition；ratio 数值差异需文档说明。
+- 结论：v1 未通过，修 B1~B4 后提交 v2 复核；设计器/引擎保持 open，不进入实施。
+
+#### 2026-12-08 设计 v2 复核：未通过（需 v3/补充修订）
+
+- 复核对象：`D:/GitSpace/UIControls/design/CR20261208001_Splitter_MovedFrequency_Design.md` v2；完整意见见 `Temp/CR20261208001_Splitter_MovedFrequency_Design_评审意见_v2.md`。
+- 已修正：B1 独立 `m_lastDragRatio` baseline、B2 setSplitRatio 先算 actual、B3 半链接显式区分、B4 F6 改外部几何；F11/F12/F9 已补。
+- 剩余阻断：
+  1. **B5**：`fireMovedOnce` 在拖动中由 handler `SetFloat` 重入时也会真实发射，但 v2 规定它不更新 `m_lastDragRatio`；baseline 过期会导致 F12 重复/漏发。要求本次拖拽内所有实际发射路径都更新 baseline（或明确禁止拖动中 setter，F12 预期需改）。
+  2. **B6**：`endDrag` candidate 仍取 `m_rect.left/top`，F6 只改 first/second rect 不会改变 candidate，补发仍不可构造。建议 candidate 改用 `m_first->getRect().width/height ÷ span`（与 §4.3 一致），或 F6 同时改 splitter rect 并明确说明。
+- 非阻断：F11 半链接分支可达性、F1~F3 span 口径/夹具、setSplitRatio 第二次 compute 失败回退、F12 SetRect 重入断言、m_lastDragRatio 初值/reset。
+- 结论：v2 未通过，修 B5/B6 并明确 F11/F12 后提交 v3 复核；设计器/引擎保持 open，不实施。
+
+#### 2026-12-08 设计 v3 复核：通过（附实施注意）
+
+- 复核对象：`D:/GitSpace/UIControls/design/CR20261208001_Splitter_MovedFrequency_Design.md` v3；完整意见见 `Temp/CR20261208001_Splitter_MovedFrequency_Design_评审意见_v3.md`。
+- 阻断复核：B5 已由统一 `emitMoved`（所有实际发射同步 `m_lastDragRatio`）解决；B6 已由 `endDrag` candidate 改用 first/second 几何解决，F6 可构造；B1~B4 保持。
+- 实施注意：①F7 补“当前读回与 baseline 分叉后再 setter”的边界，明确同值 suppress 语义；②F1~F3 固定 span/步长夹具与期望次数；③F6 明确只验补发/ratio，不要求 splitter rect 重排；④F11a/F11b 入口/防御边界；⑤F12 SetRect 重入断言几何/baseline；⑥F13 避免 apply 几何副作用歧义；⑦`m_lastDragRatio` 保持私有、startDrag 重置，不进 ABI/JSON。
+- 结论：v3 通过设计复核；按 §4/§5 实施并交付新 DLL，设计器随后复验 split_3/split_7（Manual）与 split_10（Flow）频率并关闭设计器项。
+
+### CR状态
+
+#### 设计器：open（等引擎实施/新 DLL 后复验频率并关闭）
+#### 引擎：closed（2026-12-08 实施并验证：拖拽 moved 频率统一；测试 71/71，回归 97 OK）
+
+## CR20261209001 LayoutParser 未绑定 AnimationEnded 事件
+
+### 现状
+
+引擎 `LuotiAni` 在非循环播放到最后一帧后执行 `fireCCallback(PropertyNames::kEventAnimationEnded, CCallbackData::Int, &m_id)`，Binding `Event` 已提供 `IsAnimationEnded()` / `GetAnimationEndedId()`；设计器事件页新增 `onAnimationEnded`（bind=`animation-ended`）后，预览实例通过 `Control::SetCallback("animation-ended", ...)` 可以触发。
+
+但导出链路 `LayoutParser::parseAnimation()` 只解析矩形/资源/`playing`，没有调用 `parseEvents()`，也没有对 `events.onAnimationEnded` 做 `setCallback`。因此导出工程 `layout.json` 里即使存在该事件，导出 C/C++ handler 也不会被注册/调用。
+
+复现：Animation 资源设 `loop=false`、总帧数较小；事件页绑定 `onAnimationEnded`，导出工程运行至最后一帧，handler 不触发；设计器预览可触发。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-09 初次提交CR
+
+- 建议/要求：
+  1. `LayoutParser::parseAnimation()` 解析 `events.onAnimationEnded`（或引擎最终约定的键名），并 `setCallback(PropertyNames::kEventAnimationEnded, ...)`；
+  2. 与其它事件一致，回调传实际 `LuotiAni` sender，便于宿主读取动画 id/属性；不要只传 `nullptr`；
+  3. 更新引擎手册 Animation 事件章节，明确非循环结束触发一次、循环不触发、负载为动画 id。
+- 验收：
+  - `layout.json` 的 `events.onAnimationEnded` 能在导出 C/C++ 工程触发；
+  - handler 的 `ctl` 非空，`Event::GetAnimationEndedId()` / C ABI `UIEventData.data.intVal` 与动画 id 一致；
+  - 非循环结束触发一次，循环播放不触发；
+  - 设计器事件页绑定、保存/重开、导出注册一致；
+  - 不引入 ABI 变更。
+
+#### 2026-12-09 设计 v1 评审：通过（附实施注意）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261209001_LayoutParser_AnimationEnded_Design.md` v1；完整意见见 `Temp/CR20261209001_LayoutParser_AnimationEnded_Design_评审意见.md`。
+- 重点确认：动画 `intVal` 保持 -1（JSON 字符串 id 不映射）；识别具体动画用 `ctl + GetString("id")`。删除 `LuotiAni::m_id` 遮蔽、统一 `ControlImpl::m_id` 方向正确；需在构造设 -1、custom event `customPtr` 与 `fireCCallback` 同源，并补 `getId()` 默认变化回归。`parseEvents(ani,j)` 放在 `playing` 后、`return` 前且覆盖无 `path` 占位动画；`path` 失败返回 nullptr 不绑定。
+- 实施注意：类型化 handler 与 C ABI 各一次；`m_isPlaying=false` 先于回调；handler 内 `play()` 属新周期；建议 handler 异常处理与现有事件一致并写入文档。新增 `kEventKeyAnimationEnded` 时同步 Binding 头；A3/A4 断言 `getId`/`animationId`/`intVal` 三者一致，A8 覆盖占位动画，A9 连续 parse 两次。
+- 结论：设计通过，按注意项实施；无阻断。
+
+### CR状态
+
+#### 设计器：closed（事件页/预览已接入；导出待引擎本 CR）
+#### 引擎：closed（2026-12-09 实施并验证：LayoutParser 绑定 onAnimationEnded；test_cr_layout_animation_event 18/18，全量回归 99 OK，SFML 18/18，raylib 18/18，DLL `ae7508e2…`）
+
+## CR20261209002 Slider 支持圆形滑块
+
+### 现状
+
+Slider 当前 `getThumbRect()` 返回矩形，绘制路径为 `fillRect(thumbR)` + `drawRect(thumbR)`（`src/Slider.cpp`），属性只有 `thumb-size`，没有 `thumb-shape` / `thumb-radius`。因此水平/垂直 Slider 的滑块始终是方形，无法做圆形外观。
+
+用户确认需要圆形滑块：圆形视觉更好，但关注绘制/交互性能（拖拽时每帧重绘、缩放、悬停/按下态）。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-09 初次提交CR
+
+- 建议/要求：
+  1. 新增 `thumb-shape` 枚举：`square`（默认，保持现有工程外观）| `circle`；可预留 `round-rect` + `thumb-radius` 作为后续扩展。JSON / Binding / C ABI 均可达。
+  2. 圆形绘制优先使用已有 RenderDevice 能力或按 (size, scale, state) 缓存的纹理/网格，避免每帧分配、临时 Surface 或重建纹理；水平/垂直、缩放、悬停/按下边框都要复用同一方案。
+  3. 命中测试可继续使用 thumb 的包围盒（圆形不做精确圆命中），避免增加交互复杂度；若做精确命中需提供开关并写入文档。
+  4. 保持 `thumb-size`、`thumb`/`thumb-border`/`thumb-hover`/`thumb-pressed` 颜色、值 clamp、step 吸附、提交事件语义不变；默认 `square`。
+  5. 性能验收：同一轨迹对比 square/circle 的静态、拖拽、窗口缩放、hover/pressed 切换；给出帧时间/CPU/GPU 实测数据，确认无每帧分配、无明显帧时间回退。若圆形路径有明显开销，允许用缓存纹理方案但需说明缓存失效条件（size/scale/DPI/状态色变化）。
+  6. 更新引擎手册 Slider 属性/图例；设计器待引擎 DLL 交付后补 `thumb-shape` 属性行、导出映射、SVG（圆形图示）与测试指引。
+
+- 验收：
+  - `thumb-shape=circle` 时水平/垂直滑块显示圆形，边框/悬停/按下/缩放正确；
+  - 默认 `square` 与旧工程外观、布局、点击命中一致；
+  - 拖拽/点击轨道/键盘/setValue 的 value 语义与事件频率不变；
+  - 性能实测无明显回退，无每帧堆分配/纹理重建；
+  - C ABI / Binding / JSON 读写一致，保存/重开保留；
+  - 设计器属性面板、导出 C/C++、预览、测试文档同步。
+
+#### 2026-12-09 设计 v1 评审：通过（附实施注意 + 实施前补测）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261209002_Slider_ThumbShape_Design.md` v1；完整意见见 `Temp/CR20261209002_Slider_ThumbShape_Design_评审意见.md`。
+- 重点确认：当前无 `thumb-pressed`，同意不新增、按压沿用 hover，需同步修正 CR 文字。非等比缩放取短边保持正圆、命中继续用 `thumbR` 包围盒，同意；补 **S9b 非等比 scale** 像素测试。性能口径同意限定为“Slider 侧无每帧分配/无纹理重建”，SDL3 `drawTriangles` 内部既有分配需测量/报告，不作为端到端零分配；S11 报告绝对 draw CPU/端到端帧时间/重建次数，2x 仅作上限，不伪造 GPU 数据。
+- 实施注意：`m_circleScratch` 重建时 reserve，首帧后拖拽零分配；失效键含 shape/d/bw/fill/border/segments；`bw` 语义与非等比边框固定；圆环内半径钳制避免负半径；24~64 段小尺寸视觉检查；`RenderDevice.h` 引入后检查依赖。嵌套 `thumb.shape` 优先、扁平 `thumb-shape` 需显式解析代码，S4 覆盖共存。
+- 结论：方案可行，通过；实施前补 S9b、扁平键解析说明、性能/分配口径与 CR 文字修正。
+
+### CR状态
+
+#### 设计器：open（待引擎 DLL 后补属性行/导出/SVG/文档）
+#### 引擎：closed（2026-12-09 实施并验证：thumb-shape square/circle；test_cr_slider_thumb_shape 27/27，全量回归 99 OK，SFML 27/27，raylib 27/27，DLL `ae7508e2…`）
+
+## CR20261210001 Dialog 按钮顺序 button-order
+
+### 现状
+
+Dialog 当前默认按钮顺序固定为「取消在左、确认在右」（`Dialog::layoutContent()`），没有顺序配置属性。该顺序符合 macOS / Android / OpenHarmony / GNOME 习惯，但 Windows / KDE 用户通常期望「确认在左、取消在右」。现有 `confirm-button.rect` / `cancel-button.rect` 只能逐个覆盖位置，无法只切换顺序。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-10 初次提交CR
+
+- 建议/要求：
+  1. Dialog 新增 `button-order` 枚举：`cancel-confirm`（默认，保持现有工程外观）/ `confirm-cancel`；JSON / schema / C ABI / Binding 均可达。
+  2. 仅在两个按钮都未显式设置 `confirm-button.rect` / `cancel-button.rect` 时，`button-order` 决定自动布局；显式 rect 优先，避免破坏自定义布局。单侧显式 rect 的行为需在设计文档中明确（建议显式侧固定、另一侧按 order 自动放置，或要求两侧同时显式）。
+  3. `ConfirmPopup` 只有确认按钮、`Popup` 无按钮，不受影响；`Dialog` 默认值保持 `cancel-confirm`，旧工程像素/布局不变。
+  4. 按钮宽度/高度/gap、`confirm-visible`、确认/取消事件、关闭语义不变。
+  5. 更新 schema、手册 Dialog 属性/示例、API 映射；设计器待 DLL 交付后补 `button-order` 属性行、导出映射、预览与测试指引。
+- 验收：
+  - `cancel-confirm`：取消左、确认右；`confirm-cancel`：确认左、取消右；两者按钮不重叠、gap 正确；
+  - 默认值/旧工程保持取消左、确认右；显式 rect 时 order 不覆盖；
+  - `confirm-visible=false` 时剩余按钮位置合理；
+  - C ABI/Binding `SetEnum/GetEnum("button-order")` 一致，保存/重开保留；
+  - 设计器属性面板、导出 JSON、用户手册同步；
+  - 提供 Windows/KDE 风格的示例截图与自动化矩形断言。
+
+#### 2026-12-10 设计 v1 评审：通过（附实施注意；修正 D3b）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261210001_Dialog_ButtonOrder_Design.md` v1；完整意见见 `Temp/CR20261210001_Dialog_ButtonOrder_Design_评审意见.md`。
+- 单侧显式 rect：同意“显式侧固定、自动侧优先自然槽、冲突换槽”，但 D3b 示例 `(142,142,90,30)` 与右槽 `(230,142,80,28)` 实际重叠，属于两槽均冲突；必须修正示例并补 D3c，不能宣称自动侧一定无重叠。
+- 运行期 confirm-visible：同意补齐；需精确 content rect（与可见时一致 `h-padding*2-btnH-padding`）、禁止空指针、补建/隐藏幂等，补 D6/D7 像素/rect 断言。
+- 极窄 Dialog：同意沿用溢出行为，文档明确由宿主调整尺寸/显式 rect，不新增自适应。
+- 其它注意：button-order 仅 Dialog 响应；默认 cancel-confirm 像素不变；显式两侧时 order 不覆盖；confirm-visible=false 时显式 confirm rect 不参与；Dialog_Design 校正默认顺序；补 D3c/D7。
+- 结论：设计通过，实施前修正示例/补测；无架构阻断。
+
+### CR状态
+
+#### 设计器：open（待引擎 DLL 后补属性行/导出/预览/文档）
+#### 引擎：closed（2026-12-10 实施并验证；检视回归修复后：test_cr_dialog_button_order 78/78，全量回归 100 OK，SFML/raylib 78/78，ColorPicker 回归已修，DLL `834db239…`）
+
+## CR20261211001 声明式 Popup/Dialog/ConfirmPopup 关闭后被自动销毁
+
+### 现状
+
+`LayoutParser` 只把顶层 `dialogs` 数组中的弹窗加入 `m_dialogs`，`UICornerstone_LoadLayout` 再放入 `popupPool`；`controls` 数组中的 `dialog`/`popup`/`confirm-popup` 仅挂在 bench。`Popup::close()` 会从 bench 移除自身，若 `popupPool` 没有引用，最后一个 `shared_ptr` 在 close 结束时释放：
+
+- 在按钮点击回调内 close：按钮/宿主对象可能在事件分发栈上析构，导出 C++ 工程点击确定/取消后挂死；
+- close 后 `FindControl` 返回的句柄仍指向已释放对象；再次 `SetBool("visible",1)` 报 `control handle ... NOT owned by instance`。
+
+设计器导出把根 Dialog 放在 `controls`，因此导出工程稳定触发；手写 layout 同样可能触发。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-11 初次提交CR
+
+- 要求/建议：
+  1. 任何由 LayoutParser 从 layout 创建的 `Popup` / `Dialog` / `ConfirmPopup`（无论声明在 `controls` 还是顶层 `dialogs`）在 LoadLayout 后必须由 `UIContext` 保活（`popupPool` 或专用 lifetime pool），直到显式 `DestroyControl` 或实例销毁。
+  2. `Popup::close()` 只隐藏/摘树，不得成为最后一个持有者的释放点；若对象只在事件分发栈上被临时持有，必须延迟回收到分发结束。
+  3. 重新 LoadLayout/关闭工程时清理旧池，避免泄漏、重复 id、旧弹窗残留。
+  4. C ABI/Binding/导出 C/C++ 工程：close 后 `FindControl` 返回有效句柄，可再次 `SetBool("visible",1)` 打开；显式销毁后句柄失效但不崩溃。
+  5. 设计器侧同步：导出根级 `dialog`/`popup`/`confirm-popup` 到顶层 `dialogs` 数组；`ImportLayout`/Open 支持 dialogs 数组回读。引擎侧保活仍应防御 controls 路径。
+- 验收：
+  - D1：`controls` 与 `dialogs` 两种声明下，Dialog/Popup/ConfirmPopup 打开→关闭→再打开；
+  - D2：在 confirm/cancel/close 回调内 close，不挂死、不 UAF；
+  - D3：close 后 FindControl + SetBool 有效；DestroyControl 后句柄失效；
+  - D4：C ABI、C++ Binding、导出 C/C++ 工程各一条路径；
+  - D5：重复 LoadLayout 不泄漏/不残留；auto=2/3、strict PASS。
+
+#### 2026-12-11 设计器进展（导出/导入已实施）
+
+- 设计器 `ExportLayout` / `exportProject`：根级 `dialog`/`popup`/`confirm-popup` 写入顶层 `dialogs` 数组；`buildFromLayoutJson` 支持 dialogs 回读。
+- 自测：`auto=2` 662/0，新增“runtime export moves dialog to dialogs / runtime import restores dialog”断言；strict 布局校验通过。
+- 设计器侧保持 open：待引擎保活修复（controls 路径）后，用导出 C++ 工程验证 close→reopen 不挂死。
+
+#### 2026-12-11 设计器导出工程复验：通过
+
+- 用户重新导出 `Dialog testing.csd` 的 C++ 工程，验证：点击确认/取消不再挂死；关闭弹窗后可再次打开；不再出现 `control handle ... NOT owned by instance`。
+- 设计器侧 `dialogs` 导出/回读、`auto=2` 662/0、`auto=3` REPORT-OK、strict PASS 已完成。
+- 引擎侧 controls 路径保活仍需按本 CR 修复；设计器侧可置 closed。
+
+#### 2026-12-11 设计 v2 评审：有条件通过（需修订）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261211001_LayoutPopupLifetime_Design.md` v2；完整意见见 `Temp/CR20261211001_LayoutPopupLifetime_Design_评审意见.md`。
+- 方向通过：Parser 收集所有布局弹窗 + `layoutPopupPool`/`layoutRootPool`，不复用/清空 C ABI `popupPool`；close 保活、DestroyControl 真释放、reload 清理旧布局。
+- 必须修正：
+  1. ContextMenu 范围自相矛盾（§1/§2/§4.1 纳入，§7 风险 3 又排除）；建议纳入并明确 MenuPanel/menuPool 边界；
+  2. release/destroy 必须 popup 先 detach（含 unregisterBoundary）再清 root 池，先清 popup 池再清 root 池，避免父子悬垂；
+  3. visible popup reload 需绕过回调但必须 unregisterBoundary，防 FocusManager 裸指针；
+  4. DestroyControl 需覆盖子树/ContextMenu/菜单内部件，并补 L5b/L5c；
+  5. 补 v1.1/v2 修订记录、L2b/L6b。
+- 结论：修订后可进入实施，无需重新架构评审；引擎项保持 open。
+
+#### 2026-12-11 设计 v3 复核：通过（附实施注意）
+
+- 评审对象：`D:/GitSpace/UIControls/design/CR20261211001_LayoutPopupLifetime_Design.md` v3；完整意见见 `Temp/CR20261211001_LayoutPopupLifetime_Design_评审意见.md`。
+- v2 五项阻断意见均已响应：ContextMenu 范围统一；popup→root→清池顺序；visible reload unregisterBoundary；DestroyControl root/ContextMenu；L2b/L5b/L5c/L6b/L6c 与版本记录。
+- 实施硬性注意：
+  1. DestroyControl 任意 target 子树都要递归移除后代 Popup/ContextMenu（补 L5d），不能只处理 root；
+  2. ContextMenu detach 需隐藏内部 MenuPanel（建议非回调 detachForReload），不能只 setVisible(false)；
+  3. reload 后当前焦点必须显式验证（L6c 断言焦点为空/安全控件，不只测不崩）。
+- 实施约束/补充：layoutRootPool 避免与 layoutPopupPool 重复持有 Popup；补 MenuBar/menuPool reload 验证（L6d）。
+- 结论：通过，可进入实施；上述 1~3 作为硬性项。引擎项保持 open。
+
+#### 2026-12-11 实现检视：主路径通过；发现内嵌 context-menu 边界缺口
+
+- 检视对象：引擎实施 + DLL `f069afda…`；完整意见见 `Temp/CR20261211001_Implementation_Review.md`。
+- 通过：m_popupLifetime/layoutPopupPool/layoutRootPool、releaseLayout popup→root→清池顺序、detachForReload、ContextMenu 独立项、DestroyControl 池内子树递归、解析失败保留、visible reload 焦点清空、menuPool 手工 panel 保留；WinFrame 测试 reload 夹具符合新语义。
+- 缺口：控件 `contextMenu` 属性创建的 ContextMenu 未被 m_popupLifetime/池收录；visible 菜单在 LoadLayout/DestroyControl root/child 时不会 detachForReload/unregisterBoundary，可能残留 FocusManager boundary，后续 ESC/Tab 有 UAF 风险。L2b 只覆盖独立 context-menu。
+- 建议：detachLayoutRoot/DestroyControl 递归遍历目标子树内所有 Popup 后代并 detach/unregister（不改变 owner 语义）；补 L2c/L5e/L6e。
+- 结论：设计器 auto=2 662/0、auto=3 REPORT-OK（新 DLL）；引擎侧保持 open，补丁后再最终关闭。
+
+#### 2026-12-11 实现检视 v5：通过
+
+- 补丁 DLL `6f58b0504c086153c443a760f088cc612c108f6b5ecdf7c9f7468c099759d288`；release/subModules 一致。
+- 内嵌 context-menu 缺口已修：`detachEmbeddedContextMenus()` 覆盖 detachLayoutPopup/detachLayoutRoot/DestroyControl，owner 语义保留。
+- L2c/L5e/L6e 补齐；引擎 78/78、全量 101 OK；设计器 auto=2 662/0、auto=3 REPORT-OK、strict PASS。
+- 结论：实现检视通过；设计器侧已 closed，引擎侧按引擎清单 closed（本镜像引擎项不代改）。
+
+#### 2026-12-11 视觉验证：通过
+
+- 用户确认 CR20261211001 视觉验证通过；生命周期回归、C++ 导出工程 close→reopen、内嵌 context-menu 清理均已联调。
+- CR20261211001 全链路收口；CR20261211002/003 仍待引擎评审 13/14 后启动。
+
+### CR状态
+
+#### 设计器：closed（导出 dialogs/导入/C++ 工程复验通过）
+#### 引擎：closed（2026-12-11 检视边缘修复后重交付：内嵌 contextMenu 递归 detach/unregister；test_cr_layout_popup_lifetime 78/78，全量回归 101 OK，SFML/raylib 78/78，DLL `6f58b050…`）

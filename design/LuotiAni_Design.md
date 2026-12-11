@@ -385,6 +385,7 @@ void draw(uint32_t frameNo, float x, float y, uint8_t alpha) {
 ### 6.7 不做的事（范围界定）
 
 - **`animation-ended` 回调**：事件实现于 LuotiAni::update（:478 触发点经 `fireCCallback(kEventAnimationEnded, Int, &m_id)`），C ABI 经 `UICornerstone_SetCallback(inst, ctl, "animation-ended", …)` 注册；Binding 经 `Control::SetCallback` + `Event::IsAnimationEnded()`；
+- **CR20261209001 补充（2026-12-09）**：`LayoutParser::parseAnimation` 现会解析 `events.onAnimationEnded` 并绑定类型化 `setOnAnimationEnded`；`LuotiAni` 私有 `m_id` 遮蔽已删除，统一 `ControlImpl::m_id`（默认 -1），`customPtr`/typed handler/C ABI `intVal`/`getId()` 同源。`onAnimationEnded` 仅非循环结束触发一次，循环不触发；数值 id 默认 -1，不是 JSON 字符串 id（字符串 id 经 `ctl + GetString("id")` 读取）。
 - **`speed` 属性**：LuotiAni 无速度系数支持（帧推进硬编码 `deltaTick / m_frameMSDuration`，:557），需引擎改动——列可选后续；
 - **LuotiInstance 暴露**：共享帧数据多实例播放器已存在（:853），"同一动画多处播放"场景可后续独立暴露；**注：LuotiInstance::loadFromFile 为空实现（:869）**，未来暴露前需先实现其加载链路；
 - **SHAPE/TEXT 图层实现**（:663-668 解析有、prepare 无）；

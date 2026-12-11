@@ -24,6 +24,11 @@
   <figcaption>两个不同 value，并对比自定义轨道/滑块颜色与数值标签。</figcaption>
 </figure>
 
+<figure>
+  <img src="../assets/controls/slider-thumb-shape.png" alt="Slider 方形与圆形滑块对比（水平/垂直）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>CR20261209002：<code>thumb-shape=square</code>（默认）与 <code>circle</code>，水平/垂直外观；圆形取短边保持正圆。</figcaption>
+</figure>
+
 <h2>4.20.1 控件的创建</h2>
 
 <pre><code>// C++
@@ -40,7 +45,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
   "style": "horizontal", "reverse": false,
   "show-value-label": true, "label-format": "%.0f",
   "track": { "thickness": 4, "color": { "normal": "#3C3C3CFF" }, "fill": { "normal": "#0078FFFF" } },
-  "thumb": { "size": 16, "color": { "normal": "#FFFFFFFF" }, "border": { "normal": "#0078FFFF" } },
+  "thumb": { "size": 16, "shape": "circle", "color": { "normal": "#FFFFFFFF" }, "border": { "normal": "#0078FFFF" } },
   "tick": { "interval": 10, "length": 8, "color": { "normal": "#646464FF" } },
   "events": { "onValueChanged": "onColorChange" } }</code></pre>
 
@@ -62,6 +67,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
 <tr><td><code>step</code></td><td><code>kStep</code></td><td>Float</td><td>1.0</td><td>步长</td></tr>
 <tr><td><code>style</code></td><td><code>kSliderStyle</code></td><td>Enum</td><td><code>kOrientHorizontal</code></td><td><code>kOrientHorizontal</code> / <code>kOrientVertical</code></td></tr>
 <tr><td><code>thumb-size</code></td><td><code>kThumbSize</code></td><td>Float</td><td>16</td><td>手柄尺寸</td></tr>
+<tr><td><code>thumb-shape</code></td><td><code>kThumbShape</code></td><td>Enum</td><td><code>square</code></td><td><code>square</code>（默认，兼容旧工程）/ <code>circle</code>（圆形，取短边保持正圆；命中仍为包围盒）</td></tr>
 <tr><td><code>tick-interval</code></td><td><code>kTickInterval</code></td><td>Float</td><td>0 / 8</td><td>刻度间隔 / 长度</td></tr>
 <tr><td><code>tick-length</code></td><td><code>kTickLength</code></td><td>Float</td><td>0 / 8</td><td>刻度间隔 / 长度</td></tr>
 <tr><td><code>track</code></td><td><code>kTrack</code></td><td>Color</td><td>见右</td><td>track(60,60,60) / track-fill(0,120,255) / thumb 白 / thumb-border(0,120,255) / thumb-hover(200,200,200) / tick(100,100,100) / label 白</td></tr>
@@ -75,6 +81,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
 <tr><td><code>value</code></td><td><code>kValue</code></td><td>Float</td><td>0</td><td>当前值</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<p class="note"><strong>圆形滑块（CR20261209002）</strong>：<code>thumb-shape=circle</code> 时按 thumb 短边直径绘制正圆；非等比缩放仍保持正圆，命中测试继续使用 thumb 矩形包围盒。Slider 没有独立的 <code>thumb-pressed</code> 颜色，按压沿用 <code>thumb-hover</code>。默认 <code>square</code> 与旧工程像素一致。</p>
 
 
 <h2>4.20.3 控件的回调</h2>
@@ -100,7 +107,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
   "label-format": "%.0f",
   "label-gap": -8,
   "track": { "thickness": 4, "color": { "normal": "#3C3C3CFF" }, "fill": { "normal": "#0078FFFF" } },
-  "thumb": { "size": 16, "color": { "normal": "#FFFFFFFF" }, "border": { "normal": "#0078FFFF" } },
+  "thumb": { "size": 16, "shape": "circle", "color": { "normal": "#FFFFFFFF" }, "border": { "normal": "#0078FFFF" } },
   "tick": { "interval": 10, "length": 8, "color": { "normal": "#646464FF" } },
   "events": { "onValueChanged": "onColorChange" }
 }</code></pre>
@@ -113,6 +120,7 @@ slider.SetFloat(PropertyNames::kValue, 50.0f);
 slider.SetBool(PropertyNames::kShowValueLabel, true);
 slider.SetString(PropertyNames::kLabelFormat, "%.0f px");
 slider.SetEnum(PropertyNames::kSliderStyle, PropertyNames::kOrientHorizontal);
+slider.SetEnum(PropertyNames::kThumbShape, PropertyNames::kThumbShapeCircle);
 slider.SetCallback(PropertyNames::kEventValueChanged, [](const Event& e) {
     printf("value = %.1f\n", e.GetValueChanged());
 });
@@ -135,6 +143,7 @@ UIControlHandle sl = UICornerstone_CreateSlider(g_inst, 20, 20, 260, 20, 0, 100,
 UICornerstone_SetFloat(g_inst, sl, "value", 75);
 UICornerstone_SetFloat(g_inst, sl, "step", 5);
 UICornerstone_SetBool(g_inst, sl, "show-value-label", 1);
+UICornerstone_SetEnum(g_inst, sl, "thumb-shape", "circle");
 
 static void onSlide(UIControlHandle ctl, const UIEventData* ev, void* ud) {
     /* ev->data.doubleVal / floatVal 为新值 */

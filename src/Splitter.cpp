@@ -236,37 +236,54 @@ void Splitter::setThickness(float px) {
     m_thicknessExplicit = true;   // CR20261203008：显式 thickness 不随方向切换重置
 }
 
+void Splitter::emitMoved(float ratio) {
+    ratio = std::clamp(ratio, 0.0f, 1.0f);
+
+    // 读回始终同步当前实际 ratio
+    m_splitRatio = ratio;
+
+    // 所有实际发射路径都推进 baseline；同值不重复
+    if (std::fabs(ratio - m_lastDragRatio) < 1e-6f) return;
+    m_lastDragRatio = ratio;
+
+    if (m_onSplitterMoved)
+        m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
+    fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
+}
+
 void Splitter::setSplitRatio(float ratio) {
     const float oldRatio = m_splitRatio;
-    m_splitRatio = std::clamp(ratio, 0.0f, 1.0f);
-    bool fireMoved = false;
+    const float requested = std::clamp(ratio, 0.0f, 1.0f);
 
     if (getLinkedLayoutMode() == LinkedLayoutMode::Manual) {
         if (m_first && m_second) {
             float origin, span, minF, minS;
             if (computeAvailableSpan(origin, span, minF, minS)) {
-                applySplitRatio(m_splitRatio);
-                // 根据实际布局重算 ratio（避免 min clamp 后仍为 0/1）
+                applySplitRatio(requested);   // 不提前写 m_splitRatio
                 if (computeAvailableSpan(origin, span, minF, minS) && span > 0.0f) {
                     const float actual = m_orientation ? m_first->getRect().width
                                                        : m_first->getRect().height;
-                    m_splitRatio = std::clamp(actual / span, 0.0f, 1.0f);
-                    fireMoved = (m_splitRatio != oldRatio);
+                    const float actualRatio = std::clamp(actual / span, 0.0f, 1.0f);
+                    if (std::fabs(actualRatio - oldRatio) >= 1e-6f)
+                        emitMoved(actualRatio);
+                    else
+                        m_splitRatio = actualRatio;
+                } else {
+                    // 第二次 compute 失败：读回回退请求值，不 moved
+                    m_splitRatio = requested;
                 }
+            } else {
+                m_splitRatio = requested;   // 无效退化：只读回，不 moved
             }
-            // 无效退化 / span=0：只更新 ratio 读回，不 moved
         } else if (!m_first && !m_second) {
-            // CR20261206001：手柄模式（明确双侧都无 linked）只读回 + moved
-            fireMoved = (m_splitRatio != oldRatio);
+            m_splitRatio = requested;       // 手柄：读回
+            if (std::fabs(requested - oldRatio) >= 1e-6f)
+                emitMoved(requested);
+        } else {
+            m_splitRatio = requested;       // 半链接：只读回，不 moved
         }
-        // 只有单侧 linked：半链接，不 apply/不 moved
-    }
-    // FlowEngine / LayoutPriority：只更新 ratio 读回，不 moved、不改几何
-
-    if (fireMoved) {
-        if (m_onSplitterMoved)
-            m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), m_splitRatio);
-        fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
+    } else {
+        m_splitRatio = requested;           // Flow/Priority：只读回，不 moved
     }
 }
 
@@ -401,13 +418,7 @@ void Splitter::updateEngineDrag(float deltaLogic) {
     if (inner > 0.0f) {
         SRect sr = getRect();
         float center = m_orientation ? (sr.left + m_thickness * 0.5f) : (sr.top + m_thickness * 0.5f);
-        float r = std::clamp(center / inner, 0.0f, 1.0f);
-        if (r != m_splitRatio) {
-            m_splitRatio = r;
-            if (m_onSplitterMoved)
-                m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), r);
-            fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
-        }
+        emitMoved(std::clamp(center / inner, 0.0f, 1.0f));
     }
 }
 
@@ -566,6 +577,7 @@ void Splitter::startDrag(const SPoint& mousePos) {
     if (m_cursorResize) Cursor::setCurrentWithOwner(m_cursorResize, getThis().get());
     m_dragStartMousePos = mousePos;
     m_dragStartRatio = m_splitRatio;
+    m_lastDragRatio = m_splitRatio;   // CR20261208001：本次拖拽去重基准
     m_dragStartLocalPos = m_orientation ? m_rect.left : m_rect.top;
     // 引擎模式：记录"前段/后段"拖拽起始宽——目标 = 起点宽 + 累计 delta（固定基准，
     // 防止每帧以"已含 delta 的当前宽"再叠加累计 delta 造成双重累加（超动 bug）
@@ -596,16 +608,18 @@ void Splitter::updateDrag(const SPoint& mousePos) {
     }
     recoverOrientationDirty();   // 无效方向切换恢复后，下一次拖拽先归一跨轴
 
-    // 手柄模式（无 linked / linked 面板未同父 attach）：仅移动自身并上报 ratio，
-    // 布局由应用侧（onSplitterMoved）维护。F2 跨视口用例依赖该降级路径。
-    float origin, span, minF, minS;
-    const bool hasBoth = (m_first && m_second);
-    const bool linkedLayout = hasBoth && computeAvailableSpan(origin, span, minF, minS);
-    if (hasBoth && !linkedLayout && p &&
-        m_first->getParent() == p && m_second->getParent() == p) {
-        return;   // Manual 无效 groupEdge：不改几何、不降级手柄
-    }
-    if (!hasBoth || !linkedLayout) {
+    const bool hasFirst = (m_first != nullptr);
+    const bool hasSecond = (m_second != nullptr);
+
+    // CR20261206001/08001：半链接不 apply/不改几何/不 moved
+    if (hasFirst != hasSecond) return;
+
+    // 手柄模式（明确双侧都无 linked，或 linked 面板未同父 attach）：
+    // 仅移动自身并上报 ratio，布局由应用侧（onSplitterMoved）维护。
+    // F2 跨视口用例依赖该降级路径。
+    const bool siblings = hasFirst && hasSecond && p &&
+        m_first->getParent() == p && m_second->getParent() == p;
+    if ((!hasFirst && !hasSecond) || (hasFirst && hasSecond && !siblings)) {
         SRect pr = p->getRect();
         if (m_orientation) {
             float inner = pr.width - m_thickness;
@@ -621,17 +635,13 @@ void Splitter::updateDrag(const SPoint& mousePos) {
         if (inner > 0.0f) {
             float center = m_orientation ? (m_rect.left + m_thickness * 0.5f)
                                          : (m_rect.top + m_thickness * 0.5f);
-            float r = std::clamp(center / inner, 0.0f, 1.0f);
-            if (r != m_splitRatio) {
-                m_splitRatio = r;
-                if (m_onSplitterMoved)
-                    m_onSplitterMoved(std::static_pointer_cast<Splitter>(shared_from_this()), r);
-                fireCCallback(PropertyNames::kEventMoved, CCallbackData::Float, &m_splitRatio);
-            }
+            emitMoved(std::clamp(center / inner, 0.0f, 1.0f));
         }
         return;
     }
 
+    float origin, span, minF, minS;
+    if (!computeAvailableSpan(origin, span, minF, minS)) return; // 无效 groupEdge：不改几何/不 moved
     if (span <= 0.0f) return;
 
     float newPos = std::clamp(m_dragStartLocalPos + delta,
@@ -650,6 +660,12 @@ void Splitter::updateDrag(const SPoint& mousePos) {
         m_second->setRect({m_rect.left, newPos + m_thickness, m_rect.width, secondSize});
     }
     m_lastRect = SRect();
+
+    if (span > 0.0f) {
+        const float actual = m_orientation ? m_first->getRect().width
+                                           : m_first->getRect().height;
+        emitMoved(actual / span);
+    }
 }
 
 void Splitter::endDrag(float x, float y) {
@@ -671,14 +687,13 @@ void Splitter::endDrag(float x, float y) {
     float origin, span, minF, minS;
     if (!computeAvailableSpan(origin, span, minF, minS)) { finishCursor(); return; }
 
-    float firstSize = m_orientation ? (m_rect.left - origin)
-                                    : (m_rect.top - origin);
-    firstSize = std::clamp(firstSize, minF, std::max(minF, span - minS));
-
+    // CR20261208001：最终 candidate 取 first/second 几何口径
+    const float firstSize = m_orientation ? m_first->getRect().width
+                                          : m_first->getRect().height;
     const float candidate = (span > 0.0f)
         ? std::clamp(firstSize / span, 0.0f, 1.0f)
         : m_splitRatio;
-    setSplitRatio(candidate);   // 复用 apply + 实际 ratio 反算；moved 只在释放时触发
+    emitMoved(candidate);   // 同值不重复；外部几何使最终值不同时补一次
 
     // 不在此处 removeBeforeEventHandlingWatcher：
     // endDrag() 可能从 beforeEventHandlingWatcher 内部调用，

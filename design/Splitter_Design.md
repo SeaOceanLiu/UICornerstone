@@ -96,7 +96,7 @@ Splitter（分割条）是一种允许用户通过**拖拽分割条**来调整�
 | F5 | 键盘调整 | P1 | 方向键 5px 步进，Shift+方向 1px 微调 |
 | F6 | 双击恢复 | P1 | 双击分割条恢复 50/50 比例 |
 | F7 | 焦点管理 | P1 | Tab 聚焦后显示焦点环 |
-| F8 | 事件回调 | P0 | onSplitterMoved 在拖拽结束时触发 |
+| F8 | 事件回调 | P0 | onSplitterMoved 拖动中实际 ratio 变化触发；松开同值不重复 |
 | F9 | JSON 布局 | P0 | `type: "Splitter"` 解析 |
 
 ### 2.2 交互行为
@@ -105,7 +105,7 @@ Splitter（分割条）是一种允许用户通过**拖拽分割条**来调整�
 |------|------|
 | 鼠标进入分割条 | 变色 + 光标切换为 EW/NS 箭头 |
 | 鼠标按下拖拽 | 跟随鼠标移动，实时调整两侧控件 rect |
-| 拖拽释放 | 触发 onSplitterMoved(ratio) |
+| 拖拽中/释放 | 实际 ratio 变化触发 onSplitterMoved(ratio)；松开同值不重复 |
 | 拖拽超出边界 | 停在 minFirst/minSecond 极限位置 |
 | 双击分割条 | 恢复 splitRatio = 0.5 |
 | Tab 聚焦 | 显示 3 层焦点环 |
@@ -482,7 +482,7 @@ void Splitter::endDrag(float x, float y) {
 - delta 用“屏幕位移 ÷ 父复合 scale”得到父局部逻辑位移；Splitter 自身 scale 只影响绘制；
 - `Manual` 使用 `computeAvailableSpan` 的组边界；FlowEngine 走 `updateEngineDrag`；LayoutPriority 不改 linked 几何；
 - 无效 `groupEdge`（`groupEdge < thickness`）不降级手柄移动，保持布局稳定；
-- `endDrag` 委托 `setSplitRatio`，moved 只在实际 ratio 变化时触发；
+- CR20261208001：拖动中每次实际 ratio 变化即 moved；endDrag 用 first/second 几何 candidate 补发不同值，同值不重复；
 - watcher 首次拖拽注册后永久保留，不拖拽时直接返回，避免递归锁问题。
 
 ### 4.5 键盘处理
@@ -801,7 +801,7 @@ CR20261206002：导出工程的 C ABI handler 通过 `ctl` 读 `GetFloat("ratio"
 | 键盘 | Shift+方向 1px | P1 | 注入 KeyDown + Shift |
 | 键盘 | Home 恢复 50/50 | P1 | 注入 KeyDown Home |
 | 双击 | 快速点击两次 | P1 | 两次 MouseDown < 300ms |
-| 事件 | onSplitterMoved | P0 | 拖拽结束触发 |
+| 事件 | onSplitterMoved | P0 | 拖动中实际 ratio 变化触发（Manual/Flow/Handle）；Priority 0；松开同值不重复 |
 | 边界 | 单侧失效 | P1 | 移除一侧 panel 后拖拽不崩溃 |
 | JSON | 全参数 | P0 | 解析正确 |
 | JSON | 缺省参数 | P0 | 默认值正确 |
@@ -1159,6 +1159,7 @@ Splitter 应在两侧控件的 **中间**。父容器的 children 顺序应为�
 - Splitter 自身 `m_rect` 不再在拖拽中自行设置（由引擎写，reflow 后即前段右缘）。
 - `onSplitterMoved(splitter, ratio)`：ratio = 该 splitter 位置 /（前段端到 splitter）相对
   内宽占比（前段宽累计 ÷ 容器内宽），与 linked 模式的 ratio 语义兼容（0..1）。
+- **CR20261208001 频率**：Flow 每次实际 ratio 变化 emit（可能多次）；Manual linked 同样实时 emit；Handle 同样；Priority 不 emit；程序化 setSplitRatio 仍按模式（Manual 实际变化、Flow/Priority 只读回）。
 
 ### 8.5 linked 自动模式（引擎外）保留与防护
 

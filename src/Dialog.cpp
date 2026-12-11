@@ -172,6 +172,11 @@ void Popup::open() {
     focusFirstContent();
 }
 
+void Popup::detachForReload() {
+    // reload/布局替换不是用户 close：只隐藏，不触发 m_onClose/close 回调
+    setVisible(false);   // Popup::setVisible 同步终止 m_absorbGesture
+}
+
 void Popup::close(DialogResult result) {
     if (!getVisible()) return;
     m_absorbGesture = false;
@@ -349,6 +354,7 @@ void ConfirmPopup::open() {
 }
 
 void ConfirmPopup::createConfirmButton() {
+    if (m_btnConfirm) return;
     if (!m_showConfirmButton) return;
     m_btnConfirm = make_shared<Button>(this, SRect(0, 0, 80, m_buttonHeight),
                                        1.0f, 1.0f);
@@ -358,6 +364,18 @@ void ConfirmPopup::createConfirmButton() {
     });
     m_btnConfirm->create();
     addControl(m_btnConfirm);
+}
+
+void ConfirmPopup::setConfirmButtonVisible(bool v) {
+    m_showConfirmButton = v;
+    if (!m_isCreated) return;   // 创建前只记录标志，create 按标志处理
+    if (v) {
+        if (!m_btnConfirm) createConfirmButton();
+        if (m_btnConfirm) m_btnConfirm->setVisible(true);
+    } else if (m_btnConfirm) {
+        m_btnConfirm->setVisible(false);
+    }
+    layoutContent();
 }
 
 void ConfirmPopup::layoutContent() {
@@ -380,7 +398,7 @@ void ConfirmPopup::layoutContent() {
     }
 
     // Position confirm button at bottom-right (left side of button pair)
-    if (m_btnConfirm) {
+    if (m_btnConfirm && m_showConfirmButton) {
         if (m_btnConfirmRect.width > 0 && m_btnConfirmRect.height > 0) {
             m_btnConfirm->setRect(m_btnConfirmRect);
         } else {
@@ -452,28 +470,88 @@ void Dialog::createCancelButton() {
     addControl(m_btnCancel);
 }
 
-void Dialog::layoutContent() {
-    ConfirmPopup::layoutContent();
-    float w = m_rect.width;
-    float h = m_rect.height;
-    float btnH = m_buttonHeight;
-    float btnW = 80.0f;
+void Dialog::setButtonOrder(DialogButtonOrder order) {
+    m_buttonOrder = order;
+    if (m_isCreated) layoutContent();
+}
 
-    // Position two buttons side by side at bottom-right
-    // Confirm on right, Cancel on left
-    if (m_btnCancel) {
-        if (m_btnCancelRect.width > 0 && m_btnCancelRect.height > 0) {
-            m_btnCancel->setRect(m_btnCancelRect);
-            if (m_btnConfirm)
-                m_btnConfirm->setRect(m_btnConfirmRect);
-        } else {
-            float cx = w - m_padding - btnW;
-            float cy = h - m_padding - btnH;
-            m_btnConfirm->setRect(SRect(cx, cy, btnW, btnH));
-            float cax = cx - m_buttonGap - btnW;
-            m_btnCancel->setRect(SRect(cax, cy, btnW, btnH));
+void Dialog::layoutContent() {
+    ConfirmPopup::layoutContent();   // 内容区 + 确认按钮基线
+    if (!m_btnCancel) return;
+
+    const float w = m_rect.width;
+    const float h = m_rect.height;
+    const float btnH = m_buttonHeight;
+    const float btnW = 80.0f;
+    const float by = h - m_padding - btnH;
+    const float rightX = w - m_padding - btnW;
+    const float leftX = rightX - m_buttonGap - btnW;
+
+    auto validRect = [](const SRect& r) {
+        return r.width > 0.0f && r.height > 0.0f;
+    };
+    auto intersects = [](const SRect& a, const SRect& b, float gap) {
+        // 显式 rect 按 gap 扩边后与候选槽位相交，视为需要换槽
+        const SRect expanded{b.left - gap, b.top - gap,
+                             b.width + gap * 2.0f, b.height + gap * 2.0f};
+        return !(a.left + a.width <= expanded.left ||
+                 expanded.left + expanded.width <= a.left ||
+                 a.top + a.height <= expanded.top ||
+                 expanded.top + expanded.height <= a.top);
+    };
+
+    const bool hasConfirm = (m_btnConfirm != nullptr) && m_showConfirmButton;
+    const bool confirmExplicit = hasConfirm && validRect(m_btnConfirmRect);
+    const bool cancelExplicit = validRect(m_btnCancelRect);
+
+    if (confirmExplicit) m_btnConfirm->setRect(m_btnConfirmRect);
+    if (cancelExplicit) m_btnCancel->setRect(m_btnCancelRect);
+
+    // 仅取消：确认隐藏/未创建时，取消落右下槽位；内容保留按钮行高度
+    if (!hasConfirm) {
+        if (m_content) {
+            m_content->setRect(SRect(m_padding, m_padding,
+                                     w - m_padding * 2.0f,
+                                     h - m_padding * 2.0f - btnH - m_padding));
         }
+        if (!cancelExplicit)
+            m_btnCancel->setRect(SRect(rightX, by, btnW, btnH));
+        return;
     }
+
+    if (confirmExplicit && cancelExplicit) return;   // 两侧显式：order 不参与
+
+    const float cancelNaturalX = (m_buttonOrder == DialogButtonOrder::CancelConfirm)
+                                     ? leftX : rightX;
+    const float confirmNaturalX = (m_buttonOrder == DialogButtonOrder::CancelConfirm)
+                                      ? rightX : leftX;
+
+    // 双自动：order 决定槽位
+    if (!confirmExplicit && !cancelExplicit) {
+        m_btnCancel->setRect(SRect(cancelNaturalX, by, btnW, btnH));
+        m_btnConfirm->setRect(SRect(confirmNaturalX, by, btnW, btnH));
+        return;
+    }
+
+    // 单侧显式：显式侧固定；自动侧优先自然槽位，冲突换另一槽；
+    // 两槽均冲突时显式优先，自动侧停留自然槽位（允许重叠，不向弹窗外移动）。
+    const bool autoIsConfirm = !confirmExplicit;
+    const SRect explicitRect = confirmExplicit ? m_btnConfirmRect : m_btnCancelRect;
+    const float naturalX = autoIsConfirm ? confirmNaturalX : cancelNaturalX;
+    const float otherX = (naturalX == leftX) ? rightX : leftX;
+
+    float chosenX = naturalX;
+    SRect candidate{naturalX, by, btnW, btnH};
+    if (intersects(candidate, explicitRect, m_buttonGap)) {
+        SRect alternate{otherX, by, btnW, btnH};
+        if (!intersects(alternate, explicitRect, m_buttonGap))
+            chosenX = otherX;
+    }
+
+    if (autoIsConfirm)
+        m_btnConfirm->setRect(SRect(chosenX, by, btnW, btnH));
+    else
+        m_btnCancel->setRect(SRect(chosenX, by, btnW, btnH));
 }
 
 void Dialog::onEscPressed() {
@@ -492,6 +570,17 @@ bool Dialog::handleEvent(shared_ptr<Event> event) {
 }
 
 void Dialog::recreateButtons() {
+    // 先断开并释放旧按钮：removeAllControls() 只清 children，不清按钮指针；
+    // 若仅让 createConfirmButton() 在指针非空时返回，旧按钮会变成游离对象，
+    // 导致 ColorPicker 等 removeAllControls()+recreateButtons() 路径丢确认按钮。
+    if (m_btnConfirm) {
+        removeControl(m_btnConfirm);
+        m_btnConfirm.reset();
+    }
+    if (m_btnCancel) {
+        removeControl(m_btnCancel);
+        m_btnCancel.reset();
+    }
     createConfirmButton();
     createCancelButton();
     layoutContent();
@@ -579,6 +668,29 @@ int Dialog::getStringProperty(const char* prop, const char*& out) {
     if (strcmp(prop, PropertyNames::kConfirmText) == 0) { out = m_btnConfirmText.c_str(); return 1; }
     if (strcmp(prop, PropertyNames::kCancelText) == 0)  { out = m_btnCancelText.c_str();  return 1; }
     return Popup::getStringProperty(prop, out);
+}
+int Dialog::setEnumProperty(const char* prop, const char* value) {
+    if (strcmp(prop, PropertyNames::kButtonOrder) == 0) {
+        if (_stricmp(value, PropertyNames::kButtonOrderCancelConfirm) == 0) {
+            setButtonOrder(DialogButtonOrder::CancelConfirm);
+            return 1;
+        }
+        if (_stricmp(value, PropertyNames::kButtonOrderConfirmCancel) == 0) {
+            setButtonOrder(DialogButtonOrder::ConfirmCancel);
+            return 1;
+        }
+        return 0;
+    }
+    return ConfirmPopup::setEnumProperty(prop, value);
+}
+int Dialog::getEnumProperty(const char* prop, const char*& out) {
+    if (strcmp(prop, PropertyNames::kButtonOrder) == 0) {
+        out = (m_buttonOrder == DialogButtonOrder::ConfirmCancel)
+                  ? PropertyNames::kButtonOrderConfirmCancel
+                  : PropertyNames::kButtonOrderCancelConfirm;
+        return 1;
+    }
+    return ConfirmPopup::getEnumProperty(prop, out);
 }
 int ConfirmPopup::getPtrProperty(const char* prop, void*& out) {
     if (strcmp(prop, PropertyNames::kConfirmButton) == 0) { out = m_btnConfirm ? static_cast<Control*>(m_btnConfirm.get()) : nullptr; return 1; }
@@ -686,6 +798,9 @@ DialogBuilder& DialogBuilder::setCancelButtonText(const string& text)
 
 DialogBuilder& DialogBuilder::setCancelButtonRect(SRect rect)
 { static_pointer_cast<Dialog>(m_popup)->setCancelButtonRect(rect); return *this; }
+
+DialogBuilder& DialogBuilder::setButtonOrder(DialogButtonOrder order)
+{ static_pointer_cast<Dialog>(m_popup)->setButtonOrder(order); return *this; }
 
 DialogBuilder& DialogBuilder::setOnCancel(Dialog::OnCancelHandler handler)
 { static_pointer_cast<Dialog>(m_popup)->setOnCancel(handler); return *this; }

@@ -132,9 +132,11 @@
 | setContent | content | content | SetPtr | SetPtr | ✅ |  |
 | setCloseOnClickOutside/Esc | close-on-click-outside / close-on-esc | close-on-click-outside/close-on-esc | SetBool | SetBool | ✅ |  |
 | ConfirmBtn可见/文本/尺寸 | confirm-button / button-height / button-gap | confirm-visible/confirm-text/button-height/button-gap | SetBool/SetString/SetFloat×2 | 同 | ✅ |  |
+| setButtonOrder（CR20261210001） | button-order | button-order | SetEnum | SetEnum | ✅ |  |
 | setCancelButtonText | cancel-button | cancel-text | SetString | SetString | ✅ |  |
 | 按钮矩形/setPadding | — | — | — | — | ⚠️ | 属性 |
 | setOnClose/Confirm/Cancel | onClose/onConfirm/onCancel | close/confirm/cancel | SetCallback | SetCallback | ✅ |  |
+| 布局弹窗生命周期（CR20261211001） | controls/dialogs | — | close 后实例池保活；DestroyControl 释放 | 同 | ✅ | 无新 API |
 
 ## 8. EditBox
 
@@ -192,7 +194,8 @@
 | setLoop | loop | loop | SetBool | SetBool | ✅ |  |
 | setFrameFilter | — | — | AnimationSetFrameFilter(flag) | AnimationSetFrameFilter(flag) | 🔧专用CABI | CABI/Binding |
 | getTotalFrames/… | — | total-frames/current-frame | GetInt("total-frames"…) | GetInt("total-frames"…) | ✅ | 属性 |
-| AnimationEnded 回调 | — | — | SetCallback（kEventAnimationEnded，intVal=m_id） | SetCallback + Event::IsAnimationEnded/GetAnimationEndedId | ✅ |  |
+| AnimationEnded 回调 | events.onAnimationEnded | — | SetCallback（kEventAnimationEnded，intVal=m_id） | SetCallback + Event::IsAnimationEnded/GetAnimationEndedId | ✅ |  |
+| setOnAnimationEnded（CR20261209001） | events.onAnimationEnded | — | SetCallback | SetCallback | ✅ | 布局导出已接入 |
 
 ## 12. MenuBar / MenuPanel / MenuItem
 
@@ -278,6 +281,7 @@
 | setStyle | style | style | SetEnum | SetEnum | ✅ |  |
 | setReverse | reverse | reverse | SetBool | SetBool | ✅ |  |
 | setTrackThickness/ThumbSize | thickness/thumb | track-thickness/thumb-size | SetFloat | SetFloat | ✅ |  |
+| setThumbShape（CR20261209002） | thumb.shape | thumb-shape | SetEnum | SetEnum | ✅ |  |
 | 5个轨道/滑块颜色 | track/fillColor/thumb+… | track/track-fill/thumb/thumb-border/thumb-hover | SetColor | SetColor | ✅ |  |
 | 3个刻度 | interval/length/tick | tick-interval/tick-length/tick | SetFloat×2/SetColor | 同 | ✅ |  |
 | setShowValueLabel | show-value-label | show-value-label | SetBool | SetBool | ✅ |  |

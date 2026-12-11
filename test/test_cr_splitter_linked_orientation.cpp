@@ -391,12 +391,11 @@ void runChecks() {
               "T13e origin clamp 194 / second right 200");
     }
 
-    // T14a 真实鼠标拖拽：Move 期间 ratio 保持起点、moved=0；释放后更新
+    // T14a 真实鼠标拖拽（CR20261208001）：每次实际 ratio 变化即 moved；释放同值不重复
     {
         auto f = makeFixture(true, 1280, 400, 80, 0, 6);
         int moved = 0;
         f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
-        const float ratio0 = f.sp->getSplitRatio();
         const float left0 = f.sp->getRect().left;
         const float span = 1280.0f - 80.0f - 6.0f;
         SRect d = f.sp->getDrawRect();
@@ -406,16 +405,18 @@ void runChecks() {
         f.sp->handleEvent(mouseEvent(EventType::MouseDown, cx, cy));
         f.sp->handleEvent(mouseEvent(EventType::MouseMove, cx + 25.0f, cy));
         CHECK(approx(f.sp->getRect().left, left0 + 25.0f), "T14a move 25 geometry");
-        CHECK(approx(f.sp->getSplitRatio(), ratio0), "T14b move 25 ratio stays start");
-        CHECK(moved == 0, "T14c move 25 no moved");
+        CHECK(approx(f.sp->getSplitRatio(), f.first->getRect().width / span),
+              "T14b move 25 ratio actual");
+        CHECK(moved == 1, "T14c move 25 moved once");
         f.sp->handleEvent(mouseEvent(EventType::MouseMove, cx + 50.0f, cy));
         CHECK(approx(f.sp->getRect().left, left0 + 50.0f), "T14d move 50 geometry");
-        CHECK(approx(f.sp->getSplitRatio(), ratio0), "T14e move 50 ratio stays start");
-        CHECK(moved == 0, "T14f move 50 no moved");
+        CHECK(approx(f.sp->getSplitRatio(), f.first->getRect().width / span),
+              "T14e move 50 ratio actual");
+        CHECK(moved == 2, "T14f move 50 moved twice");
         f.sp->handleEvent(mouseEvent(EventType::MouseUp, cx + 50.0f, cy));
         CHECK(approx(f.sp->getSplitRatio(), f.first->getRect().width / span),
               "T14g release ratio actual");
-        CHECK(moved == 1, "T14h release moved once");
+        CHECK(moved == 2, "T14h release no duplicate");
         CHECK(approx(f.second->getRect().left + f.second->getRect().width, 1280.0f),
               "T14i release second right=1280");
 

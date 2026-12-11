@@ -74,8 +74,8 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>moved</code></td><td><code>kEventMoved</code></td><td>拖拽结束（endDrag）及 setSplitRatio 后（回调名 <code>onSplitterMoved</code>）</td><td><code>void(shared_ptr&lt;Splitter&gt;, float ratio)</code></td></tr>
-<tr><td colspan="4">C ABI/Binding：<code>onSplitterMoved</code> handler 的 <code>ctl</code> 为实际 Splitter（非空），用 <code>GetFloat("ratio")</code> 或 Binding <code>GetMovedPosition()</code> 读 ratio；StatusBar <code>StatusItem onClick</code> 的 <code>ctl</code> 仍为 <code>nullptr</code>（非 Control）。</td></tr>
+<tr><td><code>moved</code></td><td><code>kEventMoved</code></td><td><strong>拖动中每次实际 ratio 变化</strong>（Manual linked / FlowEngine / Handle，可能多次）；松开最终值不同补一次、同值不重复；Priority 不触发；程序化 <code>setSplitRatio</code> 仅 Manual 实际变化触发（回调名 <code>onSplitterMoved</code>）</td><td><code>void(shared_ptr&lt;Splitter&gt;, float ratio)</code></td></tr>
+<tr><td colspan="4">C ABI/Binding：<code>onSplitterMoved</code> handler 的 <code>ctl</code> 为实际 Splitter（非空），用 <code>GetFloat("ratio")</code> 或 Binding <code>GetMovedPosition()</code> 读 ratio；拖动中可能多次回调，handler 应轻量/幂等/按需节流；StatusBar <code>StatusItem onClick</code> 的 <code>ctl</code> 仍为 <code>nullptr</code>（非 Control）。</td></tr>
 </table>
 
 

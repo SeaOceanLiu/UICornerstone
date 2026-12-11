@@ -41,6 +41,7 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 <h2>4.7.2 控件的属性</h2>
 
 <p>ContextMenu 为行为型浮层：<b>声明式独立类型</b> <code>type:"context-menu"</code>（两态 <code>colors</code>/<code>border-visible</code> + <code>close-on-esc</code>/<code>close-on-click-outside</code>，挂父保持隐藏，由 <code>ContextMenuShow</code> 弹出）；也可作为<b>控件级绑定</b>经 <code>context-menu</code> 键声明。菜单项内容/样式由 MenuPanel/MenuItem 体系承载，经 <code>items[]</code> 声明（<code>caption / shortcut / type / icon</code>，见 4.7.4）。</p>
+<p class="note"><b>CR20261211001 生命周期</b>：LayoutParser 创建的独立 ContextMenu 与 Popup 族统一由布局池保活；<code>ContextMenuClose</code> 后句柄仍有效，可再次 <code>ContextMenuShow</code>。内部 MenuPanel/MenuItem 随 ContextMenu 销毁；C ABI 独立 MenuPanel/MenuItem 仍由 menuPool 保留到实例销毁。控件 <code>context-menu</code> 属性创建的内嵌菜单仍由宿主控件持有，不进入全局池；reload/DestroyControl 会递归执行非回调 detach + unregisterBoundary。</p>
 
 <h2>4.7.3 控件的回调 / 事件</h2>
 

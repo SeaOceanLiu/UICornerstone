@@ -396,6 +396,14 @@ Slider::draw()
 └── ControlImpl::draw() ─────────────── 绘制子控件（数值标签）
 ```
 
+### 5.1.1 圆形手柄（CR20261209002）
+
+- `thumb-shape`：`square`（默认）/ `circle`；
+- circle 取 `min(thumbR.width, thumbR.height)` 为直径，圆心为 thumbR 中心；非等比缩放保持正圆，命中仍用 thumbR 包围盒；
+- 绘制使用缓存三角网格：填充扇形 + 圆环带（24~64 段，按直径自适应），在形状/直径/边框宽/填充色/边框色变化时重建；
+- 每帧仅将相对坐标复制到复用 `m_circleScratch` 并调用一次 `drawTriangles`，拖拽不重建网格；
+- `square` 保持原 `fillRect + drawRect` 路径不变；Slider 无 `thumb-pressed`，按压沿用 hover。
+
 ### 5.2 刻度标记
 
 - 启用条件：`m_tickInterval > 0`

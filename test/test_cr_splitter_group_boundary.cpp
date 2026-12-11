@@ -503,6 +503,162 @@ void runChecks() {
               "H8 recovery after valid groupEdge");
     }
 
+    // F1/F2：Manual linked 与 Handle 拖拽频率一致（4 次 Move → 4 次 moved，松开不重复）
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        dragBy(f, 120.0f, 0.0f, 4);
+        CHECK(moved == 4, "F1 Manual linked 4 moves -> 4 moved/no release dup");
+    }
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f, false);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        dragBy(f, 120.0f, 0.0f, 4);
+        CHECK(moved == 4, "F2 Handle 4 moves -> 4 moved/no release dup");
+    }
+
+    // F3：FlowEngine 同轨迹 4 次变化 -> 4 次 moved
+    {
+        Fx f;
+        f.root = make_shared<Panel>(nullptr, SRect(0, 0, 1000, 400));
+        f.root->setLayoutEngine(make_shared<HFlowLayout>());
+        BENCH->addControl(f.root); f.root->create();
+        auto left = make_shared<Panel>(nullptr, SRect(0, 0, 300, 400));
+        auto right = make_shared<Panel>(nullptr, SRect(306, 0, 694, 400));
+        f.sp = make_shared<Splitter>(nullptr, SRect(300, 0, 6, 400));
+        f.root->addControl(left); left->create();
+        f.root->addControl(f.sp); f.sp->create();
+        f.root->addControl(right); right->create();
+        f.sp->setThickness(6);
+        f.root->setChildFlowProps(left.get(), FlowItemProps{0.0f});
+        f.root->setChildFlowProps(right.get(), FlowItemProps{1.0f});
+        f.root->reflowChildren();
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        dragBy(f, 120.0f, 0.0f, 4);
+        CHECK(moved == 4, "F3 Flow 4 moves -> 4 moved/no release dup");
+    }
+
+    // F4：Priority 同轨迹 0 次
+    {
+        auto f = makeAbsolute(1000, 600, SRect(80, 0, 200, 400),
+                              SRect(724, 0, 176, 400), true, 6, 0.5f, false);
+        f.root->setLayoutEngine(make_shared<AnchorLayout>());
+        f.root->setChildAnchorProps(f.sp.get(), anchorInfo(PropertyNames::kAlignLowerTopLeft));
+        f.root->reflowChildren();
+        f.sp->setLinkedControls(f.first, f.second);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        dragBy(f, 120.0f, 0.0f, 4);
+        CHECK(moved == 0, "F4 Priority drag moves=0");
+    }
+
+    // F5：Manual 同值/未移动不触发
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        SRect d = f.sp->getDrawRect();
+        f.sp->handleEvent(mouseEvent(EventType::MouseDown, d.left + 3, d.top + 100));
+        f.sp->handleEvent(mouseEvent(EventType::MouseUp, d.left + 3, d.top + 100));
+        CHECK(moved == 0, "F5 no move no moved");
+    }
+
+    // F6：外部修改 first rect，使 endDrag candidate 与最后 Move 不同
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        SRect d = f.sp->getDrawRect();
+        const float cx = d.left + d.width * 0.5f, cy = d.top + d.height * 0.5f;
+        f.sp->handleEvent(mouseEvent(EventType::MouseDown, cx, cy));
+        f.sp->handleEvent(mouseEvent(EventType::MouseMove, cx + 40, cy));
+        CHECK(moved == 1, "F6 move emits once");
+        SRect fr = f.first->getRect();
+        f.first->setRect(SRect(fr.left, fr.top, fr.width + 10, fr.height));
+        f.sp->handleEvent(mouseEvent(EventType::MouseUp, cx + 40, cy));
+        CHECK(moved == 2, "F6 external first rect release补发一次");
+    }
+
+    // F7/F8：程序化 setter 语义
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        f.sp->setSplitRatio(0.6f);
+        CHECK(moved == 1, "F7 setter Manual linked moved once");
+        f.sp->setSplitRatio(0.6f);
+        CHECK(moved == 1, "F7 setter same ratio no moved");
+    }
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f, false);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        f.sp->setSplitRatio(0.6f);
+        CHECK(moved == 1, "F7 handle setter moved once");
+    }
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f, false);
+        f.root->setLayoutEngine(make_shared<AnchorLayout>());
+        f.root->setChildAnchorProps(f.sp.get(), anchorInfo(PropertyNames::kAlignLowerTopLeft));
+        f.root->reflowChildren();
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        f.sp->setSplitRatio(0.6f);
+        CHECK(moved == 0 && approx(f.sp->getSplitRatio(), 0.6f),
+              "F8 priority setter readback/no moved");
+    }
+
+    // F11：半链接鼠标入口/setter 不 moved/不改几何
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f, false);
+        f.sp->setFirstControl(f.first);
+        int moved = 0;
+        f.sp->setOnSplitterMoved([&moved](shared_ptr<Splitter>, float) { ++moved; });
+        const SRect before = f.sp->getRect();
+        SRect d = f.sp->getDrawRect();
+        f.sp->handleEvent(mouseEvent(EventType::MouseDown, d.left + 3, d.top + 100));
+        f.sp->handleEvent(mouseEvent(EventType::MouseMove, d.left + 43, d.top + 100));
+        f.sp->handleEvent(mouseEvent(EventType::MouseUp, d.left + 43, d.top + 100));
+        CHECK(moved == 0 && sameRect(f.sp->getRect(), before),
+              "F11a half-link entry no moved/no geometry");
+        f.sp->setSplitRatio(0.6f);
+        CHECK(moved == 0 && approx(f.sp->getSplitRatio(), 0.6f),
+              "F11b half-link setter readback/no moved");
+    }
+
+    // F12：拖拽回调内 setSplitRatio 重入，baseline 同步且不死循环
+    {
+        auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),
+                              SRect(206, 0, 794, 400), true, 6, 0.5f);
+        int moved = 0;
+        bool once = false;
+        Splitter* sp = f.sp.get();
+        f.sp->setOnSplitterMoved([&moved, &once, sp](shared_ptr<Splitter>, float) {
+            ++moved;
+            if (!once) { once = true; sp->setSplitRatio(0.7f); }
+        });
+        SRect d = f.sp->getDrawRect();
+        const float cx = d.left + d.width * 0.5f, cy = d.top + d.height * 0.5f;
+        f.sp->handleEvent(mouseEvent(EventType::MouseDown, cx, cy));
+        f.sp->handleEvent(mouseEvent(EventType::MouseMove, cx + 40, cy));
+        f.sp->handleEvent(mouseEvent(EventType::MouseUp, cx + 40, cy));
+        const float span = 1000.0f - 0.0f - 6.0f;
+        CHECK(moved >= 2 && approx(f.sp->getSplitRatio(),
+              f.first->getRect().width / span),
+              "F12 setter reentry baseline/current consistent");
+    }
+
     // G28：只读属性 SetEnum 返回 0
     {
         auto f = makeAbsolute(1000, 400, SRect(0, 0, 200, 400),

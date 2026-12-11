@@ -121,6 +121,9 @@ struct UIContext {
     // ── 弹窗 / 菜单生命周期池 ──
     std::vector<std::shared_ptr<Popup>> popupPool;
     std::vector<std::shared_ptr<Control>> menuPool;
+    // CR20261211001：布局创建的 Popup 子类与顶层布局根分开保活；reload 只清这两个池
+    std::vector<std::shared_ptr<Popup>> layoutPopupPool;
+    std::vector<std::shared_ptr<Control>> layoutRootPool;
 
     // ── 容器子控件摘除保活池（P0-50 RemoveChild）：摘除不销毁，可反复 attach/detach；
     //     AddChildControl/DestroyControl 联动 Take；随实例销毁级联释放 ──
@@ -162,6 +165,12 @@ struct UIContext {
     // CR20261126001：句柄归属检查（bench/popupPool/menuPool/detachedControls/handleControls）。
     // 无断言；供 C ABI、MenuItem 属性层共用，避免非法句柄崩溃。
     bool ownsControl(Control* target) const;
+    // CR20261211001：先 popup 后 root；不触发 close 回调；清理旧布局 id
+    void detachLayoutPopup(const std::shared_ptr<Popup>& popup);
+    void detachLayoutRoot(const std::shared_ptr<Control>& root);
+    // CR20261211001：递归识别控件 contextMenu 属性创建的内嵌菜单
+    void detachEmbeddedContextMenus(Control* root);
+    void releaseLayout();
 
 private:
     static UIContext* s_lastInstance;

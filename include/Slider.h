@@ -6,6 +6,7 @@
 #include "ConstDef.h"
 #include "SColor.h"
 #include "ControlBase.h"
+#include "RenderDevice.h"
 #include "Label.h"
 #include "EventQueue.h"
 #include "PropertyNames.h"
@@ -14,6 +15,22 @@ enum class SliderStyle {
     Horizontal,
     Vertical
 };
+
+enum class SliderThumbShape {
+    Square,
+    Circle
+};
+
+inline SliderThumbShape SliderThumbShapeFromString(const char* s) {
+    if (_stricmp(s, PropertyNames::kThumbShapeCircle) == 0) return SliderThumbShape::Circle;
+    return SliderThumbShape::Square;
+}
+
+inline const char* SliderThumbShapeToString(SliderThumbShape shape) {
+    return shape == SliderThumbShape::Circle
+               ? PropertyNames::kThumbShapeCircle
+               : PropertyNames::kThumbShapeSquare;
+}
 
 inline SliderStyle SliderStyleFromString(const char* s) {
     if (_stricmp(s, PropertyNames::kOrientHorizontal) == 0) return SliderStyle::Horizontal;
@@ -49,11 +66,21 @@ private:
     // Visual config
     float  m_trackThickness;
     float  m_thumbSize;
+    SliderThumbShape m_thumbShape;
     SColor m_trackColor;
     SColor m_trackFillColor;
     SColor m_thumbColor;
     SColor m_thumbBorderColor;
     SColor m_thumbHoverColor;
+
+    // CR20261209002：圆形滑块缓存网格（相对圆心；scratch 为每帧平移提交缓冲）
+    std::vector<RenderDevice::Vertex> m_circleMesh;
+    std::vector<RenderDevice::Vertex> m_circleScratch;
+    float  m_circleMeshDiameter = -1.0f;
+    float  m_circleMeshBorder   = -1.0f;
+    int    m_circleMeshSegments = 0;
+    SColor m_circleMeshFill;
+    SColor m_circleMeshBorderColor;
 
     // Tick marks
     float  m_tickInterval;
@@ -104,6 +131,8 @@ private:
     void ensureTickFont();
     void repositionValueLabel();
     void handleKeyRepeat();
+    void ensureCircleMesh(float diameter, float borderWidth, SColor fill, SColor border);
+    void drawCircleThumb(const SRect& thumbR, SColor fill);
     bool beforeEventHandlingWatcher(shared_ptr<Event> event) override;
 
 public:
@@ -135,6 +164,8 @@ public:
     SliderStyle getStyle() const { return m_style; }
     void setReverse(bool reverse);
     bool getReverse() const { return m_reverse; }
+    void setThumbShape(SliderThumbShape shape) { m_thumbShape = shape; }
+    SliderThumbShape getThumbShape() const { return m_thumbShape; }
 
     // Focus
     bool isFocused() const { return getFocused(); }
@@ -207,6 +238,7 @@ public:
     SliderBuilder& setStep(float step);
     SliderBuilder& setStyle(SliderStyle style);
     SliderBuilder& setReverse(bool reverse);
+    SliderBuilder& setThumbShape(SliderThumbShape shape);
     SliderBuilder& setTrackThickness(float thickness);
     SliderBuilder& setThumbSize(float size);
     SliderBuilder& setTrackColor(SColor color);
