@@ -1,0 +1,22 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 120, "h": 80 },
+        "children": [
+          { "type": "button", "id": "btn", "rect": { "x": 5, "y": 5, "w": 80, "h": 24 } }
+        ]
+      },
+      "parts": {
+        "btn": { "id": "btn", "schema": "button", "include": [ "box-shadow" ] }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A", "id": "a", "rect": { "x": 0, "y": 0, "w": 120, "h": 80 },
+      "parts": { "btn": { "box-shadow": { "color": "red" } } }
+    }
+  ]
+}

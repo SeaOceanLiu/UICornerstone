@@ -371,6 +371,7 @@ protected:
     std::vector<std::string> m_themeClasses;
     std::string m_themeCategory;
     std::string m_jsonId;
+    std::string m_lastRegisteredId;          // CR20261213002：空 id 后恢复/改名的重索引依据
     std::string m_tooltipText;              // CR20261129003：显式提示文本（属性 "tooltip"）
     Control* m_tooltipHost = nullptr;       // 内部 caption Label 归宿主（CR20261129003）
     bool m_themeEligible = true;
@@ -412,6 +413,8 @@ protected:
     bool m_isFocusBoundary = false;
 
     void recreate(void) override; //重新创建控件，主要用于在一些属性改变时需要重新创建控件的情况，比如大小改变，位置改变等
+    // CR20261203005：宿主 create() 末尾回放内嵌部件配置；薄委托，不持 json。
+    void applyEmbeddedConfigs();
     // 保持 alwaysOnTop 子控件在 children 末尾
     void stabilizeTopmostChildren();
     // 直接更新子控件的复合缩放值，避免通过 setParent(this) 传播缩放（setParent 会触发
@@ -540,6 +543,8 @@ public:
     void setThemeCategory(const std::string& c) { m_themeCategory = c; }
     void setJsonId(const std::string& id) { m_jsonId = id; }
     const std::string& getJsonId(void) const { return m_jsonId; }
+    void setLastRegisteredId(const std::string& id) { m_lastRegisteredId = id; }
+    const std::string& getLastRegisteredId(void) const { return m_lastRegisteredId; }
     // CR20261129003：控件级显式 Tooltip（属性键 "tooltip"；与 .tooltip 主题类命名空间不同）
     bool hasTooltip(void) const { return !m_tooltipText.empty(); }
     const std::string& getTooltipText(void) const { return m_tooltipText; }

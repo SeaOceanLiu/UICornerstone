@@ -1,6 +1,7 @@
 ﻿// 由AI(DeepSeek V4 Flash)生成，可能不完整或有错误，请自行检查和修改
 #include "LayoutParser.h"
 #include "ThemeStyle.h"
+#include "PartTypeRegistry.h"
 #include "Bench.h"
 #include "WinFrame.h"
 #include "Dialog.h"
@@ -18,14 +19,29 @@
 #include "ColorPicker.h"
 #include "LayoutEngine.h"
 #include "PropertyNames.h"
+#include "EmbeddedConfig.h"
 #include <fstream>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <exception>
+#include <initializer_list>
 #include <unordered_set>
 #include "PlatformUtils.h"
+
+// CR20261203005/11002：按宿主类型注册内嵌部件；必须在宿主 create 前调用。
+static void registerEmbeddedParts(Control* host, const json& j, ControlType type,
+                                  std::initializer_list<const char*> keys) {
+    if (!host) return;
+    UIContext* ctx = host->getContext();
+    if (!ctx) return;
+    for (const char* key : keys) {
+        if (!j.contains(key) || !j[key].is_object()) continue;
+        auto cfg = makeEmbeddedConfig(type, key, j[key]);
+        if (cfg) ctx->registerEmbeddedConfig(host, cfg);
+    }
+}
 
 LayoutParser::LayoutParser(DataContext* dataContext)
     : m_dataContext(dataContext), m_currentLineNo(0)
@@ -43,6 +59,11 @@ void LayoutParser::setMaxParseDepth(int depth) {
 }
 
 shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
+    m_pendingComponentParts.clear();
+    m_pendingCheckBoxCaptions.clear();
+    m_componentFrames.clear();
+    m_componentInstanceIds.clear();
+    m_componentInstanceSeq = 0;
     m_rawJsonContent = jsonContent;
     m_currentLineNo = 1;
     m_currentJsonPath = "root";
@@ -176,8 +197,16 @@ shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
             }
         }
     }
+    // CR20261211003：parts 延迟到全部 parseControl 的 DeferRecreate 作用域结束后应用，
+    // 确保 setFontSize/setCaption 等能真正 recreate（否则字体已释放、文本缓存仍旧）。
+    applyPendingComponentParts();
+
     // 字体继承后处理：未显式声明 font/fontSize 的控件沿父链继承最近显式值
     resolveFontInheritance(root.get());
+
+    // CR20261212001：继承可能覆盖 CheckBox 内部 caption 的内嵌字体；在所有继承完成后
+    // 重放 caption-label 显式 font.name/size，再重建 caption（DeferRecreate 已退出）。
+    finalizePendingCheckBoxCaptions();
     return root;
 }
 
@@ -251,6 +280,11 @@ void LayoutParser::clear() {
     m_components.clear();
     m_componentSourceLines.clear();
     m_instantiationStack.clear();
+    m_pendingComponentParts.clear();
+    m_pendingCheckBoxCaptions.clear();
+    m_componentFrames.clear();
+    m_componentInstanceIds.clear();
+    m_componentInstanceSeq = 0;
 }
 
 void LayoutParser::reset() {
@@ -2016,6 +2050,10 @@ shared_ptr<WinFrame> LayoutParser::parseWinFrame(const json& j, Control* parent)
     applyShadowDecl(std::static_pointer_cast<ControlImpl>(winFrame), j);   // #12：win-frame 不走 common，显式应用 shadow
     parseEvents(static_pointer_cast<ControlImpl>(winFrame), j);
 
+    // CR20261203005：title-label / close-button 内嵌部件配置；必须在宿主 create 前注册。
+    registerEmbeddedParts(winFrame.get(), j, ControlType::WinFrame,
+                          { PropertyNames::kTitleLabel, PropertyNames::kCloseButton });
+
     winFrame->create();
     winFrame->hide();
     return winFrame;
@@ -2355,8 +2393,13 @@ shared_ptr<CheckBox> LayoutParser::parseCheckBox(const json& j, Control* parent)
         yScale = j[PropertyNames::kJsonScale].value(PropertyNames::kJsonY, 1.0f);
     }
 
+    const bool requestedVisible = j.value(PropertyNames::kVisible, true);
+
     auto checkBox = make_shared<CheckBox>(parent, rect, xScale, yScale);
     adoptContext(checkBox);   // P0-81：构造即绑定目标实例上下文
+
+    PendingCheckBoxCaption pendingCaption;
+    pendingCaption.box = checkBox;
 
     m_theme.applyCommonColors(checkBox, PropertyNames::kThemeCatCheckBox);
     parseCommonProperties(checkBox, j);
@@ -2448,10 +2491,18 @@ shared_ptr<CheckBox> LayoutParser::parseCheckBox(const json& j, Control* parent)
             checkBox->setStringProperty(PropertyNames::kCaption, cl[PropertyNames::kCaption].get<string>().c_str());
         if (cl.contains(PropertyNames::kFont) && cl[PropertyNames::kFont].is_object()) {
             const json& font = cl[PropertyNames::kFont];
-            if (font.contains(PropertyNames::kJsonName) && font[PropertyNames::kJsonName].is_string())
-                checkBox->setFont(parseFontName(font[PropertyNames::kJsonName].get<string>()));
-            if (font.contains(PropertyNames::kJsonSize) && font[PropertyNames::kJsonSize].is_number())
-                checkBox->setCaptionSize(font[PropertyNames::kJsonSize].get<float>());
+            if (font.contains(PropertyNames::kJsonName) && font[PropertyNames::kJsonName].is_string()) {
+                const FontName name = parseFontName(font[PropertyNames::kJsonName].get<string>());
+                checkBox->setFont(name);
+                pendingCaption.fontName = name;
+                pendingCaption.fontNameSet = true;
+            }
+            if (font.contains(PropertyNames::kJsonSize) && font[PropertyNames::kJsonSize].is_number()) {
+                const float size = font[PropertyNames::kJsonSize].get<float>();
+                checkBox->setCaptionSize(size);
+                pendingCaption.fontSize = size;
+                pendingCaption.fontSizeSet = true;
+            }
             if (font.contains(PropertyNames::kJsonStyle) && (font[PropertyNames::kJsonStyle].is_string() || font[PropertyNames::kJsonStyle].is_array()))
                 checkBox->setCaptionFontStyle(parseFontStyle(font[PropertyNames::kJsonStyle]));
         }
@@ -2489,6 +2540,12 @@ shared_ptr<CheckBox> LayoutParser::parseCheckBox(const json& j, Control* parent)
     }
 
     checkBox->create();
+    // 子控件构造时已继承父 context，adoptContext 不再触发 create；末尾 create 会把
+    // ControlImpl::create 的默认 visible=true 恢复出来。解析后按 JSON 显式可见性回写。
+    checkBox->setVisible(requestedVisible);
+
+    // CR20261212001：caption 在解析期被 DeferRecreate 抑制；延迟到继承结束后统一重放/重建。
+    m_pendingCheckBoxCaptions.push_back(std::move(pendingCaption));
     return checkBox;
 }
 
@@ -3248,7 +3305,7 @@ shared_ptr<ConfirmPopup> LayoutParser::parseConfirmPopup(const json& j, Control*
     }
 
     auto cp = make_shared<ConfirmPopup>(parent, rect, xScale, yScale);
-    adoptContext(cp);   // P0-81：构造即绑定目标实例上下文
+    // CR20261211002：adoptContext 会触发 create；放到属性解析后，保证 visible=false 等先生效。
     m_theme.applyCommonColors(cp, PropertyNames::kThemeCatConfirmPopup);
     parseCommonProperties(cp, j);
 
@@ -3277,6 +3334,9 @@ shared_ptr<ConfirmPopup> LayoutParser::parseConfirmPopup(const json& j, Control*
     if (j.contains(PropertyNames::kPadding) && j[PropertyNames::kPadding].is_number())
         cp->setPadding(j[PropertyNames::kPadding].get<float>());
 
+    // CR20261211002：按钮 text/rect/visible 已解析后再绑定上下文；
+    // adoptContext 会触发 create，避免 visible=false 时提前创建 confirm。
+    adoptContext(cp);   // P0-81
     parseEvents(cp, j);
     parseBindings(cp, j);
 
@@ -3284,7 +3344,12 @@ shared_ptr<ConfirmPopup> LayoutParser::parseConfirmPopup(const json& j, Control*
         m_controlsById[j[PropertyNames::kId].get<string>()] = cp;
 
     parseChildren(cp, j);
+    registerEmbeddedParts(cp.get(), j, ControlType::ConfirmPopup,
+                          { PropertyNames::kConfirmButton });
     cp->create();
+    // ConfirmPopup/Dialog 的 create 有幂等守卫；adoptContext 可能已提前 create，
+    // 因此注册后显式回放一次（rect/colors/font 等）。
+    if (UIContext* ctx = cp->getContext()) ctx->applyEmbeddedConfigs(cp.get());
     m_popupLifetime.push_back(cp);
     return cp;
 }
@@ -3303,7 +3368,7 @@ shared_ptr<Dialog> LayoutParser::parseDialog(const json& j, Control* parent) {
     }
 
     auto dlg = make_shared<Dialog>(parent, rect, xScale, yScale);
-    adoptContext(dlg);   // P0-81：构造即绑定目标实例上下文
+    // CR20261211002：adoptContext 会触发 create；放到属性解析后，保证 visible=false 等先生效。
     m_theme.applyCommonColors(dlg, PropertyNames::kThemeCatDialog);
     parseCommonProperties(dlg, j);
 
@@ -3347,6 +3412,8 @@ shared_ptr<Dialog> LayoutParser::parseDialog(const json& j, Control* parent) {
     if (j.contains(PropertyNames::kPadding) && j[PropertyNames::kPadding].is_number())
         dlg->setPadding(j[PropertyNames::kPadding].get<float>());
 
+    // CR20261211002：confirm/cancel text/rect/visible 已解析后再绑定上下文。
+    adoptContext(dlg);   // P0-81
     parseEvents(dlg, j);
     parseBindings(dlg, j);
 
@@ -3354,7 +3421,11 @@ shared_ptr<Dialog> LayoutParser::parseDialog(const json& j, Control* parent) {
         m_controlsById[j[PropertyNames::kId].get<string>()] = dlg;
 
     parseChildren(dlg, j);
+    registerEmbeddedParts(dlg.get(), j, ControlType::Dialog,
+                          { PropertyNames::kConfirmButton, PropertyNames::kCancelButton });
     dlg->create();
+    // 同 ConfirmPopup：adoptContext 可能已提前 create，注册后显式回放一次。
+    if (UIContext* ctx = dlg->getContext()) ctx->applyEmbeddedConfigs(dlg.get());
     // Dialog 默认隐藏：布局加载时不弹出，由事件驱动 open() 挂树显示；
     // 显式 visible:true 时立即打开（open() 以 getVisible()==false 为前提）
     dlg->setVisible(false);
@@ -4448,6 +4519,10 @@ void LayoutParser::parseComponents(const json& j) {
             logWarn("component \"" + name + "\" 'props' must be an object");
             continue;
         }
+        if (def.contains(PropertyNames::kJsonParts) && !def[PropertyNames::kJsonParts].is_object()) {
+            logWarn("component \"" + name + "\" 'parts' must be an object");
+            continue;
+        }
 
         // Validate props
         if (def.contains(PropertyNames::kJsonProps)) {
@@ -4612,6 +4687,351 @@ void LayoutParser::prefixIds(json& node, const string& prefix) {
     }
 }
 
+static bool validComponentPartToken(const string& s) {
+    if (s.empty()) return false;
+    if (s.find('.') != string::npos || s.find("__") != string::npos) return false;
+    if (s.find('/') != string::npos || s.find('\\') != string::npos) return false;
+    return true;
+}
+
+static string encodeComponentPathSegment(char kind, const string& value) {
+    return string(1, kind) + to_string(value.size()) + ":" + value + ";";
+}
+
+static bool componentPartJsonHasNull(const json& v) {
+    if (v.is_null()) return true;
+    if (v.is_array()) {
+        for (const auto& e : v)
+            if (componentPartJsonHasNull(e)) return true;
+        return false;
+    }
+    if (v.is_object()) {
+        for (auto it = v.begin(); it != v.end(); ++it)
+            if (componentPartJsonHasNull(it.value())) return true;
+    }
+    return false;
+}
+
+// CR20261213001：嵌套 parts 深合并；对象递归、数组/标量整体替换、null 由调用方拒绝。
+static bool mergeComponentPartJson(json& dst, const json& src) {
+    if (src.is_null()) return false;
+    if (!src.is_object()) {
+        dst = src;
+        return true;
+    }
+    if (!dst.is_object()) dst = json::object();
+    for (auto it = src.begin(); it != src.end(); ++it) {
+        if (it.value().is_null()) return false;
+        if (it.value().is_object()) {
+            if (!dst.contains(it.key()) || !dst[it.key()].is_object())
+                dst[it.key()] = json::object();
+            if (!mergeComponentPartJson(dst[it.key()], it.value())) return false;
+        } else {
+            dst[it.key()] = it.value();
+        }
+    }
+    return true;
+}
+
+void LayoutParser::buildComponentChildSegments(
+    ComponentFrame& frame, const json& expanded, const json& compDef, const string& idPrefix) {
+    if (!expanded.contains(PropertyNames::kJsonChildren) ||
+        !expanded[PropertyNames::kJsonChildren].is_array())
+        return;
+    const json* partsDef = compDef.contains(PropertyNames::kJsonParts) &&
+        compDef[PropertyNames::kJsonParts].is_object()
+        ? &compDef[PropertyNames::kJsonParts] : nullptr;
+    for (const auto& child : expanded[PropertyNames::kJsonChildren]) {
+        if (!child.is_object()) continue;
+        const string childId = child.value(PropertyNames::kId, string());
+        const string childType = child.value(PropertyNames::kJsonType, string());
+        if (childId.empty() || m_components.find(childType) == m_components.end()) continue;
+        bool publicSeg = false;
+        if (partsDef) {
+            for (auto it = partsDef->begin(); it != partsDef->end(); ++it) {
+                if (!it.value().is_object()) continue;
+                if (it.value().value("schema", string()) != childType) continue;
+                if (idPrefix + "__" + it.value().value(PropertyNames::kId, string()) != childId)
+                    continue;
+                frame.childSegment[childId] = encodeComponentPathSegment('P', it.key());
+                publicSeg = true;
+                break;
+            }
+        }
+        if (!publicSeg) frame.childSegment[childId] =
+            encodeComponentPathSegment('I', childId);
+    }
+}
+
+void LayoutParser::injectNestedComponentPartOverrides(
+    const string& name, const json& compDef, const json& instanceJ, json& expanded) {
+    if (!instanceJ.contains(PropertyNames::kJsonParts) ||
+        !instanceJ[PropertyNames::kJsonParts].is_object() ||
+        !compDef.contains(PropertyNames::kJsonParts) ||
+        !compDef[PropertyNames::kJsonParts].is_object())
+        return;
+    if (!expanded.contains(PropertyNames::kJsonChildren) ||
+        !expanded[PropertyNames::kJsonChildren].is_array())
+        return;
+
+    const json& partsDef = compDef[PropertyNames::kJsonParts];
+    const json& partsVal = instanceJ[PropertyNames::kJsonParts];
+    for (auto it = partsVal.begin(); it != partsVal.end(); ++it) {
+        const string& partName = it.key();
+        if (!validComponentPartToken(partName) ||
+            !partsDef.contains(partName) || !partsDef[partName].is_object()) {
+            continue;  // 由 applyComponentParts() 统一诊断
+        }
+        const json& desc = partsDef[partName];
+        const string schema = desc.value("schema", string());
+        // 只有组件目标 part 走结构注入；label/button leaf 仍由 M3 applier 处理。
+        if (m_components.find(schema) == m_components.end()) continue;
+
+        const string id = desc.value("id", string());
+        if (!validComponentPartToken(id)) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" nested target id invalid");
+            continue;
+        }
+        if (!it.value().is_object()) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" nested value must be object");
+            continue;
+        }
+        const json& value = it.value();
+        bool hasNonParts = false;
+        for (auto vit = value.begin(); vit != value.end(); ++vit) {
+            if (vit.key() != PropertyNames::kJsonParts) {
+                hasNonParts = true;
+                break;
+            }
+        }
+        if (hasNonParts) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" component target value only allows 'parts'");
+            continue;
+        }
+        if (!value.contains(PropertyNames::kJsonParts) ||
+            !value[PropertyNames::kJsonParts].is_object()) {
+            continue;  // {} 或 parts:{} 均 no-op
+        }
+        if (componentPartJsonHasNull(value[PropertyNames::kJsonParts])) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" nested parts contains null (v4 rejects null)");
+            continue;
+        }
+
+        json* child = nullptr;
+        for (auto& ch : expanded[PropertyNames::kJsonChildren]) {
+            if (!ch.is_object() || !ch.contains(PropertyNames::kId) ||
+                !ch[PropertyNames::kId].is_string())
+                continue;
+            if (ch[PropertyNames::kId].get<string>() == id) {
+                child = &ch;
+                break;
+            }
+        }
+        if (!child) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" nested target missing: " + id);
+            continue;
+        }
+        const string childType = child->value(PropertyNames::kJsonType, string());
+        if (childType != schema) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" nested target type mismatch: " + childType + " vs " + schema);
+            continue;
+        }
+        if (!child->contains(PropertyNames::kJsonParts) ||
+            !(*child)[PropertyNames::kJsonParts].is_object()) {
+            if (child->contains(PropertyNames::kJsonParts)) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" nested target default parts must be object");
+                continue;
+            }
+            (*child)[PropertyNames::kJsonParts] = json::object();
+        }
+        if (!mergeComponentPartJson((*child)[PropertyNames::kJsonParts],
+                                    value[PropertyNames::kJsonParts])) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" nested parts merge failed");
+        }
+    }
+}
+
+void LayoutParser::applyComponentParts(const string& name, const json& compDef,
+                                       const json& instanceJ,
+                                       const shared_ptr<Control>& root,
+                                       const string& idPrefix) {
+    if (!root || !instanceJ.contains(PropertyNames::kJsonParts) ||
+        !instanceJ[PropertyNames::kJsonParts].is_object())
+        return;
+    if (!compDef.contains(PropertyNames::kJsonParts) ||
+        !compDef[PropertyNames::kJsonParts].is_object())
+        return;
+    const json& partsDef = compDef[PropertyNames::kJsonParts];
+    const json& partsVal = instanceJ[PropertyNames::kJsonParts];
+    UIContext* ctx = root->getContext();
+    if (!ctx) {
+        logWarn("component \"" + name + "\" parts skipped: no context");
+        return;
+    }
+
+    auto expectedType = [](const string& schema, ControlType& out) {
+        if (schema == PropertyNames::kControlTypeLabel) { out = ControlType::Label; return true; }
+        if (schema == PropertyNames::kControlTypeButton) { out = ControlType::Button; return true; }
+        if (schema == PropertyNames::kControlTypePanel) { out = ControlType::Panel; return true; }
+        return false;
+    };
+
+    for (auto it = partsVal.begin(); it != partsVal.end(); ++it) {
+        const string& partName = it.key();
+        if (!validComponentPartToken(partName) || partName == "$root") {
+            logWarn("component \"" + name + "\" part \"" + partName + "\" invalid token");
+            continue;
+        }
+        if (!partsDef.contains(partName) || !partsDef[partName].is_object()) {
+            logWarn("component \"" + name + "\" instance part \"" + partName + "\" not declared");
+            continue;
+        }
+        if (!it.value().is_object()) {
+            logWarn("component \"" + name + "\" part \"" + partName + "\" value must be object");
+            continue;
+        }
+        const json& desc = partsDef[partName];
+        const string id = desc.value(PropertyNames::kId, string());
+        const string schema = desc.value("schema", string());
+        // CR20261213001：组件目标 part 已由 instantiateComponent() 做结构注入；
+        // 这里不能走 makeComponentPartConfig()/EmbeddedConfigStore（防二次应用）。
+        if (m_components.find(schema) != m_components.end())
+            continue;
+        if (!validComponentPartToken(id)) {
+            logWarn("component \"" + name + "\" part \"" + partName + "\" invalid id");
+            continue;
+        }
+        // CR20261214003/14004：叶 part 类型/字段由注册表约束；运行期做与 validator
+        // 同口径的防护（LoadLayout 可能先于 validator 执行）。
+        const PartTypeSpec* spec = PartTypeRegistry::find(schema);
+        if (!spec) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" unsupported schema \"" + schema + "\"");
+            continue;
+        }
+        if (it.value().contains(PropertyNames::kJsonParts)) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" value must not contain parts");
+            continue;
+        }
+        bool unknownField = false;
+        for (auto vit = it.value().begin(); vit != it.value().end(); ++vit) {
+            if (!PartTypeRegistry::hasField(*spec, vit.key())) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" field not in part type registry: " + vit.key());
+                unknownField = true;
+                break;
+            }
+        }
+        if (unknownField) continue;
+
+        const bool isRootTarget = (id == "$root");
+        string fullId;
+        shared_ptr<Control> target;
+        if (isRootTarget) {
+            if (!spec->root) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" schema not allowed as root: " + schema);
+                continue;
+            }
+            if (schema != PropertyNames::kControlTypePanel ||
+                root->getControlType() != ControlType::Panel) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" template root must be panel");
+                continue;
+            }
+            auto* rootImpl = dynamic_cast<ControlImpl*>(root.get());
+            fullId = rootImpl ? rootImpl->getJsonId() : string();
+            if (fullId.empty()) fullId = idPrefix;
+            target = root;
+        } else {
+            if (!spec->child) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" schema not allowed as direct child: " + schema);
+                continue;
+            }
+            fullId = idPrefix + "__" + id;
+            auto targetIt = m_controlsById.find(fullId);
+            if (targetIt == m_controlsById.end() || !targetIt->second) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" target missing: " + fullId);
+                continue;
+            }
+            target = targetIt->second;
+            if (target->getParent() != root.get()) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" target is not a direct child (cross-level rejected): " + fullId);
+                continue;
+            }
+            ControlType expected = ControlType::None;
+            if (expectedType(schema, expected) && target->getControlType() != expected) {
+                logWarn("component \"" + name + "\" part \"" + partName +
+                        "\" schema/type mismatch: " + schema);
+                continue;
+            }
+        }
+        auto cfg = makeComponentPartConfig(partName, schema, fullId, desc, it.value());
+        if (!cfg) {
+            logWarn("component \"" + name + "\" part \"" + partName + "\" config invalid");
+            continue;
+        }
+        if (!m_componentFrames.empty()) {
+            const ComponentFrame& frame = m_componentFrames.back();
+            if (frame.rootKey && frame.outerRootKey &&
+                (isRootTarget || frame.outerRootKey != frame.rootKey)) {
+                ctx->stageNestedPartEntry(
+                    frame.outerRootKey,
+                    frame.pathPrefix + encodeComponentPathSegment('P', partName),
+                    fullId, cfg);
+                continue;
+            }
+        }
+        m_pendingComponentParts.push_back({root, target, cfg, name, partName});
+    }
+}
+
+void LayoutParser::applyPendingComponentParts() {
+    if (m_pendingComponentParts.empty()) return;
+    vector<PendingComponentPart> pending;
+    pending.swap(m_pendingComponentParts);
+    for (auto& entry : pending) {
+        if (!entry.host || !entry.target || !entry.config) continue;
+        UIContext* ctx = entry.host->getContext();
+        if (!ctx) {
+            logWarn("component \"" + entry.component + "\" part \"" + entry.part +
+                    "\" apply skipped: no context");
+            continue;
+        }
+        // 配置在延迟应用时才注册，避免宿主 create 在解析期提前回放（仍在 DeferRecreate 内）。
+        ctx->registerEmbeddedConfig(entry.host.get(), entry.config);
+        if (!ctx->applyEmbeddedConfigTo(entry.host.get(), entry.config, entry.target.get()))
+            logWarn("component \"" + entry.component + "\" part \"" + entry.part +
+                    "\" apply rejected");
+    }
+}
+
+void LayoutParser::finalizePendingCheckBoxCaptions() {
+    if (m_pendingCheckBoxCaptions.empty()) return;
+    vector<PendingCheckBoxCaption> pending;
+    pending.swap(m_pendingCheckBoxCaptions);
+
+    for (auto& entry : pending) {
+        if (!entry.box) continue;
+        // 内嵌显式字体最后重放，覆盖 resolveFontInheritance() 写入的宿主/父链字体。
+        if (entry.fontNameSet) entry.box->setFont(entry.fontName);
+        if (entry.fontSizeSet) entry.box->setCaptionSize(entry.fontSize);
+        entry.box->rebuildCaptionAfterParse();
+    }
+}
+
 shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const json& instanceJ, Control* parent, int index) {
     string indexPath = "controls[" + to_string(index) + "]";
     pushJsonPath(indexPath);
@@ -4637,6 +5057,37 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
     const json& templateJ = compDef[PropertyNames::kJsonTemplate];
     const json props = compDef.contains(PropertyNames::kJsonProps) ? compDef[PropertyNames::kJsonProps] : json::object();
 
+    string instanceId = instanceJ.value(PropertyNames::kId, string());
+    if (instanceId.empty())
+        instanceId = PropertyNames::kCompEventPrefix + name + "_" + to_string(++m_componentInstanceSeq);
+    if (!m_componentInstanceIds.insert(instanceId).second) {
+        logWarn("component \"" + name + "\" duplicate instance id: " + instanceId);
+        m_instantiationStack.pop_back();
+        popJsonPath();
+        return nullptr;
+    }
+    UIContext* ctx = m_viewportTarget;
+    const uint64_t rootKey = ctx ? ctx->allocateNestedRootKey() : 0;
+    uint64_t parentRootKey = 0, outerRootKey = rootKey;
+    string pathPrefix;
+    if (!m_componentFrames.empty()) {
+        const ComponentFrame& pf = m_componentFrames.back();
+        parentRootKey = pf.rootKey;
+        outerRootKey = pf.outerRootKey ? pf.outerRootKey : pf.rootKey;
+        auto seg = pf.childSegment.find(instanceId);
+        pathPrefix = pf.pathPrefix + ((seg != pf.childSegment.end())
+            ? seg->second
+            : encodeComponentPathSegment('I', instanceId));
+    }
+    ComponentFrame frame;
+    frame.rootKey = rootKey;
+    frame.outerRootKey = outerRootKey;
+    frame.parentRootKey = parentRootKey;
+    frame.instanceId = instanceId;
+    frame.componentName = name;
+    frame.pathPrefix = pathPrefix;
+    m_componentFrames.push_back(frame);
+
     // Get source line info for better error messages
     auto srcIt = m_componentSourceLines.find(name);
     string srcInfo = "";
@@ -4652,19 +5103,24 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
     // Replace placeholders
     replacePlaceholders(expanded, props, instanceJ);
 
+    // CR20261213001：B 实例的组件目标 part 在 prefixIds 前把 nested parts
+    // 深合并到直接子组件实例 JSON，交给目标组件自己的 parts 机制递归应用。
+    injectNestedComponentPartOverrides(name, compDef, instanceJ, expanded);
+
     // Remap events: _comp_xxx -> instance events
     json instanceEvents = instanceJ.contains(PropertyNames::kJsonEvents) ? instanceJ[PropertyNames::kJsonEvents] : json::object();
     remapEvents(expanded, instanceEvents);
 
     // Prefix IDs for uniqueness (BEFORE injecting instance id/rect, so root ID isn't double-prefixed)
-    string idPrefix = instanceJ.contains(PropertyNames::kId) && instanceJ[PropertyNames::kId].is_string()
-        ? instanceJ[PropertyNames::kId].get<string>()
-        : PropertyNames::kCompEventPrefix + name;
+    const string idPrefix = instanceId;
     prefixIds(expanded, idPrefix);
+    buildComponentChildSegments(m_componentFrames.back(), expanded, compDef, idPrefix);
 
     // Inject instance attributes LAST so they override template/defaults without double-prefixing
     if (instanceJ.contains(PropertyNames::kId) && instanceJ[PropertyNames::kId].is_string()) {
         expanded[PropertyNames::kId] = instanceJ[PropertyNames::kId].get<string>();
+    } else {
+        expanded[PropertyNames::kId] = instanceId;
     }
     if (instanceJ.contains(PropertyNames::kJsonRect) && instanceJ[PropertyNames::kJsonRect].is_object()) {
         expanded[PropertyNames::kJsonRect] = instanceJ[PropertyNames::kJsonRect];
@@ -4679,6 +5135,14 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
     // Parse the expanded template
     shared_ptr<Control> result = parseControl(expanded, parent, index);
 
+    if (result && ctx && rootKey)
+        ctx->registerNestedComponentRoot(rootKey, instanceId, name, result,
+                                         parentRootKey, outerRootKey);
+
+    // CR20261211003：实例 parts 在模板展开/子控件登记后应用；目标必须是直接子控件。
+    applyComponentParts(name, compDef, instanceJ, result, idPrefix);
+
+    m_componentFrames.pop_back();
     m_instantiationStack.pop_back();
     popJsonPath();
     popJsonPath();

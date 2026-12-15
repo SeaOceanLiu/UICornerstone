@@ -97,6 +97,7 @@ public:
     void recordExplicitColor(Control* ctl, const char* prop, SColor color);
     void recordExplicitNumber(Control* ctl, const char* prop, double value);
     void recordExplicitString(Control* ctl, const char* prop, const std::string& value);
+    void recordExplicitBool(Control* ctl, const char* prop, bool value);   // CR20261203005 补丁
     void clearOverrides(Control* ctl);
 
     void markResponsiveDirty() { m_responsiveDirty = true; }

@@ -1,0 +1,7 @@
+﻿#pragma once
+// 构建期由 docs/schema/part-types.json 生成（CMake configure_file），勿手改。
+namespace PartTypeRegistryData {
+inline const char* kJson() {
+    return R"PARTTYPES(@PART_TYPES_JSON@)PARTTYPES";
+}
+}

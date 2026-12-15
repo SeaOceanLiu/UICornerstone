@@ -1,0 +1,130 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "rootMain",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
+      "children": [
+        {
+          "type": "check-box",
+          "id": "cbRepro",
+          "rect": { "x": 20, "y": 16, "w": 200, "h": 30 },
+          "caption": "复选框",
+          "colors": { "text": { "normal": "#333333FF" } }
+        },
+        {
+          "type": "check-box",
+          "id": "cbEmpty",
+          "rect": { "x": 240, "y": 16, "w": 180, "h": 30 }
+        },
+        {
+          "type": "check-box",
+          "id": "cbChecked",
+          "rect": { "x": 20, "y": 56, "w": 200, "h": 30 },
+          "caption": "已勾选",
+          "check-state": "checked",
+          "colors": { "text": { "normal": "#445566FF" } }
+        },
+        {
+          "type": "check-box",
+          "id": "cbEmbedded",
+          "rect": { "x": 240, "y": 56, "w": 220, "h": 30 },
+          "caption": "TopCb",
+          "caption-label": {
+            "caption": "InnerCb",
+            "font": { "name": "maplemono-nf-cn-regular", "size": 18 },
+            "colors": { "text": { "normal": "#0000FFFF" } }
+          }
+        },
+        {
+          "type": "check-box",
+          "id": "cbPrioritySize",
+          "rect": { "x": 20, "y": 96, "w": 220, "h": 30 },
+          "caption": "TopSize",
+          "font-size": 20,
+          "caption-label": {
+            "caption": "InnerSize",
+            "font": { "size": 18 }
+          }
+        },
+        {
+          "type": "check-box",
+          "id": "cbTextLeft",
+          "rect": { "x": 240, "y": 96, "w": 200, "h": 30 },
+          "caption": "Left",
+          "layout": "text-left"
+        },
+        {
+          "type": "check-box",
+          "id": "cbTextRight",
+          "rect": { "x": 20, "y": 136, "w": 200, "h": 30 },
+          "caption": "Right",
+          "layout": "text-right"
+        },
+        {
+          "type": "check-box",
+          "id": "cbAlignExplicit",
+          "rect": { "x": 240, "y": 136, "w": 200, "h": 30 },
+          "caption": "Explicit",
+          "layout": "text-left",
+          "caption-label": { "alignment": "center" }
+        },
+        {
+          "type": "check-box",
+          "id": "cbHidden",
+          "rect": { "x": 20, "y": 176, "w": 200, "h": 30 },
+          "caption": "Hidden",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "type": "panel",
+      "id": "rootTail",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 180 },
+      "children": [
+        {
+          "type": "check-box",
+          "id": "cbTailPriority",
+          "rect": { "x": 20, "y": 16, "w": 220, "h": 30 },
+          "caption": "TailSize",
+          "font-size": 20,
+          "caption-label": {
+            "caption": "TailInner",
+            "font": { "size": 18 }
+          }
+        },
+        {
+          "type": "check-box",
+          "id": "cbPriorityName",
+          "rect": { "x": 240, "y": 16, "w": 240, "h": 30 },
+          "caption": "TopName",
+          "font": { "name": "maplemono-nf-cn-regular" },
+          "caption-label": {
+            "caption": "InnerName",
+            "font": { "name": "harmonyos-sans-sc-regular" }
+          }
+        },
+        {
+          "type": "win-frame",
+          "id": "inheritPanel",
+          "title": "Inherit",
+          "rect": { "x": 20, "y": 56, "w": 360, "h": 100 },
+          "font-size": 20,
+          "children": [
+            {
+              "type": "check-box",
+              "id": "cbParentInherit",
+              "rect": { "x": 10, "y": 10, "w": 240, "h": 30 },
+              "caption": "ParentInherit",
+              "caption-label": {
+                "caption": "ParentInner",
+                "font": { "size": 18 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

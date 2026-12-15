@@ -1,0 +1,41 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 160, "h": 80 },
+        "children": [
+          { "type": "button", "id": "btn1", "rect": { "x": 8, "y": 8, "w": 120, "h": 30 }, "caption": "A1" }
+        ]
+      },
+      "parts": {
+        "btn1": { "id": "btn1", "schema": "button", "include": [ "caption", "colors" ] }
+      }
+    },
+    "B": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 180, "h": 100 },
+        "children": [
+          { "type": "A", "id": "inst_A_1", "rect": { "x": 8, "y": 8, "w": 160, "h": 80 } }
+        ]
+      },
+      "parts": {
+        "inst_A_1": { "id": "inst_A_1", "schema": "A" }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "B",
+      "rect": { "x": 20, "y": 20, "w": 180, "h": 100 },
+      "parts": {
+        "inst_A_1": {
+          "parts": {
+            "btn1": { "colors": { "background": { "normal": "#FF0000FF" } } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -98,6 +98,8 @@ public:
     Label(Control *parent, SRect rect, float xScale=1.0f, float yScale=1.0f);
     ~Label(void);
     void setContentPadding(Margin padding) override;   // CR20261129002：主题 padding 映射到文本内边距
+    // CR20261212001：解析期 DeferRecreate 结束后重建文本/字体缓存（仅内部复合控件调用）。
+    void rebuildAfterDeferredParse();
     void create(void) override;
     void update(void) override;
     void draw(void) override;

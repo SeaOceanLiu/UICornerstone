@@ -1,0 +1,57 @@
+{
+  "components": {
+    "C": {
+      "parts": {
+        "p": {
+          "id": "box",
+          "schema": "checkbox",
+          "include": [
+            "colors"
+          ]
+        }
+      },
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 50
+        },
+        "children": [
+          {
+            "type": "panel",
+            "id": "box",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 20
+            }
+          }
+        ]
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "C",
+      "id": "c1",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 100,
+        "h": 50
+      },
+      "parts": {
+        "p": {
+          "colors": {
+            "background": {
+              "normal": "#112233FF"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

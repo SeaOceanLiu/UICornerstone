@@ -41,6 +41,10 @@ auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
   "title": "Submitted", "edge-margin": 4.0,
   "colors": { "title-bar": { "bg": { "normal": "#2A2A50FF" } },
               "title-text": { "normal": "#FFFFFFFF" } },
+  "title-label": { "alignment": "center", "font": { "size": 20 },
+                   "colors": { "text": { "normal": "#FFFFFFFF" } } },
+  "close-button": { "colors": { "background": { "normal": "#505050FF",
+                                                "hover": "#606060FF" } } },
   "children": [ { "type": "label", "caption": "Form submitted successfully!" } ] }</code></pre>
 
 
@@ -59,7 +63,9 @@ auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
 <tr><td><code>title-bar-bg</code></td><td><code>kTitleBarBG</code></td><td>Color</td><td>浅蓝(173,216,230)</td><td>标题栏背景</td></tr>
 <tr><td><code>title-text</code></td><td><code>kTitleText</code></td><td>Color</td><td>—</td><td>标题文字色（旧兼容键）</td></tr>
 <tr><td><code>colors.text</code> / <code>text-shadow</code></td><td><code>kText</code> / <code>kTextShadow</code></td><td>state-color-4</td><td>—</td><td>标题文字/阴影四态（CR20261203003；与 <code>title-text</code> 并存时 <code>text</code> 优先）</td></tr>
-<tr><td><code>colors.close-button</code></td><td><code>kCloseButton</code></td><td>state-color-4</td><td>#505050/#606060/#404040/#505050</td><td>关闭按钮背景四态（CR20261203004；只写部分状态时其余保持默认）</td></tr>
+<tr><td><code>colors.close-button</code></td><td><code>kCloseButton</code></td><td>state-color-4</td><td>#505050/#606060/#404040/#505050</td><td>关闭按钮背景四态（CR20261203004；只写部分状态时其余保持默认；M2 中内嵌 <code>close-button</code> 优先）</td></tr>
+<tr><td><code>title-label</code></td><td><code>kTitleLabel</code></td><td>Object</td><td>—</td><td>内嵌标题 Label 配置（CR20261203005）：<code>font</code>/<code>font-size</code>/<code>colors</code>/<code>alignment</code>/<code>line-height</code>/<code>line-spacing-ratio</code>/<code>shadow</code>；<code>caption</code> 由宿主 <code>title</code> 承担</td></tr>
+<tr><td><code>close-button</code></td><td><code>kCloseButton</code></td><td>Object</td><td>—</td><td>内嵌关闭按钮配置（CR20261203005）：仅开放 <code>colors.background</code> 四态；与 <code>colors.close-button</code> 并存时内嵌优先</td></tr>
 <tr><td><code>shadow</code></td><td><code>kShadow</code></td><td>Object</td><td>{enabled:false}</td><td>标题阴影 <code>{enabled, offset:{x,y}}</code>（#12 统一键；转发内部 title Label）</td></tr>
 <tr><td colspan="5" class="note">标题 Label 经既有 <code>title-label</code> 键 <code>GetPtr</code> 直控其标准属性（颜色/字体/对齐）；各态色随 WinFrame 状态自动生效（<code>disabled</code> 可达；<code>hover</code>/<code>pressed</code> 依赖控件交互态——WinFrame 当前不进入，属态不可达）</td></tr>
 <tr><td><code>win-frame-bg</code></td><td><code>kWinFrameBG</code></td><td>Color</td><td>—</td><td>整体背景色</td></tr>

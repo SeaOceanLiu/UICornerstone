@@ -1066,6 +1066,7 @@ int UICornerstone_ProcessEvents(UIInstance instance) {
 void UICornerstone_Update(UIInstance instance, double deltaTime) {
     (void)deltaTime;
     if (!instance || !instance->initialized || instance->destroying) return;
+    instance->flushNestedPartReapply();
     if (instance->themeRuntime && instance->themeRuntime->consumeResponsiveDirty()) {
         applyThemeAllRoots(instance);
     }
@@ -1932,8 +1933,12 @@ int UICornerstone_LoadLayout(UIInstance instance, const char* jsonContent) {
         });
     }
 
+    instance->beginNestedPartBuild();
     auto root = parser.parseLayout(std::string(jsonContent));
-    if (!root) return 0;                    // 解析失败保留旧布局（L6b）
+    if (!root) {
+        instance->abortNestedPartBuild();
+        return 0;                            // 解析失败保留旧布局（L6b）
+    }
 
     // CR20261211001：先 popup→root 清旧布局，再挂新根
     instance->releaseLayout();
@@ -1998,6 +2003,9 @@ int UICornerstone_LoadLayout(UIInstance instance, const char* jsonContent) {
     };
     prepareLayoutAnis(instance->bench);
 
+    instance->commitNestedPartBuild();
+    instance->flushNestedPartReapply();
+
     // CR20261102001/002/003：旧主题→CSS-like→显式覆盖已由 parser 完成；此处仅在有效主题时应用一次。
     if (instance->themeRuntime && instance->themeRuntime->hasThemableData()) {
         applyThemeAllRoots(instance);
@@ -2030,16 +2038,52 @@ UIControlHandle UICornerstone_FindControl(UIInstance instance, const char* id) {
 // 给控件设置 id（注册到实例 controlsById，供 FindControl 查询）。
 // 工厂创建（CreateButton 等）默认不注册——编程式创建后需按 id 定位时调用。
 // id 空 → 移除注册（返回 1）。返回 1 成功 / 0 无效参数。
+static bool controlStillInParentChildren(Control* c) {
+    if (!c) return false;
+    Control* p = c->getParent();
+    if (!p) return true;
+    auto* impl = dynamic_cast<ControlImpl*>(p);
+    if (!impl) return true;
+    for (const auto& child : impl->getChildren())
+        if (child.get() == c) return true;
+    return false;
+}
+
 int UICornerstone_SetControlId(UIInstance instance, UIControlHandle ctl, const char* id) {
     if (!instance || !ctl) return 0;
-    if (id && id[0]) {
-        instance->controlsById[id] = ctl;
+    auto* ctlV = static_cast<Control*>(ctl);
+    auto* impl = dynamic_cast<ControlImpl*>(ctlV);
+    std::string oldId;
+    bool wasRegistered = false;
+    for (const auto& pair : instance->controlsById)
+        if (pair.second == ctl) { oldId = pair.first; wasRegistered = true; break; }
+    if (oldId.empty() && impl) oldId = impl->getLastRegisteredId();
+    const std::string newId = (id && id[0]) ? std::string(id) : std::string();
+    if (!newId.empty()) {
+        auto it = instance->controlsById.find(newId);
+        if (it != instance->controlsById.end() && it->second != ctl &&
+            controlStillInParentChildren(static_cast<Control*>(it->second))) {
+            Platform::Log("UICornerstone_SetControlId: id conflict '%s'; keep old id '%s'",
+                          newId.c_str(), oldId.c_str());
+            return 0;
+        }
+        if (!oldId.empty() && oldId != newId) instance->controlsById.erase(oldId);
+        instance->controlsById[newId] = ctl;
+        if (impl) {
+            impl->setJsonId(newId);
+            impl->setLastRegisteredId(newId);
+        }
     } else {
-        // 移除该控件名下所有 id（找不到也无害）
         for (auto it = instance->controlsById.begin(); it != instance->controlsById.end();) {
             it = (it->second == ctl) ? instance->controlsById.erase(it) : std::next(it);
         }
+        if (impl) {
+            impl->setJsonId(std::string());
+            if (!oldId.empty()) impl->setLastRegisteredId(oldId);
+        }
     }
+    if (oldId != newId || !wasRegistered)
+        instance->onControlIdChanged(ctlV, oldId, newId);
     return 1;
 }
 

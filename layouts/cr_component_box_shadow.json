@@ -1,0 +1,69 @@
+{
+  "components": {
+    "BoxA": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 480, "h": 280 },
+        "children": [
+          { "type": "button", "id": "all", "rect": { "x": 10, "y": 10, "w": 120, "h": 30 }, "caption": "All" },
+          { "type": "button", "id": "colorOnly", "rect": { "x": 10, "y": 50, "w": 120, "h": 30 }, "caption": "ColorOnly" },
+          { "type": "button", "id": "exHover", "rect": { "x": 10, "y": 90, "w": 120, "h": 30 }, "caption": "ExHover" },
+          { "type": "button", "id": "none", "rect": { "x": 10, "y": 130, "w": 120, "h": 30 }, "caption": "None" }
+        ]
+      },
+      "parts": {
+        "all": {
+          "id": "all", "schema": "button",
+          "include": [ "box-shadow" ]
+        },
+        "colorOnly": {
+          "id": "colorOnly", "schema": "button",
+          "include": [ "box-shadow.color" ]
+        },
+        "exHover": {
+          "id": "exHover", "schema": "button",
+          "include": [ "box-shadow" ],
+          "exclude": [ "box-shadow.hover" ]
+        },
+        "none": {
+          "id": "none", "schema": "button",
+          "include": [ "colors" ]
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "BoxA",
+      "id": "box",
+      "rect": { "x": 10, "y": 10, "w": 480, "h": 280 },
+      "parts": {
+        "all": {
+          "box-shadow": {
+            "color": "#112233FF", "offset-x": 2, "offset-y": 3,
+            "blur": 4, "spread": 1,
+            "hover": { "color": "#AABBCCFF" },
+            "pressed": { "color": "#DDEEFFFF" },
+            "disabled": { "color": "#010203FF" }
+          }
+        },
+        "colorOnly": {
+          "box-shadow": {
+            "color": "#445566FF", "offset-x": 9, "offset-y": 8,
+            "blur": 7, "spread": 2
+          }
+        },
+        "exHover": {
+          "box-shadow": {
+            "color": "#778899FF", "offset-x": 3,
+            "hover": { "color": "#FF0000FF" },
+            "pressed": { "color": "#00FF00FF" }
+          }
+        },
+        "none": {
+          "box-shadow": { "color": "#999999FF", "offset-x": 5 }
+        }
+      }
+    }
+  ]
+}

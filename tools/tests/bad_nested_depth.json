@@ -1,0 +1,343 @@
+{
+  "components": {
+    "A0": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A1",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A1"
+        }
+      }
+    },
+    "A1": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A2",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A2"
+        }
+      }
+    },
+    "A2": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A3",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A3"
+        }
+      }
+    },
+    "A3": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A4",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A4"
+        }
+      }
+    },
+    "A4": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A5",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A5"
+        }
+      }
+    },
+    "A5": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A6",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A6"
+        }
+      }
+    },
+    "A6": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A7",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A7"
+        }
+      }
+    },
+    "A7": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A8",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A8"
+        }
+      }
+    },
+    "A8": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "A9",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "A9"
+        }
+      }
+    },
+    "A9": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "button",
+            "id": "next",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 50,
+              "h": 50
+            }
+          }
+        ]
+      },
+      "parts": {
+        "next": {
+          "id": "next",
+          "schema": "button"
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A0",
+      "id": "a0",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 100,
+        "h": 100
+      },
+      "parts": {
+        "next": {
+          "parts": {
+            "next": {
+              "parts": {
+                "next": {
+                  "parts": {
+                    "next": {
+                      "parts": {
+                        "next": {
+                          "parts": {
+                            "next": {
+                              "parts": {
+                                "next": {
+                                  "parts": {
+                                    "next": {
+                                      "parts": {
+                                        "next": {
+                                          "parts": {}
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

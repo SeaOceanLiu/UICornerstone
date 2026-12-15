@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UICornerstone Component Part Type Registry",
+  "type": "object",
+  "required": ["version", "types"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["schema", "root", "child", "propertyMap", "fields"],
+        "properties": {
+          "schema": { "type": "string", "minLength": 1 },
+          "root": { "type": "boolean" },
+          "child": { "type": "boolean" },
+          "propertyMap": { "type": "boolean" },
+          "doc": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["path"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "type": { "enum": ["string", "number", "boolean", "color"] },
+                "typeRef": { "type": "string", "pattern": "^#/\\$defs/" }
+              },
+              "oneOf": [
+                { "required": ["type"] },
+                { "required": ["typeRef"] }
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

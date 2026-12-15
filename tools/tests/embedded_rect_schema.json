@@ -1,0 +1,45 @@
+{
+  "$defs": {
+    "rect": {
+      "type": "object",
+      "properties": {
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "w": { "type": "integer" },
+        "h": { "type": "integer" }
+      },
+      "required": ["x", "y", "w", "h"],
+      "additionalProperties": false
+    },
+    "label": {
+      "type": "object",
+      "properties": {
+        "rect": { "$ref": "#/$defs/rect" }
+      },
+      "additionalProperties": false
+    },
+    "win-frame": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "win-frame" },
+        "rect": { "$ref": "#/$defs/rect" },
+        "title": { "type": "string" },
+        "title-label": {
+          "type": "object",
+          "x-embedded-control": {
+            "schema": "label",
+            "handle": "title-label",
+            "persist": "title-label",
+            "include": ["rect"],
+            "exclude": [],
+            "lazy": false,
+            "owned": true,
+            "serializable": true
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    }
+  }
+}

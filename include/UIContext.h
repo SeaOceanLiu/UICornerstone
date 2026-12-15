@@ -10,6 +10,7 @@
 #include <utility>
 #include <mutex>
 #include <functional>
+#include <cstdint>
 #include "UICornerstoneAPI.h"
 #include "SColor.h"
 #include "Utility.h"
@@ -29,6 +30,9 @@ class BackendManager;
 class Control;
 class ThemeRuntime;
 class TooltipManager;
+struct EmbeddedConfig;
+struct EmbeddedConfigStore;
+struct NestedPartStore;
 namespace ShadowRenderer { class ShadowCache; }
 
 // 实例上下文：聚合一个 UI 实例（窗口或视口）的全部状态。
@@ -146,8 +150,48 @@ struct UIContext {
     float debugMouseY = 0.0f;
 
     // ── 生命周期（全有或全无） ──
+    UIContext();    // CR20261203005：pimpl 构造/析构定义在 .cpp
+    ~UIContext();   // CR20261203005：EmbeddedConfigStore 不透明，析构必须在 .cpp
     bool initialize();
     void destroy();
+
+    // ── CR20261203005：内嵌部件配置注册/回放/清理 ──
+    void registerEmbeddedConfig(Control* host,
+                                const std::shared_ptr<const EmbeddedConfig>& config);
+    void applyEmbeddedConfigs(Control* host);
+    // CR20261211003：组件实例 parts 解析期目标已由 parser 解析，显式应用一次。
+    bool applyEmbeddedConfigTo(Control* host,
+                               const std::shared_ptr<const EmbeddedConfig>& config,
+                               Control* target);
+    void removeEmbeddedConfigs(Control* host);
+
+    // CR20261213002：嵌套组件 parts 运行期重放（pimpl）
+    uint64_t allocateNestedRootKey();
+    void beginNestedPartBuild();
+    void abortNestedPartBuild();
+    void commitNestedPartBuild();
+    void releaseNestedPartActive();
+    void registerNestedComponentRoot(uint64_t rootKey, const std::string& instanceId,
+                                     const std::string& componentName,
+                                     const std::shared_ptr<Control>& root,
+                                     uint64_t parentRootKey, uint64_t outerRootKey);
+    void stageNestedPartEntry(uint64_t outerRootKey, const std::string& canonicalPath,
+                              const std::string& targetId,
+                              const std::shared_ptr<const EmbeddedConfig>& config);
+    void markNestedPartDirty(uint64_t rootKey);
+    void onControlCreated(Control* ctl);
+    void onControlDestroyed(Control* ctl);
+    void onControlAttached(Control* ctl);
+    void onControlDetached(Control* ctl);
+    void onControlIdChanged(Control* ctl, const std::string& oldId,
+                            const std::string& newId);
+    void flushNestedPartReapply(bool force = false);
+    // CR20261213002：测试探针（不进入 CABI）
+    void setNestedPartAutoFlush(bool enabled);
+    std::string nestedPartDebugSnapshot() const;
+    // CR20261213002：已由 v4 校验的 nested leaf 直接 apply（targetId 已解析）。
+    bool applyNestedPartConfig(Control* host, const std::shared_ptr<const EmbeddedConfig>& config,
+                               Control* target);
 
     // ── 最近实例解析（浮层控件无 parent 归属时的兜底） ──
     static UIContext* getLastInstance() { return s_lastInstance; }
@@ -175,6 +219,9 @@ struct UIContext {
 private:
     static UIContext* s_lastInstance;
     static std::unordered_set<UIContext*>& activeContexts();
+    // CR20261203005：内嵌配置存储（pimpl；UIContext.h 不引入 json）
+    std::unique_ptr<EmbeddedConfigStore> embeddedConfigStore;
+    std::unique_ptr<NestedPartStore> nestedPartStore;
 };
 
 // 日志辅助：实例标签前缀 + 级别（I=Info / W=Warn / E=Error）

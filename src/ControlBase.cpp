@@ -167,7 +167,14 @@ void ControlImpl::create(void){
     if(!m_isCreated) {
         m_isCreated = true;
         setVisible(true);
+        if (UIContext::isActive(m_context)) m_context->onControlCreated(this);
     }
+}
+
+void ControlImpl::applyEmbeddedConfigs() {
+    // CR20261203005：宿主 create() 末尾调用；context 无效时直接跳过。
+    if (m_context && UIContext::isActive(m_context))
+        m_context->applyEmbeddedConfigs(this);
 }
 
 void ControlImpl::update(void){
@@ -646,7 +653,7 @@ void ControlImpl::addControl(shared_ptr<Control> child){
     if (m_context && m_context->renderDevice) {
         AddControlSetRenderDevice(child.get(), m_context->renderDevice);
     }
-
+    if (UIContext::isActive(m_context)) m_context->onControlAttached(child.get());
     stabilizeTopmostChildren();
 }
 
@@ -669,6 +676,7 @@ void ControlImpl::stabilizeTopmostChildren() {
 void ControlImpl::removeControl(shared_ptr<Control> child){
     if (child && m_capturedChild == child.get()) clearMouseCapture(true);
     m_children.erase(std::remove(m_children.begin(), m_children.end(), child), m_children.end());
+    if (child && UIContext::isActive(m_context)) m_context->onControlDetached(child.get());
 }
 // 只调用setParent的话，是不会添加到父控件的children中的，用于自行控制绘制逻辑和事件处理逻辑
 // 如果要自动绘制和处理事件，需要调用addControl
@@ -1075,6 +1083,10 @@ ControlImpl::~ControlImpl() {
     liveControls().erase(this);
     // 静态/全局残留控件在进程退出阶段析构时 m_context 可能已随
     // DestroyInstance 释放（悬垂），必须经 isActive 确认实例存活后再访问。
+    if (UIContext::isActive(m_context)) {
+        m_context->onControlDestroyed(this);      // CR20261213002
+        m_context->removeEmbeddedConfigs(this);   // CR20261203005
+    }
     if (m_focusable && UIContext::isActive(m_context)) {
         FocusManager* fm = m_context->focusManager;
         if (fm) fm->unregisterControl(this);

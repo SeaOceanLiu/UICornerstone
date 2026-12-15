@@ -59,6 +59,7 @@ UIControlHandle cb = UICornerstone_CreateCheckBox(g_inst, "Accept", 50, 50, 100,
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 <p>JSON 键：<code>caption</code>、<code>font-size</code>（标题字号）由布局解析器直接写入内部 Label。</p>
+<p class="note">JSON 解析完成后会按最终 caption/字号重建内部 Label；<code>caption-label</code> 内嵌 <code>font.name</code>/<code>font.size</code> 优先于顶层同名字段与父链继承（逐字段生效）。</p>
 
 
 <h2>4.4.3 控件的回调</h2>

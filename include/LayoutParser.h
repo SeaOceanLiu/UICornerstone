@@ -2,6 +2,7 @@
 #ifndef LayoutParserH
 #define LayoutParserH
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,6 +39,7 @@ namespace fs = std::filesystem;
 
 class UIContext;
 class ContextMenu;   // P0-45：独立 type:"context-menu" 返回类型（前置声明）
+struct EmbeddedConfig;
 
 class ThemeRuntime;
 
@@ -159,8 +161,54 @@ private:
     void parseChildren(shared_ptr<Control> container, const json& j);
 
     // Component system
+    struct ComponentFrame {
+        uint64_t rootKey = 0;
+        uint64_t outerRootKey = 0;
+        uint64_t parentRootKey = 0;
+        string instanceId;
+        string componentName;
+        string pathPrefix;
+        unordered_map<string, string> childSegment;
+    };
+    vector<ComponentFrame> m_componentFrames;
+    unordered_set<string> m_componentInstanceIds;
+    uint64_t m_componentInstanceSeq = 0;
+    void buildComponentChildSegments(ComponentFrame& frame, const json& expanded,
+                                     const json& compDef, const string& idPrefix);
     void parseComponents(const json& j);
     shared_ptr<Control> instantiateComponent(const string& name, const json& instanceJ, Control* parent, int index);
+    // CR20261211003：应用组件实例顶层 parts（实例根 + part 名称注册/回放）。
+    // 解析期先把配置挂起，待 DeferRecreate 作用域结束后统一应用，避免
+    // Label::setFontSize 释放字体后 recreate 被跳过（空字体 + 旧文本缓存导致绘制 AV）。
+    struct PendingComponentPart {
+        shared_ptr<Control> host;
+        shared_ptr<Control> target;
+        shared_ptr<const EmbeddedConfig> config;
+        string component;
+        string part;
+    };
+    vector<PendingComponentPart> m_pendingComponentParts;
+    void applyComponentParts(const string& name, const json& compDef,
+                             const json& instanceJ, const shared_ptr<Control>& root,
+                             const string& idPrefix);
+    void applyPendingComponentParts();
+    // CR20261213001：展开组件模板后、prefixIds 前，把外层组件目标 part 的
+    // nested parts 深合并到对应直接子组件实例 JSON。
+    void injectNestedComponentPartOverrides(const string& name, const json& compDef,
+                                            const json& instanceJ, json& expanded);
+
+    // CR20261212001：CheckBox 内部 caption 在解析期被 DeferRecreate 抑制。
+    // 队列同时记录 caption-label 的显式 font.name/size，在 resolveFontInheritance()
+    // 之后重放，保证 inner wins 同时覆盖顶层与父链继承。
+    struct PendingCheckBoxCaption {
+        shared_ptr<CheckBox> box;
+        bool fontNameSet = false;
+        FontName fontName = FontName::HarmonyOS_Sans_SC_Regular;
+        bool fontSizeSet = false;
+        float fontSize = 0.0f;
+    };
+    vector<PendingCheckBoxCaption> m_pendingCheckBoxCaptions;
+    void finalizePendingCheckBoxCaptions();
     void replacePlaceholders(json& node, const json& props, const json& instanceJ);
     void remapEvents(json& node, const json& instanceEvents);
     void prefixIds(json& node, const string& prefix);

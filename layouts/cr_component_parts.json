@@ -1,0 +1,122 @@
+{
+  "components": {
+    "Card": {
+      "props": {
+        "title": {
+          "type": "string",
+          "default": "Default"
+        }
+      },
+      "parts": {
+        "title": {
+          "id": "titleLabel",
+          "schema": "label",
+          "include": [
+            "caption",
+            "colors",
+            "font",
+            "font-size"
+          ]
+        },
+        "ok": {
+          "id": "okBtn",
+          "schema": "button",
+          "include": [
+            "caption",
+            "colors"
+          ],
+          "exclude": [
+            "rect"
+          ]
+        }
+      },
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 240,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "label",
+            "id": "titleLabel",
+            "rect": {
+              "x": 10,
+              "y": 8,
+              "w": 220,
+              "h": 28
+            },
+            "caption": "{{title}}"
+          },
+          {
+            "type": "button",
+            "id": "okBtn",
+            "rect": {
+              "x": 150,
+              "y": 60,
+              "w": 80,
+              "h": 28
+            },
+            "caption": "OK"
+          }
+        ]
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "Card",
+      "id": "card1",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "w": 240,
+        "h": 100
+      },
+      "title": "One",
+      "parts": {
+        "title": {
+          "caption": "Hello",
+          "colors": {
+            "text": {
+              "normal": "#112233FF"
+            }
+          },
+          "font": {
+            "size": 20
+          }
+        },
+        "ok": {
+          "colors": {
+            "background": {
+              "normal": "#445566FF"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Card",
+      "id": "card2",
+      "rect": {
+        "x": 280,
+        "y": 20,
+        "w": 240,
+        "h": 100
+      },
+      "title": "Two",
+      "parts": {
+        "title": {
+          "caption": "World",
+          "colors": {
+            "text": {
+              "normal": "#AABBCCFF"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -346,11 +346,13 @@ void ConfirmPopup::create() {
     if (m_showConfirmButton)
         createConfirmButton();
     layoutContent();
+    applyEmbeddedConfigs();   // CR20261211002：confirm-button part 回放
 }
 
 void ConfirmPopup::open() {
     layoutContent();
     Popup::open();
+    applyEmbeddedConfigs();   // CR20261211002：open/layout 后回放，避免 rect/样式被覆盖
 }
 
 void ConfirmPopup::createConfirmButton() {
@@ -364,6 +366,7 @@ void ConfirmPopup::createConfirmButton() {
     });
     m_btnConfirm->create();
     addControl(m_btnConfirm);
+    applyEmbeddedConfigs();   // visible=false → true / recreate 后回放
 }
 
 void ConfirmPopup::setConfirmButtonVisible(bool v) {
@@ -452,11 +455,13 @@ void Dialog::create() {
     ConfirmPopup::create();
     createCancelButton();
     layoutContent();
+    applyEmbeddedConfigs();   // CR20261211002：confirm/cancel part 回放
 }
 
 void Dialog::open() {
     layoutContent();
     Popup::open();  // skip ConfirmPopup::open() to avoid double layoutContent
+    applyEmbeddedConfigs();   // CR20261211002：open/layout 后回放，避免 rect/样式被覆盖
 }
 
 void Dialog::createCancelButton() {
@@ -468,6 +473,7 @@ void Dialog::createCancelButton() {
     });
     m_btnCancel->create();
     addControl(m_btnCancel);
+    applyEmbeddedConfigs();   // CR20261211002：cancel-button part 回放
 }
 
 void Dialog::setButtonOrder(DialogButtonOrder order) {
@@ -584,6 +590,7 @@ void Dialog::recreateButtons() {
     createConfirmButton();
     createCancelButton();
     layoutContent();
+    applyEmbeddedConfigs();   // CR20261211002：ColorPicker/recreate 后回放
 }
 
 // ── Popup property system ──

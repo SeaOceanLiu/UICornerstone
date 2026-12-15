@@ -1,0 +1,20 @@
+{
+  "controls": [
+    {
+      "type": "button",
+      "id": "badCapFont",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 40
+      },
+      "caption": "x",
+      "caption-label": {
+        "font": {
+          "bogus": 1
+        }
+      }
+    }
+  ]
+}

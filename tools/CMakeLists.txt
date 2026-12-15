@@ -1,4 +1,4 @@
-# validate_layout -- 声明式 UI JSON 语法校验器（独立子工程，与后端无关）
+﻿# validate_layout -- 声明式 UI JSON 语法校验器（独立子工程，与后端无关）
 # 设计：design/JSON_Schema_Design.md（§4.9 归档/协议/产物、§5.3 CMake 集成）
 # 构建：cmake -S tools -B build/tools && cmake --build build/tools --config Debug
 cmake_minimum_required(VERSION 3.15)
@@ -24,6 +24,10 @@ add_executable(validate_layout
     validate_layout.cpp
     LayoutValidator.cpp)
 add_dependencies(validate_layout sync_property_names)
+add_custom_command(TARGET validate_layout POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/part-types.json"
+        "$<TARGET_FILE_DIR:validate_layout>/part-types.json")
 target_include_directories(validate_layout PRIVATE
     "${GEN_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../subModules/json/single_include")
@@ -57,7 +61,27 @@ set(BAD_LAYOUTS
     bad_enum.json           # 枚举非法
     bad_color.json          # 颜色非 hex（"red"）
     bad_typemismatch.json   # size 应 integer 实际 string
-    bad_colorformat.json)   # #12345 位数不足
+    bad_colorformat.json    # #12345 位数不足
+    bad_embedded_field.json # CR20261203005：title-label 未列入允许集合的字段
+    bad_embedded_font_bogus.json
+    bad_embedded_shadow_bogus.json
+    bad_embedded_shadow_enabled.json
+    bad_embedded_shadow_color.json
+    bad_embedded_shadow_offset_type.json
+    bad_embedded_shadow_blur_range.json
+    bad_embedded_caption_font_bogus.json
+    bad_component_part_nested.json
+    bad_component_part_type_mismatch.json
+    bad_component_part_schema_unsupported.json
+    bad_component_part_property_map.json
+    bad_nested_part_undeclared.json
+    bad_nested_leaf_field.json
+    bad_nested_leaf_parts.json
+    bad_nested_include.json
+    bad_nested_template_default.json
+    bad_nested_type_mismatch.json
+    bad_nested_cycle.json
+    bad_nested_depth.json)
 foreach(bad ${BAD_LAYOUTS})
     add_test(NAME "negative_${bad}"
         COMMAND validate_layout --strict
@@ -72,3 +96,67 @@ add_test(NAME negative_schema_ghost_key
         "--schema=${CMAKE_CURRENT_SOURCE_DIR}/tests/bad_schema_ref.json"
         "--property-names=${GEN_DIR}/PropertyNames.h")
 set_tests_properties(negative_schema_ghost_key PROPERTIES WILL_FAIL TRUE)
+
+# ── CR20261203005：object 型 part 字段 rect（合成 schema，验证通用对象规则）──
+add_test(NAME embedded_rect_valid
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_rect_schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "--part-types=${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_part_types_min.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_rect_good.json")
+add_test(NAME embedded_rect_invalid
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_rect_schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "--part-types=${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_part_types_min.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_rect_bad.json")
+set_tests_properties(embedded_rect_invalid PROPERTIES WILL_FAIL TRUE)
+add_test(NAME embedded_rect_leaf_exclude
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_rect_exclude_schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "--part-types=${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_part_types_min.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_rect_exclude_bad.json")
+set_tests_properties(embedded_rect_leaf_exclude PROPERTIES WILL_FAIL TRUE)
+
+# ── CR20261214002：box-shadow 对象逐字段 allowlist ──
+add_test(NAME embedded_box_shadow_good
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/embedded_box_shadow_good.json")
+add_test(NAME embedded_box_shadow_unknown
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/bad_embedded_box_shadow_unknown.json")
+set_tests_properties(embedded_box_shadow_unknown PROPERTIES WILL_FAIL TRUE)
+add_test(NAME embedded_box_shadow_color
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/bad_embedded_box_shadow_color.json")
+set_tests_properties(embedded_box_shadow_color PROPERTIES WILL_FAIL TRUE)
+
+# ── CR20261214003/14004：$root / Panel part 与注册表 ──
+add_test(NAME root_id_compat
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/root_id_compat.json")
+set(BAD_ROOT_PANEL
+    bad_root_part_value_parts.json
+    bad_root_part_schema.json
+    bad_root_template_not_panel.json
+    bad_panel_non_direct.json
+    bad_root_direct_child_id.json
+    bad_root_part_name.json
+    bad_panel_field_font.json)
+foreach(bad ${BAD_ROOT_PANEL})
+    add_test(NAME "negative_${bad}"
+        COMMAND validate_layout --strict
+            "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+            "--property-names=${GEN_DIR}/PropertyNames.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/${bad}")
+    set_tests_properties("negative_${bad}" PROPERTIES WILL_FAIL TRUE)
+endforeach()

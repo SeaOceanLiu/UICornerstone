@@ -41,7 +41,7 @@ void runChecks() {
     CHECK(idOf(b) == "b", "T1b new control keeps own id");
     char ibuf[32] = {0}; int ilen = -1;
     UICornerstone_GetString(g_uiInstance, b, "id", ibuf, (int)sizeof(ibuf), &ilen);
-    CHECK(string(ibuf).empty(), "T1c GetString(id) empty (SetControlId does not sync jsonId)");
+    CHECK(string(ibuf) == "b", "T1c GetString(id) synced by SetControlId");
 
     // T2 1000 次 create/destroy + map 不增长
     const size_t base = g_uiInstance->controlsById.size();

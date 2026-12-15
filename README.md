@@ -12,6 +12,12 @@
 - **声明式 UI**：JSON 布局文件描述控件树、布局引擎（流式/锚点/网格）、事件绑定与主题样式，支持热加载。
 - **CSS-like 主题**：`theme.styles/variables/variants/classes` + `media/containerQueries` 响应式条件；支持通用 `content-padding`、圆角、盒阴影（含 hover/pressed/disabled 状态规格与 `:hover`/`:pressed`/`:disabled` 状态选择器）、组件主题角色；旧 `colors/fonts` 主题保持兼容。
 - **26 种声明式控件**：Label、Button、Image/Actor、Animation、EditBox、ComboBox、TextArea、CheckBox、ProgressBar、Slider、ScrollBar、Panel、WinFrame、ColorPicker、Popup、ConfirmPopup、Dialog、MenuBar、NumericUpDown、Splitter、TreeView、ContextMenu、ListView（含单列 ListBox）、StatusBar、TabControl、Shape（图元+组合）；另有 HandleControl 手柄覆盖层。
+- **WinFrame 内嵌部件**：`title-label` / `close-button` 声明式样式（字体/颜色/对齐/阴影），支持 create/recreate 回放与 `colors.close-button` 兼容别名（CR20261203005）。
+- **Dialog/ConfirmPopup 按钮样式**：`confirm-button` / `cancel-button` 支持 text/rect/visible/colors/font/font-size/border-visible，open/recreateButtons 后保持 part rect；ConfirmPopup 仅 confirm（CR20261211002）。
+- **组件实例 parts**：组件定义通过 `parts` 暴露直接子控件，实例按 part 名覆盖样式/声明属性；按实例根注册回放，多实例隔离（CR20261211003）。
+- **嵌套组件部件**：组件目标 part 递归暴露子组件公开 parts，实例以 `{parts:{...}}` 深合并覆盖；每层仍限直接子控件，支持模板默认 parts 与 `{{prop}}`（CR20261213001）。
+- **嵌套部件运行期重放**：组件根/内层根 recreate、target/父容器 detach/reattach、target id 变更/清空/恢复由 NestedPartStore 安全重放；id 冲突拒绝，target 缺失保留配置并 warning 一次；同 id replacement 由 C19 六顺序回归固化（CR20261213002/14001）。
+- **模板根 / Panel 部件**：`parts` 支持 `$root` 模板根和直接子 Panel 叶目标，首版字段 `colors`/`border-visible`/`box-shadow`；叶 part 类型/字段由 `docs/schema/part-types.json` 注册表统一约束（CR20261214003/14004）。
 - **菜单 / 右键 / 状态栏事件**：MenuBar 菜单项支持 `events.onClick`；独立 ContextMenu 支持声明式 `items[]`，外框随内容自动同步且 `rect` 持久化位置——显式 `rect`/`SetRect` 后为绝对定位，设计态 `visible=1` 与重复显隐均不会被视口居中重置，`show(x,y)` 才做视口钳制；StatusBar 支持 `items[].events.onClick`；任意控件可通过 `context-menu` 键或 `SetPtr("context-menu")` 绑定右键菜单（子控件优先、父兜底）。
 - **窗口控制**：创建期 `Hidden`/`Borderless`/`NoShadow`/`Utility`，运行期显示隐藏、AlwaysOnTop、Foreground；跨后端能力按矩阵降级（NoShadow/Utility 仅 SDL3，Utility Windows 任务栏隐藏）。
 - **纯显示控件右键目标**：LuotiAni/Actor 绑定 `context-menu` 后按 `getDrawRect()` 矩形命中，普通事件仍不参与命中；HandleControl V1 不支持右键菜单。
@@ -223,6 +229,13 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_shadow_state`：box-shadow 四态、主题状态选择器、优先级、缓存与状态清理（CR20261116002，三后端 77/77）；
 - `test_cr_shape_clip`：Shape 图元裁剪（默认 clip=true，box-shadow/父裁剪/缩放/多边形越界；CR20261117001，三后端 19/19）；
 - `test_cr_embedded_label`：Button/CheckBox `caption-label` 内嵌 Label（字段、inner wins、CheckBox recreate、阴影/对齐；CR20261116001，三后端 50/50）；
+- `test_cr_embedded_v2`：WinFrame `title-label`/`close-button` 内嵌部件（font/colors/alignment/shadow、rect object、font.style 数组、别名优先级、recreate/reload、registry↔schema、主题 bool 显式值；CR20261203005，30/30）；
+- `test_cr_embedded_dialog`：Dialog/ConfirmPopup `confirm-button`/`cancel-button` 样式、rect 保持、隐藏后显示回放、ConfirmPopup 无 cancel、dialogs 数组（CR20261211002，32/32）；
+- `test_cr_component_parts`：组件定义 `parts` + 实例 `parts` 覆盖、多实例隔离、实例根 recreate 回放（CR20261211003，13/13）；
+- `test_cr_nested_component_parts`：A/B/C 嵌套 parts、模板默认深合并、`{{prop}}`、多实例隔离、主题显式值（C17~C28），以及外层/内层根 recreate、target/父容器 detach/reattach、id 变更/冲突/空 id/恢复、双实例 warning、无 id、事务失败、销毁顺序、C19 同 id replacement 六顺序（CR20261213001/13002/14001，114/114）；
+- `test_cr_box_shadow_part`：部件 `box-shadow` 对象 normal 五字段、hover/pressed/disabled、状态回退、include/exclude 逐字段、主题晚应用（CR20261214002，14/14）；
+- `test_cr_component_root_panel`：模板根 `$root` 与 Panel 叶 part、嵌套 B→A、id 改名/重建/detach 重放、双实例隔离、注册表自检、运行期 warn+skip 防护（CR20261214003/14004，24/24）；
+- `test_cr_checkbox_caption`：CheckBox JSON caption 可见性、inner font.name/size 优先级、多 root/recreate/对齐基线（CR20261212001，32/32）；
 - `test_cr_treeview_editor`：TreeView 行内编辑器、逐节点行高、label-width、GetNodeRect（CR20261117002，三后端 29/29）；
 - `test_cr_slot_controls`：声明式槽控件（TreeView editor、ListView 行列、Tab/Status 挂树交互、深度；CR20261121001，三后端 79/79）；
 - `test_cr_menu_item_leading`：MenuItem 运行期 leadingControl（ContextMenu/MenuBar/TreeView 属性一致性、借用/替换/解除、dirty state；CR20261126001，三后端 71/71）；

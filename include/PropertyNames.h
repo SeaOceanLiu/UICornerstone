@@ -694,6 +694,7 @@ PROP_CONSTEXPR const char* kJsonItemFont            = "font";             // 逐
 PROP_CONSTEXPR const char* kJsonItemFontSize        = "size";             // 逐 Item 字号（0 = 继承 TreeView 级）
 PROP_CONSTEXPR const char* kJsonTemplate            = "template";
 PROP_CONSTEXPR const char* kJsonProps               = "props";
+PROP_CONSTEXPR const char* kJsonParts               = "parts";
 PROP_CONSTEXPR const char* kJsonDefault             = "default";
 PROP_CONSTEXPR const char* kJsonXScale              = "xScale";
 PROP_CONSTEXPR const char* kJsonYScale              = "yScale";

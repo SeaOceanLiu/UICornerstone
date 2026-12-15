@@ -185,6 +185,7 @@
 <tr><td><code>cancel-button</code></td><td><code>kCancelButton</code></td><td>Ptr（只读）</td><td>确定/取消按钮句柄</td></tr>
 <tr><td><code>visible</code></td><td><code>kVisible</code></td><td>Bool</td><td>0（置 1=open，置 0=close）</td></tr>
 </table>
+<p class="note"><b>CR20261211002 按钮 part</b>：JSON <code>confirm-button</code>/<code>cancel-button</code> 对象可同时含 <code>text</code>/<code>rect</code>/<code>visible</code>/<code>colors</code>/<code>font</code>/<code>font-size</code>/<code>border-visible</code>；ConfirmPopup 仅 confirm。part <code>rect</code> 在 open/recreateButtons 后保持；<code>visible=false</code> 保留配置并在显示后回放。</p>
 <p class="note"><b>P0-27d/P0-28</b>：C ABI <code>CreatePopup</code> / <code>CreateConfirmPopup</code> 创建后**保持隐藏**（不自动 open；<code>SetBool("visible",1)</code> 显示，同 JSON <code>visible</code>）。<b>编辑态常显</b>（设计器/宿主场景：点击画布其它控件不关闭）：<code>SetBool(ctl,"close-on-click-outside",0)</code> + <code>SetBool(ctl,"close-on-esc",0)</code>（Dialog / Popup / ConfirmPopup / ContextMenu 均支持）。</p>
 
 <h3>EditBox（类型 <code>edit-box</code>）</h3>
@@ -513,6 +514,7 @@ item 增强：<code>leadingControl</code>（行前置控件容器，复用控件
 <tr><td><code>title-text</code></td><td><code>kTitleText</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
 <tr><td><code>closed-text</code></td><td><code>kClosedText</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
 </table>
+<p class="note"><b>CR20261203005 内嵌部件</b>：JSON 可写 <code>title-label</code>（font/font-size/colors/alignment/line-height/line-spacing-ratio/shadow）与 <code>close-button</code>（仅 <code>colors.background</code> 四态）；运行时仍以 <code>GetPtr("title-label"/"close-button")</code> 读写。内嵌配置优先于宿主同名键与 <code>colors.close-button</code> 别名，<code>caption</code> 由宿主 <code>title</code> 承担。</p>
 
 
 

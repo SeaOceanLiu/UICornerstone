@@ -29,6 +29,17 @@ message(STATUS "UICORNERSTONE_BACKEND: ${UICORNERSTONE_BACKEND}")
 message(STATUS "JSON Include Dir: ${JSON_INCLUDE_DIR}")
 message(STATUS "UICORNERSTONE_BUILD_DLL: ${UICORNERSTONE_BUILD_DLL}")
 
+# CR20261214004：叶 part 类型注册表唯一源 docs/schema/part-types.json → 构建期头
+set(PART_TYPES_JSON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/docs/schema/part-types.json")
+if(EXISTS "${PART_TYPES_JSON_FILE}")
+    file(READ "${PART_TYPES_JSON_FILE}" PART_TYPES_JSON)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/include/PartTypeRegistryData.generated.h.in"
+        "${CMAKE_BINARY_DIR}/generated/PartTypeRegistryData.generated.h"
+        @ONLY)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PART_TYPES_JSON_FILE}")
+endif()
+
 # ============================================================
 # Core library source files
 # ============================================================
@@ -43,6 +54,9 @@ set(CORE_SOURCES
     src/ComboBox.cpp
     src/ConstDef.cpp
     src/ControlBase.cpp
+    src/EmbeddedConfig.cpp
+    src/NestedPartStore.cpp
+    src/PartTypeRegistry.cpp
     src/Cursor.cpp
     src/DataContext.cpp
     src/Dialog.cpp
@@ -190,6 +204,7 @@ target_include_directories(UICornerstone PUBLIC
     ${JSON_INCLUDE_DIR}/include
     ${BACKEND_INCLUDE_DIRS}
 )
+target_include_directories(UICornerstone PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
 target_link_libraries(UICornerstone PUBLIC ${BACKEND_LIBS})
 
@@ -219,6 +234,7 @@ if(UICORNERSTONE_BUILD_DLL)
         ${CMAKE_CURRENT_SOURCE_DIR}/subModules
         ${JSON_INCLUDE_DIR}/include
     )
+    target_include_directories(UICornerstone_dll PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
     target_compile_definitions(UICornerstone_dll
         PRIVATE UICORNERSTONE_API_EXPORT=1

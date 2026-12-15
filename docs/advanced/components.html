@@ -130,12 +130,88 @@ result id:    topSearch__search</code></pre>
 
 <p>展开后按钮事件为 <code>onTopSearch</code>。实例未提供对应事件时，模板事件保持未映射并输出诊断；实例 <code>events</code> 中的键名不需要带 <code>_comp_</code>。</p>
 
+<h2>5.9.5.1 组件实例 parts（CR20261211003）</h2>
+<p>组件定义可通过 <code>parts</code> 显式暴露模板的<strong>直接子控件</strong>，实例用同名 <code>parts</code> 覆盖其允许字段；不需要复制模板或改组件结构。</p>
+<pre><code>"components": {
+  "Card": {
+    "parts": {
+      "title": { "id": "titleLabel", "schema": "label",
+                 "include": ["caption", "colors", "font", "font-size"] },
+      "ok": { "id": "okBtn", "schema": "button", "include": ["caption", "colors"] }
+    },
+    "template": { "type": "panel", "children": [
+      { "type": "label", "id": "titleLabel", "caption": "{{title}}" },
+      { "type": "button", "id": "okBtn", "caption": "OK" }
+    ] }
+  }
+},
+"controls": [
+  { "type": "Card", "id": "card1", "title": "Hello",
+    "parts": {
+      "title": { "caption": "Hello", "colors": { "text": { "normal": "#112233FF" } } },
+      "ok": { "colors": { "background": { "normal": "#445566FF" } } }
+    } }
+]</code></pre>
+<ul>
+<li><code>parts.id</code> 必须是模板内直接子控件 id，或模板根特殊 token <code>$root</code>；单 token，不允许点号/<code>__</code>/路径；直接子控件解析为 <code>instanceId__part.id</code>，根目标使用实例实际 prefixed id。</li>
+<li>实例 <code>parts</code> 只允许覆盖定义中已声明的 part 与字段白名单；允许字段由 <code>docs/schema/part-types.json</code> 注册表定义：<code>label</code> 支持 caption/colors/font/font-size/alignment/border-visible/shadow/text-shadow-blur/box-shadow，<code>button</code> 支持 caption/colors/font/font-size/border-visible/shadow/box-shadow，<code>panel</code>（根或直接子 Panel）支持 colors/border-visible/box-shadow；表外字段拒绝。</li>
+<li>模板根 part 示例：<code>"root": { "id": "$root", "schema": "panel", "include": ["colors", "border-visible", "box-shadow"] }</code>；根 part 值是普通属性对象，禁止 <code>{parts}</code>（<code>{parts}</code> 只属于组件目标 part）。</li>
+<li><code>$root</code> 只在 <code>parts.id</code> 中特殊；组件模板直接子控件 id 与 part 名称不得使用 <code>$root</code>；普通画布控件 id/实例 id 保持兼容。</li>
+<li>非容器根（如 Button）可由设计器自动包一层透明 Panel；根 part 指向包装后的模板根 Panel，原控件属性通过直接子 Button part 暴露。</li>
+<li>part 值为空对象 <code>{}</code> 视为 no-op，保留模板值；清空目标属性请显式写入对应字段。</li>
+<li>配置挂实例根/路径，实例根 create/recreate 回放；多实例按 id 前缀隔离；嵌套组件内部由内层实例自己的 parts 负责，外层不能穿透。</li>
+<li>目标缺失/类型不符/未声明 part/字段不在注册表：validator Error；运行期 warn + skip，不写错目标；<code>parts</code> 不写回布局 JSON，引擎只回放。</li>
+<li><code>box-shadow</code> 对象支持 <code>color</code>/<code>offset-x</code>/<code>offset-y</code>/<code>blur</code>/<code>spread</code> 及 <code>hover</code>/<code>pressed</code>/<code>disabled</code> 子对象；<code>box-shadow.blur</code> 对应运行时 <code>box-shadow-radius</code>。include/exclude 按原始路径逐字段匹配（如 <code>include:["box-shadow.color"]</code>、<code>include:["colors.background.normal"]</code>），exclude 优先；没有任何允许路径时静默跳过。</li>
+<li><b>当前限制</b>：首版叶 <code>schema</code> 仅 <code>label</code>/<code>button</code>/<code>panel</code>；模板根仅 <code>panel</code>；Dialog/Popup/WinFrame 根暂不支持；每层只覆盖直接子控件；扩展叶类型由类型注册表驱动。</li>
+</ul>
+
+<h2>5.9.5.2 嵌套组件 parts（CR20261213001）</h2>
+<p>组件目标 part 可以继续指向另一个组件实例，通过目标组件自己的公开 parts 递归覆盖。每层仍只允许直接子控件，不使用任意跨层路径。</p>
+<pre><code>"components": {
+  "A": {
+    "parts": {
+      "btn1": { "id": "btn1", "schema": "button", "include": ["caption", "colors"] },
+      "btn2": { "id": "btn2", "schema": "button", "include": ["caption", "colors"] }
+    },
+    "template": { "type": "panel", "children": [
+      { "type": "button", "id": "btn1" }, { "type": "button", "id": "btn2" }
+    ] }
+  },
+  "B": {
+    "parts": {
+      "inst_A_1": { "id": "inst_A_1", "schema": "A" },
+      "inst_A_2": { "id": "inst_A_2", "schema": "A" }
+    },
+    "template": { "type": "panel", "children": [
+      { "type": "A", "id": "inst_A_1" }, { "type": "A", "id": "inst_A_2" }
+    ] }
+  }
+},
+"controls": [
+  { "type": "B", "id": "b1", "parts": {
+      "inst_A_1": { "parts": {
+        "btn1": { "colors": { "background": { "normal": "#FF0000FF" } } },
+        "btn2": { "colors": { "background": { "normal": "#0000FFFF" } } }
+      } },
+      "inst_A_2": { "parts": {
+        "btn1": { "colors": { "background": { "normal": "#00FF00FF" } } }
+      } }
+  } }
+]</code></pre>
+<ul>
+<li>组件目标 part 定义只允许 <code>{id, schema}</code>；<code>schema</code> 必须是已知组件名并与直接子节点 <code>type</code> 一致，禁止 <code>include</code>/<code>exclude</code>/<code>propertyMap</code>。</li>
+<li>组件目标 part 值只允许 <code>{parts:{...}}</code>，嵌套键必须存在于目标组件公开 parts；<code>parts:{}</code> 为 no-op，null 拒绝。</li>
+<li>合并顺序：目标组件模板 → 外层模板默认 parts（支持 <code>{{prop}}</code>）→ 外层实例嵌套 parts（字面量，深度合并）；对象递归、数组/标量替换。</li>
+<li>每层结构错误 validator 报 Error；运行期 target 缺失为 Warning 一次并保留旧值；普通控件仍不允许 <code>parts</code>。</li>
+<li><b>v4 范围</b>：首次加载、设计器动态编辑、保存/重开、预览、C/C++ 导出。运行期重放由 CR20261213002 承接：外层/内层组件根 recreate、target detach/reattach、target id 变更/清空/恢复已支持；target 销毁后保留配置并 warning 一次，重新挂载同 id target 会按路径重放；id 冲突拒绝且不写错目标。同 id target 整体替换的 Button caption/颜色生命周期问题由 CR20261214001 独立跟踪。</li>
+</ul>
+
 <h2>5.9.6 嵌套、顺序与限制</h2>
 
 <ul>
 <li>组件模板可以包含其他组件类型；所有组件定义先于布局解析注册，因此定义顺序不要求先声明后被引用。</li>
 <li>递归引用（A→B→A）会被检测并拒绝，避免无限展开。</li>
-<li>实例只注入 <code>id</code>/<code>rect</code>/<code>enable</code>/<code>visible</code> 和模板 props；不能在实例上直接覆盖模板内部任意控件的属性。需要可变属性时，把它显式做成 <code>props</code> 并写入模板。</li>
+<li>实例只注入 <code>id</code>/<code>rect</code>/<code>enable</code>/<code>visible</code> 和模板 props；不能任意覆盖模板内部控件。需要可变属性时，用组件定义显式声明 <code>parts</code>（直接子控件 + 允许字段），或做成 <code>props</code> 写入模板。</li>
 <li>模板 id 总是加实例前缀；不要依赖“裸模板 id”在实例化后仍然不变。</li>
 <li>组件实例本身没有独立运行期对象/API；它展开为普通控件树。需要运行期替换结构时，重新 <code>LoadLayout</code> 或直接操作展开后的控件。</li>
 <li>组件定义当前属于布局 JSON；不改变事件注册顺序：宿主的 action 仍应在 <code>LoadLayout</code> 前注册。</li>
@@ -144,7 +220,8 @@ result id:    topSearch__search</code></pre>
 <h2>5.9.7 诊断</h2>
 
 <ul>
-<li>组件名与内置控件类型冲突、缺少 <code>template</code>、<code>props</code> 非对象、prop 缺少/非法 <code>type</code>：加载时警告并跳过该定义。</li>
+<li>组件名与内置控件类型冲突、缺少 <code>template</code>、<code>props</code> 非对象、prop 缺少/非法 <code>type</code>、<code>parts</code> 非对象：加载时警告并跳过该定义。</li>
+<li><code>parts.id</code> 非直接子控件/非单 token、实例 part 未声明、目标类型不符：加载时诊断一次并跳过该 part。</li>
 <li>循环引用：警告并拒绝该次实例化。</li>
 <li>未提供且没有 default 的占位符：警告并保留 <code>{{name}}</code> 字面量。</li>
 <li>实例 <code>_comp_</code> 事件没有对应实例事件：警告，事件不映射。</li>

@@ -130,6 +130,13 @@ set(UI_TEST_EXECUTABLES
     test_cr_layout_animation_event
     test_cr_slider_thumb_shape
     test_cr_dialog_button_order
+    test_cr_embedded_v2
+    test_cr_embedded_dialog
+    test_cr_component_parts
+    test_cr_checkbox_caption
+    test_cr_nested_component_parts
+    test_cr_box_shadow_part
+    test_cr_component_root_panel
     test_cr_layout_popup_lifetime
     test_cr_splitter_clear_links
     test_cr_treeview_label_wrap
@@ -235,6 +242,10 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
                ${test_name} STREQUAL "test_cr_shadow_state" OR
                ${test_name} STREQUAL "test_cr_shape_clip" OR
                ${test_name} STREQUAL "test_cr_embedded_label" OR
+               ${test_name} STREQUAL "test_cr_checkbox_caption" OR
+               ${test_name} STREQUAL "test_cr_nested_component_parts" OR
+               ${test_name} STREQUAL "test_cr_box_shadow_part" OR
+               ${test_name} STREQUAL "test_cr_component_root_panel" OR
                ${test_name} STREQUAL "test_cr_treeview_editor" OR
                ${test_name} STREQUAL "test_cr_slot_controls")
                 add_custom_command(TARGET ${test_name} POST_BUILD

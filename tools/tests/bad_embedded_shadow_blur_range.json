@@ -1,0 +1,20 @@
+{
+  "controls": [
+    {
+      "type": "win-frame",
+      "id": "bad_embedded_shadow_blur_range",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 120
+      },
+      "title": "bad",
+      "title-label": {
+        "shadow": {
+          "blur": 65
+        }
+      }
+    }
+  ]
+}

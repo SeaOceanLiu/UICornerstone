@@ -191,10 +191,13 @@
   "centered":true,                                        // 居中；rect 相对窗口/父容器
   "rect":{"x":0,"y":0,"w":296,"h":440},
   "button-order":"confirm-cancel",                        // cancel-confirm（默认）/ confirm-cancel（仅 Dialog）
-  "confirm-button":{"text":"OK"},                          // 确认按钮文字
-  "cancel-button":{"text":"Cancel"},                       // 取消按钮文字（confirm-popup/dialog）
+  "confirm-button":{"text":"OK","rect":{"x":120,"y":400,"w":72,"h":28},
+                    "colors":{"background":{"normal":"#2D7DD2FF"}},"font":{"size":16},"border-visible":true},
+  "cancel-button":{"text":"Cancel","rect":{"x":40,"y":400,"w":72,"h":28},
+                   "colors":{"background":{"normal":"#666666FF"}},"font":{"size":16},"border-visible":true},
   "events":{"onConfirm":"onDlgConfirm","onCancel":"onDlgCancel","onClose":"onDlgClose"} }</code></pre>
 <p>CR20261210001：<code>button-order</code> 仅 Dialog 生效；两个按钮都未显式 rect 时决定左右槽位，显式 rect 优先；单侧显式时显式侧固定、自动侧优先自然槽位，冲突换另一槽（两槽均冲突时显式优先、允许重叠）。</p>
+<p class="note">CR20261211002：按钮 part 支持 <code>text</code>/<code>rect</code>/<code>visible</code>/<code>colors</code> 四态/<code>font</code>/<code>font-size</code>/<code>border-visible</code>；ConfirmPopup 仅 <code>confirm-button</code>。part <code>rect</code> 在 open/recreateButtons 后保持；<code>visible=false</code> 时配置保留、显示后回放。</p>
 
 <h3>progress-bar</h3>
 <pre><code>{ "type":"progress-bar", "id":"load",
@@ -313,7 +316,10 @@
   "rect":{"x":200,"y":100,"w":400,"h":300}, "title":"Submitted",
   "edge-margin":4.0, "resizable":true,
   "colors":{"title-bar":{"bg":{"normal":"#2A2A50FF"}},"title-text":{"normal":"#FFFFFFFF"}},
+  "title-label":{"alignment":"center","font":{"size":20},"colors":{"text":{"normal":"#FFFFFFFF"}}},
+  "close-button":{"colors":{"background":{"normal":"#505050FF","hover":"#606060FF"}}},
   "children":[ { "type":"label","caption":"Form submitted!" } ] }</code></pre>
+<p class="note">CR20261203005：<code>title-label</code> 支持 font/font-size/colors/alignment/line-height/line-spacing-ratio/shadow；<code>close-button</code> 首批仅开放 <code>colors.background</code>；与 <code>colors.close-button</code> 并存时内嵌配置优先。</p>
 
 <h3>6.3.1 视觉能力矩阵（按控件类型）</h3>
 <p>视觉键（<code>colors</code> / <code>shadow</code> / <code>font</code> / <code>font-size</code> / <code>border-visible</code>）按控件类型声明，<b>列出即"声明=实现"</b>。态子集含义：四态=normal/hover/pressed/disabled，三态=normal/hover/disabled，两态=normal/hover，单态=normal。</p>
@@ -469,6 +475,7 @@ parser.registerHandler("handleSubmit", [](shared_ptr&lt;Control&gt; ctl){ /* ...
 }</code></pre>
 
 <p class="note">实例化：<code>type</code> 写组件名；模板 id 自动前缀 <code>实例id__</code>；占位符 <code>{{propName}}</code>（整串类型化见 P0-109）；组件实例上的 <code>bind</code> 不参与模板展开，绑定请写在具体控件条目上。</p>
+<p class="note"><b>CR20261211003/14003 实例 parts</b>：组件定义可声明 <code>parts</code> 暴露直接子控件（<code>id/schema/include/exclude</code>）或模板根（<code>id:"$root", schema:"panel"</code>），实例用同名 <code>parts</code> 覆盖；直接子控件解析为 <code>instanceId__part.id</code>，根目标使用实例实际 id。首版叶类型仅 <code>label</code>/<code>button</code>/<code>panel</code>，根仅 <code>panel</code>；<code>$root</code> 只在 <code>parts.id</code> 特殊（模板直接子控件 id/part 名不得使用，普通画布/实例 id 兼容）；根 part 值为普通属性对象，禁止 <code>{parts}</code>；字段白名单由 <code>schema/part-types.json</code> 注册表定义。示例见 <a href="../advanced/components.html">5.9.5.1</a>。</p>
 <p class="note">完整的组件定义/占位符/事件映射/诊断说明见 <a href="../advanced/components.html">5.9 组件系统（Components）</a>。</p>
 
 <h2>6.10 热加载</h2>

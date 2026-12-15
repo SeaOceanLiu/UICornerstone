@@ -1,0 +1,26 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "$root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 100,
+        "h": 80
+      },
+      "children": [
+        {
+          "type": "button",
+          "id": "b",
+          "rect": {
+            "x": 5,
+            "y": 5,
+            "w": 50,
+            "h": 20
+          }
+        }
+      ]
+    }
+  ]
+}

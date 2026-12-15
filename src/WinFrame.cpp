@@ -111,6 +111,9 @@ void WinFrame::create() {
 
     FocusManager* fm = m_context ? m_context->focusManager : nullptr;
     if (fm) fm->registerBoundary(this);
+
+    // CR20261203005：title-label / close-button 内嵌部件配置在内部件创建后回放。
+    applyEmbeddedConfigs();
 }
 
 WinFrame::~WinFrame() {

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "types": [
+    {
+      "schema": "label",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        { "path": "caption", "type": "string" }
+      ]
+    }
+  ]
+}

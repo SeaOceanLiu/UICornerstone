@@ -93,6 +93,9 @@ public:
     CheckBox(Control *parent, SRect rect, float xScale=1.0f, float yScale=1.0f);
     void releaseCaption(void);
     void createCaption(void);
+    // CR20261212001：仅 LayoutParser 在解析完成、字体继承结束后调用。
+    // 重建内部 caption（DeferRecreate 已退出），不替换指针、不改变宿主可见性。
+    void rebuildCaptionAfterParse(void);
     shared_ptr<Label> getCaption(void) const;
     // #15：recreate 前快照 caption 状态（文本/字号/各态色/shadow），供 createCaption 重建应用
     void captureCaptionState(void);

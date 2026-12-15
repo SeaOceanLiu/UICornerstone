@@ -53,7 +53,8 @@ public:
     static Issues validateLayout(const nlohmann::json& layout,
                                  const nlohmann::json& schema,
                                  const Keys&           keys,
-                                 bool                  strict);
+                                 bool                  strict,
+                                 const nlohmann::json& partTypes = nlohmann::json::object());
 
     /// 全局未知键判定（双层防御第一层）
     static bool isUnknownKey(const std::string& key, const Keys& keys);

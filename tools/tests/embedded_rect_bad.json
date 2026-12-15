@@ -1,0 +1,12 @@
+{
+  "controls": [
+    {
+      "type": "win-frame",
+      "rect": { "x": 10, "y": 10, "w": 300, "h": 200 },
+      "title": "rect",
+      "title-label": {
+        "rect": { "x": 1, "y": 2, "w": 100 }
+      }
+    }
+  ]
+}

@@ -104,6 +104,12 @@ void Label::recreate() {
     }
     fireCCallback(PropertyNames::kEventPropertyChanged, CCallbackData::None, nullptr);
 }
+void Label::rebuildAfterDeferredParse() {
+    // 解析期 setCaption/setFontSize 的 recreate 被 DeferRecreate 跳过；此处已退出
+    // 延迟作用域，走正常 recreate 重建文本缓存/字体并恢复可见。
+    recreate();
+}
+
 void Label::create(void) {
     if (m_isCreated) return;
     if (GET_CONTEXT == nullptr) return;  // 未挂入实例上下文：延迟创建（字体依赖 context）

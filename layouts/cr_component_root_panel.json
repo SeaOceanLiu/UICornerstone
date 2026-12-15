@@ -1,0 +1,101 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 240, "h": 140 },
+        "children": [
+          { "type": "button", "id": "btn", "rect": { "x": 10, "y": 10, "w": 100, "h": 30 }, "caption": "Go" },
+          { "type": "panel", "id": "bg", "rect": { "x": 10, "y": 50, "w": 220, "h": 80 } }
+        ]
+      },
+      "parts": {
+        "root": {
+          "id": "$root", "schema": "panel",
+          "include": [ "colors", "border-visible", "box-shadow" ]
+        },
+        "bg": {
+          "id": "bg", "schema": "panel",
+          "include": [ "colors.background.normal", "box-shadow.hover", "border-visible" ]
+        },
+        "btn": {
+          "id": "btn", "schema": "button",
+          "include": [ "colors" ]
+        }
+      }
+    },
+    "B": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 300, "h": 160 },
+        "children": [
+          {
+            "type": "A", "id": "inst_A",
+            "rect": { "x": 10, "y": 10, "w": 240, "h": 140 },
+            "parts": {
+              "root": { "colors": { "background": { "normal": "#101010FF" } } }
+            }
+          }
+        ]
+      },
+      "parts": {
+        "inst_A": { "id": "inst_A", "schema": "A" }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "panel",
+      "id": "host",
+      "rect": { "x": 0, "y": 0, "w": 640, "h": 420 },
+      "children": [
+        {
+          "type": "A", "id": "a1",
+          "rect": { "x": 10, "y": 10, "w": 240, "h": 140 },
+          "parts": {
+            "root": {
+              "colors": { "background": {
+                "normal": "#112233FF", "hover": "#AABBCCFF",
+                "pressed": "#DDEEFFFF", "disabled": "#010203FF"
+              } },
+              "border-visible": true,
+              "box-shadow": { "color": "#123456FF", "offset-x": 2, "offset-y": 3, "blur": 4, "spread": 1 }
+            },
+            "bg": {
+              "colors": { "background": { "normal": "#445566FF", "hover": "#FF0000FF" } },
+              "border-visible": true,
+              "box-shadow": { "color": "#999999FF", "hover": { "color": "#00FF00FF" } }
+            },
+            "btn": { "colors": { "background": { "normal": "#7788AAFF" } } }
+          }
+        },
+        {
+          "type": "A", "id": "a2",
+          "rect": { "x": 270, "y": 10, "w": 240, "h": 140 },
+          "parts": {
+            "root": {
+              "colors": { "background": { "normal": "#222222FF" } },
+              "box-shadow": { "color": "#654321FF" }
+            },
+            "bg": { "colors": { "background": { "normal": "#99AABBFF" } } }
+          }
+        },
+        {
+          "type": "B", "id": "b1",
+          "rect": { "x": 10, "y": 170, "w": 300, "h": 160 },
+          "parts": {
+            "inst_A": {
+              "parts": {
+                "root": {
+                  "colors": { "background": { "normal": "#556677FF" } },
+                  "border-visible": true
+                },
+                "bg": { "colors": { "background": { "normal": "#AABBCCFF" } } }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

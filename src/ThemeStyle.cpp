@@ -911,6 +911,11 @@ void ThemeRuntime::recordExplicitString(Control* ctl, const char* prop, const st
     if (ctl && prop) m_explicit[ctl][prop] = v;
 }
 
+void ThemeRuntime::recordExplicitBool(Control* ctl, const char* prop, bool v) {
+    // CR20261203005：布尔显式值必须存 bool；explicitValueMatches 按 getBoolProperty 比较。
+    if (ctl && prop) m_explicit[ctl][prop] = v;
+}
+
 void ThemeRuntime::clearOverrides(Control* ctl) {
     if (!ctl) return;
     auto* impl = dynamic_cast<ControlImpl*>(ctl);

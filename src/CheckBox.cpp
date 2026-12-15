@@ -152,6 +152,23 @@ void CheckBox::createCaption(void){
     }
 }
 
+void CheckBox::rebuildCaptionAfterParse(void) {
+    if (!m_caption) createCaption();
+    if (!m_caption) return;
+
+    // addControl 幂等；保证 caption 已挂到 CheckBox 并继承 context。
+    addControl(m_caption);
+
+    // 此时 DeferRecreate 深度为 0：Label::recreate 会真正 releaseTexts + create，
+    // 按当前文本/字号重建缓存并恢复 visible=true。
+    m_caption->rebuildAfterDeferredParse();
+
+    // 字体/文本重建后行高才可靠，重新计算方框与 caption 占位。
+    setBoxSize();
+    adjustSpaceAssignment();
+    adjustBoxVerticalAlign();
+}
+
 shared_ptr<Label> CheckBox::getCaption(void) const {
     return m_caption;
 }

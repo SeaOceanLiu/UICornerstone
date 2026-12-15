@@ -1,0 +1,46 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "button",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 40
+        },
+        "caption": "X"
+      },
+      "parts": {
+        "root": {
+          "id": "$root",
+          "schema": "panel",
+          "include": [
+            "colors"
+          ]
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A",
+      "id": "a",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 100,
+        "h": 80
+      },
+      "parts": {
+        "root": {
+          "colors": {
+            "background": {
+              "normal": "#112233FF"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

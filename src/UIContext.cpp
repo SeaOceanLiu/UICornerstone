@@ -1,4 +1,5 @@
 ﻿#include "UIContext.h"
+#include "EmbeddedConfig.h"
 #include "ShadowRenderer.h"
 #include "ThemeStyle.h"
 #include "BackendPlugin.h"
@@ -117,6 +118,7 @@ void UIContext::detachLayoutRoot(const std::shared_ptr<Control>& root) {
 }
 
 void UIContext::releaseLayout() {
+    releaseNestedPartActive();
     // 不变量：先 detach popup（其 parent 可能是 root），再 detach root；
     // 先清 popup 池，再清 root 池。
     for (auto& popup : layoutPopupPool) detachLayoutPopup(popup);
@@ -219,7 +221,9 @@ void UIContext::destroy() {
     // CR20261112001：先释放柔光阴影纹理（仍持有 RenderDevice 引用），再关闭后端
     ShadowRenderer::releaseCache(this);
     quit = true;
-    releaseLayout();          // CR20261211001：先 popup→root，并 unregisterBoundary/清焦点
+    abortNestedPartBuild();
+    releaseLayout();
+    releaseNestedPartActive();          // CR20261211001：先 popup→root，并 unregisterBoundary/清焦点
     popupPool.clear();
     menuPool.clear();
     detachedControls.clear();   // P0-50：摘除保活池随实例销毁级联释放
@@ -249,6 +253,7 @@ void UIContext::destroy() {
     textRenderer = nullptr;
     resourceProvider = nullptr;
     callbacks = nullptr;
+    if (embeddedConfigStore) embeddedConfigStore.reset();   // CR20261203005
     initialized = false;
     unregisterActive(this);
 }

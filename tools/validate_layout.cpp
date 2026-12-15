@@ -57,6 +57,8 @@ static void printHelp(const char* prog) {
     printf("  --schema=<path>          指定 schema 文件\n");
     printf("                          缺省: <exeDir>/schema/declarative-ui.schema.json\n");
     printf("  --property-names=<path>  指定 PropertyNames.h\n");
+    printf("  --part-types=<path>      指定叶 part 类型注册表\n");
+    printf("                          缺省: <schemaDir>/part-types.json\n");
     printf("                          缺省: <exeDir>/PropertyNames.h\n");
     printf("  --strict                 将 WARN 视作 ERROR（任一 WARN 也返回 1）\n");
     printf("  --schema-only            只校验 schema 自身合法性，不校验布局\n");
@@ -77,6 +79,8 @@ int main(int argc, char* argv[]) {
     const std::string exeDir = exeDirectory();
     std::string schemaPath    = exeDir + "/schema/declarative-ui.schema.json";
     std::string propertyNames = exeDir + "/PropertyNames.h";
+    std::string partTypesPath;
+    bool partTypesExplicit = false;
     bool strict = false;
     bool schemaOnly = false;
 
@@ -84,6 +88,10 @@ int main(int argc, char* argv[]) {
         const std::string a = argv[i];
         if (a.rfind("--schema=", 0) == 0)                 schemaPath = a.substr(9);
         else if (a.rfind("--property-names=", 0) == 0)    propertyNames = a.substr(17);
+        else if (a.rfind("--part-types=", 0) == 0) {
+            partTypesPath = a.substr(13);
+            partTypesExplicit = true;
+        }
         else if (a == "--strict")                         strict = true;
         else if (a == "--schema-only")                    schemaOnly = true;
         else if (a == "--help" || a == "-h")              { printHelp(argv[0]); return 0; }
@@ -115,6 +123,70 @@ int main(int argc, char* argv[]) {
 
     if (layouts.empty()) { fprintf(stderr, "未提供布局文件（用 --help 查看用法）\n"); return 1; }
 
+    // ②b 叶 part 类型注册表（CR20261214004）：缺省取 schema 同目录 part-types.json
+    if (partTypesPath.empty()) {
+        const size_t slash = schemaPath.find_last_of("\\/");
+        partTypesPath = (slash == std::string::npos ? std::string(".")
+                            : schemaPath.substr(0, slash)) + "/part-types.json";
+        std::ifstream probe(partTypesPath);
+        if (!probe) partTypesPath = exeDir + "/part-types.json";
+    }
+    nlohmann::json partTypes;
+    {
+        std::ifstream pin(partTypesPath);
+        if (!pin) { fprintf(stderr, "ERROR: 无法打开 part-types: %s\n", partTypesPath.c_str()); return 2; }
+        try { pin >> partTypes; }
+        catch (const std::exception& e) {
+            fprintf(stderr, "ERROR: part-types JSON 解析失败: %s\n", e.what()); return 2;
+        }
+        std::string perr;
+        if (!partTypes.is_object() || !partTypes.contains("version") ||
+            !partTypes["version"].is_number_integer() || partTypes["version"].get<int>() < 1 ||
+            !partTypes.contains("types") || !partTypes["types"].is_array() ||
+            partTypes["types"].empty()) {
+            perr = "version/types 非法";
+        }
+        std::set<std::string> seenSchemas;
+        if (perr.empty()) {
+            for (const auto& t : partTypes["types"]) {
+                if (!t.is_object() || !t.contains("schema") || !t["schema"].is_string() ||
+                    t["schema"].get<std::string>().empty()) { perr = "type.schema 非法"; break; }
+                const std::string schemaName = t["schema"].get<std::string>();
+                if (!seenSchemas.insert(schemaName).second) { perr = "重复 schema: " + schemaName; break; }
+                if (!t.value("root", false) && !t.value("child", false)) { perr = "root/child 均为 false: " + schemaName; break; }
+                if (!t.contains("fields") || !t["fields"].is_array() || t["fields"].empty()) { perr = "fields 非法: " + schemaName; break; }
+                std::set<std::string> seenFields;
+                for (const auto& f : t["fields"]) {
+                    if (!f.is_object() || !f.contains("path") || !f["path"].is_string() ||
+                        f["path"].get<std::string>().empty()) { perr = "field.path 非法: " + schemaName; break; }
+                    const std::string fp = f["path"].get<std::string>();
+                    if (!seenFields.insert(fp).second) { perr = "重复字段: " + schemaName + "." + fp; break; }
+                    const bool hasType = f.contains("type") && f["type"].is_string();
+                    const bool hasRef = f.contains("typeRef") && f["typeRef"].is_string();
+                    if (hasType == hasRef) { perr = "field 必须有 type/typeRef 之一: " + schemaName + "." + fp; break; }
+                    if (hasType) {
+                        const std::string ty = f["type"].get<std::string>();
+                        if (ty != "string" && ty != "number" && ty != "boolean" && ty != "color") {
+                            perr = "未知 type: " + ty; break;
+                        }
+                    } else {
+                        const std::string ref = f["typeRef"].get<std::string>();
+                        const std::string prefix = "#/$defs/";
+                        if (ref.rfind(prefix, 0) != 0 || !schema.contains("$defs") ||
+                            !schema["$defs"].contains(ref.substr(prefix.size()))) {
+                            perr = "未知 typeRef: " + ref; break;
+                        }
+                    }
+                }
+                if (!perr.empty()) break;
+            }
+        }
+        if (!perr.empty()) {
+            fprintf(stderr, "ERROR: part-types 自检失败 (%s): %s\n", perr.c_str(), partTypesPath.c_str());
+            return 2;
+        }
+    }
+
     // ③ 逐文件校验
     int totalErrors = 0, totalWarns = 0;
     for (const auto& file : layouts) {
@@ -128,7 +200,7 @@ int main(int argc, char* argv[]) {
             ++totalErrors;
             continue;
         }
-        auto issues = LayoutValidator::validateLayout(layout, schema, keys, strict);
+        auto issues = LayoutValidator::validateLayout(layout, schema, keys, strict, partTypes);
         for (const auto& is : issues) {
             printf("%s: %s %s %s\n", file.c_str(), is.jsonPointer.c_str(),
                    is.levelString(), is.message.c_str());

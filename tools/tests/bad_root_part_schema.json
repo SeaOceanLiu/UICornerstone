@@ -1,0 +1,57 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 80
+        },
+        "children": [
+          {
+            "type": "panel",
+            "id": "bg",
+            "rect": {
+              "x": 5,
+              "y": 5,
+              "w": 60,
+              "h": 30
+            }
+          }
+        ]
+      },
+      "parts": {
+        "root": {
+          "id": "$root",
+          "schema": "button",
+          "include": [
+            "colors"
+          ]
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A",
+      "id": "a",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 100,
+        "h": 80
+      },
+      "parts": {
+        "root": {
+          "colors": {
+            "background": {
+              "normal": "#112233FF"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

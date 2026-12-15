@@ -428,10 +428,35 @@ CR20261116001 已完成 `x-embedded-control` 契约与 Button/CheckBox `caption-
 - 引擎首批 M2 fixture：WinFrame `title-label` / `close-button`；`colors.close-button` 别名保留、内嵌优先。
 - 设计器状态保持 open，待 M2 实现与联调；引擎状态为「复核通过，待 M2 实施」。
 
+#### 2026-12-11 v1.4 M2 delta 复审：通过（附实施注意）
+
+- 复审对象：设计 14 v1.4 §3~§6；CR20261203005 继续作为 M2 总契约，CR20261211002 只负责 Dialog/ConfirmPopup fixture。
+- 上一轮 B1~B5/N1~N8 结论保持；v1.4 新增 C++ registry、`UIContext` pimpl、part schema、`include` 空语义、`persist:""`、lazy 与回放触发点，均已确认有落点。
+- 实施注意见 `design/CR20261211002_DesignerDesign_Review_v1.1.md` R1~R4：`caption-label` include 兼容、主题显式值记录、part 字段表、CR005 以 v1.4 为实施基线。
+- 结论：v1.4 M2 delta 通过；M2 实施基线为设计 14 v1.4，待 CR005 实施。
+
+#### 2026-12-11 M2 实施：通过
+
+- 引擎实现：`UIContext` pimpl `EmbeddedConfigStore`（不引入 json 公共头）、C++ descriptor registry、`ControlImpl::applyEmbeddedConfigs()` 薄入口、WinFrame `create()` 末尾回放、LayoutParser 注册 `title-label`/`close-button`。
+- schema：WinFrame 新增 `title-label`/`close-button` object + `x-embedded-control`；`caption-label` 显式 allowlist 保留。
+- validator：`x-embedded-control` 元校验 + part 字段递归；允许集合 = `include ∪ hostForwarded`，`exclude` 优先；负例 `bad_embedded_field.json` 拒绝。
+- 测试：`test_cr_embedded_v2` 26/26（Debug/Release）；全量回归 **102 OK / 0 FAILED**；`validate_layout` ctest 19/19；caption/WinFrame M1 回归通过。
+- 交付：Release DLL SHA256 `431aba7a1ca091371b7eeda27fa171eca9584d1838fb19eb19cfe2c65c23d907`；release/submodule 已同步；schema SHA256 `dc7df207268cb3d8693d4a48f37e5207edcd992b1dd283807d711f8952660dcf`；`validate_layout.exe` SHA256 `1ec10313f985d4cc84dbef1f61c187cf645bd26afbf38b3dc4fe62056e578a29`。
+- 结论：M2 引擎实施通过；设计器侧待 DLL 联调（CR20261211002 之后启动）。引擎项置 closed。
+
+#### 2026-12-11 实现检视修复：通过
+
+- 检视对象：`D:/GitSpace/CornerstoneDesigner/Temp/CR20261203005_Implementation_Review.md`；A/B 两项实现缺口。
+- A（validator 嵌套）：`LayoutValidator` 对 `font` 只允许 `name/size/style` 并校验类型（size integer、style string/array）；对 `shadow` 只允许 `enabled/offset/blur`，校验 enabled boolean、offset 仅 x/y 且 number、blur number；未知嵌套字段拒绝。新增 `bad_embedded_font_bogus` / `shadow_bogus` / `shadow_enabled` / `shadow_color` / `caption_font_bogus` 负例，`validate_layout` ctest 19/19。
+- B（主题 bool）：`ThemeRuntime::recordExplicitBool` 新增；`applyShadow.enabled` 与所有 bool part 标量统一记录 bool，主题晚应用后 `title-label shadow.enabled` 保持嵌入值（`test_cr_embedded_v2` E5/E5b）。
+- 其他：`warnOnce` 去重键加入 host 指针；`test_cr_embedded_v2` 增加 registry↔schema 一致性检查（E9）。
+- 检视追加（object part）：`LayoutValidator` 按目标 schema 递归校验 object（`rect` required x/y/w/h integer、additionalProperties:false），applier 支持 `rect` → `setRect`；`font.style` 数组按位 OR；`shadow.offset` 非 object 拒绝、`shadow.blur` 校验 [0,64]；新增 `embedded_rect_*` 与 offset/blur 负例。
+- 专项 **26/26**（Debug/Release）；validator ctest **19/19**；全量回归 **102 OK / 0 FAILED**。
+
 ### CR状态
 
-#### 设计器：open
-#### 引擎：设计复核通过（v1.1，2026-12-03）· 待 M2 实施
+#### 设计器：open（待 M2 DLL 联调）
+#### 引擎：closed（2026-12-11 M2 实施并验证；`test_cr_embedded_v2` 26/26，全量回归 102 OK，validator ctest 19/19，DLL `431aba7a…`）
 
 
 ## CR20261203006 applyFontDecl 不识别旧式 FontName 字体名
@@ -1194,3 +1219,603 @@ Dialog 当前默认按钮顺序固定为「取消在左、确认在右」（`Dia
 
 #### 设计器：closed（导出 dialogs/导入/C++ 工程复验通过）
 #### 引擎：closed（2026-12-11 检视边缘修复后重交付：内嵌 contextMenu 递归 detach/unregister；test_cr_layout_popup_lifetime 78/78，全量回归 101 OK，SFML/raylib 78/78，DLL `6f58b050…`）
+
+## CR20261211002 Dialog/ConfirmPopup 按钮 fixture（依赖 CR20261203005 M2）
+
+### 现状
+
+`design/14_通用内嵌控件能力扩展设计.md` v1.4 已按引擎 CR20261211002 评审修订。M2 总契约（`x-embedded-control` v2、运行时 descriptor registry、通用 applier、回放、validator）由 **CR20261203005** 承担；本 CR 只负责 **Dialog/ConfirmPopup 按钮 fixture 与设计器按钮行**，不重复定义 M2 总契约。
+
+引擎现状：
+
+- `ConfirmPopup` 只有 `m_btnConfirm`，没有 `cancel-button`；`Dialog` 才有 confirm/cancel；
+- Button 不支持 `alignment`，schema 也没有该字段；
+- `confirm-button.visible=false` 时按钮不创建，通用 applier 不能误诊断；
+- `Dialog::recreateButtons()` 会替换按钮，不会重新走 `Dialog::create()`；
+- 字体继承 `resolveFontInheritance` 可能覆盖 embedded 字体；
+- 引擎不读取 schema 注解，需要 C++ 运行时 descriptor registry；
+- `UIContext` 直接持有 json 会把依赖带进 `ControlBase.h`；
+- `validate_layout` 目前不递归校验 part 对象；
+- Dialog 现有 `confirm-button` 对象已有 `text/rect/visible`，不能与样式字段生成重复键。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-11 初次提交CR
+
+- 目标：为 Dialog/ConfirmPopup 按钮提供声明式颜色/字体样式，设计器生成按钮样式行。
+- 初版范围包含 ConfirmPopup `cancel-button`、Button `alignment`、`extended[persist]` 与 `confirm-button` 双来源等，已由引擎评审指出问题。
+
+#### 2026-12-11 引擎评审：需修订后复审
+
+- 评审对象：设计 14 v1.3 与 CR20261211002；完整意见见 `D:/GitSpace/UIControls/design/CR20261211002_DesignerDesign_Review.md`。
+- 结论：方向认可，暂不通过；P0-1~P0-12 需修订后复审，未进入实施。
+- 主要阻断：ConfirmPopup 无 cancel；Button 无 alignment；隐藏 confirm 的 lazy 语义；recreateButtons/主题/字体继承；运行时 descriptor 来源；UIContext json 头依赖；strict validator；D1~D8 未定义；CR005 范围重叠；confirm-button 模型合并；caption-label 接管风险；title-label include 过宽。
+
+#### 2026-12-11 设计 v1.4 修订：待复审
+
+- **CR 归属**：CR20261203005 保留为 M2 总契约；本 CR 只做 Dialog/ConfirmPopup fixture 与设计器按钮行，依赖 CR005。
+- **白名单**：ConfirmPopup 仅 `confirm-button`；Dialog `confirm-button` + `cancel-button`；删除所有“ConfirmPopup cancel-button”表述。
+- **字段**：首批仅 `colors`（background/border/text/text-shadow 四态）、`font`、`font-size`、`border-visible`；删除 `alignment`（Button 当前不支持，如需另立 CR）；`text`/`rect`/`visible` 沿用现有字段。
+- **lazy**：`confirm-button.visible=false` 时配置保留，`setConfirmButtonVisible(true)`/`createConfirmButton()` 后回放；合法隐藏不诊断；最终仍无目标才诊断一次。
+- **回放触发点**：宿主 create 末尾、`createConfirmButton()`/`createCancelButton()`、`recreateButtons()`、ColorPicker `removeAllControls()+recreateButtons()`、主题晚应用；`applyingEmbedded` per-host。
+- **字体**：embedded font/font-size 标记显式或放到 `resolveFontInheritance` 之后；父链不得覆盖。
+- **运行时 descriptor**：C++ 静态 registry；schema 注解只作设计器/validator 源；增加一致性检查。
+- **UIContext**：pimpl/不透明 store，不把 json 带进公共头；out-of-line 析构。
+- **validator**：新增 `part-label`/`part-button` 或按 schema 取 properties；元校验 + 递归字段 + include/exclude；若不实现则删除 strict 承诺。
+- **D1~D8**：在设计 14 §4.4 定义，CR 直接引用；不再引用未定义的 Dialog D1~D8。
+- **模型**：`confirm-button`/`cancel-button` 各为单一对象，合并 text/rect/visible/colors/font/font-size/border-visible；导出不生成重复键；ConfirmPopup 无 cancel 行。
+- **caption-label**：M2 保留 V1 路径，不接管；79/79 回归。
+- **title-label**：显式 include 允许列表，未列入字段不生效。
+
+- 验收：
+  - E1~E10（设计 14 §6）+ D1~D8（§4.4）；
+  - D1 ConfirmPopup 只有 confirm；D2 Dialog 两按钮；D3 隐藏→显示；D4 recreateButtons/ColorPicker；D5 主题晚应用；D6 字体继承；D7 controls/dialogs；D8 保存重开/导出 C/C++；
+  - strict 接受合法 part、拒绝非法注解/字段；auto=2/3 PASS；
+  - caption 79/79、WinFrame M1 不回归。
+
+#### 2026-12-11 引擎复审 v1.4：通过（附实施注意）
+
+- 复审对象：设计 14 v1.4 与 CR20261211002 设计 v1.4；完整意见见 `design/CR20261211002_DesignerDesign_Review_v1.1.md`。
+- 上一轮 P0-1~P0-12 已响应：ConfirmPopup/Dialog 白名单、移除 `alignment`、lazy 隐藏、回放触发点、字体继承、C++ registry、`UIContext` pimpl、part schema、D1~D8、CR005 归属、单对象模型、caption V1 保留、title-label allowlist。
+- 实施前必闭：R1 `include` 空数组语义与既有 `caption-label` 描述符冲突（需更新 schema/设计 11，或保留 V1 语义）。
+- 实施注意：R2 主题显式值记录；R3 part-button/part-label 字段表覆盖现有 `text`/`rect`/`visible`；R4 CR005 记录 v1.4 delta。
+- 结论：设计复审通过（附实施注意）；CR 保持 open，实施待 CR005 M2 与 13 号门禁刷新。
+
+#### 2026-12-12 引擎实现：通过
+
+- registry：新增 ConfirmPopup `confirm-button`、Dialog `confirm-button`/`cancel-button` 的 C++ descriptor；schema 同步 `x-embedded-control`（include text/rect/visible/colors/font/font-size/border-visible，propertyMap text→caption）。
+- 解析/回放：`LayoutParser` 在属性解析后、create 前绑定上下文并注册 part；`ConfirmPopup::create/open/createConfirmButton`、`Dialog::create/open/createCancelButton/recreateButtons` 均回放。
+- rect 保持：`applyRectObject` 同步 `setConfirmButtonRect`/`setCancelButtonRect`，避免 open/layoutContent/recreateButtons 覆盖 part rect。
+- Button `font.style`：对 Button 目标取 caption Label 并应用位 OR；D1g 覆盖 `["bold","italic"]`→3。
+- rect 叶子 exclude：validator 对 `rect.x/y/w/h` 叶子 exclude 直接拒绝；applier 不半应用。
+- 测试：`test_cr_embedded_dialog` **32/32**、`test_cr_embedded_v2` **30/30**、validator ctest **20/20**；全量回归 **103 OK / 0 FAILED**；`test_dialog_cabi` 恢复通过。
+- 交付：DLL SHA256 `923b7ea926ea34804ed68b4c8ff27da15bf3cc850cc8fd60856d616806da873f`；schema `f9f7cf6f4596a7373d33604f1734554541f5b5e05a396f92442ecac7bc5dbd84`；`validate_layout.exe` `79a4f4659a43406080bc036de9e2e28f06afda0c8b18fb566def48dc6cbd7245`；release/submodule 已同步。
+- 结论：引擎 fixture 完成；设计器侧可用新 DLL 联调 D1~D8。
+
+#### 2026-12-12 设计器联调/视觉验证：通过
+
+- 设计器接入新 schema/registry，按钮样式组保持单一对象；跳过通用内嵌标量组，避免 text/visible/font-size 重复行。
+- `applyDialogButtonObject` 支持 Button `font.style` 位（caption-label bold/italic/underline/strikethrough）。
+- 补强 D3 隐藏→显示、D6 父字体 vs embedded、D8 保存重开/JSON/C++ 导出；ConfirmPopup 无 cancel；导出布局 strict PASS。
+- 设计器验证：auto=2 **709/0**（CR11002 新增 44 项）、auto=3 REPORT-OK、主布局/导出布局 strict PASS、Release 零警告；视觉预览 DlgOK/DlgCancel/PopOK 颜色/文字/位置确认。
+- 引擎交付自测复核：dialog 32/32、v2 30/30、validator 20/20。
+- 结论：CR11002 双方 closed；CR11003 可启动（等待指令）。
+
+### CR状态
+
+#### 设计器：closed（2026-12-12 按钮行/单一模型/导出/视觉验证通过）
+#### 引擎：closed（2026-12-12 Dialog/ConfirmPopup fixture 实施；dialog 32/32、v2 30/30、validator 20/20、全量 103 OK、DLL `923b7ea9…`）
+
+## CR20261211003 组件实例部件覆盖（ComponentPart v3 / M3）
+
+### 现状
+
+组件定义（`components[name]`）目前只有 `props` 顶层传值 + `template`；实例节点只能覆盖根级顶层 props。模板子控件 id 在引擎展开时变为 `instanceId__childId`，但实例没有“按稳定子部件覆盖属性”的模型：
+
+- 设计器组件实例只显示 props 表单，不能编辑模板子控件的文本/颜色/字体等；
+- 引擎 `instantiateComponent` 展开后没有实例级 part 应用入口；
+- 直接 `FindControl(instanceId__childId)` 只能运行期改，无法保存/重开/导出；
+- 组件定义变更/子控件重命名后，实例覆盖容易悬空或误写。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-11 初次提交CR
+
+- 目标：在 ControlPart v2 基础上增加组件实例部件（ComponentPart v3），让实例覆盖模板显式暴露的子部件。
+- 初版示例使用嵌套 `props` 对象、配置挂目标 `Control*`、part.id 未限制 `__`、validator 无落点，已由引擎评审指出问题。
+
+#### 2026-12-11 引擎评审：需修订后复审
+
+- 评审对象：设计 14 v1.3 §5.9 与 CR20261211003；完整意见见 `D:/GitSpace/UIControls/design/CR20261211003_DesignerDesign_Review.md`。
+- 结论：方向认可，暂不通过；P0-1~P0-8 需修订，M3 待 M2 稳定后实施。
+- 主要阻断：实例 props 语法；配置挂宿主 vs 目标；part.id 前缀/跨实例误写；组件定义/实例被 validator 跳过；parts 定义/orphan 规则；合并顺序/字体/主题；目标重建回放；验收编号不统一。
+
+#### 2026-12-11 设计 v1.4 修订：待复审
+
+- **实例 props 语法**：沿用现有实例节点**顶层同名字段**（如 `"title":"实例标题"`），不使用嵌套 `"props":{...}`；`parts` 是新增的实例级部件覆盖。
+- **配置存储**：统一挂**实例根 + part 名称**，不挂目标 `Control*`；目标替换/实例根 recreate 后按 `part.id` 重新解析并回放。
+- **part.id 安全边界**：单 token，拒绝空串、点号、`__`、路径分隔符；必须是模板内**直接子控件**；解析必须校验目标属于当前实例子树；外层 parts 不得穿透嵌套组件内部。
+- **schema/validator**：新增 `$defs/component-def`、`$defs/component-part`、实例 `parts` 形态；validator 校验 part 名称/id 唯一、schema 已知、目标存在/类型匹配、include/exclude 冲突；普通控件出现 `parts` 报错；若本轮不实现则删除 strict 承诺。
+- **orphan 策略**：定义删除/改名时实例旧值保留但每次加载警告一次（或设计器迁移），不静默写错误目标；part 名称稳定、组件内唯一。
+- **优先级**：主题/默认 → 模板 → 实例顶层 props/`{{ }}` → 实例 `parts` → 运行期 API；parts 后写 inner wins；字体应用标记显式或放到 `resolveFontInheritance` 之后；主题晚应用不得覆盖 parts 显式值。
+- **回放**：实例根 create/recreate、目标替换/移除再创建、目标同指针 recreate 均需定义；配置挂实例根，目标替换后重放。
+- **验收编号**：统一使用设计 14 §7.5 的 C1~C8，删除 P1~P6 重复编号。
+- **设计器**：组件编辑 parts 声明只允许直接子控件；实例属性组写 `extended["parts"]`；幽灵展开与引擎共用合并顺序；多选 gate；诊断带实例/组件/part 名。
+
+- 验收：C1~C8（设计 14 §7.5）；保存重开/导出 C/C++；strict；多实例/嵌套/重命名；M2 回归。
+
+#### 2026-12-11 引擎复审 v1.4：通过（附实施注意）
+
+- 复审对象：设计 14 v1.4 §7 与 CR20261211003 设计 v1.4；完整意见见 `design/CR20261211003_DesignerDesign_Review_v1.1.md`。
+- 上一轮 P0-1~P0-8 已响应：实例顶层 props、实例根配置、`part.id` 安全边界、component-def/part schema、orphan、合并顺序、目标替换回放、C1~C8。
+- 实施注意：R1 同指针 recreate 语义需确定；R2 component-part 字段表/实例 parts strict；R3 orphan/主题显式值落点；13 号门禁刷新。
+- 结论：设计复审通过（附实施注意）；M3 待 M2 稳定后实施。
+
+#### 2026-12-12 引擎实现：通过
+
+- 组件定义 `parts`：解析 `id/schema/include/exclude/propertyMap`；`id` 必须是模板直接子控件、单 token；schema 首批 label/button。
+- 实例 `parts`：`instantiateComponent` 展开后按 `instanceId__part.id` 解析目标，校验直接父子树；`makeComponentPartConfig` 生成动态 config，挂实例根 + part 名称；parse 期显式应用，实例根 create/recreate 通过 `applyEmbeddedConfigs` 回放。
+- 多实例/嵌套：id 前缀隔离；直接子控件校验阻断跨级；实例 props 仍为顶层字段。
+- validator：新增 component-def/component-part/实例 parts 校验（direct child、token、schema、include/exclude、值递归）；普通控件出现 `parts` 仍按控件级未知键拒绝。
+- 测试：`test_cr_component_parts` **12/12**；`test_cr_embedded_v2` 30/30、dialog 32/32、validator ctest **24/24**；全量回归 **104 OK / 0 FAILED**。
+- 交付：DLL `a736f45786d5ebc3b6292418b40c3dc3de4c66557794a56a6e0f49b58969c1be`；schema `a756fb92518c72ca53209d621a7b8b663ba17b5036205f68baab1f28d30adc60`；`validate_layout.exe` `ef787e3ca67f730b9d19e1c7b56d7c3bf27aa021a148a3e077d7c099a88a23ce`；release/submodule 已同步。
+- 检视补丁：validator 新增模板直接子控件 id→type 映射，`part.schema` 必须与目标类型一致且仅允许 label/button；`propertyMap` 必须 object/值为 string。新增 type mismatch、unsupported schema、propertyMap 三个负例；validator ctest 24/24。
+- 结论：M3 引擎实现完成；设计器侧待实例 parts 声明/属性组/幽灵联调。
+
+#### 2026-12-12 引擎修复：空 part / 字体覆盖预览崩溃
+
+- 设计器阻断：auto=3 预览 `Temp/cr11003_empty_part_crash.json`（title 覆盖 `font.size` + `ok:{}`，strict PASS）触发 `UICornerstone_Render` AV；移除空 part 后偶发通过，实际与空对象无关。
+- 根因：组件 parts 在外层 `parseControl` 的 `DeferRecreate` 作用域内应用；`Label::setFontSize` 先释放字体，`recreate()` 被延迟标志跳过，留下空字体 + 旧文本缓存，字体资源释放后首帧绘制读悬垂数据。
+- 修复：`LayoutParser` 将 parts 挂起到 `parseLayout` 末尾，全部 `DeferRecreate` 退出后统一注册/应用，再执行 `resolveFontInheritance`；配置改为延迟应用时注册，避免宿主 create 在解析期提前回放；空 part `{}` 明确为 no-op，保留模板值。
+- 回归：`test_cr_component_parts` **13/13**（新增 C6 空 part no-op；双实例 font-size 覆盖）；v2 30/30、dialog 32/32、validator ctest 24/24；Release 专项 13/13；全量回归 **104 OK / 0 FAILED**（`test_cr_destroy_id` 首轮脚本 90s 超时，单独复跑 11/11，非修复相关）；设计器复现布局 validator strict PASS。
+- 交付：Release DLL `52e22cc8272f826587f242f7435e5b8c91f34a9095e0364ef52887858ad6d0db`；schema `a756fb92518c72ca53209d621a7b8b663ba17b5036205f68baab1f28d30adc60`、`validate_layout.exe` `ef787e3ca67f730b9d19e1c7b56d7c3bf27aa021a148a3e077d7c099a88a23ce`（未变）；`release/tools/PropertyNames.h` 补齐 M3 `kJsonParts`（685 键，`fef8b853…`）。release/submodule 已同步，用户手册补充空 part no-op 语义；Release validator 全量 `layouts/*.json --strict` PASS。
+- 结论：空 part 阻断闭环；设计器可继续 Parts 声明/属性组/幽灵联调。
+
+### CR状态
+
+#### 设计器：open（引擎 DLL 已交付，待组件 parts 声明/实例属性组/幽灵联调）
+#### 引擎：closed（2026-12-12 M3 实施 + 空 part 修复；component parts 13/13、v2 30/30、dialog 32/32、validator 24/24、全量 104 OK、DLL `52e22cc8…`）
+
+## CR20261211004 caption-label include allowlist 与空 include 语义
+
+### 现状
+
+设计 14 v1.4 规定 `include: []` = 不开放任何可选字段。但引擎 schema 中 Button/CheckBox 两处 `caption-label` 仍是 `include: []`；设计 11 和设计器 `CanvasPane::rebuildDynamicRows()` 仍按“空 include = 全部允许”处理，Button/CheckBox 的“内嵌文本”行依赖该旧语义。若直接按 v1.4 实施，现有 caption-label 行会消失。该问题是 CR20261211002 实施前必须闭环的 R1。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-11 初次提交CR
+
+- 建议/要求：
+  1. Button/CheckBox 两处 `caption-label` schema 注解改为显式 V1 allowlist：`alignment`、`line-height`、`line-spacing-ratio`、`shadow.blur`；保留 `exclude:["text-shadow-blur"]` 与 `propertyMap`；`persist` 使用字符串。
+  2. `include` 空数组统一为“不开放任何可选字段”，不再保留“空 include=全部”的旧语义；同步设计 11、设计器 `CanvasPane` 的 `inc()` 与 `kUnsafe` 条件化。
+  3. 保持 Button/CheckBox caption-label 现有行/持久化/79/79 回归；strict 接受显式 allowlist，拒绝未列入字段。
+  4. 与 CR20261211002 的关系：R1 闭环是 CR11002 实施前置；CR11002 不重复定义 caption-label。
+- 验收：
+  - Button/CheckBox 内嵌文本组仍显示 alignment/line-height/line-spacing-ratio/shadow.blur；
+  - `text-shadow-blur` 仍被 exclude，不出现双入口；
+  - 未列入 allowlist 的 Label 字段不生效；
+  - 保存/打开/撤销/导出往返；caption 79/79；strict PASS。
+
+#### 2026-12-11 引擎评审：需修订（allowlist 与 V1 兼容性）
+
+- 评审对象：设计 11 v1.2 与 CR20261211004；完整意见见 `design/CR20261211004_CaptionLabel_Allowlist_Review.md`。
+- 方向通过：`include: []` 统一为“无字段”，`persist` 空串，caption-label V1 行保留。
+- 阻塞：v1.2 allowlist 仅 `alignment`/`line-height`/`line-spacing-ratio`/`shadow.blur`；`caption`/`font`/`font-size`/`colors`/`shadow.enabled`/`shadow.offset` 仍在 `hostForwarded`。若 strict 只认 include，既有 V1 布局/测试（`layouts/cr_embedded_label.json`、`test_cr_button_empty_caption`、`test_cr_caption_blur`）会被拒绝。需定义 validator 允许集合 = `include ∪ hostForwarded`（exclude 优先），或把 V1 字段加入 include。
+- 另：设计器 `CanvasPane.cpp` 的 `inc()`/`kUnsafe` 仍是旧语义，CR11004 代码待 schema 交付。
+- 结论：暂不能交付引擎 schema；R1 仍为 CR11002 实施前置。
+
+#### 2026-12-11 引擎交付：schema（P0-A 闭环）
+
+- 设计 11 v1.2.1 已将 validator 允许集合改为 `include ∪ hostForwarded`，`exclude` 优先；`caption/font/font-size/colors/shadow.enabled/shadow.offset.*` 仍 strict 通过，未列入允许集合的 `clickable`/`offset` 等拒绝。
+- 引擎更新 `docs/schema/declarative-ui.schema.json` 的 Button/CheckBox 两处 `caption-label`：`include=["alignment","line-height","line-spacing-ratio","shadow.blur"]`，`exclude=["text-shadow-blur"]`，`hostForwarded`/`persist` 保留。
+- 验证：`validate_layout --schema-only` PASS；`layouts/cr_embedded_label.json`、`layouts/test_layout.json` 及全量 `layouts/*.json` `--strict` PASS；`test_cr_embedded_label` 53/53、`test_cr_caption_blur` 24/24、`test_cr_button_empty_caption` 86/86、`test_colorfixes` fail=0。
+- 交付：`release/docs/schema`、`release/tools/schema` 与 `subModules/UICornerstone/docs/schema`、`tools/schema` 已同步，SHA256 `2c12576f90437cae17979205b63e4e3d7d271989ba267891e8a630ca49c550df`（CR11004 交付时；M2/CR11002 加入 title-label/close-button、Dialog/ConfirmPopup 后当前 schema 为 `f9f7cf6f…`）。
+- P0-B 仍待设计器 `CanvasPane::inc()`（空 include=不开放）与 `kUnsafe`（按 descriptor include 条件化）同步；CR11004 保持 open，作为 CR11002 前置跟踪。
+
+#### 2026-12-11 P0-B 复核：通过
+
+- 设计器 `src/CanvasPane.cpp:8315-8323`：`inc()` 对缺失/空 include 返回 false，不再“全部允许”。
+- `kUnsafe` 仅保留行为/非样式键（`type/clickable/debug-draw/expand/offset/size/style/font-file/font-resource`）；`caption/font/font-size/colors/text-shadow-blur` 改由 `include ∪ hostForwarded` / `exclude` 判定。
+- 设计 11 升级 v1.2.2；设计器验证 auto=2 662/0、auto=3 REPORT-OK、strict PASS。
+- 剩余：validator 递归 allowlist 拒绝语义随 CR20261203005 M2；CR11004 继续保持 open，作为 CR11002 前置。
+
+### CR状态
+
+#### 设计器：closed（P0-A/P0-B 已完成，引擎复核通过）
+#### 引擎：closed（2026-12-11 schema + validator 递归 allowlist 随 CR005 M2 交付；允许集合 = include ∪ hostForwarded，exclude 优先；DLL `431aba7a…`）
+
+## CR20261211005 标准加载 context-menu-id 目标绑定（13 G4）
+
+### 现状
+
+设计 13 v2.8 的 G4：ContextMenu 目标绑定只在 `.csd metadata.contextMenuTargets`，标准加载后目标控件没有右键菜单；`context-menu-id` 不存在。该缺口与 CR20261211002/003 的 ControlPart/ComponentPart 没有直接技术依赖，但在 13 号门禁中仍是唯一未关闭的 P0。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-11 初次提交CR
+
+- 建议/要求：
+  1. 目标控件 JSON 支持 `context-menu-id`，在全部控件创建后延迟绑定；目标/菜单创建顺序无关。
+  2. id 缺失/重复 warning，不影响宿主加载；同一菜单允许多目标引用。
+  3. 菜单销毁/目标销毁解绑，不悬挂；与内嵌 `contextMenu` 对象共存时显式 id 优先或报错，需定一种并测试。
+  4. 设计器导出优先使用 `context-menu-id`；旧 `.csd metadata` 做兼容迁移。
+  5. 不纳入 CR20261211002/003 实施范围；作为 13 v2.9 门禁的独立 CR。
+- 验收：
+  - 标准加载后右键目标弹出菜单；目标/菜单前后顺序均生效；
+  - 缺失/重复/销毁/多目标/共存/自引用边界；
+  - strict/导出/设计器预览；全量回归。
+
+#### 2026-12-11 引擎评审：登记通过（独立项，待设计）
+
+- 评审对象：CR20261211005（13 G4）；完整意见见 `design/13_标准加载器兼容性缺口_评审意见.md`。
+- 与 CR11002/003 无直接技术依赖，不阻塞；需先出 `context-menu-id` 延迟绑定设计（解析时序/缺失重复/多目标/销毁/内嵌优先级/循环）。
+- 结论：独立 CR 跟踪，进入设计阶段。
+
+### CR状态
+
+#### 设计器：open
+#### 引擎：open（2026-12-11 独立项登记；待设计；不阻塞 CR11002/003）
+
+## CR20261212001 CheckBox 预览 caption 不可见（解析期 DeferRecreate）
+
+### 现状
+
+`Temp/Dialog testing.csd` / 任意含 CheckBox 的布局在预览中只看到复选框方框/边框，caption 文本不显示：
+
+- 布局：`Temp/cr_checkbox_caption.json`（caption=`复选框`，text=`#333333FF`），validator strict PASS。
+- 引擎预览：`CheckBox` 的 caption-label 句柄 `GetPtr("caption-label")` 返回有效，但 `visible=0`；host caption/text 读回正常。
+- 设计器 auto=3 断言 `preview checkbox caption` FAIL；截图仅见方框边框。
+
+根因（只读分析）：
+
+- `LayoutParser::parseCheckBox` 先 `make_shared<CheckBox>` + `adoptContext`，此时 CheckBox 构造期 `createCaption()` 在 DeferRecreate/无 context 下提前创建 caption Label；
+- 随后 `setCaption` 触发 `Label::recreate()`，解析期 DeferRecreate 直接 return，caption Label 保持未创建/不可见与空文本缓存；
+- 解析结束没有再补一次 caption 重建，最终只绘制 CheckBox 方框（边框），caption 不绘制。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-12 初次提交CR
+
+- 建议/要求：
+  1. `parseCheckBox` 在 `adoptContext`/create 前完成 caption 设置，或在解析结束/DeferRecreate 退出后显式重建 caption Label；
+  2. 确保 caption Label `visible=true` 且文本缓存按最终 caption 重建；
+  3. 补正例：`check-box` caption 在预览中可见，`GetPtr("caption-label")` visible=1；
+  4. 补负例/回归：不改变无 caption CheckBox 的方框-only 行为。
+- 验收：
+  - `Temp/cr_checkbox_caption.json` 预览显示“复选框”文本与方框；
+  - caption 颜色/字号/checked 状态正常；
+  - 现有 CheckBox 测试与 M2/M3 回归不降级。
+- 设计器侧：auto=3 已加入 `preview checkbox caption` 检查（当前 FAIL）；引擎修复后应变 OK。
+
+#### 2026-12-12 设计器侧复核：外框根因在导出；caption 临时兜底
+
+- 外框：设计器放置 CheckBox 时写入了通用 `colors.border`，引擎“设色即显示”（P0-43）把 `border-visible:false` 覆盖为 true；已改为 CheckBox 不写通用 border 色组，预览/导出始终剥离设计器默认 border，勾选盒边框仍由 `box-border-color` 控制。
+- caption：确认引擎 `LayoutParser::parseCheckBox` 解析期 `DeferRecreate` 导致内部 Label 停在 `visible=0`；设计器预览在 `LoadLayout` 后重设一次 caption 触发补建（引擎修复后删除此兜底）。
+- auto=3 断言改为 `preview checkbox caption/border OK`（caption 可见 + 深色文本 + 本体无外框）；当前 Debug auto=2 745/0、auto=3 REPORT-OK。
+- 引擎侧仍请按初次 CR 修复解析期 caption 重建；修复后设计器移除兜底复验。
+
+#### 2026-12-12 引擎分析：设计待评审
+
+- 根因确认：`parseControl` 的 `DeferRecreate` 覆盖整个 `parseCheckBox`；CheckBox 构造函数创建内部 caption Label 后，`adoptContext` 触发的 `Label::recreate()` 被延迟标志跳过；随后 `setCaption`/`setFontSize` 的重建仍被跳过，末尾 `CheckBox::create()` 因 `m_isCreated=true` 直接返回，caption 最终 `m_isCreated=false`/`visible=false`、文本缓存为空。
+- 方案：新增 `LayoutParser` 待处理 CheckBox 队列，在全部 `parseControl` 的 DeferRecreate 退出后调用 `CheckBox::rebuildCaptionAfterParse()`；只重建同一 caption Label（不替换指针），随后重算 box/占位。**（v1.1 已调整为 `resolveFontInheritance` 之后重放内嵌字体再重建，见下条评审记录。）**
+- 设计文档：`design/CR20261212001_CheckBox_Caption_DeferRecreate_Design.md`（v1.1 待复审）。
+- 本阶段未修改引擎源码，未提交/推送。
+
+#### 2026-12-13 设计器评审：方案 A 有条件通过；补字体继承阻断
+
+- 评审确认根因与方案边界：解析全部退出后只重建内部 caption、不替换指针、不调用 `CheckBox::recreate()` 正确。
+- 阻断项：`caption-label` 内嵌字体可能被 `resolveFontInheritance()` 覆盖。设计器只读复现：CheckBox 顶层 `font-size:20` + 内层 `font.size:18`，当 CheckBox 位于最后 root 时实际变为 20。原因是 caption Label 无显式字体上下文，且 `CheckBox::setFont()/setCaptionSize()` 不更新 context。
+- 引擎修订 v1.1：队列记录 caption-label 显式 `font.name/size`，在 `resolveFontInheritance()` **之后**重放覆盖值，再重建 caption；这样同时覆盖顶层同节点与父链继承，保留 per-field inner wins。
+- 新增 C9b/C9c：单根 Panel 下 font.size/font.name 冲突，以及父 Panel 继承冲突；C7 改为与正常创建基线对齐；队列 finalize 时 `swap` 到局部变量释放。
+- 设计文档 v1.1 已提交待复审；设计器项保持 open，引擎项 open，未实施。
+
+#### 2026-12-13 设计器 v1.1 复审：通过；明确多 root 限制
+
+- 复审结论：A2 可闭环内嵌字体继承问题，无新增阻断项；顶层/父链/非最后 root 的内嵌覆盖、per-field、队列释放、C7 基线、C9b/C9c 均认可。
+- 范围澄清：`parseLayout()` 仍只对最后一个 top-level root 调用 `resolveFontInheritance()`，A2 只保证所有 root 的 caption 可见与内嵌字体覆盖一致，不修复非最后 root 的父链继承 parity。
+- 设计 v1.2 修订：C12 拆为 C12a（全部 root 的 caption 可见 + 内层 font.name/size 覆盖一致）与 C12b（非最后 root 的父链继承 known limitation，另立 CR 或明确不纳入）；边界表改为“内嵌字体覆盖与 caption 重建不受 root 顺序影响”；新增 C13（额外 recreate 后 TextLeft/默认对齐显式化回归）。
+- 设计文档 v1.2 评审通过，进入待实施。
+
+#### 2026-12-13 v1.2 复审补充：C13 基线澄清
+
+- 设计器确认 v1.2 通过；仅提醒 C13 不硬编码 TextLeft 的 `AM_MID_RIGHT`，应以正常创建的同 layout CheckBox 为基线比较最终 rebuild 前后一致性。
+- 若正常创建路径下 TextLeft 默认对齐已与概念值不一致，属既有 `syncCaptionAlignmentFromLabel()`/`adjustSpaceAssignment()` 问题，另立 CR，不纳入本 CR。
+- 设计 v1.3 已更新：C13 改为正常创建基线；新增非目标/风险/实施前确认项；其余 A2、字体继承、队列释放、C7 基线不变。
+- 设计文档 v1.3 评审通过，进入待实施。
+
+#### 2026-12-13 引擎实施：完成并回归通过
+
+- 实现：`LayoutParser::PendingCheckBoxCaption` 队列记录 caption-label 显式 font.name/size 与 JSON visible；`parseLayout` 顺序 component parts → `resolveFontInheritance` → CheckBox 字体重放/`rebuildCaptionAfterParse()`；`Label::rebuildAfterDeferredParse()` 提供延迟作用域外的内部重建入口。只重建同一 caption 指针，不调用宿主 `CheckBox::recreate`，`visible:false` 保持。
+- 测试：新增 `layouts/cr_checkbox_caption.json` 与 `test_cr_checkbox_caption`，Debug/Release **32/32**；覆盖顶层/父链 font.size、font.name、多 root、root recreate、visible:false、TextLeft/TextRight 对齐基线、显式 alignment。`test_cr_embedded_label` 53/53；全量回归 **105 OK / 0 FAILED**；validator ctest 24/24；release validator 全量 layouts strict PASS。
+- 交付：Release DLL `11d256f6a13a88d429349b8e7ebe48d482330e6fc4a2c49a2a5bcff571ff1c6b`；schema `a756fb92…`、tool `ef787e3c…`、PropertyNames `fef8b853…` 未变；release/submodule 已同步；用户手册补充 JSON caption/内嵌字体说明。
+- **交付头补丁**：应设计器 SDK 头完整性观察，`release/binding/include/PropertyNames.h` 与 `subModules/.../binding/include/PropertyNames.h` 已从旧 `efd6b3ca…` 同步为 `fef8b853…`（含 `kJsonParts`）；同时补 `release/include/PropertyNames.h` / submodule `include/PropertyNames.h`，使 binding `CopyPropertyNames` 能找到核心源。DLL 哈希不变。
+- 设计器复验：已删除 `src/App.cpp` 的 `repairCheckBoxCaptionLabels()` 兜底；Debug auto=2 **753/0**、auto=3 `preview checkbox caption/border OK + REPORT-OK`、`layouts/main_layout.json`/`Temp/cr_checkbox_caption.json` strict PASS、Debug/Release 零警告；设计器项 closed。
+- C12b（非最后 root 父链继承）保持 known limitation，另立 CR。
+- 设计文档 v1.4 closed；引擎项 closed，待设计器移除兜底复验。
+
+### CR状态
+
+#### 设计器：closed（2026-12-13 已移除兜底；auto=2 753/0、auto=3 caption/border OK + REPORT-OK、strict PASS、Debug/Release 零警告）
+#### 引擎：closed（2026-12-13 实施；CheckBox caption 32/32、embedded label 53/53、全量 105 OK、DLL `11d256f6…`；binding 发布头已同步 `fef8b853…`）
+
+## CR20261213001 嵌套组件部件覆盖（ComponentPart v4）
+
+### 现状
+
+M3 的 `component-part` 只支持直接子控件 `label`/`button`。组件 B 含两个组件 A 实例时，B 实例无法覆盖 A 内部的 `btn1`/`btn2`；当前 `applyComponentParts` 对 schema 非 label/button 直接拒绝，且禁止跨层。需要递归组件 parts 覆盖，但每层仍只允许直接子控件。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-13 初次提交CR
+
+- 设计文档：`D:\GitSpace\CornerstoneDesigner\design\17_嵌套组件部件覆盖设计.md` v1.0（待评审）。
+- 目标：A 公开 btn1/btn2；B 公开两个 A 实例；B 实例通过 `parts.inst_A_1.parts.btn1` 递归覆盖，两个 B 实例互不影响；设计器提供嵌套分组树。
+- 验收：N1~N10（设计器）；引擎专项 C1~C12 扩展。
+
+#### 2026-12-13 引擎评审：需修订后复审
+
+- 评审对象：设计 17 v1.0；完整意见见 `design/CR20261213001_DesignerDesign_Review.md`。
+- 结论：方向通过；存在 5 项 P0 实施阻断，暂不可直接实施。
+- P0-1：解析前注入子实例 JSON 只覆盖首次加载，未定义外层实例根/内层目标替换的稳定存储与回放；N8 目标替换无法保证。
+- P0-2：组件目标 part 未独立建模，当前会误走 `makeComponentPartConfig`/`applyEmbeddedConfigTo`；需明确组件目标只做结构注入、跳过 leaf config，并定义描述符/值字段。
+- P0-3：合并顺序（replacePlaceholders/prefixIds/模板默认 parts）与深合并数组/标量/null 规则未定义。
+- P0-4：validator/schema 递归规则、组件名 schema、模板默认 parts、深度/循环/orphan 级别未定义；当前 validator 仍硬编码 label/button。
+- P0-5：B 模板 A 实例默认嵌套 parts 的优先级未纳入验收，需支持或明确排除。
+- P1：component 目标 include/exclude/propertyMap 语义、占位符、诊断去重、引擎测试矩阵、用户文档/导出计划、深度常量。
+
+#### 2026-12-13 v1.1 复审：通过（附实施注意）
+
+- 设计 v1.1 已逐项闭环 P0-1~P0-5：运行期重放移 CR20261213002；组件目标仅 `{id,schema}` + `{parts}`；固定注入/深合并顺序；validator 递归表/深度 8/模板默认 parts；N5b/C4/C5。
+- 复审结论：**通过（附实施注意）**，可进入实施准备。
+- R1：orphan/改名/目标缺失的 Error/Warning 级别需统一；建议结构 orphan=Error、运行期 target missing=Warning，N6 拆分。
+- R2：C15“主题晚应用如支持”需变为确定承诺或明确删除。
+- R3：组件目标 part 跳过 leaf `EmbeddedConfig` 需有防二次应用断言。
+- R4：B 模板默认 parts 的 validator 递归入口需明确。
+- R5：`warnOnce` key 需带外层实例 id + 完整路径。
+- R6：CR20261213002 边界保持独立，v4 不承诺运行期 target 替换重放。
+- 复审文档：`design/CR20261213001_DesignerDesign_Review_v1.1.md`。
+
+#### 2026-12-13 v1.2 实施准备复核：通过
+
+- design/17 v1.2 已落实 R1~R6：结构 orphan=Error/运行期 target missing=Warning、C15 固定主题承诺、C2b 防二次应用、模板默认 parts validator 入口、warnOnce 完整路径；N8 保持 CR20261213002。
+- 复核文档：`design/CR20261213001_DesignerDesign_Review_v1.2.md`；结论：通过，进入实施准备。
+- 设计器可并行组件 parts 选择器/嵌套分组树；引擎按 v1.2 实施。
+
+#### 2026-12-13 引擎实施：完成并回归通过
+
+- 结构注入：`LayoutParser::injectNestedComponentPartOverrides()` 在 `replacePlaceholders` 后、`prefixIds` 前，把组件目标 part 的 `{parts}` 深合并到直接子组件实例 JSON；对象递归、数组/标量替换、null 拒绝；不写回模板。
+- 防护：组件目标 part 仅 `{id,schema}` + `{parts}`；`applyComponentParts()` 遇到已知组件 schema 直接跳过，不调用 `makeComponentPartConfig`、不注册 B 根 EmbeddedConfigStore；leaf part 仍走 M3。
+- validator：组件目标 schema/直接子类型/禁止 include/exclude/propertyMap；嵌套 parts 递归、模板默认 parts 入口、深度 8、parts 循环、结构 orphan Error、普通控件 parts Error；JSON Schema components 描述同步。
+- 测试：新增 `layouts/cr_nested_component_parts.json`、`test_cr_nested_component_parts` **19/19**（A/B/C、模板默认深合并、`{{prop}}`、多实例、主题 C15、C→B→A）；validator ctest **32/32**（新增 6+2 负例）；M3 13/13、v2 30/30、dialog 32/32、embedded label 53/53、checkbox caption 32/32、全量 **106 OK / 0 FAILED**。
+- 交付：Release DLL `e8253f07a6f0fe5d749748d0a2369f934f903d310114d23ab90332a5967ab89f`；schema `c7ec9432217360bc12aa691b67c50a6c1d92892bd6837cf60bcb9a708988877b`；`validate_layout.exe` `4e5a191c3c10c3c98dda3c1833051b45198e34ed9c69d8299a3f35353c86b578`；PropertyNames `fef8b853…`；release/submodule 已同步；用户手册/README 已更新。
+- C12b/运行期重放仍由 CR20261213002 独立跟踪，v4 不承诺。
+
+#### 2026-12-13 设计器实施/检视：closed
+
+- 设计器已实现组件 parts 选择器、嵌套分组树、幽灵递归、`writeNestedComponentPart()`、结构 orphan/多选 gate/C→B→A 测试；补齐模板默认 parts 的 `{{prop}}` 属性行默认值显示（`substitutePartProps()`），实例 nested parts 仍按字面量。
+- 设计器检视未发现引擎阻断；验证：Debug auto=2 **774/0**、auto=3 `preview checkbox caption/border OK` + `preview component parts OK` + REPORT-OK、`layouts/main_layout.json` strict PASS、Debug/Release 零警告、DLL 哈希 `e8253f07…`。
+- 设计器项 closed；CR20261213001 双方 closed。CR20261213002 继续独立 open，N8 不作为 v4 失败项。
+
+### CR状态
+
+#### 设计器：closed（2026-12-13 选择器/嵌套分组树/幽灵/导出与回归通过）
+#### 引擎：closed（2026-12-13 实施；nested parts 19/19、validator 32/32、全量 106 OK、DLL `e8253f07…`）
+
+## CR20261213002 嵌套组件部件运行期重放
+
+### 现状
+
+CR20261213001（ComponentPart v4）v1.1 将运行期重放移出范围：外层 B 实例根 recreate、内层 A 实例/目标控件替换后，当前 M3 `EmbeddedConfigStore` 以 host/target 指针保存，组件根 Panel 不会自动调用 `applyEmbeddedConfigs()`，无法保证嵌套覆盖重放。v4 仅覆盖首次加载/保存重开/预览/导出。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-13 初次提交CR
+
+- 关联设计：`D:\GitSpace\CornerstoneDesigner\design\17_嵌套组件部件覆盖设计.md` §5。
+- 要求：新增稳定嵌套 part 存储（建议 UIContext/独立 NestedPartStore），key 使用外层实例 id + 规范化 part 路径，不依赖 target/host 指针；组件根 create/recreate、内层实例/目标控件替换时按稳定路径重放；target 缺失保留配置、warning 一次；与 M3 EmbeddedConfigStore 生命周期解耦；深度/循环边界一致。
+- 验收：删除/重建内层 A 实例或按钮后，两个 B 实例嵌套颜色仍保持；无悬垂指针/串实例；M3/v4 回归不降级。
+- 状态：待独立设计/评审；不阻塞 v4 首次加载范围。
+
+#### 2026-12-13 引擎评审 design/18 v1.0：需修订后复审
+
+- 评审对象：`design/18_嵌套组件部件运行期重放设计.md` v1.0；完整意见见 `design/CR20261213002_DesignerDesign_Review.md`。
+- 方向通过：NestedPartStore、rootId/path/targetId、不存 Control 指针、dirty root + 安全点 flush、复用 M3 applier 可保留。
+- P0-1：rootId 无 id/重复/改名/销毁生命周期与嵌套 A root 标记外层 B root 未定义；需明确唯一/可解析 root 与清理 hook。
+- P0-2：parser 栈如何得到 partPath 前缀/outer root、哪些 leaf 写 NestedStore、与 A 根 M3 store 的双写/去重规则未定义。
+- P0-3：仅 create/setContext 通知，target 移除/id 改变/组件根销毁没有触发点；N8d/N8i 不可判定。
+- P0-4：初始/Update flush 挂点、root 解析、entry 顺序、reentrancy、幂等与双向索引清理未闭合。
+- 状态：设计器/引擎均保持 open，待 design/18 v1.1。
+
+#### 2026-12-13 v1.1 复审：大部分 P0 闭环，仍有两项 P0
+
+- v1.1 已响应 rootKey/ComponentRoot、ComponentFrame/single-writer、destroy/detach/id-change、epoch/重入、N8a~N8j。
+- P0-1：`releaseLayout()` 清空整个 NestedPartStore/root marker，但当前 `LoadLayout` 顺序是 parse（begin/commit）→ releaseLayout → addControl → 初始 flush；新 entries 会被 release 清空。需明确 release/build/commit 顺序。
+- P0-2：`ComponentRoot.outer/parent` 为裸指针，外层 root 销毁先行时嵌套 root 销毁通知可能访问已 erase/析构的 marker；需改为 rootKey 安全查找并定义顺序。
+- P1：single-writer 初始 apply 时点、`onControlIdChanged` 同步 `config.id`、detach/controlsById 子树校验、begin/commit 失败路径、C/N8 测试矩阵。
+- 复审文档：`design/CR20261213002_DesignerDesign_Review_v1.1.md`。
+
+#### 2026-12-13 v1.2 复审：通过（附实施注意）
+
+- v1.2 已闭环 P0-1 active/staging + release 只清 active、P0-2 rootKey/weak_ptr/销毁顺序；P1-1~P1-6 已落实。
+- 实施注意：target create/SetId/attach 时序与子树 detach/reattach；release/staging 顺序；rootKey/weak_ptr 清理；parser single-writer/frame；id 改变 clone config；C17~C28/N8h 探针。
+- 复审文档：`design/CR20261213002_DesignerDesign_Review_v1.2.md`；结论通过，可进入实施准备。
+
+#### 2026-12-14 设计器代码检视：核心框架通过，4 项 P0
+
+- 检视记录：设计器 `Temp/CR20261213002_Engine_Implementation_Review.md`。
+- P0-1 C→B→A pathPrefix 丢失父层；P0-2 flush target 校验过宽/applyNestedPartConfig 缺 isLive+schema；P0-3 id 事件时序 pre-SetId/冲突/m_jsonId；P0-4 父容器 detach/reattach 未覆盖子树 entries。
+- 引擎已修复：pathPrefix 拼接、严格 inSubtree、apply 前 isLive/schema、SetControlId 冲突前置并同步 m_jsonId、oldId 空时按 newId 标脏、父容器子树 detach/attach、addEntry 反索引、commit 重复 target、processing 通知抑制、rootByControl 清理。
+- 测试（第一轮）：`test_cr_nested_component_parts` 扩至 **34/34**（含父容器 detach/reattach、debug snapshot），覆盖 C 下双 B 路径隔离、N8d/N8i/N8j/N8k/N8l；Debug/Release 34/34；全量回归 **106 OK / 0 FAILED**；validator ctest 32/32；Release validator 全量 layouts strict PASS。
+- N8c 按检视建议拆 **CR20261214001**；CR13002 不把 Button 崩溃混入 NestedStore 修复。
+- 交付：Release DLL `82eda6a063c4a9f11c615fdea8c47a4279885195e03bafc03e292534ae3b40c7`；schema `c7ec9432…`、tool `4e5a191c…`、PropertyNames `fef8b853…` 未变；release/submodule 已同步；README/用户手册补充运行期重放说明。
+
+#### 2026-12-14 复检整改：3 项 P0、5 项 P1
+
+- P0 父容器 early-return：`onControlAttached/Detached` 精确 target 分支不再提前返回，子树 entries 扫描始终执行；新增 N8d 父容器 remove/add。
+- P0 target 事件指针校验：attach/detach/destroy 命中 entry 时校验 `controlsById[targetId] == ctl`；replacement 同 id 时旧 target 不会误改新 entry。
+- P0 attach→SetId：newId 命中 entry 且 target 位于已 attached outer 子树时清除 detached 并标脏；空 id 后恢复/改名通过 `m_lastRegisteredId` 找回 entry。
+- P1：processing 期间 destroy 仍清理 marker/entry/controlsById（仅抑制 markDirty）；flush 使用 RAII ProcessingGuard；onControlIdChanged 抑制 processing；create 仅 0→1 通知；`addEntry`/commit/rootByControl 既有修复保留。
+- 测试矩阵 C17~C28 落成（C19/N8c 转 CR20261214001）：C17/C18 根 recreate、C20 target/父容器 detach、C21 双实例 warning、C22 幂等、C23 主题晚应用、C24 首载 flush 前/后、C25 id 冲突/空/类型不符、C26 无 id/重复实例、C27 事务失败、C28 销毁顺序。
+- `test_cr_nested_component_parts` **72/72**（Debug/Release）；全量回归 **106 OK / 0 FAILED**；Release 专项 M3 13/13、embedded v2 30/30、dialog 32/32、label 53/53、checkbox 32/32、destroy-id 11/11；validator ctest 32/32；Release validator 全量 layouts strict PASS。
+- 引擎项 closed（CR13002 核心范围）；N8c 独立 CR20261214001 open；设计器 Debug DLL 需其重新构建/拷贝（引擎只写 subModules 交付通道）。
+
+### CR状态
+
+#### 设计器：closed（2026-12-14 引擎核心交付 + auto=2 793/0、auto=3 REPORT-OK、strict PASS；N8c 转 CR20261214001）
+#### 引擎：closed（2026-12-14 核心实现；nested 72/72、全量 106 OK、DLL `82eda6a0…`；N8c 转 CR20261214001）
+
+## CR20261214001 运行期 reparent Button caption/颜色写入崩溃
+
+### 现状
+
+CR20261213002 的 N8c target 替换测试发现：在组件 A 根下移除旧 target、创建同 id 新 Button 后，replacement 的 `setCaption`/`setColorProperty` 单独调用可正常；经 NestedPartStore `flush → applyObject` 重放 caption + colors 时，在 `applyColors` 调 `target->setColorProperty()` 崩溃。target 解析与 NestedStore 索引不是直接原因；日志显示 replacement 已 attach、map 指向 replacement、inside=1、det=0。
+
+该问题属于运行期 reparent Button 的 caption 重建/状态写入生命周期，不应在 NestedStore 层打补丁掩盖。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-14 设计器检视建议拆分
+
+- 最小复现：Button 建立 caption/颜色后 reparent 到 A，再触发 NestedStore flush；覆盖 create/SetId/attach 三种顺序。
+- 需要调试器调用栈/ASAN；修复 Button/Label caption 重建或状态写入生命周期。
+- CR20261213002 的 N8c 移入本 CR。CR13002 的 C17~C28（C19 除外）已完成并交付，引擎核心 closed；本 CR 只保留 N8c 的 Button/Label reparent 生命周期定位。
+
+#### 2026-12-14 引擎分析（设计通过并实施）
+
+- 设计文档：`design/CR20261214001_ReparentButton_Crash_Design.md`。
+- 当前基线 `82eda6a0…` 用 6 种 replacement 顺序（destroy/detach、create/SetId/attach、预置 caption）均未复现崩溃；正确 Control* 句柄下 caption/颜色正常。
+- `Button*` 直接作为 CABI 句柄会因虚继承偏移静默写错目标（非崩溃），需在测试/绑定侧避免。
+- 推荐方案 A：C19 回归固化；若设计器仍复现，再按调用栈修 Button/Label 生命周期。**设计器已确认方案 A。**
+- 实施：C19 六种 replacement 顺序已加入 `test_cr_nested_component_parts`，覆盖 caption、四态颜色、font-size、border-visible、连续 flush、detached=0；测试 **114/114**（Debug/Release）。未修改 Button/Label 生命周期代码。
+- 验证：全量回归 **107 OK / 0 FAILED**；Release DLL `02bbae36…`；设计器 15:55 的 `Comp_Part testing.csd` 崩溃为设计器色槽闭包悬垂，非 N8c。
+
+### CR状态
+
+#### 设计器：closed（2026-12-14 代码检视通过，C19 114/0；设计器侧已确认方案 A）
+#### 引擎：closed（方案 A 已实施；C19 114/114、全量 107 OK；无 Button/Label speculative 修改）
+
+## CR20261214002 组件部件 box-shadow 对象覆盖运行期未应用
+
+### 现状
+
+设计器组件部件允许字段已开放 `box-shadow`，实例值写 `box-shadow: { color, offset-x, offset-y, blur, spread, hover/pressed/disabled }`。设计画布幽灵可回放，但预览/运行时 `EmbeddedConfig::applyObject` 只识别 `rect/colors/font/shadow`，`box-shadow` 落入 `unsupported object field` 被跳过；扁平 `box-shadow-color` 等经 `applyScalar` 也无法写入颜色。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-14 设计器联调发现
+
+- 设计文档：`design/CR20261214002_BoxShadow_Part_Design.md`（设计通过）。
+- 方案：`applyObject` 新增 `box-shadow` 对象分支；normal 五字段映射 `kBoxShadowColor/OffsetX/OffsetY/Radius/Spread`，状态子对象映射 `.hover/.pressed/.disabled`；include/exclude 按 `box-shadow.*` 路径；主题显式记录沿用 `recordColor/Number`。
+- 设计器 auto=3 当前为 pending；引擎交付后改硬断言。
+- 实施：`applyObject` 已新增 `box-shadow` 对象分支；normal 五字段 + hover/pressed/disabled 映射；include/exclude 逐字段（不要求 `box-shadow` 基础键）；未知/非法字段诊断；validator 同步逐字段校验。
+- 验证：`test_cr_box_shadow_part` **14/14**（Debug/Release）；validator ctest **35/35**；全量回归 **107 OK / 0 FAILED**；Release DLL `02bbae36…`、validator `1e8c7f57…`。
+
+### CR状态
+
+#### 设计器：closed（2026-12-14 代码检视通过，auto=3 box-shadow 硬断言通过）
+#### 引擎：closed（applyObject + validator 已交付）
+
+## CR20261214003 组件部件支持模板根 / Panel 叶目标
+
+### 现状
+
+v4 `parts` 目标只能是模板根直接子控件，叶子 schema 仅 `label/button`；模板根 Panel 和根内背景 Panel 都无法作为 part，用户只能改用 props/占位符或额外包装层。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-14 设计器验收提出
+
+- 设计文档：`design/CR20261214003_RootPanel_Part_Design.md`（契约已确认）。
+- 建议契约：`schema=panel` 叶 part；模板根用 `$root` 特殊目标；根 targetId 用实例实际 prefixed id；嵌套路径沿用 `encodeComponentPathSegment('P', partName)`（`P<len>:<partName>;`）；validator/schema/parser/嵌套注入同步。
+- 设计器当前不导出半成品 panel part；引擎契约通过后接入 UI。
+
+#### 2026-12-14 契约确认
+
+- 首版目标类型：`panel`/`label`/`button`；模板根仅 `panel`；Dialog/Popup/WinFrame 根暂不支持。
+- 叶 part 类型扩展另立 **CR20261214004**（“叶 part 类型注册表”）；引擎与 validator 共用类型/字段白名单，不在 CR14003 内放开其他类型。
+- 首版限制必须随 CR14003 刷新用户手册/README/schema 说明。
+- 设计文档：`design/CR20261214003_RootPanel_Part_Design.md`（契约已确认；字段白名单/实现待与 CR14004 联合评审）。
+
+### CR状态
+
+#### 设计器：open（待设计器联调）
+#### 2026-12-15 设计器联合评审（P1/P2 修订）
+
+- 评审文件：设计器 `Temp/CR20261214003_14004_Design_Review.md`。
+- CR14003 必改：`$root` 不全布局禁用（仅模板直接子控件 id/part 名拒绝，画布/实例 id 兼容）；路径必须用 `encodeComponentPathSegment('P', partName)`；根 part 值为普通属性对象并禁止 `{parts}`；补根 rename/recreate/detach 测试；根/Panel include/exclude 逐字段；首版字段仅 colors/border-visible/box-shadow；设计器非容器根包装 Panel 规则。
+- CR14004 必改：表源 `docs/schema/part-types.json`，release → `assets/schema/part-types.json`，设计器 exe-relative 读取 + 开发态回退 submodule，hash 同批校验；字段用 `typeRef` 指向 schema `$defs`；表自检/版本；测试类型用 `part_probe`。
+- 引擎已按上述修订设计文档，待联合复审。
+
+#### 2026-12-15 联合复审通过
+
+- 设计器复审判定 CR14003 通过，可进入实施；补充运行期防护：`applyComponentParts` 对 `$root` 非 panel、模板根非 Panel、根 part 值含 `parts` 做明确 warn+skip（不能只依赖 validator）。
+- 引擎按通过设计实施：`$root`/Panel 叶 part、注册表初始表、validator 联合校验、根 id 改名/recreate/detach 测试。
+
+#### 2026-12-15 引擎实现与验证
+
+- 实现：`$root`/Panel 叶 part；根 targetId 用实例实际 prefixed id；根 part 值/模板根/字段注册表运行期 warn+skip；根 part 走 NestedPartStore 覆盖 rename/recreate/detach；`onControlIdChanged` 同步更新 M3 `EmbeddedConfigStore` 的 `cfg.id`。
+- validator：读取 `part-types.json` 注册表；支持 `panel` 与 `$root`；根/叶/字段/值形状自检；colors/box-shadow/border 逐字段 include/exclude；正负例 ctest 43/43。
+- 测试：新增 `test_cr_component_root_panel` **24/24**（Debug/Release；根/子 Panel、嵌套 B→A、根 rename/recreate/detach、双实例隔离、注册表自检、运行期防护）；全量回归 **108 OK / 0 FAILED**；validator ctest **43/43**；Release strict PASS。
+- 交付：DLL `121fec92c91d85c1ee4c93c751581d601e48f2ec2df0f279aa854ce8a8f66fb0`；validator `2d6276664f578e0e16eb605320ccb633e3fa20b3bfaf1a107b881fdf11cc75c4`；schema `b8564190…`；part-types `758ae9f4…`；release/submodule 已同步。
+
+#### 引擎：closed（CR14003 首版已交付；待设计器联调）
+
+## CR20261214004 叶 part 类型注册表（引擎/validator/设计器共用）
+
+### 现状
+
+CR14003 首版叶 part 类型固定 `panel`/`label`/`button`，字段白名单分别硬编码在设计器、引擎 `LayoutParser::applyComponentParts`、`LayoutValidator` 与用户手册中；新增 checkbox/editbox/combobox 等需要多处同步，容易漂移。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-14 设计器分配编号并提交
+
+- 设计文档：`design/CR20261214004_PartTypeRegistry_Design.md`（契约待评审）。
+- 需求：建立叶 part 类型/字段白名单注册表，引擎、validator、设计器共用同一张表；表项包含 schema、root/child 能力、字段路径/类型、颜色组/状态、propertyMap 能力、文档说明；未知类型/字段统一拒绝。
+- 首版基线：label/button/panel 及各自字段/状态；CR14003 先落初始表，CR14004 负责外部化/扩展机制。
+- 设计器从 release/submodule 同步该表；扩展新叶类型只改表 + 引擎 applier + 测试/文档。
+
+### CR状态
+
+#### 设计器：open（待设计器联调）
+#### 2026-12-15 设计器联合评审 P1/P2 修订
+
+- 设计文档已按 `Temp/CR20261214003_14004_Design_Review.md` 修订：release 表路径 `assets/schema/part-types.json`、设计器 exe-relative/开发回退、`typeRef` 字段语义、表自检/版本、`part_probe` 测试类型。
+- 待联合复审后实施。
+
+#### 2026-12-15 联合复审通过
+
+- 设计器复审通过；部署路径统一修正为：源 `docs/schema/part-types.json`，设计器构建复制到 `<exe>/schema/part-types.json`，运行时读 `schema/part-types.json`（开发态回退 submodule）；release 保留 `docs/schema/part-types.json`。
+- 其余确认：`typeRef` 指向 schema `$defs`、表自检/版本、`part_probe` 测试类型、propertyMap 边界、CR14003 初始表/CR14004 外部化边界。
+
+#### 2026-12-15 引擎实现与验证
+
+- 落地 `docs/schema/part-types.json` 初始表（label/button/panel）与 `part-types.schema.json`；CMake 构建期注入 `PartTypeRegistryData.generated.h`（引擎单一源）；validator 运行时读取同一 JSON 并做自检（重复 schema/字段、typeRef 解析、未知类型）；release/submodule 同步 `docs/schema/part-types.json` 与 `tools/schema/part-types.json`。
+- 设计器部署路径按复审：源 docs/schema；设计器构建复制到 `<exe>/schema/part-types.json`，运行时读 `schema/part-types.json`（开发态回退 submodule）。
+- 验收：注册表驱动 label/button/panel 字段/目标/字段校验；`part_probe` 等扩展流程已留待后续新类型 CR（本期不新增生产 UI 类型）；全量 108 OK、validator ctest 43/43、Release strict PASS。
+- 交付哈希：part-types `758ae9f476b2591b96bd5a9ea86ab6f7b9a36c1694149e8fac34c4cf3b5daa1a`；DLL/validator/schema 同 CR14003。
+
+#### 引擎：closed（初始表 + 外部化骨架已交付；待设计器联调）

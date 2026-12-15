@@ -86,8 +86,12 @@ dialog.AddChild(vp->CreateLabel("Are you sure?", 14.0f, 20, 30, 240, 60));</code
   "rect": { "x": 0, "y": 0, "w": 296, "h": 440 },
   "button-order": "confirm-cancel",
   "colors": { "background": { "normal": "#E0E0E0FF" } },
-  "confirm-button": { "text": "OK" },
-  "cancel-button": { "text": "Cancel" },
+  "confirm-button": { "text": "OK", "rect": { "x": 120, "y": 400, "w": 72, "h": 28 },
+                      "colors": { "background": { "normal": "#2D7DD2FF" } },
+                      "font": { "size": 16 }, "border-visible": true },
+  "cancel-button": { "text": "Cancel", "rect": { "x": 40, "y": 400, "w": 72, "h": 28 },
+                     "colors": { "background": { "normal": "#666666FF" } },
+                     "font": { "size": 16 }, "border-visible": true },
   "events": {
     "onConfirm": "onColorConfirmed",
     "onCancel": "onColorCancelled",
@@ -100,6 +104,7 @@ dialog.AddChild(vp->CreateLabel("Are you sure?", 14.0f, 20, 30, 240, 60));</code
 }</code></pre>
 
 <p>通用子键：<code>button-height</code> / <code>button-gap</code> / <code>padding</code>；<code>confirm-button</code> / <code>cancel-button</code> 支持 <code>text</code> / <code>rect</code> / <code>visible</code>。默认隐藏；C ABI 侧 <code>SetBool(inst, dlg, "visible", 1)</code> 打开。</p>
+<p class="note"><b>CR20261211002 按钮样式 part</b>：<code>confirm-button</code>/<code>cancel-button</code> 是同一对象承载 <code>text</code>/<code>rect</code>/<code>visible</code>/<code>colors</code>（background/border/text/text-shadow 四态）/ <code>font</code>/<code>font-size</code>/<code>border-visible</code>；ConfirmPopup 只有 <code>confirm-button</code>，没有 <code>cancel-button</code>。按钮 part 的 <code>rect</code> 会在 create/open/recreateButtons/ColorPicker 重建后保持；<code>visible=false</code> 时保留配置，显示后回放。</p>
 
 
 <h2>4.8.4.1 空白区事件吸收（CR20261127002）</h2>

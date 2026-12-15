@@ -353,6 +353,9 @@
 | show/hide | visible | visible | SetBool | SetBool | ✅ |  |
 | 关闭按钮→onClose | onClose | click | SetCallback | SetCallback | ✅ |  |
 | getTitleBar/getTitleLabel/getCloseButton/getClientPanel | — | title-bar/title-label/close-button/client-panel | GetPtr("title-bar"…) | GetPtr("title-bar"…) | ✅ | 属性 |
+| 内嵌 title-label/close-button 配置 | title-label/close-button | — | GetPtr | GetPtr | ✅ | CR20261203005（JSON 声明式回放；无新增 ABI） |
+| Dialog/ConfirmPopup 按钮 part | confirm-button/cancel-button | — | GetPtr | GetPtr | ✅ | CR20261211002（text/rect/visible/colors/font/font-size/border-visible；JSON 回放） |
+| 组件实例 parts | components[].parts / instance.parts | — | FindControl(fullId) | FindControl(fullId) | ✅ | CR20261211003（直接子控件 + include/exclude；实例根回放） |
 
 ## 22. ContextMenu(右键菜单)
 

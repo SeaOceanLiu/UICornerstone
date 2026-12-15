@@ -1,0 +1,11 @@
+{
+  "controls": [
+    {
+      "type": "win-frame",
+      "id": "badEmbedded",
+      "rect": { "x": 0, "y": 0, "w": 200, "h": 120 },
+      "title": "bad",
+      "title-label": { "clickable": true }
+    }
+  ]
+}

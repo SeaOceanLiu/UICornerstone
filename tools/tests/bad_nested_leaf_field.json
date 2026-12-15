@@ -1,0 +1,301 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 220,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "button",
+            "id": "btn1",
+            "rect": {
+              "x": 10,
+              "y": 10,
+              "w": 90,
+              "h": 30
+            },
+            "caption": "A1"
+          },
+          {
+            "type": "button",
+            "id": "btn2",
+            "rect": {
+              "x": 10,
+              "y": 50,
+              "w": 90,
+              "h": 30
+            },
+            "caption": "A2"
+          }
+        ]
+      },
+      "parts": {
+        "btn1": {
+          "id": "btn1",
+          "schema": "button",
+          "include": [
+            "caption",
+            "colors",
+            "font",
+            "font-size",
+            "border-visible"
+          ]
+        },
+        "btn2": {
+          "id": "btn2",
+          "schema": "button",
+          "include": [
+            "caption",
+            "colors",
+            "font",
+            "font-size",
+            "border-visible"
+          ]
+        }
+      }
+    },
+    "B": {
+      "props": {
+        "title": {
+          "type": "string",
+          "default": "默认"
+        }
+      },
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 460,
+          "h": 110
+        },
+        "children": [
+          {
+            "type": "A",
+            "id": "inst_A_1",
+            "rect": {
+              "x": 10,
+              "y": 10,
+              "w": 220,
+              "h": 100
+            },
+            "parts": {
+              "btn1": {
+                "caption": "{{title}}",
+                "colors": {
+                  "background": {
+                    "normal": "#111111FF"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "A",
+            "id": "inst_A_2",
+            "rect": {
+              "x": 240,
+              "y": 10,
+              "w": 220,
+              "h": 100
+            },
+            "parts": {
+              "btn1": {
+                "caption": "A2-1"
+              }
+            }
+          }
+        ]
+      },
+      "parts": {
+        "inst_A_1": {
+          "id": "inst_A_1",
+          "schema": "A"
+        },
+        "inst_A_2": {
+          "id": "inst_A_2",
+          "schema": "A"
+        }
+      }
+    },
+    "C": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 480,
+          "h": 130
+        },
+        "children": [
+          {
+            "type": "B",
+            "id": "inst_B",
+            "rect": {
+              "x": 10,
+              "y": 10,
+              "w": 460,
+              "h": 110
+            }
+          }
+        ]
+      },
+      "parts": {
+        "inst_B": {
+          "id": "inst_B",
+          "schema": "B"
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 520
+      },
+      "children": [
+        {
+          "type": "B",
+          "id": "b1",
+          "title": "一号",
+          "rect": {
+            "x": 10,
+            "y": 10,
+            "w": 460,
+            "h": 110
+          },
+          "parts": {
+            "inst_A_1": {
+              "parts": {
+                "btn1": {
+                  "colors": {
+                    "background": {
+                      "normal": "#FF0000FF"
+                    }
+                  }
+                },
+                "btn2": {
+                  "colors": {
+                    "background": {
+                      "normal": "#0000FFFF"
+                    }
+                  }
+                }
+              },
+              "colors": {
+                "background": {
+                  "normal": "#FF0000FF"
+                }
+              }
+            },
+            "inst_A_2": {
+              "parts": {
+                "btn1": {
+                  "colors": {
+                    "background": {
+                      "normal": "#00FF00FF"
+                    }
+                  }
+                },
+                "btn2": {
+                  "colors": {
+                    "background": {
+                      "normal": "#FFFF00FF"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "B",
+          "id": "b2",
+          "title": "二号",
+          "rect": {
+            "x": 10,
+            "y": 140,
+            "w": 460,
+            "h": 110
+          },
+          "parts": {
+            "inst_A_1": {
+              "parts": {
+                "btn1": {
+                  "colors": {
+                    "background": {
+                      "normal": "#000000FF"
+                    }
+                  }
+                },
+                "btn2": {
+                  "colors": {
+                    "background": {
+                      "normal": "#FFFFFFFF"
+                    }
+                  }
+                }
+              }
+            },
+            "inst_A_2": {
+              "parts": {
+                "btn1": {
+                  "colors": {
+                    "background": {
+                      "normal": "#808080FF"
+                    }
+                  }
+                },
+                "btn2": {
+                  "colors": {
+                    "background": {
+                      "normal": "#404040FF"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "C",
+          "id": "c1",
+          "rect": {
+            "x": 10,
+            "y": 270,
+            "w": 480,
+            "h": 130
+          },
+          "parts": {
+            "inst_B": {
+              "parts": {
+                "inst_A_1": {
+                  "parts": {
+                    "btn2": {
+                      "caption": "C-1",
+                      "colors": {
+                        "background": {
+                          "normal": "#AA00AAFF"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

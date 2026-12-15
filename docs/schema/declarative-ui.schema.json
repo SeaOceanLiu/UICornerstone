@@ -41,6 +41,40 @@
       },
       "additionalProperties": false
     },
+    "box-shadow": {
+      "type": "object",
+      "description": "通用盒阴影 {color,offset-x,offset-y,blur,spread}；hover/pressed/disabled 为部分覆盖（CR20261214004 typeRef 目标）",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "offset-x": {
+          "type": "number"
+        },
+        "offset-y": {
+          "type": "number"
+        },
+        "blur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hover": {
+          "$ref": "#/$defs/box-shadow-state"
+        },
+        "pressed": {
+          "$ref": "#/$defs/box-shadow-state"
+        },
+        "disabled": {
+          "$ref": "#/$defs/box-shadow-state"
+        }
+      },
+      "additionalProperties": false
+    },
     "box-shadow-state": {
       "type": "object",
       "description": "CR20261116002：box-shadow 状态覆盖（hover/pressed/disabled）；字段缺省继承 normal，color 显式 alpha=0 关闭该状态阴影",
@@ -133,18 +167,30 @@
         },
         "caption-label": {
           "type": "object",
-          "description": "内嵌标题 Label（CR20261116001：属性级 x-embedded-control 指引；CR20261127003：允许空 caption，未写 caption 时沿用顶层 caption，顶层 font/font-size/colors 转发，显式内嵌值优先）",
+          "description": "内嵌标题 Label（CR20261116001：属性级 x-embedded-control 指引；CR20261127003：允许空 caption，未写 caption 时沿用顶层 caption，顶层 font/font-size/colors 转发，显式内嵌值优先；CR20261211004：显式 allowlist，validator 允许集合 = include ∪ hostForwarded）",
           "x-embedded-control": {
             "schema": "label",
             "handle": "caption-label",
             "persist": "caption-label",
             "group": "内嵌文本",
             "hostForwarded": [
-              "caption", "font", "font-size", "colors",
-              "shadow.enabled", "shadow.offset.x", "shadow.offset.y"
+              "caption",
+              "font",
+              "font-size",
+              "colors",
+              "shadow.enabled",
+              "shadow.offset.x",
+              "shadow.offset.y"
             ],
-            "include": [],
-            "exclude": ["text-shadow-blur"],
+            "include": [
+              "alignment",
+              "line-height",
+              "line-spacing-ratio",
+              "shadow.blur"
+            ],
+            "exclude": [
+              "text-shadow-blur"
+            ],
             "propertyMap": {
               "alignment": "align",
               "shadow.blur": "text-shadow-blur"
@@ -259,18 +305,30 @@
         },
         "caption-label": {
           "type": "object",
-          "description": "内嵌标题 Label（CR20261116001：与 Button 同契约）",
+          "description": "内嵌标题 Label（CR20261116001：与 Button 同契约；CR20261211004：显式 allowlist，validator 允许集合 = include ∪ hostForwarded）",
           "x-embedded-control": {
             "schema": "label",
             "handle": "caption-label",
             "persist": "caption-label",
             "group": "内嵌文本",
             "hostForwarded": [
-              "caption", "font", "font-size", "colors",
-              "shadow.enabled", "shadow.offset.x", "shadow.offset.y"
+              "caption",
+              "font",
+              "font-size",
+              "colors",
+              "shadow.enabled",
+              "shadow.offset.x",
+              "shadow.offset.y"
             ],
-            "include": [],
-            "exclude": ["text-shadow-blur"],
+            "include": [
+              "alignment",
+              "line-height",
+              "line-spacing-ratio",
+              "shadow.blur"
+            ],
+            "exclude": [
+              "text-shadow-blur"
+            ],
             "propertyMap": {
               "alignment": "align",
               "shadow.blur": "text-shadow-blur"
@@ -541,15 +599,27 @@
         "content-padding": {
           "description": "CR20261102002：通用内容内边距；number / \"v h\" / \"t r b l\" / {left,top,right,bottom}；默认 0（Dialog 旧 padding 独立）",
           "oneOf": [
-            { "type": "number" },
-            { "type": "string" },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
             {
               "type": "object",
               "properties": {
-                "left": { "type": "number" },
-                "top": { "type": "number" },
-                "right": { "type": "number" },
-                "bottom": { "type": "number" }
+                "left": {
+                  "type": "number"
+                },
+                "top": {
+                  "type": "number"
+                },
+                "right": {
+                  "type": "number"
+                },
+                "bottom": {
+                  "type": "number"
+                }
               },
               "additionalProperties": false
             }
@@ -563,8 +633,15 @@
         "classes": {
           "description": "CR20261102001：CSS-like 主题类名（string 空格分隔或 string[]）",
           "oneOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "type": "string" } }
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           ]
         },
         "theme-role": {
@@ -580,25 +657,54 @@
           "type": "object",
           "description": "CR20261112001：通用盒阴影 {color,offset-x,offset-y,blur,spread}（预烘焙柔光；blur=0 硬边）；CR20261116002：hover/pressed/disabled 为部分覆盖",
           "properties": {
-            "color": { "type": "string" },
-            "offset-x": { "type": "number" },
-            "offset-y": { "type": "number" },
-            "blur": { "type": "number", "minimum": 0, "maximum": 64 },
-            "spread": { "type": "number", "minimum": 0 },
-            "hover": { "$ref": "#/$defs/box-shadow-state" },
-            "pressed": { "$ref": "#/$defs/box-shadow-state" },
-            "disabled": { "$ref": "#/$defs/box-shadow-state" }
+            "color": {
+              "type": "string"
+            },
+            "offset-x": {
+              "type": "number"
+            },
+            "offset-y": {
+              "type": "number"
+            },
+            "blur": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 64
+            },
+            "spread": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hover": {
+              "$ref": "#/$defs/box-shadow-state"
+            },
+            "pressed": {
+              "$ref": "#/$defs/box-shadow-state"
+            },
+            "disabled": {
+              "$ref": "#/$defs/box-shadow-state"
+            }
           },
           "additionalProperties": false
         },
         "anchor": {
           "type": "string",
           "enum": [
-            "top-left", "top-center", "top-right",
-            "mid-left", "center", "mid-right",
-            "bottom-left", "bottom-center", "bottom-right",
-            "top-stretch", "bottom-stretch", "left-stretch", "right-stretch",
-            "stretch-x", "stretch-y",
+            "top-left",
+            "top-center",
+            "top-right",
+            "mid-left",
+            "center",
+            "mid-right",
+            "bottom-left",
+            "bottom-center",
+            "bottom-right",
+            "top-stretch",
+            "bottom-stretch",
+            "left-stretch",
+            "right-stretch",
+            "stretch-x",
+            "stretch-y",
             "fill"
           ],
           "description": "子控件锚点（P0-59：父容器 layout.type=anchor 时生效；运行期经 child-id + anchor 读写）"
@@ -740,12 +846,41 @@
         },
         "button-order": {
           "type": "string",
-          "enum": ["cancel-confirm", "confirm-cancel"],
+          "enum": [
+            "cancel-confirm",
+            "confirm-cancel"
+          ],
           "x-default": "cancel-confirm",
           "description": "CR20261210001：Dialog 按钮顺序；仅两个按钮都未显式 rect 时生效"
         },
         "cancel-button": {
-          "type": "object"
+          "type": "object",
+          "description": "CR20261211002：Dialog 取消按钮 part（text/rect/visible + 样式）",
+          "x-embedded-control": {
+            "schema": "button",
+            "handle": "cancel-button",
+            "persist": "cancel-button",
+            "group": "取消按钮样式",
+            "include": [
+              "text",
+              "rect",
+              "visible",
+              "colors",
+              "font",
+              "font-size",
+              "border-visible"
+            ],
+            "exclude": [
+              "events",
+              "enabled"
+            ],
+            "propertyMap": {
+              "text": "caption"
+            },
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         },
         "centered": {
           "type": "boolean",
@@ -760,7 +895,33 @@
           "x-default": "true"
         },
         "confirm-button": {
-          "type": "object"
+          "type": "object",
+          "description": "CR20261211002：Dialog 确认按钮 part（text/rect/visible + 样式）",
+          "x-embedded-control": {
+            "schema": "button",
+            "handle": "confirm-button",
+            "persist": "confirm-button",
+            "group": "确认按钮样式",
+            "include": [
+              "text",
+              "rect",
+              "visible",
+              "colors",
+              "font",
+              "font-size",
+              "border-visible"
+            ],
+            "exclude": [
+              "events",
+              "enabled"
+            ],
+            "propertyMap": {
+              "text": "caption"
+            },
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         },
         "padding": {
           "type": "number",
@@ -1088,18 +1249,36 @@
           "items": {
             "type": "object",
             "properties": {
-              "leadingControl": { "type": "object", "description": "CR20261121001：行前置槽控件（递归控件；宿主拥有）" },
+              "leadingControl": {
+                "type": "object",
+                "description": "CR20261121001：行前置槽控件（递归控件；宿主拥有）"
+              },
               "cellControls": {
                 "type": "array",
                 "description": "单元格控件；layout=leading（缺省，图标槽）或 fill（填满单元格）",
                 "items": {
                   "type": "object",
                   "properties": {
-                    "col": { "type": "integer", "minimum": 0 },
-                    "layout": { "type": "string", "enum": ["leading", "fill"], "x-default": "leading" },
-                    "control": { "type": "object" }
+                    "col": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "layout": {
+                      "type": "string",
+                      "enum": [
+                        "leading",
+                        "fill"
+                      ],
+                      "x-default": "leading"
+                    },
+                    "control": {
+                      "type": "object"
+                    }
                   },
-                  "required": ["col", "control"],
+                  "required": [
+                    "col",
+                    "control"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -1229,10 +1408,16 @@
     "layout-root": {
       "type": "object",
       "properties": {
-        "max-nest-depth": { "type": "integer", "minimum": 1, "maximum": 64, "x-default": "8", "description": "CR20261121001：本次解析递归深度上限（根级单次覆盖）" },
+        "max-nest-depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "x-default": "8",
+          "description": "CR20261121001：本次解析递归深度上限（根级单次覆盖）"
+        },
         "components": {
           "type": "object",
-          "description": "组件定义（动态机制，校验器跳过）"
+          "description": "组件定义（动态机制，校验器自定义校验 parts）：{props,template,parts:{name:{id,schema,include,exclude,propertyMap}}}；组件目标 part 仅 {id,schema}，实例值仅 {parts:{...}} 并递归校验（CR20261213001）"
         },
         "controls": {
           "type": "array",
@@ -1257,22 +1442,38 @@
           "type": "object",
           "description": "旧 fonts/colors + CSS-like variables/styles/variants/media/containerQueries（声明对象宽松校验，键集合由引擎诊断）",
           "properties": {
-            "variables": { "type": "object" },
+            "variables": {
+              "type": "object"
+            },
             "styles": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "selector": { "type": "string" },
-                  "declarations": { "type": "object" }
+                  "selector": {
+                    "type": "string"
+                  },
+                  "declarations": {
+                    "type": "object"
+                  }
                 }
               }
             },
-            "variants": { "type": "object" },
-            "media": { "type": "array" },
-            "containerQueries": { "type": "array" },
-            "colors": { "type": "object" },
-            "fonts": { "type": "object" }
+            "variants": {
+              "type": "object"
+            },
+            "media": {
+              "type": "array"
+            },
+            "containerQueries": {
+              "type": "array"
+            },
+            "colors": {
+              "type": "object"
+            },
+            "fonts": {
+              "type": "object"
+            }
           }
         },
         "viewport": {
@@ -1601,17 +1802,39 @@
           "items": {
             "type": "object",
             "properties": {
-              "caption": { "type": "string" },
-              "shortcut": { "type": "string" },
-              "type": { "type": "string", "enum": ["separator"] },
-              "leadingControl": { "type": "object", "description": "CR20261121001：菜单项前置槽控件（递归控件 JSON）" },
-              "leadingGap": { "type": "number", "minimum": 0, "x-default": "6" },
+              "caption": {
+                "type": "string"
+              },
+              "shortcut": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "separator"
+                ]
+              },
+              "leadingControl": {
+                "type": "object",
+                "description": "CR20261121001：菜单项前置槽控件（递归控件 JSON）"
+              },
+              "leadingGap": {
+                "type": "number",
+                "minimum": 0,
+                "x-default": "6"
+              },
               "events": {
                 "type": "object",
-                "properties": { "onClick": { "type": "string" } },
+                "properties": {
+                  "onClick": {
+                    "type": "string"
+                  }
+                },
                 "additionalProperties": false
               },
-              "onClick": { "type": "string" }
+              "onClick": {
+                "type": "string"
+              }
             },
             "additionalProperties": false
           }
@@ -1655,7 +1878,32 @@
         },
         "confirm-button": {
           "type": "object",
-          "description": "{text,...} 宽松校验"
+          "description": "CR20261211002：ConfirmPopup 确认按钮 part（text/rect/visible + 样式）",
+          "x-embedded-control": {
+            "schema": "button",
+            "handle": "confirm-button",
+            "persist": "confirm-button",
+            "group": "确认按钮样式",
+            "include": [
+              "text",
+              "rect",
+              "visible",
+              "colors",
+              "font",
+              "font-size",
+              "border-visible"
+            ],
+            "exclude": [
+              "events",
+              "enabled"
+            ],
+            "propertyMap": {
+              "text": "caption"
+            },
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         },
         "padding": {
           "type": "number",
@@ -2018,46 +2266,75 @@
         },
         "style": {
           "type": "string",
-          "enum": ["horizontal", "vertical"],
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
           "x-default": "horizontal"
         },
         "tick": {
           "type": "object",
           "properties": {
-            "interval": { "type": "number" },
-            "length": { "type": "number" },
-            "color": { "$ref": "#/$defs/state-color-4" }
+            "interval": {
+              "type": "number"
+            },
+            "length": {
+              "type": "number"
+            },
+            "color": {
+              "$ref": "#/$defs/state-color-4"
+            }
           },
           "additionalProperties": false
         },
         "track": {
           "type": "object",
           "properties": {
-            "thickness": { "type": "number" },
-            "color": { "$ref": "#/$defs/state-color-4" },
-            "fill": { "$ref": "#/$defs/state-color-4" }
+            "thickness": {
+              "type": "number"
+            },
+            "color": {
+              "$ref": "#/$defs/state-color-4"
+            },
+            "fill": {
+              "$ref": "#/$defs/state-color-4"
+            }
           },
           "additionalProperties": false
         },
         "thumb": {
           "type": "object",
           "properties": {
-            "size": { "type": "number" },
+            "size": {
+              "type": "number"
+            },
             "shape": {
               "type": "string",
-              "enum": ["square", "circle"],
+              "enum": [
+                "square",
+                "circle"
+              ],
               "x-default": "square",
               "description": "CR20261209002：滑块形状；circle 取短边保持正圆"
             },
-            "color": { "$ref": "#/$defs/state-color-4" },
-            "border": { "$ref": "#/$defs/state-color-4" },
-            "hover": { "$ref": "#/$defs/state-color-4" }
+            "color": {
+              "$ref": "#/$defs/state-color-4"
+            },
+            "border": {
+              "$ref": "#/$defs/state-color-4"
+            },
+            "hover": {
+              "$ref": "#/$defs/state-color-4"
+            }
           },
           "additionalProperties": false
         },
         "thumb-shape": {
           "type": "string",
-          "enum": ["square", "circle"],
+          "enum": [
+            "square",
+            "circle"
+          ],
           "x-default": "square",
           "description": "CR20261209002：thumb.shape 的扁平别名（C ABI 属性键）"
         },
@@ -2166,8 +2443,14 @@
           "items": {
             "type": "object",
             "properties": {
-              "leadingControl": { "type": "object", "description": "CR20261121001：段槽控件（递归控件；挂树可交互）" },
-              "icon": { "type": "string", "description": "legacy 图标（Actor 资源引用；与 leadingControl 并存时 leading 优先）" },
+              "leadingControl": {
+                "type": "object",
+                "description": "CR20261121001：段槽控件（递归控件；挂树可交互）"
+              },
+              "icon": {
+                "type": "string",
+                "description": "legacy 图标（Actor 资源引用；与 leadingControl 并存时 leading 优先）"
+              },
               "text-color": {
                 "description": "#RRGGBB[AA] 字符串（=normal）或 {normal,hover,pressed,disabled} 对象",
                 "oneOf": [
@@ -2202,7 +2485,9 @@
                 "type": "object",
                 "description": "段级事件：onClick → action（CR20261109002；优先于 items[].onClick）",
                 "properties": {
-                  "onClick": { "type": "string" }
+                  "onClick": {
+                    "type": "string"
+                  }
                 }
               },
               "onClick": {
@@ -2265,7 +2550,10 @@
           "items": {
             "type": "object",
             "properties": {
-              "leadingControl": { "type": "object", "description": "CR20261121001：页签槽控件（递归控件；挂树可交互）" }
+              "leadingControl": {
+                "type": "object",
+                "description": "CR20261121001：页签槽控件（递归控件；挂树可交互）"
+              }
             }
           }
         },
@@ -2487,11 +2775,30 @@
           "items": {
             "type": "object",
             "properties": {
-              "editorControl": { "type": "object", "description": "CR20261121001：行内编辑器槽控件 JSON（递归控件；树拥有）" },
-              "editorWidth": { "type": "number", "minimum": 0, "x-default": "0", "description": "0=占满剩余宽；>0 固定宽（逻辑 px）" },
-              "editorGap": { "type": "number", "minimum": 0, "x-default": "6" },
-              "editorAlign": { "$ref": "#/$defs/align9" },
-              "rowHeight": { "type": "number", "minimum": 0, "x-default": "0", "description": "0=继承 tree-view.row-height" }
+              "editorControl": {
+                "type": "object",
+                "description": "CR20261121001：行内编辑器槽控件 JSON（递归控件；树拥有）"
+              },
+              "editorWidth": {
+                "type": "number",
+                "minimum": 0,
+                "x-default": "0",
+                "description": "0=占满剩余宽；>0 固定宽（逻辑 px）"
+              },
+              "editorGap": {
+                "type": "number",
+                "minimum": 0,
+                "x-default": "6"
+              },
+              "editorAlign": {
+                "$ref": "#/$defs/align9"
+              },
+              "rowHeight": {
+                "type": "number",
+                "minimum": 0,
+                "x-default": "0",
+                "description": "0=继承 tree-view.row-height"
+              }
             }
           }
         },
@@ -2572,6 +2879,67 @@
         },
         "title-text": {
           "$ref": "#/$defs/color"
+        },
+        "title-label": {
+          "type": "object",
+          "description": "CR20261203005：WinFrame 内嵌标题 Label（x-embedded-control；caption 由宿主 title 承担）",
+          "x-embedded-control": {
+            "schema": "label",
+            "handle": "title-label",
+            "persist": "title-label",
+            "group": "内嵌标题",
+            "hostForwarded": [
+              "font",
+              "font-size",
+              "colors"
+            ],
+            "include": [
+              "font",
+              "font-size",
+              "colors",
+              "alignment",
+              "line-height",
+              "line-spacing-ratio",
+              "shadow",
+              "text-shadow-blur"
+            ],
+            "exclude": [
+              "caption",
+              "events",
+              "rect",
+              "visible",
+              "enabled"
+            ],
+            "propertyMap": {
+              "alignment": "align",
+              "shadow.blur": "text-shadow-blur"
+            },
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
+        },
+        "close-button": {
+          "type": "object",
+          "description": "CR20261203005：WinFrame 内嵌关闭按钮（仅开放背景四态；colors.close-button 为兼容别名）",
+          "x-embedded-control": {
+            "schema": "button",
+            "handle": "close-button",
+            "persist": "close-button",
+            "group": "关闭按钮",
+            "include": [
+              "colors.background"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "enabled"
+            ],
+            "lazy": false,
+            "owned": true,
+            "serializable": true
+          }
         },
         "colors": {
           "$ref": "#/$defs/colors-winframe"

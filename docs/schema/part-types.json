@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "types": [
+    {
+      "schema": "label",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        { "path": "caption", "type": "string" },
+        { "path": "colors", "typeRef": "#/$defs/colors-full" },
+        { "path": "font", "typeRef": "#/$defs/font-spec" },
+        { "path": "font-size", "type": "number" },
+        { "path": "alignment", "type": "string" },
+        { "path": "border-visible", "type": "boolean" },
+        { "path": "shadow", "typeRef": "#/$defs/shadow" },
+        { "path": "text-shadow-blur", "type": "number" },
+        { "path": "box-shadow", "typeRef": "#/$defs/box-shadow" }
+      ],
+      "doc": "Label leaf target; direct child; text replayed by engine"
+    },
+    {
+      "schema": "button",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        { "path": "caption", "type": "string" },
+        { "path": "colors", "typeRef": "#/$defs/colors-full" },
+        { "path": "font", "typeRef": "#/$defs/font-spec" },
+        { "path": "font-size", "type": "number" },
+        { "path": "border-visible", "type": "boolean" },
+        { "path": "shadow", "typeRef": "#/$defs/shadow" },
+        { "path": "box-shadow", "typeRef": "#/$defs/box-shadow" }
+      ],
+      "doc": "Button leaf target; direct child; caption synced by engine"
+    },
+    {
+      "schema": "panel",
+      "root": true,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        { "path": "colors", "typeRef": "#/$defs/colors-full" },
+        { "path": "border-visible", "type": "boolean" },
+        { "path": "box-shadow", "typeRef": "#/$defs/box-shadow" }
+      ],
+      "doc": "Panel; v1 root ($root) and direct child Panel; container visual fields"
+    }
+  ]
+}

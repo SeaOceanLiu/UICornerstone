@@ -1,0 +1,66 @@
+{
+  "components": {
+    "Outer": {
+      "parts": {
+        "bad": {
+          "id": "innerLabel",
+          "schema": "label",
+          "include": [
+            "caption"
+          ]
+        }
+      },
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "panel",
+            "id": "box",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "w": 200,
+              "h": 100
+            },
+            "children": [
+              {
+                "type": "label",
+                "id": "innerLabel",
+                "rect": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 100,
+                  "h": 20
+                },
+                "caption": "x"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "Outer",
+      "id": "outer1",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 100
+      },
+      "parts": {
+        "bad": {
+          "caption": "y"
+        }
+      }
+    }
+  ]
+}
