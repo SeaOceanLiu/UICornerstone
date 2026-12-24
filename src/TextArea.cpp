@@ -132,6 +132,7 @@ int TextArea::getByteIndexFromPixelX(const std::string& text, float pixelX) {
 }
 
 void TextArea::rebuildLines() {
+    ++m_lineRebuildCount;
     m_lines.clear();
     m_lineStartPositions.clear();
 
@@ -416,19 +417,47 @@ void TextArea::refreshLineHeightFromFont() {
     }
 }
 
+void TextArea::flushScaleLayout() {
+    if (!m_scaleLayoutDirty) return;
+    // CR16001-CR1：不可见/解析期延迟/新字号字体尚未加载完成时保留 dirty，
+    // 禁止用旧字体重建换行缓存/滚动范围；待可见且字体就绪后统一 flush。
+    if (!m_visible) return;
+    if (ControlImpl::isDeferredRecreate()) return;
+    if (!isFontLoadedForCurrentScale()) return;
+    m_scaleLayoutDirty = false;
+    refreshLineHeightFromFont();
+    rebuildLines();
+    m_lastTextForRebuild = m_text;
+    updateVScrollBar();
+    updateHScrollBar();
+    ensureCursorVisible();
+}
+
 void TextArea::update(void) {
     if (!getEnable()) return;   // enable 守卫（disabled 时不重建）
     EditBox::update();
 
+    // 字体切换（含可见后延迟加载/重试成功）必须完整重建换行/滚动/光标，
+    // 不能只刷新行高与滚动条；不可见或目标字体尚未就绪时保留 dirty 延后。
+    if (getFont() != m_lastFontForLineHeight) {
+        if (!m_visible || !isFontLoadedForCurrentScale()) {
+            m_scaleLayoutDirty = true;
+        } else {
+            refreshLineHeightFromFont();
+            rebuildLines();
+            m_lastTextForRebuild = m_text;
+            updateVScrollBar();
+            updateHScrollBar();
+            ensureCursorVisible();
+            m_scaleLayoutDirty = false;
+        }
+    } else {
+        flushScaleLayout();
+    }
+
     if (m_text != m_lastTextForRebuild) {
         m_lastTextForRebuild = m_text;
         rebuildLines();
-        updateVScrollBar();
-        updateHScrollBar();
-    }
-
-    if (getFont() != m_lastFontForLineHeight) {
-        refreshLineHeightFromFont();
         updateVScrollBar();
         updateHScrollBar();
     }
@@ -445,6 +474,7 @@ void TextArea::update(void) {
 void TextArea::draw(void) {
     if (!m_visible) return;
 
+    flushScaleLayout();
     ControlImpl::beforeDraw();
 
     if (m_lines.empty() || m_lineStartPositions.empty()) {
@@ -503,6 +533,33 @@ void TextArea::draw(void) {
         startLine = m_scrollY / m_lineHeight;
         int visibleLines = availableHeight / m_lineHeight;
         endLine = std::min(startLine + visibleLines + 1, getTotalLines());
+    }
+
+    // CR20261215003：空文本时按多行绘制 placeholder（不修改 m_lines / 滚动条测量）
+    if (m_text.empty() && !m_placeholderText.empty() && getTextRenderer() && getFont()) {
+        const SColor placeholderColor = resolvePlaceholderColor();
+        const float textStartX = drawRect.left + marginX - static_cast<float>(m_scrollX);
+        const size_t textLen = m_placeholderText.size();
+        size_t lineStart = 0;
+        int lineIndex = 0;
+        while (true) {
+            const size_t newlinePos = m_placeholderText.find('\n', lineStart);
+            const size_t lineEnd = (newlinePos == std::string::npos) ? textLen : newlinePos;
+            size_t lineLength = lineEnd - lineStart;
+            if (lineLength > 0 && m_placeholderText[lineStart + lineLength - 1] == '\r') {
+                --lineLength;
+            }
+            if (lineLength > 0) {
+                const float y = drawRect.top + (lineIndex * m_lineHeight) * scaleY
+                                - m_scrollY * scaleY + marginY;
+                getTextRenderer()->drawText(getFont(),
+                    m_placeholderText.substr(lineStart, lineLength),
+                    textStartX, y, placeholderColor);
+            }
+            if (newlinePos == std::string::npos) break;
+            lineStart = newlinePos + 1;
+            ++lineIndex;
+        }
     }
 
     if (hasSelection()) {
@@ -1370,14 +1427,11 @@ void TextArea::setRect(SRect rect) {
     updateHScrollBar();
 }
 
-// 父链缩放变更时（EditBox 已重建字号）同步重排换行与滚动范围：
-// 行宽/可用高度依赖新字号与复合，缓存行不同步会导致排版错位。
+// 父链缩放变更时（EditBox 已更新字号）标记行缓存/滚动范围待刷新；
+// 同帧多次缩放合并到下一次 update()/draw() 精确重建（P1-3 拖动性能）。
 void TextArea::refreshScaleWith(float parentXX, float parentYY) {
     EditBox::refreshScaleWith(parentXX, parentYY);
-    refreshLineHeightFromFont();
-    rebuildLines();
-    updateVScrollBar();
-    updateHScrollBar();
+    m_scaleLayoutDirty = true;
 }
 
 void TextArea::setText(const std::string& text) {

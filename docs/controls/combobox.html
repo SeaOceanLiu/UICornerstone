@@ -1,4 +1,4 @@
-﻿ï»¿ï»¿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -23,6 +23,11 @@
 <figure>
   <img src="../assets/controls/combobox-overview.png" alt="ComboBox 未选择、已选择与可编辑" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>placeholder、selected-index 和 editable 三种状态。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>ComboBox placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（<code>#RRGGBB8C</code>）。</figcaption>
 </figure>
 
 <h2>4.6.1 控件的创建</h2>
@@ -69,9 +74,13 @@ UIControlHandle combo = UICornerstone_CreateComboBox(g_inst, 20, 56, 300, 32, 1.
 <tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td><td>选中索引（-1 = 无匹配）</td></tr>
 <tr><td><code>selected-value</code></td><td><code>kSelectedValue</code></td><td>String</td><td>—</td><td>选中项 value；未匹配返回输入内容</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>编辑框内容</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.6.2.1）</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 <p class="note"><b>CR20261127001</b>：<code>SetInt/SetFloat("font-size", ...)</code> 与 JSON <code>font-size</code> 同效；ComboBox 未命中自有键的 int/float/bool/string 属性回退 <code>EditBox</code>。下拉列表空白区/滚动条外侧已吸收鼠标/触摸事件（CR20261127002）。</p>
+
+<h3>4.6.2.1 placeholder 颜色规则（CR20261215003）</h3>
+<p>ComboBox 继承 <code>EditBox::draw()</code>，placeholder 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值等于默认色时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>，例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#22C55EFF</code> → <code>#22C55E8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受主题显式值保护；<code>combo-box</code> 叶 part 的 <code>colors.text</code> + <code>placeholder</code> 同样生效。完整规则与舍入表见 <a href="editbox.html">4.9.2.1 EditBox placeholder 颜色规则</a>。</p>
 
 
 <h2>4.6.3 控件的回调</h2>

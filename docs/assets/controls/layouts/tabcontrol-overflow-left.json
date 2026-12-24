@@ -1,0 +1,615 @@
+{
+  "_mouseMove": [
+    {
+      "x": 50,
+      "y": 250
+    }
+  ],
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "colors": {
+        "background": {
+          "normal": "#10141C"
+        }
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "shotTitle",
+          "rect": {
+            "x": 24,
+            "y": 12,
+            "w": 660,
+            "h": 32
+          },
+          "caption": "TabControl overflow scrolling",
+          "font": {
+            "size": 22
+          },
+          "colors": {
+            "text": {
+              "normal": "#F5F8FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "shotSub",
+          "rect": {
+            "x": 24,
+            "y": 46,
+            "w": 660,
+            "h": 22
+          },
+          "caption": "Inner-edge overlay scroll bars: hover tab bar to reveal (dark default)",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "tab-control",
+          "id": "overflowTop",
+          "rect": {
+            "x": 24,
+            "y": 78,
+            "w": 672,
+            "h": 112
+          },
+          "position": "top",
+          "currentIndex": 8,
+          "tab-background": "#25252A",
+          "tab-hover-background": "#2F3038",
+          "tab-selected-background": "#3D4050",
+          "tab-scrollbar-thumb-color": "#007ACC",
+          "tab-content-background": "#323238",
+          "tabs": [
+            {
+              "title": "Document 1",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 1 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 2",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 2 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 3",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 3 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 4",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 4 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 5",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 5 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 6",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 6 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 7",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 7 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 8",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 8 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Document 9",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Document 9 page content",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "tab-control",
+          "id": "overflowLeft",
+          "rect": {
+            "x": 24,
+            "y": 208,
+            "w": 380,
+            "h": 116
+          },
+          "position": "left",
+          "currentIndex": 6,
+          "tab-background": "#25252A",
+          "tab-hover-background": "#2F3038",
+          "tab-selected-background": "#3D4050",
+          "tab-scrollbar-thumb-color": "#007ACC",
+          "tab-content-background": "#323238",
+          "tabs": [
+            {
+              "title": "Section 1",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 1",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Section 2",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 2",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Section 3",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 3",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Section 4",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 4",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Section 5",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 5",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Section 6",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 6",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Section 7",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#1A2130"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 400,
+                      "h": 22
+                    },
+                    "caption": "Section 7",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#DCE6FF"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

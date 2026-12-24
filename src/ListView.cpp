@@ -1463,7 +1463,7 @@ void ListView::finishEdit(bool commit, bool fromFocusLost) {
         m_editDestroyPending = true;   // 下一帧/下一事件清理，避免回调栈内自毁
     }
     if (!fromFocusLost && getContext())
-        GET_FOCUSMANAGER->focusControl(this);
+        GET_FOCUSMANAGER->focusControl(this, FocusManager::isKeyboardEventInProgress());
     if (commit && !ro)
         fireCellEditEvent(PropertyNames::kEventCellEdited, m_editRow, m_editCol, oldText, newText, false);
     else
@@ -1544,7 +1544,7 @@ bool ListView::beginEditCell(int row, int col) {
     box->setCancelHandler([this]() { finishEdit(false, false); });   // Esc：恢复焦点
     box->setEditActive(true);
     m_editing = true;
-    if (getContext()) GET_FOCUSMANAGER->focusControl(box.get());
+    if (getContext()) GET_FOCUSMANAGER->focusControl(box.get(), FocusManager::isKeyboardEventInProgress());
 
     fireCellEditEvent(PropertyNames::kEventCellEditBegin, row, col, m_editOldText, "", m_editReadOnly);
     return true;
@@ -1726,7 +1726,7 @@ bool ListView::isFocusWithin(Control* ctl) const {
 
 void ListView::focusHandoffFromChild(Control* ctl) {
     if (ctl && isFocusWithin(ctl) && getContext() && getContext()->focusManager)
-        getContext()->focusManager->focusControl(this);
+        getContext()->focusManager->focusControl(this, FocusManager::isKeyboardEventInProgress());
 }
 
 void ListView::removeCellControlAt(int row, int col, bool destroy) {

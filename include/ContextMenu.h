@@ -43,6 +43,8 @@ public:
 
     void close(DialogResult result = DialogResult::Cancelled) override;
     void detachForReload() override;   // CR20261211001：隐藏内部 MenuPanel，不触发 close 回调
+    // CR20261211005：detach/reload/destroy 后失效，目标侧 getContextMenu()/ID 绑定不再打开旧菜单
+    bool isBindingValid() const { return m_bindingValid; }
 
 protected:
     void applyChromeSuppression();              // 菜单视觉全权由 MenuPanel 负责
@@ -55,6 +57,7 @@ private:
     shared_ptr<MenuPanel> m_menuPanel;
     bool m_sizeCallbackRegistered = false;
     bool m_hasExplicitRect = false;             // CR20261113001：外部显式位置
+    bool m_bindingValid = true;                 // CR20261211005：detachForReload 置 false
 };
 
 // ── 声明式 Builder（LabelBuilder 同款惯例；ContextMenu 无 rect，仅 scale）──

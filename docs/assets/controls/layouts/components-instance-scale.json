@@ -1,0 +1,87 @@
+{
+  "components": {
+    "ScaleCard": {
+      "props": {
+        "title": { "type": "string", "default": "TITLE" },
+        "value": { "type": "string", "default": "Value" },
+        "note": { "type": "string", "default": "same template" }
+      },
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 160, "h": 88 },
+        "colors": {
+          "background": { "normal": "#1B2433FF" },
+          "border": { "normal": "#33415CFF" }
+        },
+        "border-visible": true,
+        "corner-radius": 10,
+        "children": [
+          { "type": "label", "id": "title", "rect": { "x": 12, "y": 8, "w": 136, "h": 18 },
+            "caption": "{{title}}", "font": { "size": 12 },
+            "colors": { "text": { "normal": "#8FA3BFFF" } } },
+          { "type": "label", "id": "value", "rect": { "x": 12, "y": 28, "w": 136, "h": 32 },
+            "caption": "{{value}}", "font": { "size": 24 },
+            "colors": { "text": { "normal": "#F5F8FFFF" } } },
+          { "type": "label", "id": "note", "rect": { "x": 12, "y": 64, "w": 136, "h": 14 },
+            "caption": "{{note}}", "font": { "size": 10 },
+            "colors": { "text": { "normal": "#6F849FFF" } } }
+        ]
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 460 },
+      "colors": { "background": { "normal": "#0D131DFF" } },
+      "border-visible": false,
+      "children": [
+        { "type": "label", "id": "shotTitle", "rect": { "x": 24, "y": 16, "w": 660, "h": 30 },
+          "caption": "Component instance overall scaling (D design size → R instance rect)",
+          "font": { "size": 20 }, "colors": { "text": { "normal": "#F5F8FFFF" } } },
+        { "type": "label", "id": "shotSub", "rect": { "x": 24, "y": 48, "w": 670, "h": 20 },
+          "caption": "Same template, different instance rect; labels/font/border/corner scale with composite S = parent × t × R/D",
+          "font": { "size": 11 }, "colors": { "text": { "normal": "#94A3B8FF" } } },
+
+        { "type": "label", "id": "lbl1x", "rect": { "x": 24, "y": 74, "w": 180, "h": 18 },
+          "caption": "1:1 (R = D) — no scaling",
+          "font": { "size": 12 }, "colors": { "text": { "normal": "#94A3B8FF" } } },
+        { "type": "label", "id": "lbl2x", "rect": { "x": 204, "y": 74, "w": 320, "h": 18 },
+          "caption": "2× uniform (R = 2D) — content scales together",
+          "font": { "size": 12 }, "colors": { "text": { "normal": "#94A3B8FF" } } },
+
+        { "type": "ScaleCard", "id": "card1x", "rect": { "x": 24, "y": 96, "w": 160, "h": 88 },
+          "title": "CARD · 1:1", "value": "100%", "note": "instance rect = design size" },
+        { "type": "ScaleCard", "id": "card2x", "rect": { "x": 204, "y": 96, "w": 320, "h": 176 },
+          "title": "CARD · 2×", "value": "200%", "note": "same template, larger R" },
+
+        { "type": "label", "id": "lbl3", "rect": { "x": 24, "y": 288, "w": 320, "h": 18 },
+          "caption": "Non-uniform (sx = 1.75, sy = 1.25): text follows X scale",
+          "font": { "size": 12 }, "colors": { "text": { "normal": "#94A3B8FF" } } },
+        { "type": "label", "id": "lbl4", "rect": { "x": 390, "y": 288, "w": 300, "h": 18 },
+          "caption": "Ordinary panel (not a component): children stay unscaled",
+          "font": { "size": 12 }, "colors": { "text": { "normal": "#94A3B8FF" } } },
+
+        { "type": "ScaleCard", "id": "card3", "rect": { "x": 24, "y": 312, "w": 280, "h": 110 },
+          "title": "CARD · NON-UNIFORM", "value": "sx≠sy", "note": "min(sx, sy) for radius/border" },
+        {
+          "type": "panel", "id": "ordinary", "rect": { "x": 390, "y": 312, "w": 300, "h": 110 },
+          "colors": { "background": { "normal": "#1B2433FF" }, "border": { "normal": "#33415CFF" } },
+          "border-visible": true, "corner-radius": 10,
+          "children": [
+            { "type": "label", "id": "oTitle", "rect": { "x": 8, "y": 6, "w": 280, "h": 16 },
+              "caption": "ORDINARY PANEL", "font": { "size": 10 },
+              "colors": { "text": { "normal": "#8FA3BFFF" } } },
+            { "type": "label", "id": "oNote", "rect": { "x": 8, "y": 26, "w": 280, "h": 16 },
+              "caption": "Resize handles change this frame only; child labels stay 12px.",
+              "font": { "size": 12 }, "colors": { "text": { "normal": "#F5F8FFFF" } } },
+            { "type": "label", "id": "oNote2", "rect": { "x": 8, "y": 46, "w": 280, "h": 16 },
+              "caption": "Flow / grid / anchor rearranges children, never auto-scales them.",
+              "font": { "size": 12 }, "colors": { "text": { "normal": "#94A3B8FF" } } }
+          ]
+        }
+      ]
+    }
+  ]
+}

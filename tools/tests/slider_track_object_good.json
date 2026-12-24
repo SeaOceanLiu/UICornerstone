@@ -1,0 +1,30 @@
+{
+  "controls": [
+    {
+      "type": "slider",
+      "id": "s",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 30
+      },
+      "track": {
+        "thickness": 4,
+        "color": {
+          "normal": "#112233FF"
+        },
+        "fill": {
+          "normal": "#445566FF"
+        }
+      },
+      "thumb": {
+        "size": 16,
+        "shape": "circle",
+        "color": {
+          "normal": "#FFFFFFFF"
+        }
+      }
+    }
+  ]
+}

@@ -10,6 +10,17 @@
 #include <cmath>
 #include <cstring>
 
+namespace {
+int quantizedFontPixelSize(int baseSize, float scale) {
+    if (!std::isfinite(scale) || scale <= 0.0f) return 1;
+    const double px = static_cast<double>(baseSize) * static_cast<double>(scale);
+    if (!std::isfinite(px) || px > 1000000.0) return 1;
+    long long v = std::llround(px);
+    if (v < 1) v = 1;
+    return static_cast<int>(v);
+}
+}
+
 Label::Label(Control *parent, SRect rect, float xScale, float yScale):
     ControlImpl(parent, xScale, yScale)
     , m_font(nullptr)
@@ -62,6 +73,7 @@ Label::~Label(void){
 
 void Label::releaseFont(void) {
     m_font.reset();
+    m_loadedFontPixelSize = -1;
     // 保留 m_fontData 以便 loadFromResource 复用，避免重复磁盘 I/O
 }
 
@@ -147,8 +159,44 @@ void Label::create(void) {
     }
 
     computeLineOffsets();
+    m_fontScaleDirty = false;
 
     ControlImpl::create();
+}
+
+void Label::rebuildTextCachesOnly(void) {
+    // CR20261216001：复合 scale 变化但量化像素字号未变时，不重载字体，仅重建行/文本缓存与布局度量。
+    releaseTexts();
+    m_lines.clear();
+    createMultilineText();
+    TextRenderer* renderer = getTextRenderer();
+    if (renderer == nullptr) return;
+    int fontHeight = (m_font && renderer) ? renderer->getFontHeight(m_font.get()) : 0;
+    if (m_defaultLineHeight > 0) {
+        m_lineHeight = m_defaultLineHeight;
+    } else if (m_font && getScaleYY() != 0.0f) {
+        m_lineHeight = static_cast<int>(fontHeight / getScaleYY());
+    }
+    if (m_defaultLineSpacingRatio > 0) {
+        m_lineSpacing = static_cast<int>(m_lineHeight * m_defaultLineSpacingRatio);
+    } else {
+        m_lineSpacing = static_cast<int>(m_lineHeight * 0.2f);
+    }
+    if (m_font && renderer) {
+        for (const auto& line : m_lines) {
+            void* textObj = renderer->createText(m_font.get(), line);
+            m_cachedTexts.push_back(textObj);
+        }
+    }
+    computeLineOffsets();
+    if (m_onPropertyChanged != nullptr) {
+        m_reentryCounter++;
+        if (m_reentryCounter == 1) {
+            m_onPropertyChanged(dynamic_pointer_cast<Label>(this->getThis()));
+        }
+        m_reentryCounter--;
+    }
+    fireCCallback(PropertyNames::kEventPropertyChanged, CCallbackData::None, nullptr);
 }
 
 void Label::setContentPadding(Margin padding) {
@@ -333,9 +381,11 @@ void Label::loadFromResource(string resourceId){
         return;
     }
 
-    int scaledSize = static_cast<int>(m_fontSize * getScaleXX());
+    int scaledSize = quantizedFontPixelSize(m_fontSize, getScaleXX());
+    ++m_fontLoadCount;
     m_font = renderer->loadFontFromMemoryWithText(m_fontData->data(), m_fontData->size(),
                                            scaledSize, m_caption);
+    m_loadedFontPixelSize = m_font ? scaledSize : -1;
     if (m_fontStyle != 0 && m_font) renderer->setFontStyle(m_font.get(), m_fontStyle);
     if (m_font == nullptr) {
         Platform::Log("Label::loadFromResource: Failed to load font");
@@ -347,8 +397,13 @@ void Label::update(void){
 
     if (m_fontScaleDirty && m_visible) {
         m_fontScaleDirty = false;
-        releaseFont();
-        recreate();
+        const int newPx = quantizedFontPixelSize(m_fontSize, getScaleXX());
+        if (m_isCreated && m_font && m_loadedFontPixelSize == newPx) {
+            rebuildTextCachesOnly();
+        } else {
+            releaseFont();
+            recreate();
+        }
     }
 
     ControlImpl::update();
@@ -535,19 +590,13 @@ void Label::setRect(SRect rect){
     recreate();
 }
 void Label::setParent(Control *parent) {
-    if (m_parent == parent) {
-        // 父控件未变，但仍需更新缩放（setScaleX/setScaleY 依赖此路径）
-        ControlImpl::setParent(parent);
-        return;
-    }
-    float oldScaleX = getScaleXX();
-    float oldScaleY = getScaleYY();
+    const bool sameParent = (m_parent == parent);
+    const float oldScaleX = getScaleXX();
+    const float oldScaleY = getScaleYY();
+    // ControlImpl::setParent 统一 refreshScaleWith 整树；虚分派到本类 refreshScaleWith 处理缩放/字体
     ControlImpl::setParent(parent);
-    if (oldScaleX != getScaleXX() || oldScaleY != getScaleYY()) {
-        releaseFont();
-    }
-
-    recreate();
+    const bool scaleChanged = (oldScaleX != getScaleXX() || oldScaleY != getScaleYY());
+    if (!sameParent && !scaleChanged) recreate();
 }
 SRect Label::getHotRect(void){
     return m_hotRect;
@@ -561,9 +610,18 @@ void Label::refreshScaleWith(float parentXX, float parentYY){
     float oldScaleY = getScaleYY();
     ControlImpl::refreshScaleWith(parentXX, parentYY);
     if (oldScaleX != getScaleXX() || oldScaleY != getScaleYY()) {
-        if (m_visible) {
-            releaseFont();
-            recreate();
+        const int newPx = quantizedFontPixelSize(m_fontSize, getScaleXX());
+        if (ControlImpl::isDeferredRecreate()) {
+            if (m_loadedFontPixelSize != newPx) releaseFont();
+            m_fontScaleDirty = true;   // 解析期/延迟阶段由后续 create/update 收口
+        } else if (m_visible) {
+            if (m_isCreated && m_font && m_loadedFontPixelSize == newPx) {
+                // 量化字号未变：保留字体仅重建文本布局/缓存，避免拖拽逐帧重载字体
+                rebuildTextCachesOnly();
+            } else {
+                releaseFont();
+                recreate();
+            }
         } else {
             m_fontScaleDirty = true;
         }
@@ -724,18 +782,45 @@ int Label::setStringProperty(const char* prop, const char* value) {
     }
     return ControlImpl::setStringProperty(prop, value);
 }
+static bool alignLowerEquals(const char* a, const char* b) {
+    return a && b && _stricmp(a, b) == 0;
+}
+
+bool parseAlignmentMode(const char* value, AlignmentMode& out) {
+    if (!value) return false;
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerTopLeft))      { out = AlignmentMode::AM_TOP_LEFT; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerMidLeft))      { out = AlignmentMode::AM_MID_LEFT; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerBottomLeft))   { out = AlignmentMode::AM_BOTTOM_LEFT; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerTopRight))     { out = AlignmentMode::AM_TOP_RIGHT; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerMidRight))     { out = AlignmentMode::AM_MID_RIGHT; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerBottomRight))  { out = AlignmentMode::AM_BOTTOM_RIGHT; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerTopCenter))    { out = AlignmentMode::AM_TOP_CENTER; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerCenter))       { out = AlignmentMode::AM_CENTER; return true; }
+    if (alignLowerEquals(value, PropertyNames::kAlignLowerBottomCenter)) { out = AlignmentMode::AM_BOTTOM_CENTER; return true; }
+    return false;
+}
+
+const char* alignmentModeToString(AlignmentMode mode) {
+    switch (mode) {
+        case AlignmentMode::AM_TOP_LEFT:      return PropertyNames::kAlignLowerTopLeft;
+        case AlignmentMode::AM_MID_LEFT:      return PropertyNames::kAlignLowerMidLeft;
+        case AlignmentMode::AM_BOTTOM_LEFT:   return PropertyNames::kAlignLowerBottomLeft;
+        case AlignmentMode::AM_TOP_RIGHT:     return PropertyNames::kAlignLowerTopRight;
+        case AlignmentMode::AM_MID_RIGHT:     return PropertyNames::kAlignLowerMidRight;
+        case AlignmentMode::AM_BOTTOM_RIGHT:  return PropertyNames::kAlignLowerBottomRight;
+        case AlignmentMode::AM_TOP_CENTER:    return PropertyNames::kAlignLowerTopCenter;
+        case AlignmentMode::AM_CENTER:        return PropertyNames::kAlignLowerCenter;
+        case AlignmentMode::AM_BOTTOM_CENTER: return PropertyNames::kAlignLowerBottomCenter;
+    }
+    return PropertyNames::kAlignLowerCenter;
+}
+
 int Label::setEnumProperty(const char* prop, const char* value) {
     if (strcmp(prop, PropertyNames::kAlign) == 0) {
-        if (_stricmp(value, PropertyNames::kAlignLowerTopLeft) == 0)      { setAlignmentMode(AlignmentMode::AM_TOP_LEFT);      return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerMidLeft) == 0)      { setAlignmentMode(AlignmentMode::AM_MID_LEFT);      return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerBottomLeft) == 0)   { setAlignmentMode(AlignmentMode::AM_BOTTOM_LEFT);   return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerTopRight) == 0)     { setAlignmentMode(AlignmentMode::AM_TOP_RIGHT);     return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerMidRight) == 0)     { setAlignmentMode(AlignmentMode::AM_MID_RIGHT);     return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerBottomRight) == 0)  { setAlignmentMode(AlignmentMode::AM_BOTTOM_RIGHT);  return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerTopCenter) == 0)    { setAlignmentMode(AlignmentMode::AM_TOP_CENTER);    return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerCenter) == 0)        { setAlignmentMode(AlignmentMode::AM_CENTER);        return 1; }
-        if (_stricmp(value, PropertyNames::kAlignLowerBottomCenter) == 0) { setAlignmentMode(AlignmentMode::AM_BOTTOM_CENTER); return 1; }
-        return 0;
+        AlignmentMode mode;
+        if (!parseAlignmentMode(value, mode)) return 0;
+        setAlignmentMode(mode);
+        return 1;
     }
     if (strcmp(prop, PropertyNames::kFont) == 0) {
         setFont(FontNameFromString(value));
@@ -780,18 +865,7 @@ int Label::getStringProperty(const char* prop, const char*& out) {
 }
 int Label::getEnumProperty(const char* prop, const char*& out) {
     if (strcmp(prop, PropertyNames::kAlign) == 0) {
-        switch (m_AlignmentMode) {
-            case AlignmentMode::AM_TOP_LEFT:      out = PropertyNames::kAlignLowerTopLeft;      break;
-            case AlignmentMode::AM_MID_LEFT:      out = PropertyNames::kAlignLowerMidLeft;      break;
-            case AlignmentMode::AM_BOTTOM_LEFT:   out = PropertyNames::kAlignLowerBottomLeft;   break;
-            case AlignmentMode::AM_TOP_RIGHT:     out = PropertyNames::kAlignLowerTopRight;     break;
-            case AlignmentMode::AM_MID_RIGHT:     out = PropertyNames::kAlignLowerMidRight;     break;
-            case AlignmentMode::AM_BOTTOM_RIGHT:  out = PropertyNames::kAlignLowerBottomRight;  break;
-            case AlignmentMode::AM_TOP_CENTER:    out = PropertyNames::kAlignLowerTopCenter;    break;
-            case AlignmentMode::AM_CENTER:        out = PropertyNames::kAlignLowerCenter;        break;
-            case AlignmentMode::AM_BOTTOM_CENTER: out = PropertyNames::kAlignLowerBottomCenter; break;
-            default: out = PropertyNames::kAlignLowerCenter; break;
-        }
+        out = alignmentModeToString(m_AlignmentMode);
         return 1;
     }
     if (strcmp(prop, PropertyNames::kFont) == 0) {

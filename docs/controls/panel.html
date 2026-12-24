@@ -1,4 +1,4 @@
-﻿ï»¿ï»¿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -49,10 +49,11 @@ UIControlHandle panel = UICornerstone_CreatePanel(g_inst, 50, 112, 400, 200, 1.0
 <tr><td><code>enabled</code></td><td><code>kEnabled</code></td><td>Bool</td><td>通用属性</td></tr>
 <tr><td><code>transparent</code></td><td><code>kTransparent</code></td><td>Bool</td><td>通用属性</td></tr>
 <tr><td><code>border-visible</code></td><td><code>kBorderVisible</code></td><td>Bool</td><td>通用属性</td></tr>
+<tr><td><code>clip-children</code></td><td><code>kClipChildren</code></td><td>Bool</td><td>子项裁剪（按视觉内容区；CR20261216001 起支持 JSON 直接解析）</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
-<p>JSON 键（<code>design/LayoutSystem_Design.md</code> §4.16）：<code>colors</code>（含 <code>background</code>/<code>border</code>）、<code>transparent</code>、<code>border-visible</code>、<code>layout</code>（引擎配置）、<code>children</code>、<code>scale</code>、<code>margin</code>。</p>
+<p>JSON 键（<code>design/LayoutSystem_Design.md</code> §4.16）：<code>colors</code>（含 <code>background</code>/<code>border</code>）、<code>transparent</code>、<code>border-visible</code>、<code>clip-children</code>、<code>layout</code>（引擎配置）、<code>children</code>、<code>scale</code>、<code>margin</code>。</p>
 
 
 <h2>4.16.3 控件的回调</h2>
@@ -133,6 +134,27 @@ UICornerstone_SetBool(g_inst, panel, "transparent", 1);</code></pre>
 
 
 
+
+<h2>4.16.8 容器尺寸变化与组件实例整体缩放（CR20261216001）</h2>
+<figure>
+  <img src="../assets/controls/components-instance-scale.png" alt="组件实例 R=D 1:1、2 倍等比、非等比与普通 Panel 子控件不缩放的对照" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>同一模板实例化后的外部 <code>R</code> 对照：组件实例整体缩放内容；普通 Panel 仅改外框时子控件保持字号/线宽/缩放不变。</figcaption>
+</figure>
+<p><strong>普通容器（非组件实例根）拖动外框不会自动缩放子控件</strong>：容器只改变自身外框，子控件按现有布局语义响应，字体/线宽/圆角/阴影/缩放系数保持不变。</p>
+<table>
+<tr><th>布局模式</th><th>容器尺寸/位置变化后的子控件行为（CR20261216001 §3）</th></tr>
+<tr><td><code>absolute</code></td><td>子控件本地 <code>rect</code> 保持不变；百分比子项由 <code>resolveChildPercentages()</code> 按新容器尺寸重新解析；容器移动时子项整体平移；<code>clip-children</code> 按新内容区裁剪。</td></tr>
+<tr><td><code>h-flow</code> / <code>v-flow</code></td><td>按既有流式规则重排：固定子项保持尺寸，<code>flow-weight</code> 弹性子项分配新增/缩减空间；字体/线宽不变。</td></tr>
+<tr><td><code>grid</code></td><td>按新内容区重算 fixed / fr / auto 轨道与子项单元矩形（含 span）；字体/线宽不变。</td></tr>
+<tr><td><code>anchor</code></td><td>已声明 <code>anchor</code> 的子项按锚点/偏移定位，<code>stretch-x</code>/<code>stretch-y</code>/<code>fill</code> 调整对应尺寸；普通锚点项保持原尺寸；未显式锚定的稀疏项保持原 rect。</td></tr>
+</table>
+<ul>
+  <li><strong>子控件本身是组件实例</strong>：若布局重排改变其外部 <code>R</code>，子组件按自身模板设计尺寸 <code>D_child</code> 重新推导 <code>R_child / D_child</code> 并缩放模板内部；这是子组件自身固有缩放，不是普通容器缩放子控件。absolute 容器中子组件 rect 不变时其缩放也不变。</li>
+  <li><strong>组件模板内的普通容器</strong>：外层组件实例整体缩放时，模板内的普通容器及后代随外层复合缩放视觉缩放，但布局仍按模板设计坐标 <code>D</code> 计算，不随外部 <code>R</code> 重新排版；嵌套组件按 <code>parentScale × t × s_d</code> 相乘。</li>
+  <li><strong>组件实例根</strong>：仅模板根 <code>type == "panel"</code> 且模板根设计尺寸 <code>D</code> 为有限正数时启用整体缩放；实例外框 <code>R</code> 与 <code>D</code> 不同则内部内容整体缩放。实例外部 <code>getRect()</code> 始终是 <code>R</code>（父布局按 <code>R</code> 占位），本地设计尺寸为 <code>D</code>；模板根自身 <code>scale=t</code> 时视觉/命中为 <code>R × t</code>。旧模板根缺 <code>rect</code> 或非 Panel 根按旧行为回退。详见 <a href="../advanced/components.html">5.9.5.3 组件实例整体缩放</a>。</li>
+  <li><strong>通用圆角/边框/阴影缩放</strong>：背景圆角半径与边框线宽按复合缩放 <code>min(getScaleXX(), getScaleYY())</code> 缩放；<code>box-shadow</code> 圆角逻辑值由 <code>ShadowRenderer</code> 内部统一乘 <code>min(sx,sy)</code>（blur/spread/offset 沿用既有轴向/<code>max</code> 口径），调用方不重复缩放；默认 <code>scale=1</code> 视觉不变。</li>
+  <li><strong>运行期缩放</strong>：<code>UICornerstone_SetControlScale/GetControlScale</code>、Binding <code>Control::SetScale/SetScaleX/SetScaleY/GetScaleX/GetScaleY</code>；<code>GetControlScale</code> 返回控件本地缩放 <code>t</code>（非派生/复合值），两轴非法输入原子拒绝。</li>
+</ul>
 
 <h2>容器级滚轮事件（mouse-wheel）</h2>
 

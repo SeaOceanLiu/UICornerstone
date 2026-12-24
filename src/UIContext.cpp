@@ -70,7 +70,7 @@ void UIContext::detachEmbeddedContextMenus(Control* root) {
     if (!root) return;
     auto* impl = dynamic_cast<ControlImpl*>(root);
     if (!impl) return;
-    if (auto menu = impl->getContextMenu()) {
+    if (auto menu = impl->getOwnedContextMenu()) {
         if (focusManager) {
             Control* focused = focusManager->getCurrentFocused();
             if (focused && (focused == menu.get() || treeContainsControl(menu.get(), focused)))

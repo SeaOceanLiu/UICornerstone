@@ -1964,7 +1964,7 @@ void TreeView::finishEdit(bool commit, bool fromFocusLost) {
         m_editDestroyPending = true;
     }
     if (!fromFocusLost && getContext())
-        GET_FOCUSMANAGER->focusControl(this);
+        GET_FOCUSMANAGER->focusControl(this, FocusManager::isKeyboardEventInProgress());
     if (commit && !ro)
         fireNodeEditEvent(PropertyNames::kEventNodeEdited, id, oldText, newText, false);
     else
@@ -2069,7 +2069,7 @@ bool TreeView::beginEditNode(const std::string& id) {
     });
     box->setCancelHandler([this]() { finishEdit(false, false); });   // Esc：恢复焦点
     box->setEditActive(true);
-    if (getContext()) GET_FOCUSMANAGER->focusControl(box.get());
+    if (getContext()) GET_FOCUSMANAGER->focusControl(box.get(), FocusManager::isKeyboardEventInProgress());
 
     fireNodeEditEvent(PropertyNames::kEventNodeEditBegin, id, m_editOldText, "", m_editReadOnly);
     return true;

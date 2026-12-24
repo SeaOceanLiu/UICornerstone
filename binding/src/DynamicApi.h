@@ -192,6 +192,8 @@ struct Api {
     int (*fnTabSetTitle)(UIInstance, UIControlHandle, int, const char*) = nullptr;
     int (*fnTabSetTabLeadingControl)(UIInstance, UIControlHandle, int, void*) = nullptr;
     int (*fnTabSetTabLeadingInteractive)(UIInstance, UIControlHandle, int, int) = nullptr;   // CR20261126002
+    int (*fnTabSetTabTrailingControl)(UIInstance, UIControlHandle, int, void*) = nullptr;    // CR20261223001
+    int (*fnTabSetTabTrailingInteractive)(UIInstance, UIControlHandle, int, int) = nullptr;  // CR20261223001
     int (*fnShapeSetPoints)(UIInstance, UIControlHandle, int, const float*, const float*) = nullptr;
     int (*fnShapeMapToDrawPoint)(UIInstance, UIControlHandle, float, float, float*, float*) = nullptr;
     int (*fnShapeAddPrimitive)(UIInstance, UIControlHandle, const char*, float, float, float, float) = nullptr;
@@ -260,6 +262,8 @@ struct Api {
     UIControlHandle (*fnCreateConfirmPopup)(UIInstance, const char*, float, float, float, float, float, float) = nullptr;
 
     // 控件通用操作
+    int (*fnSetControlScale)(UIInstance, UIControlHandle, float, float) = nullptr;   // CR20261216001
+    int (*fnGetControlScale)(UIInstance, UIControlHandle, float*, float*) = nullptr; // CR20261216001
     void (*fnSetRect)(UIInstance, UIControlHandle, float, float, float, float) = nullptr;
     void (*fnGetRect)(UIInstance, UIControlHandle, float*, float*, float*, float*) = nullptr;
     void (*fnAddChildControl)(UIInstance, UIControlHandle, UIControlHandle) = nullptr;

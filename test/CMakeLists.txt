@@ -127,6 +127,7 @@ set(UI_TEST_EXECUTABLES
     test_cr_splitter_linked_orientation
     test_cr_splitter_group_boundary
     test_cr_layout_event_sender
+    test_cr_layout_callback_cycle
     test_cr_layout_animation_event
     test_cr_slider_thumb_shape
     test_cr_dialog_button_order
@@ -137,6 +138,9 @@ set(UI_TEST_EXECUTABLES
     test_cr_nested_component_parts
     test_cr_box_shadow_part
     test_cr_component_root_panel
+    test_cr_part_type_expansion
+    test_cr_placeholder_color
+    test_cr_component_instance_scale
     test_cr_layout_popup_lifetime
     test_cr_splitter_clear_links
     test_cr_treeview_label_wrap
@@ -145,11 +149,15 @@ set(UI_TEST_EXECUTABLES
     test_cr_colorpicker_readback
     test_cr_caption_blur
     test_cr_contextmenu_first_open
+    test_cr_context_menu_id
     test_cr_textarea_cursor_newline
     test_cr_winframe_title_create
     test_cr_winframe_close_bg
     test_cr_winframe_title_style
     test_cr_leading_interactive
+    test_cr_tab_trailing
+    test_cr_tab_style_scrollbar
+    test_cr_focus_ring_source
     test_cr_destroy_id
     test_cr_theme_bool
     test_release_binding_probe
@@ -187,6 +195,8 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
             # CR20261128001：必须使用 Release 交付副本，而不是核心 include。
             target_include_directories(${test_name} BEFORE PRIVATE
                 "${CMAKE_SOURCE_DIR}/release/binding/include")
+            # CR20261216001：Binding 缩放封装/动态缺符号探针
+            target_link_libraries(${test_name} PRIVATE UICornerstoneBinding)
         endif()
         target_link_libraries(${test_name} PRIVATE ${TEST_LIBS})
 
@@ -246,6 +256,7 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
                ${test_name} STREQUAL "test_cr_nested_component_parts" OR
                ${test_name} STREQUAL "test_cr_box_shadow_part" OR
                ${test_name} STREQUAL "test_cr_component_root_panel" OR
+               ${test_name} STREQUAL "test_cr_part_type_expansion" OR
                ${test_name} STREQUAL "test_cr_treeview_editor" OR
                ${test_name} STREQUAL "test_cr_slot_controls")
                 add_custom_command(TARGET ${test_name} POST_BUILD

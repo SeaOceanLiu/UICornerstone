@@ -38,6 +38,9 @@ public:
     // 控件绘制期登记（rect 为窗口坐标；仅鼠标命中时入帧）
     void addCandidate(Control* owner, const std::string& key,
                       const std::string& text, const SRect& rect);
+    // CR20261223001：绘制期候选裁剪作用域（TabControl 槽/页签条视口裁剪用）
+    void pushCandidateClipRect(const SRect& rect);
+    void popCandidateClipRect();
     // 浮层/顶层遮挡（仅 Popup/Dialog/MenuPanel/ComboBoxListPanel 等）
     void addOccluder(const SRect& rect);
 
@@ -78,6 +81,7 @@ private:
     std::shared_ptr<TooltipOverlay> m_overlay;
     std::vector<Candidate> m_candidates;
     std::vector<Occluder> m_occluders;
+    std::vector<SRect> m_candidateClips;
     uint64_t m_seq = 0;
 
     bool m_enabled = true;

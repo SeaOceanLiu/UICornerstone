@@ -53,9 +53,15 @@ protected:
     bool m_focusWatcherRegistered;
     AlignmentMode m_AlignmentMode;
     bool m_fontScaleDirty;
+    int m_loadedFontPixelSize = -1;   // CR20261216001：已加载字体像素字号（量化缓存）
+    int m_fontLoadCount = 0;          // CR20261216001：字体实际加载次数（测试/性能断言）
 
 protected:
     void loadFontInternal();
+    // CR16001-CR1：当前复合缩放对应的量化字号/字体就绪检查与延迟重试
+    int getCurrentFontPixelSize() const;
+    bool isFontLoadedForCurrentScale() const;
+    bool ensureFontLoadedForCurrentScale();
     std::string getDisplayText() const;
     float getTextWidth(const std::string& text);
     int getCursorFromPosition(float x);
@@ -63,6 +69,7 @@ protected:
     std::string getUtf8Substr(const std::string& str, int start, int length) const;
     void updateTextOffset();
     void ensureTextOffset();
+    SColor resolvePlaceholderColor() const;   // CR20261215003：无副作用，仅读取 m_textColor
     virtual void insertText(const std::string& text);
     static int getUtf8CharLength(unsigned char c);
 
@@ -108,6 +115,8 @@ public:
     void setFont(FontName fontName);
     void setFontSize(int size);
     Font* getFont() const { return m_font.get(); }
+    int getLoadedFontPixelSizeForTest() const { return m_loadedFontPixelSize; }
+    int getFontLoadCountForTest() const { return m_fontLoadCount; }
 
     void setAlignmentMode(AlignmentMode mode);
     AlignmentMode getAlignmentMode() const { return m_AlignmentMode; }

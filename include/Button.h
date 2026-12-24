@@ -30,6 +30,8 @@ private:
 
     string m_captionText;
     float m_captionSize;
+    AlignmentMode m_captionAlignment = AlignmentMode::AM_CENTER;  // CR20261215002
+    bool m_captionAlignmentExplicit = false;
     FontName m_fontName = FontName::HarmonyOS_Sans_SC_Regular;   // P032：标题字体名（读回）
 
     OnClickHandler m_onClick;

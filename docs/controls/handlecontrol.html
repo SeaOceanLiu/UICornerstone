@@ -1,4 +1,4 @@
-﻿ï»¿ï»¿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -36,6 +36,8 @@ UIControlHandle h = UICornerstone_CreateHandleControl(g_inst, targetHandle, 80, 
 <div class="note">JSON 布局不支持 HandleControl（LayoutParser 未注册该类型）。目标销毁时经 weak_ptr 监控自动隐藏手柄。</div>
 <div class="note">CR20261112001：HandleControl 的通用 <code>box-shadow</code> <b>不纳入 V1</b>（自绘手柄层，避免手柄/拖拽语义回归）；设置后不绘制阴影。</div>
 
+
+<p class="note"><b>CR20261216001 组件实例/缩放目标</b>：目标为组件实例根时，手柄框跟随目标视觉矩形 <code>getDrawRect()</code>（<code>R × t</code>）而非仅外部 <code>R</code>，拖动/缩放换算使用 <code>getRectScaleXX/YY()</code> 回写外部 <code>R</code> 并联动派生缩放；手柄自身占位由目标视觉矩形逆映射到父局部坐标。角手柄等比/Shift 自由比例/边手柄单轴由设计器交互层实现，引擎 HandleControl 保持矩形几何语义。</p>
 
 <h2>4.10.2 控件的属性</h2>
 

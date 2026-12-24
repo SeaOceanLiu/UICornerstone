@@ -25,7 +25,8 @@ class UIContext;
 //
 // 约定：
 // - ShadowSpec 的 blur/spread 使用逻辑像素，绘制时乘 effectiveScale 转设备像素；
-// - ShadowSpec::cornerRadius 已是设备像素（与既有 drawRoundRect 半径口径一致）；
+// - ShadowSpec::cornerRadius 使用逻辑像素，drawRectShadow/drawProgrammatic/bakeRectTexture
+//   内部统一乘 min(scaleX, scaleY) 转设备像素（与 blur/spread/offset 同源单次缩放）；
 // - 纹理 RGB = 阴影颜色 RGB，A = coverage * colorAlpha，不预乘；
 //   透明 gutter 同样填充 RGB，避免双线性过滤产生暗边。
 namespace ShadowRenderer {
@@ -37,7 +38,7 @@ struct ShadowSpec {
     float offsetY = 0.0f;
     float blur = 0.0f;         // 逻辑像素 [0, 64]
     float spread = 0.0f;       // 逻辑像素 [0, ∞)
-    float cornerRadius = 0.0f; // 设备像素（与控件实际绘制半径一致）
+    float cornerRadius = 0.0f; // 逻辑像素，绘制期按 min(scaleX, scaleY) 换算设备像素
 };
 
 class ShadowCache {

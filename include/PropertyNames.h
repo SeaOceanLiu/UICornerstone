@@ -298,7 +298,7 @@ PROP_CONSTEXPR const char* kPageBackground      = "page-background";    // TabCo
 PROP_CONSTEXPR const char* kTabBackground        = "tab-background";
 PROP_CONSTEXPR const char* kTabHoverBackground   = "tab-hover-background";
 PROP_CONSTEXPR const char* kTabSelectedBackground= "tab-selected-background";
-PROP_CONSTEXPR const char* kTabIndicatorColor    = "tab-indicator-color";
+PROP_CONSTEXPR const char* kTabScrollbarThumbColor= "tab-scrollbar-thumb-color";  // CR20261223003：滚动条滑块色（原选中指示条色键硬改名）
 PROP_CONSTEXPR const char* kTabContentBackground = "tab-content-background";
 // P0-91：页签悬停索引（只读读回；点击帧 ≥0=点中该项 / -1=空白）
 PROP_CONSTEXPR const char* kHoveredTab           = "hovered-tab";
@@ -682,6 +682,8 @@ PROP_CONSTEXPR const char* kJsonExpanded            = "expanded";
 PROP_CONSTEXPR const char* kJsonUserData            = "userData";
 // TreeView item 级增强（二期）：前置控件容器 + 逐 Item 字体/间隔
 PROP_CONSTEXPR const char* kJsonLeadingControl      = "leadingControl";   // 前置控件描述（复用控件 JSON：type/checked/image 等）
+// CR20261223001：TabControl 页签尾部槽（与 leadingControl 对称）
+PROP_CONSTEXPR const char* kJsonTrailingControl     = "trailingControl";  // 尾部槽控件描述（复用控件 JSON）
 // CR20261121001：标准加载器槽控件 JSON 键
 PROP_CONSTEXPR const char* kJsonEditorControl     = "editorControl";
 PROP_CONSTEXPR const char* kJsonEditorWidth       = "editorWidth";
@@ -754,6 +756,7 @@ PROP_CONSTEXPR const char* kControlTypePopup = "popup";
 PROP_CONSTEXPR const char* kControlTypeContextMenu = "context-menu";  // P0-45：独立声明式类型（ContextMenu）
 PROP_CONSTEXPR const char* kPropContextMenu = "context-menu";
 PROP_CONSTEXPR const char* kJsonContextMenu = "context-menu";  // 控件级右键菜单（ContextMenu）
+PROP_CONSTEXPR const char* kJsonContextMenuId = "context-menu-id";  // CR20261211005：延迟绑定独立 ContextMenu id
 PROP_CONSTEXPR const char* kJsonCells        = "cells";        // ListView 行单元格
 PROP_CONSTEXPR const char* kJsonControl      = "control";      // cellControls 元素内嵌控件
 PROP_CONSTEXPR const char* kJsonOnClick      = "onClick";      // 项级点击事件键

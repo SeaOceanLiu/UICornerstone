@@ -131,13 +131,14 @@ void Popup::registerWatcher() {
 }
 
 void Popup::focusFirstContent() {
+    const bool byKeyboard = FocusManager::isKeyboardEventInProgress();
     if (m_content && m_content->isFocusable()) {
-        GET_FOCUSMANAGER->focusControl(m_content.get());
+        GET_FOCUSMANAGER->focusControl(m_content.get(), byKeyboard);
         return;
     }
     // Focus first focusable child of content
     if (m_content) {
-        GET_FOCUSMANAGER->focusFirstInScope(this);
+        GET_FOCUSMANAGER->focusFirstInScope(this, byKeyboard);
     }
 }
 

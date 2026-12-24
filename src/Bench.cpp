@@ -85,6 +85,9 @@ void Bench::draw(void){
 }
 
 bool Bench::handleEvent(shared_ptr<Event> event) {
+    if (!event) return false;
+    // CR20261223002：直接派发/队列派发统一按事件级来源生效（作用域结束恢复，无残留）
+    FocusManager::EventDispatchScope sourceScope(m_context, *event);
     // Intercept Tab / Ctrl+Tab before passing to children
     if (event->m_type == EventType::KeyDown &&
         event->keyEvent.keycode == KeyCode::Tab) {

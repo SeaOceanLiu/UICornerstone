@@ -1,6 +1,8 @@
 ﻿#include "Panel.h"
 #include "PropertyNames.h"
 #include "UIContext.h"
+#include "PlatformUtils.h"
+#include <cmath>
 
 Panel::Panel(Control *parent, SRect rect, float xScale, float yScale):
     ControlImpl(parent, xScale, yScale)
@@ -88,7 +90,24 @@ void Panel::resolveChildPercentages() {
     for (auto& child : m_children) {
         if (!child->getVisible()) continue;
         SRect childRect = child->getRect();
+        const bool hadPct = childRect.widthIsPct || childRect.heightIsPct;
         childRect.resolve(m_rect.width, m_rect.height);
+        // CR20261216001：组件实例根百分比 R 解析结果为非正/非有限时回退设计 D（1:1）并诊断
+        if (hadPct) {
+            auto* impl = dynamic_cast<ControlImpl*>(child.get());
+            if (impl && impl->isComponentRoot() &&
+                (!std::isfinite(childRect.width) || !std::isfinite(childRect.height) ||
+                 childRect.width <= 0.0f || childRect.height <= 0.0f)) {
+                if (impl->markComponentPctFallbackWarned()) {
+                    Platform::Log("[Panel] component instance root percentage rect resolved to invalid size; "
+                                  "falling back to design rect %g x %g",
+                                  impl->getComponentDesignW(), impl->getComponentDesignH());
+                }
+                const float l = std::isfinite(childRect.left) ? childRect.left : 0.0f;
+                const float t = std::isfinite(childRect.top) ? childRect.top : 0.0f;
+                childRect = SRect(l, t, impl->getComponentDesignW(), impl->getComponentDesignH());
+            }
+        }
         child->setRect(childRect);
     }
 }

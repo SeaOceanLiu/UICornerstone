@@ -1,4 +1,4 @@
-﻿ï»¿ï»¿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -22,6 +22,11 @@
 <figure>
   <img src="../assets/controls/editbox-overview.png" alt="EditBox 占位、内边距与字体变化" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>placeholder、content-padding 与 font-size / text-color 修改效果。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；TextArea 支持多行 placeholder；NumericUpDown 清空文本时同样生效。</figcaption>
 </figure>
 
 <h2>4.9.1 控件的创建</h2>
@@ -50,12 +55,24 @@ UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>字号</td></tr>
 <tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>Bool</td><td>false</td><td>密码模式开关</td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读（P0-83）：禁编辑/插入，保留选择/复制/滚动/光标/焦点（TextArea 继承生效）</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.9.2.1）</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>文本内容</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 <p>通用：<code>background / border / text</code>（StateColor）、<code>visible / enabled / transparent / border-visible</code>。</p>
+
+<h3>4.9.2.1 placeholder 颜色规则（CR20261215003）</h3>
+<p>placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段；颜色在每次 draw 时实时读取，修改 <code>colors.text</code> 或清空/输入文本后立即生效（无需 recreate）。</p>
+<ul>
+<li><strong>默认灰</strong>：正文色未定制（默认正文色 <code>#DBDBDBFF</code>）时，placeholder 保持默认灰 <code>#808080FF</code>。</li>
+<li><strong>显式正文色</strong>：保留正文 RGB，将 alpha 按 55% 做字节域整数舍入 <code>(alphaByte * 55 + 50) / 100</code>；不透明正文（alpha 255）→ alpha 140（<code>0x8C</code>），例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#FF0000FF</code> → <code>#FF00008C</code>、<code>#000000FF</code> → <code>#0000008C</code>。</li>
+<li><strong>舍入表</strong>：alphaByte <code>0→0</code>、<code>1→1</code>、<code>128→70(0x46)</code>、<code>129→71(0x47)</code>、<code>254→140(0x8C)</code>、<code>255→140(0x8C)</code>；显式透明正文（alpha 0）placeholder 同样透明，不设置最小 alpha。</li>
+<li><strong>默认色按值等值</strong>：按字节值（<code>toRRGGBBAA()</code> 等价比较）判断；显式 <code>colors.text.normal = #DBDBDBFF</code> 或主题设为 <code>#DBDBDBFF</code> 时仍回落默认灰 <code>#808080FF</code>；<code>#DBDBDBFE</code> 不等值，按公式得到 <code>#DBDBDB8C</code>。</li>
+<li><strong>主题</strong>：主题/样式规则把正文色设为非默认值时 placeholder 跟随该 RGB + alpha 55%；主题改回默认正文色后回落默认灰；显式 <code>colors.text</code>（普通控件/组件 part）仍受主题显式值保护，晚应用主题不被覆盖。</li>
+<li><strong>继承</strong>：<code>ComboBox</code> / <code>NumericUpDown</code> 继承同一规则；<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> 叶 part 的 <code>placeholder</code> + <code>colors.text</code> 同样生效。</li>
+</ul>
+<p class="note">已知折中：首版不引入内部显式标志或独立 <code>placeholder-color</code> 字段，显式设为默认正文色时按值回落默认灰。</p>
 
 
 <h2>4.9.3 控件的回调</h2>

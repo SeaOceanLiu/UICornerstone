@@ -19,7 +19,9 @@ struct TabPage {
     std::shared_ptr<Control> page;            // 页面控件（任意 Control）
     std::shared_ptr<Control> leadingControl;  // 可选：页签图标/槽控件（宿主拥有，挂树）
     bool leadingInteractive = false;          // CR20261121001：声明式槽=true（命中抑制页签切换）；CABI legacy=false
-    SRect tabRect;                            // 页签命中/绘制区（相对控件原点）
+    std::shared_ptr<Control> trailingControl; // CR20261223001：末尾槽（宿主拥有，挂树）
+    bool trailingInteractive = false;         // 声明式槽=true（命中抑制页签切换）；CABI legacy=false
+    SRect tabRect;                            // 当前视觉局部矩形（应用滚动偏移；无溢出与旧版一致）
 };
 
 class TabControl : public ControlImpl {
@@ -45,6 +47,8 @@ public:
     void setTabPage(int index, std::shared_ptr<Control> page);
     void setTabLeadingControl(int index, std::shared_ptr<Control> ctl);
     void setTabLeadingInteractive(int index, bool interactive);
+    void setTabTrailingControl(int index, std::shared_ptr<Control> ctl);
+    void setTabTrailingInteractive(int index, bool interactive);
 
     // ── 外观 ──
     void setPosition(TabPosition pos);
@@ -54,10 +58,16 @@ public:
 
     void setOnTabChange(OnTabChange cb) { m_onTabChange = std::move(cb); }
 
+    // CR20261223001：窗口失焦通知/隐藏/禁用时取消滚动条拖动
+    void cancelScrollDrag();
+    void onMouseLeave(float x, float y) override;
+
     // ── 引擎接口 ──
     void draw(void) override;
     bool handleEvent(std::shared_ptr<Event> event) override;
     void setRect(SRect rect) override;
+    void setVisible(bool visible) override;
+    void setEnable(bool enable) override;
 
     // ── 属性系统 ──
     int setStateColorProperty(const char* prop, StateColor stateColor) override;   // P032：page-background
@@ -77,10 +87,26 @@ public:
 
 private:
     void relayout();
+    void relayoutInternal();
     void ensureFont();
     int  hitTestTab(float x, float y) const;   // 命中页签索引；-1 未命中（绝对坐标）
     void applyCurrentPage();          // show/hide + setRect 内容区
     void drawTabBar();
+    void drawScrollBar();
+
+    // CR20261223001：页签溢出滚动
+    bool  isHorizontalTabs() const { return m_position == TabPosition::Top || m_position == TabPosition::Bottom; }
+    bool  hasScrollBar() const;
+    bool  isScrollBarVisible() const;   // CR20261223003：默认隐藏，仅 bar hover / 拖动时显示
+    bool  screenToLocal(float px, float py, float& lx, float& ly) const;
+    bool  pointInTabBar(float lx, float ly) const;
+    bool  pointInRect(const SRect& r, float x, float y) const;
+    SRect scrollBarBandRect() const;
+    bool  isSlotChild(const Control* c) const;
+    void  rebuildScrollVisualGeometry();
+    void  updateScrollTrackGeometry();
+    void  ensureCurrentTabVisible();
+    void  applyTabScroll(float newScroll);
 
     std::vector<TabPage> m_tabs;
     StateColor m_pageBackground{StateColor::Type::Background};   // P032：页背景四态（转发所有页）
@@ -99,11 +125,25 @@ private:
     SColor m_normTabColor;
     SColor m_hoverTabColor;
     SColor m_selTabColor;
-    SColor m_indicatorColor;
+    SColor m_scrollbarThumbColor;   // CR20261223003：滚动条滑块色（原选中指示条色键硬改名）
     SColor m_contentBgColor;
     SRect m_contentRect;              // 内容区（相对控件原点）
     OnTabChange m_onTabChange;
     SharedFont m_font;
+
+    // CR20261223001：页签溢出滚动状态（逻辑局部坐标）
+    float m_tabScroll = 0.0f;
+    float m_maxTabScroll = 0.0f;
+    SRect m_tabBarRect;
+    SRect m_scrollTrackRect;
+    SRect m_scrollThumbRect;
+    bool  m_scrollDragging = false;
+    float m_scrollDragOffset = 0.0f;
+    bool  m_tabBarHovered = false;       // CR20261223003：整个页签条 hover / 滚轮进入即显示滚动条
+    std::vector<float> m_tabContentPos;    // 未滚动内容坐标（横排=X / 竖排=Y）
+    std::vector<float> m_tabContentSize;   // 页签沿滚动轴尺寸（横排=宽 / 竖排=高）
+    bool  m_inScrollLayout = false;
+    bool  m_scrollLayoutPending = false;
 };
 
 // ── 声明式 Builder（LabelBuilder 同款惯例）──

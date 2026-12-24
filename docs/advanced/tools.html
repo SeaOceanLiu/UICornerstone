@@ -103,12 +103,14 @@ focusManager-&gt;focusNext(ctl);          // Tab 环下一项
 focusManager-&gt;focusPrev(ctl);          // Shift+Tab 上一项
 focusManager-&gt;registerBoundary(ctl);   // 焦点边界（Bench / WinFrame / ColorPicker）
 focusManager-&gt;getVisibleBoundaryCount();  // 可见 boundary 数（Ctrl+Tab 跨视口路由依据）
-focusManager-&gt;notifyControlFocused(ctl, true);   // byKeyboard=true 显示焦点环
+focusManager-&gt;focusControl(ctl);       // CR20261223002：固定默认 byKeyboard=false（不显示环）
+focusManager-&gt;focusControl(ctl, true);  // 显式键盘来源（显示焦点环）
+focusManager-&gt;focusControl(ctl, false); // 显式指针/程序化来源（不显示环）
 focusManager-&gt;clearFocus();
 focusManager-&gt;focusNextScope();        // Ctrl+Tab（跨 boundary）
 focusManager-&gt;focusFirstInScope(scope);</code></pre>
 
-<div class="note">鼠标点击聚焦时焦点环不显示（<code>byKeyboard=false</code>）；<code>getVisibleBoundaryCount()</code> 只统计 <code>isVisible()</code> 的边界——这正是 5.2.5 中"全部隐藏才跨视口"的实现依据。</div>
+<div class="note"><code>focusControl(ctl)</code> 固定默认 <code>byKeyboard=false</code>，不使用持久 last source；需要焦点环显式传 <code>true</code>（或设 <code>focus-ring-always-visible=true</code> 常显）。鼠标/指针按下会隐藏本窗口/实例 owner 与子视口实际持有焦点的焦点环但不改变焦点归属；键盘导航/激活按事件级来源标记实际接收焦点的上下文；已聚焦控件再次设置会刷新来源标记且不重复触发 <code>onFocusGained</code>。<code>getVisibleBoundaryCount()</code> 只统计 <code>isVisible()</code> 的边界——这正是 5.2.5 中"全部隐藏才跨视口"的实现依据。</div>
 
 <h2>5.3.5 ResourceProvider：统一资源加载</h2>
 

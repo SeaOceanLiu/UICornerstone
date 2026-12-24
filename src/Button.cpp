@@ -34,7 +34,7 @@ void Button::ensureCaptionLabel(void) {
 
     m_caption = LabelBuilder(this, captionRect())
                     .setFont(m_fontName)
-                    .setAlignmentMode(AlignmentMode::AM_CENTER)
+                    .setAlignmentMode(m_captionAlignment)
                     .setFontSize((int)m_captionSize)
                     .setCaption(m_captionText)
                     .setTextStateColor(m_textColor)
@@ -396,6 +396,18 @@ void Button::setCaptionLabel(shared_ptr<Label> label){
     }
     m_caption = label;
     if (m_caption != nullptr){
+        // CR20261215002/B5：只有 Button 显式设置过 alignment 才覆盖新 Label；
+        // 否则采纳 parser 已设在 caption-label 上的 alignment，避免默认 center 回归。
+        if (m_captionAlignmentExplicit) {
+            m_caption->setAlignmentMode(m_captionAlignment);
+        } else {
+            const char* align = nullptr;
+            AlignmentMode parsed;
+            if (m_caption->getEnumProperty(PropertyNames::kAlign, align) && align &&
+                parseAlignmentMode(align, parsed)) {
+                m_captionAlignment = parsed;
+            }
+        }
         m_caption->setParent(this);
         m_caption->setRect(captionRect());
         m_captionText = m_caption->getCaption();
@@ -572,10 +584,25 @@ int Button::setEnumProperty(const char* prop, const char* value) {
         setFont(FontNameFromString(value));
         return 1;
     }
+    if (strcmp(prop, PropertyNames::kAlign) == 0 ||
+        strcmp(prop, PropertyNames::kJsonAlignment) == 0) {
+        AlignmentMode mode;
+        if (!parseAlignmentMode(value, mode)) return 0;
+        m_captionAlignment = mode;
+        m_captionAlignmentExplicit = true;
+        if (m_caption) m_caption->setAlignmentMode(mode);
+        return 1;
+    }
     return ControlImpl::setEnumProperty(prop, value);
 }
 int Button::getEnumProperty(const char* prop, const char*& out) {
     if (strcmp(prop, PropertyNames::kFont) == 0) { out = FontNameToString(m_fontName); return 1; }
+    if (strcmp(prop, PropertyNames::kAlign) == 0 ||
+        strcmp(prop, PropertyNames::kJsonAlignment) == 0) {
+        if (m_caption && m_caption->getEnumProperty(PropertyNames::kAlign, out)) return 1;
+        out = alignmentModeToString(m_captionAlignment);
+        return 1;
+    }
     return ControlImpl::getEnumProperty(prop, out);
 }
 void Button::setFont(FontName font) {

@@ -63,7 +63,7 @@ test_button.exe auto=3                            :: 自动跑 3 秒，exit=0 �
 <tr><td>多实例窗口内容闪动 / 串扰</td><td>raylib 单窗口架构</td><td>查能力位 MULTI_WINDOW，headless 实例跳过渲染（见 <a href="../advanced.html">5.2</a>）</td></tr>
 <tr><td>动画不播放 / 跳帧</td><td>未 prepare / 帧号越界 / frameRate=0</td><td>先 prepare()；确认 overview 必填键齐全</td></tr>
 <tr><td>布局不生效</td><td>rect 缺省 / handler 未注册 / 热加载未 poll</td><td>rect 必填；RegisterAction 名字对齐；每帧 reloader.poll()</td></tr>
-<tr><td>焦点环不显示</td><td>m_focusRingAlwaysVisible=false 且非键盘聚焦</td><td>Tab 键聚焦；或设 alwaysVisible</td></tr>
+<tr><td>焦点环不显示</td><td>默认 <code>focus-ring-always-visible=false</code> 且当前为指针来源焦点（或 <code>show-focus-ring=false</code>）</td><td>用 Tab/方向键等键盘导航聚焦；或显式设 <code>focus-ring-always-visible=true</code>；检查 <code>show-focus-ring</code> 未被关闭</td></tr>
 </table>
 
 <h2>9.5 最小复现模板</h2>

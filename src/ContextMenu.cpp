@@ -229,6 +229,7 @@ void ContextMenu::close(DialogResult result) {
 }
 
 void ContextMenu::detachForReload() {
+    m_bindingValid = false;   // CR20261211005：旧菜单失效，目标 ID 绑定不复活
     if (m_menuPanel) m_menuPanel->hide();
     Popup::detachForReload();
 }

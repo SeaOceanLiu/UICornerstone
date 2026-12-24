@@ -1,0 +1,11 @@
+{
+  "controls": [
+    {
+      "type": "button",
+      "id": "badMenuIdType",
+      "caption": "Bad",
+      "rect": { "x": 0, "y": 0, "w": 100, "h": 30 },
+      "context-menu-id": 123
+    }
+  ]
+}

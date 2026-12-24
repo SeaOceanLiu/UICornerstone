@@ -206,6 +206,8 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(TabSetTitle);
     RESOLVE(TabSetTabLeadingControl);
     RESOLVE(TabSetTabLeadingInteractive);   // CR20261126002：缺失时 API() 为空指针，Binding 方法降级返回 false
+    RESOLVE(TabSetTabTrailingControl);      // CR20261223001
+    RESOLVE(TabSetTabTrailingInteractive);  // CR20261223001：旧 DLL 缺符号 → 空指针安全返回 false
     RESOLVE(ShapeSetPoints);
     RESOLVE(ShapeMapToDrawPoint);
     RESOLVE(ShapeAddPrimitive);
@@ -267,6 +269,8 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(CreatePopup);
     RESOLVE(CreateConfirmPopup);
 
+    RESOLVE(SetControlScale);
+    RESOLVE(GetControlScale);
     RESOLVE(SetRect);
     RESOLVE(GetRect);
     RESOLVE(AddChildControl);

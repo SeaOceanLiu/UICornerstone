@@ -141,16 +141,26 @@ int main(int argc, char* argv[]) {
         }
         std::string perr;
         if (!partTypes.is_object() || !partTypes.contains("version") ||
-            !partTypes["version"].is_number_integer() || partTypes["version"].get<int>() < 1 ||
+            !partTypes["version"].is_number_integer() || partTypes["version"].get<int>() != 2 ||
             !partTypes.contains("types") || !partTypes["types"].is_array() ||
             partTypes["types"].empty()) {
-            perr = "version/types 非法";
+            perr = "version 必须为 2 且 types 非空";
         }
         std::set<std::string> seenSchemas;
+        std::set<std::string> seenControlTypes;
+        static const std::set<std::string> kKnownControlTypes = {
+            "Label","Button","Panel","CheckBox","EditBox","Image","Animation","Shape",
+            "Slider","NumericUpDown","ComboBox","TextArea","ProgressBar","ColorPicker"
+        };
         if (perr.empty()) {
             for (const auto& t : partTypes["types"]) {
                 if (!t.is_object() || !t.contains("schema") || !t["schema"].is_string() ||
                     t["schema"].get<std::string>().empty()) { perr = "type.schema 非法"; break; }
+                if (!t.contains("controlType") || !t["controlType"].is_string() ||
+                    t["controlType"].get<std::string>().empty()) { perr = "type.controlType 非法"; break; }
+                const std::string controlType = t["controlType"].get<std::string>();
+                if (!kKnownControlTypes.count(controlType)) { perr = "未知 controlType: " + controlType; break; }
+                if (!seenControlTypes.insert(controlType).second) { perr = "重复 controlType: " + controlType; break; }
                 const std::string schemaName = t["schema"].get<std::string>();
                 if (!seenSchemas.insert(schemaName).second) { perr = "重复 schema: " + schemaName; break; }
                 if (!t.value("root", false) && !t.value("child", false)) { perr = "root/child 均为 false: " + schemaName; break; }
@@ -163,19 +173,36 @@ int main(int argc, char* argv[]) {
                     if (!seenFields.insert(fp).second) { perr = "重复字段: " + schemaName + "." + fp; break; }
                     const bool hasType = f.contains("type") && f["type"].is_string();
                     const bool hasRef = f.contains("typeRef") && f["typeRef"].is_string();
-                    if (hasType == hasRef) { perr = "field 必须有 type/typeRef 之一: " + schemaName + "." + fp; break; }
+                    const bool hasEnum = f.contains("enum") && f["enum"].is_array();
+                    if ((int)hasType + (int)hasRef + (int)hasEnum != 1) {
+                        perr = "field 必须且只能有 type/typeRef/enum 之一: " + schemaName + "." + fp; break;
+                    }
                     if (hasType) {
                         const std::string ty = f["type"].get<std::string>();
-                        if (ty != "string" && ty != "number" && ty != "boolean" && ty != "color") {
+                        if (ty != "string" && ty != "number" && ty != "integer" &&
+                            ty != "boolean" && ty != "color" && ty != "char") {
                             perr = "未知 type: " + ty; break;
                         }
-                    } else {
+                    } else if (hasRef) {
                         const std::string ref = f["typeRef"].get<std::string>();
                         const std::string prefix = "#/$defs/";
                         if (ref.rfind(prefix, 0) != 0 || !schema.contains("$defs") ||
                             !schema["$defs"].contains(ref.substr(prefix.size()))) {
                             perr = "未知 typeRef: " + ref; break;
                         }
+                    }
+                    if (f.contains("enum")) {
+                        if (!f["enum"].is_array() || f["enum"].empty()) { perr = "field.enum 非法"; break; }
+                        for (const auto& ev : f["enum"])
+                            if (!ev.is_string()) { perr = "field.enum 元素必须 string"; break; }
+                        if (!perr.empty()) break;
+                    }
+                    if (f.contains("runtimeKey") &&
+                        (!f["runtimeKey"].is_string() || f["runtimeKey"].get<std::string>().empty())) {
+                        perr = "field.runtimeKey 非法"; break;
+                    }
+                    if (f.contains("applyOrder") && !f["applyOrder"].is_number_integer()) {
+                        perr = "field.applyOrder 非法"; break;
                     }
                 }
                 if (!perr.empty()) break;

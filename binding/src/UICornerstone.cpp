@@ -624,6 +624,17 @@ bool UICornerstone::TabSetTabLeadingInteractive(Control& tab, int index, bool in
     return Dyn::API().fnTabSetTabLeadingInteractive(m_impl->instance, tab.Handle(), index, interactive ? 1 : 0) != 0;
 }
 
+// CR20261223001：页签尾部槽（旧 DLL 缺符号安全返回 false）
+bool UICornerstone::TabSetTabTrailingControl(Control& tab, int index, Control& ctl) {
+    if (!m_impl || !m_impl->instance || !tab.Handle() || !Dyn::API().fnTabSetTabTrailingControl) return false;
+    return Dyn::API().fnTabSetTabTrailingControl(m_impl->instance, tab.Handle(), index, ctl.Handle()) != 0;
+}
+
+bool UICornerstone::TabSetTabTrailingInteractive(Control& tab, int index, bool interactive) {
+    if (!m_impl || !m_impl->instance || !tab.Handle() || !Dyn::API().fnTabSetTabTrailingInteractive) return false;
+    return Dyn::API().fnTabSetTabTrailingInteractive(m_impl->instance, tab.Handle(), index, interactive ? 1 : 0) != 0;
+}
+
 // ── Shape 专用（点集与坐标映射） ──
 void UICornerstone::ShapeSetPoints(Control& sh, const std::vector<std::pair<float, float>>& pts) {
     if (!m_impl->instance || !sh.Handle() || pts.empty()) return;

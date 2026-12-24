@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "types": [
     {
       "schema": "label",
+      "controlType": "Label",
       "root": false,
       "child": true,
       "propertyMap": true,

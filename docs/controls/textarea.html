@@ -1,4 +1,4 @@
-﻿ï»¿ï»¿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -17,11 +17,16 @@
 
 <p>TextArea 是多行文本输入控件：按 \n 分行 + 自动换行（word wrap）、垂直 / 水平内置滚动条、光标与选区、剪贴板（Ctrl+C/V/X）。继承链：<code>TextArea → EditBox → ControlImpl → Control</code>（继承 EditBox 全部文本能力）。</p>
 
-<div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建；滚动范围保持本地语义恒定，不随字号漂移。</div>
+<div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建；滚动范围保持本地语义恒定，不随字号漂移。不可见或目标字号字体尚未就绪时延后重建，恢复可见且字体就绪后的首次更新完整重建换行行缓存、滚动条与光标布局。</div>
 
 <figure>
   <img src="../assets/controls/textarea-overview.png" alt="TextArea 占位与多行内容" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>占位符、自动换行和多行内容；下方为 content-padding 调整。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>TextArea placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（<code>#RRGGBB8C</code>）；多行 placeholder 按 <code>\n</code> 分行。</figcaption>
 </figure>
 
 <h2>4.24.1 控件的创建</h2>
@@ -54,7 +59,7 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 <tr><td><code>scroll-y</code></td><td><code>kScrollY</code></td><td>Int</td><td>0</td><td>滚动位置</td></tr>
 <tr><td><code>scrollbar-thickness</code></td><td><code>kScrollbarThickness</code></td><td>Float</td><td>16</td><td>滚动条粗细</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>多行占位符：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap（超宽裁剪）；颜色规则见 4.24.2.1 / <a href="editbox.html">4.9 EditBox</a></td></tr>
 <tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
 <tr><td><code>font</code></td><td><code>kFont</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
@@ -64,6 +69,17 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 <tr><td><code>auto-scroll</code></td><td><code>kAutoScroll</code></td><td>Bool</td><td>false</td><td>false=编辑式光标跟随（缺省）；true=日志式恒滚到底。false 下 <code>setText</code> 整体替换不自动滚动，需显式 <code>scrollToBottom()</code> 或设 true</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+
+<h3>4.24.2.1 placeholder 颜色与多行规则（CR20261215003）</h3>
+<p><strong>颜色</strong>：与 EditBox 共用同一规则——placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段。默认正文色 <code>#DBDBDBFF</code>（未定制或按值等于默认色）回落默认灰 <code>#808080FF</code>；显式正文色保留 RGB 且 alpha 按字节域 55% 整数舍入 <code>(alphaByte*55+50)/100</code>（不透明 → alpha 140 / <code>0x8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受保护，详见 <a href="editbox.html">4.9.2.1 EditBox placeholder 颜色规则</a>。</p>
+<p><strong>多行绘制</strong>：</p>
+<ul>
+<li>仅当真实文本为空（<code>text</code> 为空串，非 <code>m_lines</code> 空行判断）且 <code>placeholder</code> 非空时绘制；真实文本非空（含空白/换行）时不绘制；焦点状态不影响 placeholder 显示，光标仍可叠加显示在 placeholder 上。</li>
+<li>按 <code>\n</code> 拆分；行尾 <code>\r\n</code> 去掉一个 <code>\r</code>；孤立 <code>\r</code> 按普通字符保留；空行与末尾换行保留（空行占一行高度但不绘制文本）。</li>
+<li><strong>首版 placeholder 不应用 word-wrap</strong>：即使 <code>word-wrap=true</code>，超宽行仍按控件内 <code>clipRect</code> 裁剪；超出行高/内容区同样由 clip 裁剪。</li>
+<li>坐标/缩放与真实文本一致：使用 <code>margin</code>、<code>line-height</code>、控件缩放和 <code>drawRect</code> 原点；在滚动条/裁剪区之后、选区与光标之前绘制。</li>
+<li>placeholder 不写入 <code>m_lines</code>、不参与滚动条范围测量、不影响鼠标命中/选区/光标位置/焦点/只读/输入行为；placeholder 显示或超长不会产生滚动条。</li>
+</ul>
 
 
 <h2>4.24.3 控件的回调</h2>

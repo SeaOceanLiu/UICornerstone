@@ -1,0 +1,55 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 120
+        },
+        "children": [
+          {
+            "type": "check-box",
+            "id": "x",
+            "rect": {
+              "x": 5,
+              "y": 5,
+              "w": 100,
+              "h": 30
+            }
+          }
+        ]
+      },
+      "parts": {
+        "x": {
+          "id": "x",
+          "schema": "check-box",
+          "include": [
+            "checked",
+            "check-state"
+          ]
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A",
+      "id": "a",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 120
+      },
+      "parts": {
+        "x": {
+          "checked": true,
+          "check-state": "checked"
+        }
+      }
+    }
+  ]
+}

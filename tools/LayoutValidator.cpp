@@ -32,15 +32,33 @@ const json* findPartTypeSpec(const std::string& schema) {
     return nullptr;
 }
 
-bool partTypeHasField(const json& spec, const std::string& path) {
-    if (!spec.contains("fields") || !spec["fields"].is_array()) return false;
+const json* findPartFieldSpec(const json& spec, const std::string& path) {
+    if (!spec.contains("fields") || !spec["fields"].is_array()) return nullptr;
     for (const auto& f : spec["fields"])
-        if (f.is_object() && f.value("path", std::string()) == path) return true;
-    return false;
+        if (f.is_object() && f.value("path", std::string()) == path) return &f;
+    return nullptr;
+}
+
+bool partTypeHasField(const json& spec, const std::string& path) {
+    return findPartFieldSpec(spec, path) != nullptr;
 }
 
 bool partTypeBool(const json& spec, const char* key) {
     return spec.is_object() && spec.value(key, false);
+}
+
+bool partFieldPathMatches(const json& spec, const std::string& path) {
+    if (path == "rect") return true;   // 兼容 v4 的 exclude:["rect"] 写法
+    if (!spec.contains("fields") || !spec["fields"].is_array()) return false;
+    for (const auto& f : spec["fields"]) {
+        if (!f.is_object()) continue;
+        const std::string fp = f.value("path", std::string());
+        if (fp.empty()) continue;
+        if (path == fp) return true;
+        if (path.size() > fp.size() && path.compare(0, fp.size(), fp) == 0 &&
+            path[fp.size()] == '.') return true;
+    }
+    return false;
 }
 
 // 结构性容器键白名单：跨控件出现、内部结构由专用分支处理，不做控件级未知键检查
@@ -444,13 +462,27 @@ static void checkEmbeddedScalar(const json& v, const json& rawRule, const json& 
 }
 
 static void validateEmbeddedColors(const json& colors, const json& ec, const json& defs,
-                                   Issues& issues, const std::string& ptr) {
+                                   Issues& issues, const std::string& ptr,
+                                   const std::string& typeRef) {
     static const char* kGroups[] = {"background", "border", "text", "text-shadow"};
     static const char* kStates[] = {"normal", "hover", "pressed", "disabled"};
+    static const unsigned kStateBits[] = {1u, 2u, 4u, 8u};
     if (!colors.is_object()) {
         addIssue(issues, Level::Error, ptr, "colors 必须是 object");
         return;
     }
+    auto allowedMask = [&](const std::string& group) -> unsigned {
+        if (typeRef == "#/$defs/colors-input") {
+            if (group == "background" || group == "border") return 1u | 2u | 8u;
+            if (group == "text") return 1u;
+            return 0u;
+        }
+        if (typeRef == "#/$defs/colors-3state")
+            return (group == "background" || group == "border") ? (1u | 2u | 8u) : 0u;
+        if (typeRef == "#/$defs/colors-3full") return 1u | 2u | 8u;
+        return 15u;
+    };
+    bool anyProvidedAllowed = false;
     for (auto it = colors.begin(); it != colors.end(); ++it) {
         bool known = false;
         for (const char* g : kGroups) if (it.key() == g) { known = true; break; }
@@ -458,10 +490,22 @@ static void validateEmbeddedColors(const json& colors, const json& ec, const jso
             addIssue(issues, Level::Error, ptr + "/" + it.key(), "未知 colors 分组");
             continue;
         }
+        const unsigned mask = allowedMask(it.key());
+        if (mask == 0u) {
+            addIssue(issues, Level::Error, ptr + "/" + it.key(),
+                     "该 colors 类型不允许此分组: " + it.key());
+            continue;
+        }
         const std::string base = "colors." + it.key();
         const json& gv = it.value();
         if (gv.is_string()) {
+            if (!(mask & 1u)) {
+                addIssue(issues, Level::Error, ptr + "/" + it.key(),
+                         "该 colors 分组不允许 normal 状态");
+                continue;
+            }
             if (!embeddedAllowed(ec, base + ".normal")) continue;
+            anyProvidedAllowed = true;
             if (!isColorValue(gv))
                 addIssue(issues, Level::Error, ptr + "/" + it.key(), "颜色格式非法");
             continue;
@@ -471,18 +515,29 @@ static void validateEmbeddedColors(const json& colors, const json& ec, const jso
             continue;
         }
         for (auto sit = gv.begin(); sit != gv.end(); ++sit) {
-            bool stateOk = false;
-            for (const char* s : kStates) if (sit.key() == s) { stateOk = true; break; }
-            if (!stateOk) {
+            int stateIdx = -1;
+            for (int i = 0; i < 4; ++i)
+                if (sit.key() == kStates[i]) { stateIdx = i; break; }
+            if (stateIdx < 0) {
                 addIssue(issues, Level::Error, ptr + "/" + it.key() + "/" + sit.key(),
                          "未知颜色状态");
                 continue;
             }
+            if (!(mask & kStateBits[stateIdx])) {
+                addIssue(issues, Level::Error, ptr + "/" + it.key() + "/" + sit.key(),
+                         "该 colors 类型不允许此状态: " + sit.key());
+                continue;
+            }
             if (!embeddedAllowed(ec, base + "." + sit.key())) continue;
+            anyProvidedAllowed = true;
             if (!isColorValue(sit.value()))
                 addIssue(issues, Level::Error, ptr + "/" + it.key() + "/" + sit.key(),
                          "颜色格式非法");
         }
+    }
+    if (!colors.empty() && !anyProvidedAllowed) {
+        addIssue(issues, Level::Error, ptr,
+                 "colors 没有任何允许字段（include/exclude）");
     }
     (void)defs;
 }
@@ -511,6 +566,16 @@ static void validateEmbeddedPart(const json& v, const json& partRule, const json
         }
     }
 
+    if (componentPart && schema == "image" &&
+        v.contains("image") && v.contains("image-resource")) {
+        addIssue(issues, Level::Error, ptr, "image 与 image-resource 互斥");
+    }
+    if (componentPart && schema == "check-box" &&
+        v.contains("checked") && v.contains("check-state")) {
+        addIssue(issues, Level::Error, ptr,
+                 "checked 与 check-state 不能同时出现（check-state 优先）");
+    }
+
     for (auto it = v.begin(); it != v.end(); ++it) {
         const std::string key = it.key();
         const std::string fptr = ptr + "/" + key;
@@ -521,9 +586,81 @@ static void validateEmbeddedPart(const json& v, const json& partRule, const json
                      "字段不在 part 类型注册表: " + key);
             continue;
         }
+        const json* fieldDef = partSpec ? findPartFieldSpec(*partSpec, key) : nullptr;
+        const std::string fieldRef = fieldDef ? fieldDef->value("typeRef", std::string()) : std::string();
+
+        // B1：组件 part 先按表项 type/typeRef/enum 校验；目标 schema 规则仅用于
+        // font/shadow/box-shadow 对象子结构或兼容回退。
+        if (componentPart && fieldDef) {
+            const bool objectField =
+                fieldRef == "#/$defs/colors-full" || fieldRef == "#/$defs/colors-input" ||
+                fieldRef == "#/$defs/colors-3state" || fieldRef == "#/$defs/colors-3full" ||
+                fieldRef == "#/$defs/font-spec" || fieldRef == "#/$defs/shadow" ||
+                fieldRef == "#/$defs/box-shadow";
+            if (!objectField && !embeddedAllowed(ec, key)) {
+                addIssue(issues, Level::Error, fptr,
+                         "字段不在 include ∪ hostForwarded");
+                continue;
+            }
+            if (fieldRef == "#/$defs/color") {
+                if (!isColorValue(fv))
+                    addIssue(issues, Level::Error, fptr, "颜色格式非法");
+                continue;
+            }
+            if (fieldRef == "#/$defs/align9") {
+                if (!fv.is_string()) {
+                    addIssue(issues, Level::Error, fptr, "alignment 必须是 string");
+                } else if (!defs.contains("align9")) {
+                    addIssue(issues, Level::SchemaInvalid, fptr, "align9 未定义");
+                } else {
+                    validateRuleValue(fv, defs["align9"], defs, issues, fptr);
+                }
+                continue;
+            }
+            if (fieldDef->contains("enum")) {
+                bool ok = false;
+                if (fv.is_string()) {
+                    for (const auto& ev : (*fieldDef)["enum"])
+                        if (ev.is_string() && ev.get<std::string>() == fv.get<std::string>()) {
+                            ok = true; break;
+                        }
+                }
+                if (!ok) addIssue(issues, Level::Error, fptr, "枚举值非法");
+                continue;
+            }
+            const std::string ty = fieldDef->value("type", std::string());
+            if (ty == "char") {
+                if (!fv.is_string() || fv.get<std::string>().size() > 1)
+                    addIssue(issues, Level::Error, fptr, "char 必须是空串或单字节字符");
+                continue;
+            }
+            if (ty == "string") {
+                if (!fv.is_string()) addIssue(issues, Level::Error, fptr, "期望 string");
+                continue;
+            }
+            if (ty == "number") {
+                if (!fv.is_number()) addIssue(issues, Level::Error, fptr, "期望 number");
+                continue;
+            }
+            if (ty == "integer") {
+                if (!(fv.is_number_integer() || fv.is_number_unsigned()))
+                    addIssue(issues, Level::Error, fptr, "期望 integer");
+                continue;
+            }
+            if (ty == "boolean") {
+                if (!fv.is_boolean()) addIssue(issues, Level::Error, fptr, "期望 boolean");
+                continue;
+            }
+            if (ty == "color") {
+                if (!isColorValue(fv)) addIssue(issues, Level::Error, fptr, "颜色格式非法");
+                continue;
+            }
+            // typeRef colors/font/shadow/box-shadow 继续走对象分支；
+            // 其它对象字段由 target schema 兼容回退。
+        }
 
         if (key == "colors" && fv.is_object()) {
-            validateEmbeddedColors(fv, ec, defs, issues, fptr);
+            validateEmbeddedColors(fv, ec, defs, issues, fptr, fieldRef);
             continue;
         }
         if (key == "font" && fv.is_object()) {
@@ -775,6 +912,21 @@ static void validateControl(const json& ctrl, const json& defs, const Keys& keys
             continue;
         }
 
+        // CR20261223001：TabControl tabs[] 元素槽控件键（schema 声明为 object；元素宽松校验但显式类型错误须报错）
+        if (type == "tab-control" && k == "tabs" && v.is_array()) {
+            int ti = 0;
+            for (const auto& tj : v) {
+                const std::string tPtr = kPtr + "/" + std::to_string(ti++);
+                if (!tj.is_object()) continue;
+                for (const char* slotKey : {"leadingControl", "trailingControl"}) {
+                    if (tj.contains(slotKey) && !tj[slotKey].is_object())
+                        addIssue(issues, Level::Error, tPtr + "/" + slotKey,
+                                 "期望 object, 实际 " + typeName(tj[slotKey]));
+                }
+            }
+            continue;
+        }
+
         // 结构性容器：children 下钻控件；其余(items/menus/events/actors…)浅处理
         if (structuralKeys().count(k)) {
             if (k == "children" && v.is_array()) {
@@ -970,6 +1122,12 @@ static void validateComponentDefinitions(const json& components, const json& def
             addIssue(issues, Level::Error, base + "/template", "template 必须是 object");
             continue;
         }
+        const json& tmplCheck = def["template"];
+        const std::string templateRootType = tmplCheck.value("type", std::string());
+        if (templateRootType != "panel") {
+            addIssue(issues, Level::Error, base + "/template/type",
+                     "组件模板根仅支持 panel；非容器根请使用透明 Panel 包装后作为模板根");
+        }
         // R4：组件模板内的默认嵌套 parts 也走实例校验；以当前组件名为祖先，
         // 目标组件（如 A）使用自己的 parts 表递归。
         validateComponentInstances(def["template"], components, defs, keys, strict,
@@ -982,7 +1140,7 @@ static void validateComponentDefinitions(const json& components, const json& def
         // 模板直接子控件 id -> type（parts.id 只能指向直接子控件，且 schema 必须匹配）
         std::unordered_map<std::string, std::string> directChildren;
         const json& tmpl = def["template"];
-        const std::string templateType = tmpl.value("type", std::string());
+        const std::string templateType = templateRootType;
         if (tmpl.contains("children") && tmpl["children"].is_array()) {
             int ci = 0;
             for (const auto& ch : tmpl["children"]) {
@@ -1093,6 +1251,18 @@ static void validateComponentDefinitions(const json& components, const json& def
                             if (!e.is_string())
                                 addIssue(issues, Level::Error, pp + "/" + key,
                                          "数组元素必须是 string");
+                    }
+                }
+                if (spec) {
+                    for (const char* key : {"include", "exclude"}) {
+                        if (!pd.contains(key) || !pd[key].is_array()) continue;
+                        for (const auto& e : pd[key]) {
+                            if (!e.is_string()) continue;
+                            if (!partFieldPathMatches(*spec, e.get<std::string>()))
+                                addIssue(issues, Level::Error, pp + "/" + key,
+                                         "include/exclude 字段不在 part 类型表: " +
+                                             e.get<std::string>());
+                        }
                     }
                 }
                 if (pd.contains("propertyMap")) {

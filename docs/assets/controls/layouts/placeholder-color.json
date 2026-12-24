@@ -1,0 +1,160 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 460 },
+      "colors": { "background": { "normal": "#10141C" } },
+      "children": [
+        {
+          "type": "label", "id": "shotTitle",
+          "rect": { "x": 32, "y": 18, "w": 650, "h": 32 },
+          "caption": "Placeholder color follows colors.text",
+          "font": { "size": 22 },
+          "colors": { "text": { "normal": "#F5F8FF" } }
+        },
+        {
+          "type": "label", "id": "shotSub",
+          "rect": { "x": 32, "y": 54, "w": 650, "h": 20 },
+          "caption": "default #808080FF; explicit RGB+alpha55% (#RRGGBB8C); TextArea multi-line; NumericUpDown cleared",
+          "font": { "size": 12 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "label", "id": "e0Label",
+          "rect": { "x": 40, "y": 88, "w": 300, "h": 20 },
+          "caption": "EditBox default (no colors.text)",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "label", "id": "e1Label",
+          "rect": { "x": 380, "y": 88, "w": 300, "h": 20 },
+          "caption": "EditBox colors.text #F59E0BFF → #F59E0B8C",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "edit-box", "id": "eDefault",
+          "rect": { "x": 40, "y": 112, "w": 300, "h": 40 },
+          "placeholder": "Placeholder text",
+          "colors": { "background": { "normal": "#1B2433FF" } }
+        },
+        {
+          "type": "edit-box", "id": "eExplicit",
+          "rect": { "x": 380, "y": 112, "w": 300, "h": 40 },
+          "placeholder": "Placeholder text",
+          "colors": {
+            "background": { "normal": "#1B2433FF" },
+            "text": { "normal": "#F59E0BFF" }
+          }
+        },
+        {
+          "type": "label", "id": "t0Label",
+          "rect": { "x": 40, "y": 168, "w": 300, "h": 20 },
+          "caption": "TextArea default (multi-line placeholder)",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "label", "id": "t1Label",
+          "rect": { "x": 380, "y": 168, "w": 300, "h": 20 },
+          "caption": "TextArea colors.text #38BDF8FF → #38BDF88C",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "text-area", "id": "tDefault",
+          "rect": { "x": 40, "y": 192, "w": 300, "h": 98 },
+          "placeholder": "Multi-line placeholder\nSecond line follows colors.text",
+          "line-height": 22,
+          "colors": { "background": { "normal": "#1B2433FF" } }
+        },
+        {
+          "type": "text-area", "id": "tExplicit",
+          "rect": { "x": 380, "y": 192, "w": 300, "h": 98 },
+          "placeholder": "Multi-line placeholder\nSecond line follows colors.text",
+          "line-height": 22,
+          "colors": {
+            "background": { "normal": "#1B2433FF" },
+            "text": { "normal": "#38BDF8FF" }
+          }
+        },
+        {
+          "type": "label", "id": "c0Label",
+          "rect": { "x": 40, "y": 302, "w": 300, "h": 20 },
+          "caption": "ComboBox default",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "label", "id": "c1Label",
+          "rect": { "x": 380, "y": 302, "w": 300, "h": 20 },
+          "caption": "ComboBox colors.text #22C55EFF → #22C55E8C",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "combo-box", "id": "cDefault",
+          "rect": { "x": 40, "y": 326, "w": 300, "h": 36 },
+          "placeholder": "Select a city...",
+          "items": [
+            { "label": "Beijing", "value": "beijing" },
+            { "label": "Wuhan", "value": "wuhan" }
+          ],
+          "colors": { "background": { "normal": "#1B2433FF" } }
+        },
+        {
+          "type": "combo-box", "id": "cExplicit",
+          "rect": { "x": 380, "y": 326, "w": 300, "h": 36 },
+          "placeholder": "Select a city...",
+          "items": [
+            { "label": "Beijing", "value": "beijing" },
+            { "label": "Wuhan", "value": "wuhan" }
+          ],
+          "colors": {
+            "background": { "normal": "#1B2433FF" },
+            "text": { "normal": "#22C55EFF" }
+          }
+        },
+        {
+          "type": "label", "id": "n0Label",
+          "rect": { "x": 40, "y": 378, "w": 300, "h": 20 },
+          "caption": "NumericUpDown default (cleared text)",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "label", "id": "n1Label",
+          "rect": { "x": 380, "y": 378, "w": 300, "h": 20 },
+          "caption": "NumericUpDown colors.text #8B5CF6FF → #8B5CF68C",
+          "font": { "size": 13 },
+          "colors": { "text": { "normal": "#94A3B8" } }
+        },
+        {
+          "type": "numeric-up-down", "id": "nDefault",
+          "rect": { "x": 40, "y": 402, "w": 300, "h": 38 },
+          "value": 12, "range": { "min": 0, "max": 100 },
+          "step": 1, "page-step": 10, "decimals": 0,
+          "placeholder": "Enter value...", "button-width": 28,
+          "colors": { "background": { "normal": "#1B2433FF" } }
+        },
+        {
+          "type": "numeric-up-down", "id": "nExplicit",
+          "rect": { "x": 380, "y": 402, "w": 300, "h": 38 },
+          "value": 12, "range": { "min": 0, "max": 100 },
+          "step": 1, "page-step": 10, "decimals": 0,
+          "placeholder": "Enter value...", "button-width": 28,
+          "colors": {
+            "background": { "normal": "#1B2433FF" },
+            "text": { "normal": "#8B5CF6FF" }
+          }
+        }
+      ]
+    }
+  ],
+  "_texts": [
+    { "id": "nDefault", "text": "" },
+    { "id": "nExplicit", "text": "" }
+  ]
+}

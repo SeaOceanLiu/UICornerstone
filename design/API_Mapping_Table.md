@@ -8,7 +8,7 @@
 - **JSON** 列:声明式 UI 字段;— = 声明式不可表达。
 - **属性**列:PropertyNames 属性键(即 `set*Property` 分发的键名)。
 - **CABI** 列:有属性键 → 只写入口类型 `SetString/SetInt/SetFloat/SetBool/SetEnum/SetColor/SetStateColor/SetPtr/SetCallback`(键名见"属性"列,`Get*` 对称存在);专用函数 → 短名(完整名为 `UICornerstone_<短名>`)。
-- **Binding** 列:有属性键 → 入口类型与 CABI 相同(经 `Control::`);专用 → `UICornerstone::<短名>` 或 `Control::<短名>`。
+- **Binding** 列:有属性键 → 入口类型与 CABI 相同(经 `Control::`);专用 → `UICornerstone::<短名>` 或 `Control::<短名>`。CR20261220001：`Control::SetPtr` 返回 `bool` 透传 C ABI `SetPtr` 结果（其余 `Set*` 仍为 `void`）。
 - **缺口**列:✅已覆盖 · 🔧专用CABI · ⚠️需补CABI/Binding · ⛔引擎内部/派生查询(无需)。
 - 事件回调:CABI `SetCallback("事件名")`、Binding `Control::SetCallback("事件名")`、JSON `events.onXxx`。
 
@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|---|
 | setRect | rect | — | SetRect | SetRect | 🔧 |  |
 | moveTo/resizeTo/setLeft/… | — | — | — | — | ⛔便捷组合 |  |
-| setScaleX/Y | scale | — | — | — | ✅JSON | 属性 |
+| setScaleX/Y + 运行期控件缩放 | scale | — | SetControlScale/GetControlScale | SetScale/SetScaleX/SetScaleY/GetScaleX/GetScaleY | ✅专用API | CR20261216001（无新 JSON/PropertyNames 字段） |
 | setVisible | visible | visible | SetBool | SetBool | ✅ |  |
 | setEnable | enabled | enabled | SetBool | SetBool | ✅ |  |
 | setTransparent | transparent | transparent | SetBool | SetBool | ✅ |  |
@@ -413,7 +413,10 @@
 | setCurrentIndex/getCurrentIndex | currentIndex | current-index | SetInt/GetInt | SetInt | ✅ |  |
 | addTab/insertTab/removeTab | tabs[] | — | TabAddPage | TabAddPage | 🔧专用 |  |
 | setTabText/setTabPage | tabs[].title/page | — | TabSetTitle/TabSetPage | TabSetTitle/TabSetPage | 🔧专用 |  |
-| setTabLeadingControl | tabs[].icon | — | TabSetTabLeadingControl | TabSetTabLeadingControl | ✅ |  |
+| setTabLeadingControl | tabs[].leadingControl / tabs[].icon | — | TabSetTabLeadingControl | TabSetTabLeadingControl | ✅ | CR20261121001/26002；CR20261223001 对称支持 trailing |
+| setTabTrailingControl | tabs[].trailingControl | — | TabSetTabTrailingControl | TabSetTabTrailingControl | ✅ | CR20261223001：宿主拥有挂树槽；旧 DLL 缺符号安全 false |
+| setTabLeadingInteractive / setTabTrailingInteractive | — | — | TabSetTabLeadingInteractive / TabSetTabTrailingInteractive | 同名封装 | ✅ | CR20261126002 / CR20261223001 |
+| page tabRect / TabGetItemRect | —（trailingControl 预留宽度） | — | TabGetItemRect | TabGetItemRect | ✅ | CR20261223001：返回应用滚动偏移后的视觉局部矩形（可超视口）；页签溢出滚动条不新增颜色/schema 键 |
 | setOnTabChange | events.onTabChange | — | SetCallback（kEventTabChanged，"tab-changed", intVal=新页索引） | SetCallback + Event::IsTabChanged/GetTabChangedIndex | ✅ |  |
 
 ## 27. 实例/视口/布局/引擎级
@@ -499,7 +502,7 @@
 | P0-86 | 回调空=解绑 | — | — | SetCallback(cb=nullptr) | ✅ |
 | P0-87 | 菜单项 id 入 id 表 | menus items `id` | — | FindControl 可达 | ✅ |
 | P0-89 | handler 未注册诊断日志 | — | — | 引擎日志（warn+去重） | ✅ |
-| P0-90 | Tab 页签配色 | — | `tab-background`/`tab-hover-background`/`tab-selected-background`/`tab-indicator-color`/`tab-content-background` | 通用 SetColor/GetColor | ✅ |
+| P0-90 | Tab 页签配色 | CR20261223003 | `tab-background`/`tab-hover-background`/`tab-selected-background`/`tab-scrollbar-thumb-color`/`tab-content-background`（原选中指示条色键已硬删） | 通用 SetColor/GetColor | ✅ |
 | P0-91 | 页签几何/换序 + SetPage UAF 修复 | — | `hovered-tab`（只读） | `TabGetItemRect`/`TabMovePage` | ✅ |
 | P0-92 | tab 配色 JSON 解析 | 同 P0-90 5 键 + `selected-text`/`page-background` | — | — | ✅ |
 | P0-93/94 | 通用拖拽框架 + 内置换序 | `draggable`/`droppable`/`reorderable`/`drag-threshold`/`drag-visual` | 同左 + `drag-accept`/`drag-active`/主题三色 | 事件 `drag-start`/`drag-over`/`drop`/`drag-end`/`reordered`/`tab-reordered`；`TreeViewMoveNode`/`ListViewMoveRow` | ✅（Phase 3 设计器侧） |
@@ -553,6 +556,7 @@
 | CR20261127006 | Splitter 手柄模式拖动加速 | — | — | — | — | ✅（内部修复；无 API/schema 变化） |
 | CR20261128001 | Release binding PropertyNames 头同步 | — | — | — | — | ✅（交付/检查脚本修复；无运行时 API） |
 | CR20261128002 | TreeView label-wrap 间距可调 | `tree-view.label-wrap-pad-y` / `label-wrap-line-gap` | `kLabelWrapPadY` / `kLabelWrapLineGap` | 复用 `SetFloat/GetFloat` | 复用 | ✅（无新增专用 ABI；默认 3/3，范围 0..128） |
+| CR20261211005 | 标准加载 `context-menu-id` 目标绑定（13 G4） | `context-menu-id`（控件 JSON 共用键，JSON-only） | —（非运行时属性键） | 复用 `SetPtr("context-menu")`（兼容路径） | 复用 `SetPtr` | ✅（无新增 C ABI/Binding；schema common + PropertyNames JSON 键；`ControlImpl` 布局变化需同批重编译） |
 
 ## CR20261129001~29003 补充（2026-11-29）
 
@@ -571,3 +575,27 @@
 | DestroyControl 子树 id 清理 / GetControlId 无断言 | C ABI 行为修正（无新符号） | 已实施 |
 | ColorPicker `color` 读回 | 通用 `GetColor/GetString/SetColor/SetString` | 已实施 |
 | 复合控件 caption 阴影柔光 | 通用 `shadow`/`shadow-offset-x/y`/`text-shadow-blur`（宿主持久化） | 已实施 |
+
+## CR20261215003 补充（2026-12-16）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| EditBox / TextArea / ComboBox / NumericUpDown（含叶 part）placeholder 着色 | 复用 `colors.text.normal`（不新增 JSON / PropertyNames / C ABI / Binding 键） | 已实施（无 API 缺口） |
+| TextArea 多行 placeholder 绘制 | 复用声明式 `placeholder` 字符串（`\n` 分行、`\r\n` 去 `\r`；首版不 word-wrap） | 已实施 |
+
+
+## CR20261216001 补充（2026-12-16）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| 组件实例整体缩放（D/R 双矩形模型、嵌套相乘、模板根自有 t） | JSON 组件展开内部（无新增字段/schema/PropertyNames） | 已实施（首版仅 `panel` 模板根；非 Panel 旧行为回退 + validator ERROR） |
+| 运行期控件本地缩放 | `UICornerstone_SetControlScale/GetControlScale` + Binding `Control::SetScale/SetScaleX/SetScaleY/GetScaleX/GetScaleY` | 已实施（两轴原子校验；Get 返回本地 t；DynamicApi 旧 DLL 缺符号安全） |
+| 通用圆角/边框/阴影缩放口径 | 复用 `corner-radius` / `border-visible` / `box-shadow`（逻辑值） | 已实施（ShadowRenderer 内部统一 `min(sx,sy)`；默认 scale=1 视觉不变） |
+
+## CR20261223001/23002 补充（2026-12-23）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| TabControl 尾部槽 `trailingControl` | JSON `tabs[].trailingControl`（`kJsonTrailingControl`）+ C ABI/Binding `UICornerstone_TabSetTabTrailingControl` / `TabSetTabTrailingControl`、`...TrailingInteractive` | 已实施（`TabPage` 新增 trailingControl/trailingInteractive 布局成员需同批重编译；旧 DLL 缺符号 Binding 返回 false；schema/validator 同步） |
+| TabControl 页签溢出滚动 | TabControl 内部自绘 5px 逻辑滚动条 + 统一逻辑 `m_tabScroll`；不新增颜色/属性键/滚动位置 API；`TabGetItemRect` 返回视觉局部矩形 | 已实施（Top/Bottom 水平、Left/Right 垂直；滑块拖动/轨道翻页/滚轮 48px/ensure-visible/裁剪/Tooltip 候选求交；无溢出零差异） |
+| 焦点环按输入来源显示 | 默认 `focus-ring-always-visible=false`（复用 `show-focus-ring`/`focus-ring-color`/`focus-ring-style`）；`FocusManager::focusControl(ctl)` 默认 false + 新增 `focusControl(ctl, byKeyboard)` 重载；事件级 `MouseDown/FingerDown` 隐藏环、键盘白名单 KeyDown 显示环；`FocusManager::EventDispatchScope`/静态通知；`Control::setFocusByKeyboard` 内部虚接口 | 已实施（无新 C ABI/Binding/PropertyNames/schema；`Control`/`ControlImpl` vtable 与默认值变化需同批重编译；旧 DLL 保持旧行为/旧默认，版本锁步；不新增 Button/CheckBox/ComboBox 指针聚焦；FocusLost 生命周期保持） |

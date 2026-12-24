@@ -58,7 +58,7 @@
 <p>依次检查：<code>enabled</code> 是否为 true；是否真的挂到了可见父容器；回调是否注册（SetCallback 事件名拼写）；上层控件是否覆盖（z 序靠后绘制在顶层）；Label 需要 <code>clickable</code>。</p>
 
 <h2>Q10: 焦点环怎么去掉？</h2>
-<p><code>FocusRingStyle::Solid/Dashed</code> 选样式；设 <code>m_focusRingAlwaysVisible=false</code> 则仅键盘 Tab 聚焦时显示；或调 <code>m_focusRingColor</code> 改颜色。</p>
+<p>默认 <code>show-focus-ring=true</code> 且 <code>focus-ring-always-visible=false</code>：只有键盘导航/激活（Tab/Shift+Tab、方向键、Home/End、PageUp/PageDown、Ctrl+Tab、Enter/Space）显示焦点环，鼠标/指针点击不显示。要彻底关闭可设 <code>show-focus-ring=false</code>（优先级最高）；要恢复旧常显（鼠标聚焦也显示）设 <code>focus-ring-always-visible=true</code>；也可用 <code>focus-ring-color</code> / <code>focus-ring-style</code> 调整外观。C ABI 用通用 <code>SetBool/GetBool</code>。</p>
 
 <h2>Q11: 事件回调里能拿到哪些数据？</h2>
 <p>看事件名对应的负载：<code>text-changed</code> 用 <code>GetTextChanged()</code>，<code>value-changed</code> 用 <code>GetValueChanged()</code>，<code>check-changed</code> 用 <code>GetCheckState()</code>（0/1/2）。通用原始访问器 <code>GetIntVal()/GetFloatVal()/GetDoubleVal()/GetStrVal()/GetPtrVal()</code>。</p>

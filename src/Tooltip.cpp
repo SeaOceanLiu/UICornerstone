@@ -87,6 +87,7 @@ void TooltipManager::clearProviderCache() {
 void TooltipManager::beginFrame() {
     m_candidates.clear();
     m_occluders.clear();
+    m_candidateClips.clear();
     m_seq = 0;
     m_mouseValid = false;
     if (!m_ctx || !m_ctx->window) return;
@@ -102,12 +103,22 @@ void TooltipManager::beginFrame() {
     }
 }
 
+void TooltipManager::pushCandidateClipRect(const SRect& rect) {
+    m_candidateClips.push_back(rect);
+}
+
+void TooltipManager::popCandidateClipRect() {
+    if (!m_candidateClips.empty()) m_candidateClips.pop_back();
+}
+
 void TooltipManager::addCandidate(Control* owner, const std::string& key,
                                   const std::string& text, const SRect& rect) {
     if (!m_enabled || !m_mouseValid || text.empty()) return;
-    if (rect.width <= 0.0f || rect.height <= 0.0f) return;
-    if (m_mouse.x < rect.left || m_mouse.x > (rect.left + rect.width) || m_mouse.y < rect.top || m_mouse.y > (rect.top + rect.height)) return;
-    m_candidates.push_back({owner, key, text, rect, m_seq++});
+    SRect eff = rect;
+    if (!m_candidateClips.empty()) eff = eff.intersected(m_candidateClips.back());
+    if (eff.width <= 0.0f || eff.height <= 0.0f) return;
+    if (m_mouse.x < eff.left || m_mouse.x > (eff.left + eff.width) || m_mouse.y < eff.top || m_mouse.y > (eff.top + eff.height)) return;
+    m_candidates.push_back({owner, key, text, eff, m_seq++});
 }
 
 void TooltipManager::addOccluder(const SRect& rect) {

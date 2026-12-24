@@ -160,6 +160,23 @@ private:
     void clearBindings();
     void parseChildren(shared_ptr<Control> container, const json& j);
 
+    // CR20261211005：标准加载 context-menu-id 延迟绑定
+    struct PendingContextMenuBinding {
+        weak_ptr<ControlImpl> target;
+        string menuId;
+        string targetId;
+        string sourcePath;
+    };
+    vector<PendingContextMenuBinding> m_pendingContextMenuBindings;
+    unordered_map<string, weak_ptr<ContextMenu>> m_contextMenuById;
+    unordered_set<string> m_duplicateContextMenuIds;
+    unordered_set<string> m_contextMenuWarned;
+    void warnContextMenuOnce(const string& key, const string& message);
+    void registerContextMenuId(const string& id, const shared_ptr<ContextMenu>& menu);
+    void erasePendingContextMenuForTarget(Control* target);
+    void applyPendingContextMenuBindings();
+    void collectLocalContextMenuIds(const json& node, unordered_set<string>& out) const;
+
     // Component system
     struct ComponentFrame {
         uint64_t rootKey = 0;
@@ -173,10 +190,16 @@ private:
     vector<ComponentFrame> m_componentFrames;
     unordered_set<string> m_componentInstanceIds;
     uint64_t m_componentInstanceSeq = 0;
+    unordered_set<string> m_componentRootWarned;   // CR20261216001：非 Panel/无效 D 回退诊断按组件去重
     void buildComponentChildSegments(ComponentFrame& frame, const json& expanded,
                                      const json& compDef, const string& idPrefix);
     void parseComponents(const json& j);
     shared_ptr<Control> instantiateComponent(const string& name, const json& instanceJ, Control* parent, int index);
+    // CR20261216001：模板根设计尺寸 D 与实例外部矩形 R 解析（panel 根 + 有限正数 D 才启用）
+    bool extractComponentDesignSize(const json& expanded, float& outW, float& outH) const;
+    void parseComponentExternalRect(const json& instanceJ, const json& templateRootRect,
+                                    float designW, float designH, const string& compName,
+                                    SRect& outR) const;
     // CR20261211003：应用组件实例顶层 parts（实例根 + part 名称注册/回放）。
     // 解析期先把配置挂起，待 DeferRecreate 作用域结束后统一应用，避免
     // Label::setFontSize 释放字体后 recreate 被跳过（空字体 + 旧文本缓存导致绘制 AV）。
@@ -211,7 +234,8 @@ private:
     void finalizePendingCheckBoxCaptions();
     void replacePlaceholders(json& node, const json& props, const json& instanceJ);
     void remapEvents(json& node, const json& instanceEvents);
-    void prefixIds(json& node, const string& prefix);
+    void prefixIds(json& node, const string& prefix,
+                   const unordered_set<string>* localContextMenuIds = nullptr);
 
     SRect      parseRect(const json& j);
     Margin     parseMargin(const json& j);

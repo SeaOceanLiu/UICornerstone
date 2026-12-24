@@ -1,0 +1,53 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 100
+        },
+        "children": [
+          {
+            "type": "edit-box",
+            "id": "x",
+            "rect": {
+              "x": 5,
+              "y": 5,
+              "w": 100,
+              "h": 26
+            }
+          }
+        ]
+      },
+      "parts": {
+        "x": {
+          "id": "x",
+          "schema": "edit-box",
+          "include": [
+            "text"
+          ]
+        }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A",
+      "id": "a",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 100
+      },
+      "parts": {
+        "x": {
+          "text": 123
+        }
+      }
+    }
+  ]
+}

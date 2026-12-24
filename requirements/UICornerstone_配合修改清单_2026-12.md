@@ -455,7 +455,7 @@ CR20261116001 已完成 `x-embedded-control` 契约与 Button/CheckBox `caption-
 
 ### CR状态
 
-#### 设计器：open（待 M2 DLL 联调）
+#### 设计器：closed（M2 三次复核通过；DLL 431aba7a…；auto=2 702/0、auto=3 REPORT-OK、strict PASS）
 #### 引擎：closed（2026-12-11 M2 实施并验证；`test_cr_embedded_v2` 26/26，全量回归 102 OK，validator ctest 19/19，DLL `431aba7a…`）
 
 
@@ -920,10 +920,34 @@ CR20261206002 评审已要求“有 sender 时直接使用 sender，不捕获 ow
 - 设计器当前状态：无需设计器代码改动；CR20261206002 导出 ratio 已通过。
 - 关联：CR20261206002（sender 修复/评审注意①）。
 
+#### 2026-12-20 引擎设计 v1 输出（待评审）
+
+- 设计文档：`design/CR20261206003_LayoutParser_CallbackSelfCycle_Design.md` v1（待设计器/用户评审）。
+- 根因/审计：TreeView `onSelect` lambda 捕获 owning `tv`（`src/LayoutParser.cpp:3872`）；CheckBox 双向绑定 `onCheckChanged` 捕获 unused owning `weakCB`（`:4153`）；全量审计 LayoutParser 保存回调，其余事件/绑定仅捕获 `handler`/字符串/`dataContext`/`weakCtrl`，无其它 owning Control 捕获；栈上临时 lambda 不存储。
+- 修复方案：TreeView 改用回调 sender `[handler](shared_ptr<TreeView> sender,...) { handler(sender); }`（`TreeView::selectNode` 已传 `getThis()`）；CheckBox 删除 `weakCB` 声明与捕获，保留 `[s, dataContext]` 绑定逻辑；不改变事件/ABI/JSON/schema。
+- 测试计划：新增 `test/test_cr_layout_callback_cycle.cpp`（TreeView sender/弱引用析构、CheckBox 绑定有效/弱引用析构、重复迭代、既有 18/18 与全量回归）；Debug/Release 零新增警告。
+- 结论：设计 v1 待评审；未修改源码/未交付。引擎项保持 open（设计待评审）。
+
+#### 2026-12-20 设计器设计评审：通过（附非阻塞实施/测试注意）
+
+- 评审文档：设计器 `Temp/CR20261206003_Design_Review.md`；结论：**通过（可进入引擎实施，附非阻塞注意）**。
+- 复核确认：两处引用环属实（`LayoutParser.cpp:3872` TreeView onSelect 捕获 `[handler, tv]`、`:4153` CheckBox 绑定捕获未使用 `weakCB`）；§1.4 全量回调审计表与源码一致；最小修复不改变 JSON/schema/ABI/回调存储模型。
+- 非阻塞注意已吸收到设计 v1.1：C3 需经点击/Space `handleEvent` 路径触发 `m_onCheckChanged`（不能只 `setCheckState()`）；C2/C4 释放全部外部 `shared_ptr`/测试局部变量，注意 `LayoutParser::clear()` 不清 `m_handlers`（可 `parser.reset()` / handler 不捕获控件）；保留既有事件/绑定回归（`test_cr_layout_event_sender` 18/18、`test_contextmenu` 等）。
+- 设计文档更新：`design/CR20261206003_LayoutParser_CallbackSelfCycle_Design.md` v1.1（评审记录 §8、测试注意、修订记录）；未修改引擎源码/测试，未交付。
+- 状态：设计评审通过，等待用户确认启动实施；引擎项保持 open（评审通过待实施）。
+
+#### 2026-12-20 设计复审通过 + 引擎实施/验证/交付（CR20261206003 闭环）
+
+- 设计复审（设计器 `Temp/CR20261206003_Design_Review.md` §6）：复核 v1.1 已完整吸收 C3 点击/Space `handleEvent` 路径、C2/C4 释放注意、`clear()`/`reset()`/handler 捕获、C1/C5/C6 回归范围；结论：**维持通过**；可启动实施。
+- 引擎实施：`src/LayoutParser.cpp` TreeView `onSelect` 改为 `[handler](shared_ptr<TreeView> sender, const string&) { handler(sender); }`；CheckBox 双向绑定删除 `shared_ptr<CheckBox> weakCB` 声明与捕获，保留 `[s, dataContext]` 逻辑；全文件 stored callbacks 审计无其它 owning Control 捕获；不改 ABI/JSON/schema/PropertyNames。
+- 测试：新增 `test/test_cr_layout_callback_cycle.cpp`（CMake 注册）Debug/Release **14/14**（C1 TreeView sender、C2/C4 weak_ptr 析构、C3 点击 MouseUp handleEvent 更新 DataContext + one-way watch、C5 20 次反复加载释放）；既有 `test_cr_layout_event_sender` 18/18 等回归通过；全量 Debug 回归 **113 OK / 0 FAILED**；validator ctest **67/67**；Release strict PASS。README 测试清单更新。
+- 交付哈希（与 CR20261211005 同批）：DLL `80cffe78a1b35aac0e2a80b7e7bacf059c31f41f4eb498ca19557aac51cf7fa5`、validator `5b0cbe7a2c8c10b8f2ac2a1f7b1e376ed846d4d546429d0d73f1ac336895d812`、schema `0387cb5c594fde09e66f35c1811936c1dc9752948c0304be4c272915000cafb4`、part-types `822f875a…`（未变）、part-types schema `3123d6ef…`（未变）、PropertyNames `dfdf356cfaf1d48d0808e160970cf9455404432ae961e731494a12d117050469`；`release/` 与设计器 `subModules/UICornerstone/` 已同步一致，`check_release_headers.py --submodule-root` PASS（核心常量 787）。
+- CR 状态：设计器项 **closed** / 引擎项 **closed**；双方 closed，CR20261206003 闭环；未提交/未推送。
+
 ### CR状态
 
 #### 设计器：closed（无需设计器改动）
-#### 引擎：open
+#### 引擎：closed（2026-12-20 实施并验证交付；`test_cr_layout_callback_cycle` 14/14 Debug/Release、全量回归 113 OK / 0 FAILED、validator ctest 67/67、Release strict PASS；DLL `80cffe78…`）
 
 ## CR20261208001 Splitter moved 触发频率需统一（Manual/Flow/Handle）
 
@@ -1006,7 +1030,7 @@ CR20261206002 评审已要求“有 sender 时直接使用 sender，不捕获 ow
 
 ### CR状态
 
-#### 设计器：open（等引擎实施/新 DLL 后复验频率并关闭）
+#### 设计器：closed（DLL ffb…；split_3/7/10 同一轨迹 5/5/5 次回调，GetMovedPosition 同步）
 #### 引擎：closed（2026-12-08 实施并验证：拖拽 moved 频率统一；测试 71/71，回归 97 OK）
 
 ## CR20261209001 LayoutParser 未绑定 AnimationEnded 事件
@@ -1087,7 +1111,7 @@ Slider 当前 `getThumbRect()` 返回矩形，绘制路径为 `fillRect(thumbR)`
 
 ### CR状态
 
-#### 设计器：open（待引擎 DLL 后补属性行/导出/SVG/文档）
+#### 设计器：closed（DLL ae7508…；thumb-shape 属性/导出/圆形像素/roundtrip 通过）
 #### 引擎：closed（2026-12-09 实施并验证：thumb-shape square/circle；test_cr_slider_thumb_shape 27/27，全量回归 99 OK，SFML 27/27，raylib 27/27，DLL `ae7508e2…`）
 
 ## CR20261210001 Dialog 按钮顺序 button-order
@@ -1127,7 +1151,7 @@ Dialog 当前默认按钮顺序固定为「取消在左、确认在右」（`Dia
 
 ### CR状态
 
-#### 设计器：open（待引擎 DLL 后补属性行/导出/预览/文档）
+#### 设计器：closed（2026-12-10 复验通过：属性行/导出/保存重开/auto=2 658/0）
 #### 引擎：closed（2026-12-10 实施并验证；检视回归修复后：test_cr_dialog_button_order 78/78，全量回归 100 OK，SFML/raylib 78/78，ColorPicker 回归已修，DLL `834db239…`）
 
 ## CR20261211001 声明式 Popup/Dialog/ConfirmPopup 关闭后被自动销毁
@@ -1377,7 +1401,7 @@ Dialog 当前默认按钮顺序固定为「取消在左、确认在右」（`Dia
 
 ### CR状态
 
-#### 设计器：open（引擎 DLL 已交付，待组件 parts 声明/实例属性组/幽灵联调）
+#### 设计器：closed（可视化 parts 选择器/orphan 迁移；auto=2 739/0、auto=3 视觉/REPORT-OK、strict/C5 PASS）
 #### 引擎：closed（2026-12-12 M3 实施 + 空 part 修复；component parts 13/13、v2 30/30、dialog 32/32、validator 24/24、全量 104 OK、DLL `52e22cc8…`）
 
 ## CR20261211004 caption-label include allowlist 与空 include 语义
@@ -1460,10 +1484,45 @@ Dialog 当前默认按钮顺序固定为「取消在左、确认在右」（`Dia
 - 与 CR11002/003 无直接技术依赖，不阻塞；需先出 `context-menu-id` 延迟绑定设计（解析时序/缺失重复/多目标/销毁/内嵌优先级/循环）。
 - 结论：独立 CR 跟踪，进入设计阶段。
 
+#### 2026-12-20 引擎设计 v1 输出（待评审）
+
+- 设计文档：`design/CR20261211005_ContextMenuId_Binding_Design.md` v1（待设计器/用户评审）。
+- 方案：新增 JSON 键 `context-menu-id`（`PropertyNames::kJsonContextMenuId` + schema `$defs/common`，无运行时属性/C ABI/Binding 新增）；`parseControl` 解析非空 string 进入 `m_pendingContextMenuBindings`（weak target），`parseContextMenu` 注册菜单 id/重复标记，全部 controls+dialogs+组件展开完成后 `applyPendingContextMenuBindings()` 统一延迟绑定，目标/菜单顺序无关。
+- 语义/边界：合法 `context-menu-id` 与内嵌 `context-menu` 共存时显式 ID 优先（跳过内嵌并 warning，不回退）；重复菜单 id warning+歧义跳过；缺失/引用非 ContextMenu/自引用 warning 不影响加载；ContextMenu 自身 `context-menu-id` 忽略防环；同一菜单多目标共享；组件模板局部 `context-menu-id` 按同实例前缀改写、外部全局 id 保持字面量。
+- 生命周期：ID 绑定使用 `ControlImpl` 弱引用（菜单由 `layoutPopupPool`/`m_popupLifetime` 持有），`ContextMenu::detachForReload` 置失效标志兜底；目标/菜单销毁/reload 自动解绑不悬挂；`UIContext::detachEmbeddedContextMenus` 仅处理强持有内嵌菜单；`SetPtr("context-menu")`/内嵌旧语义保持。
+- 测试/文档计划：新增 `test_cr_context_menu_id` 覆盖顺序/多目标/缺失重复/共存/非法/销毁/reload/组件/覆盖；新增 validator 正例与 `bad_context_menu_id_type.json` 负例；更新 `contextmenu.html`/`declarative-syntax.html`/`properties.html`/`components.html`/README/API_Mapping_Table；无视觉变化/无新截图。
+- 结论：设计 v1 待评审；未修改源码/未交付。引擎项保持 open（设计待评审；不阻塞 CR11002/003）。
+
+#### 2026-12-20 设计器设计评审：有条件通过（需修订设计 v2 后复审）
+
+- 评审文档：设计器 `Temp/CR20261211005_Design_Review.md`；结论：**有条件通过，需修订设计 v2 闭环 P0-1/P0-2 与 P1 后再实施**。
+- 认可：pending+registry 延迟绑定、目标侧 `weak_ptr<ContextMenu>` + layoutPopupPool 持有、`detachForReload` 失效标志、显式 ID 优先/重复 id 歧义跳过、`getOwnedContextMenu()` 防误摘、JSON-only 键、validator 仅类型/键集、组件前缀总体方向。
+- P0：P0-1 显式 ID 排队/失败/覆盖时清除旧强/弱绑定（组件模板根内嵌菜单、模板内层局部绑定）并移除同一目标旧 pending；`setPtrProperty` 统一走 `setContextMenu`/`clearContextMenuBinding`（`SetPtr(nullptr)` 清弱、`SetPtr(m2)` 清弱且销毁 m2 不复活）；P0-2 组件局部 ID 仅收集 `type:"context-menu"` 控制节点 id，不误收 TreeView/ListView/Menu item 等数据 id；补对应回归测试。
+- P1：bench 根无控件 JSON 承载（保留 metadata+SetPtr 兼容/导出契约）、schema 自动属性行需设计器跳过/专用 UI、多目标/迁移/旧 DLL 兜底方案；跨组件模板局部菜单不支持/实例节点仅顶层全局 ID 文档化与用例；T3/T4/T8 日志捕获、T11 保活断言、T12 强弱清空回归、告警上下文与弱引用拷贝语义。
+- 设计文档修订：`design/CR20261211005_ContextMenuId_Binding_Design.md` v2（§4.3/§4.4 P0-1 清除规则与 `SetPtr` 统一入口；§4.6 P0-2 局部 ContextMenu id 收集域与实例节点/跨模板边界；§4.8 设计器兼容契约；§5 T3/T4/T8/T11/T12/T13/T14/T15 与日志捕获；§7 评审闭环；§8 评审记录）；待设计器复审。
+- 状态：设计 v2 待复审；未修改引擎源码/测试，未交付。引擎项保持 open（设计 v2 待复审；不阻塞 CR11002/003）。
+
+#### 2026-12-20 设计 v2 复审通过 + 引擎实施/验证/交付（引擎项 closed）
+
+- 设计复审（设计器 `Temp/CR20261211005_Design_Review.md` §6）：复核 P0-1（排队清强/弱+移除旧 pending、失败/歧义/自引用不回退、`setPtrProperty` 统一入口、拷贝语义）、P0-2（`collectLocalContextMenuIds` 仅 `type:"context-menu"` 控制节点、实例节点不前缀）、P1-1/P1-2/P1-3 均已闭环；结论：**设计 v2 复审通过，可进入引擎实施**；非阻塞实施注意 5 项已吸收。
+- 引擎实施：`PropertyNames.h` 新增 `kJsonContextMenuId`（常量 787）；schema `$defs/common` 新增 `context-menu-id` string；`LayoutParser` 新增 pending/registry/duplicate/warn 状态与 `applyPendingContextMenuBindings` 延迟绑定（全部 controls/dialogs/组件展开 + parts 后）；`parseControl` 显式 ID 排队即 `clearContextMenuBinding()`+移除同目标旧 pending，共存 precedence warning，ContextMenu 自身抑制内嵌创建，非法/空串 warning 不进入显式模式且不阻塞加载；内嵌 `context-menu` 创建分支清同目标 pending（非阻塞注意1）；`parseContextMenu` 注册 id/重复标记 warning；`prefixIds` 只按本模板 `type:"context-menu"` 控制节点 id 改写非组件实例节点引用（P0-2），组件实例节点保持字面量；`ControlImpl` 新增 `m_contextMenuRef` weak/`setContextMenuRef`/`clearContextMenuBinding`/`getContextMenu`/`getOwnedContextMenu`，`setPtrProperty("context-menu")` 统一走 setContextMenu/clear（`nullptr` 清强+弱、设强清弱、非菜单指针返回0不改绑定），赋值清 weak；`ContextMenu` `detachForReload` 置 `m_bindingValid=false`；`UIContext::detachEmbeddedContextMenus` 改用 `getOwnedContextMenu`。
+- 测试/夹具：新增 `test/test_cr_context_menu_id.cpp`（T1~T16）Debug/Release **107/107**；`test_cr_layout_callback_cycle` Debug/Release 14/14；`layouts/cr_context_menu_id.json` 正例 + `tools/tests/bad_context_menu_id_type.json` 负例；validator ctest **67/67**；正例 strict PASS / 负例 strict FAIL（期望）；全量 Debug 回归 **113 OK / 0 FAILED**；Release strict PASS。
+- 非阻塞注意落实：T16 外层内嵌清模板 pending；T9 ContextMenu 自引用同时带内嵌对象跳过内嵌创建；T13(b) 使用 `getOwnedContextMenu()==nullptr` + 右键菜单项断言（不依赖模板内嵌句柄 weak）；T8 日志断言区分无关日志、精确断言无 `context-menu-id` 告警。
+- 文档：`docs/controls/contextmenu.html`（4.7.4.2）、`docs/appendix/declarative-syntax.html`、`docs/appendix/properties.html`、`docs/advanced/components.html`、`README.md`、`design/API_Mapping_Table.md` 已更新；无视觉变化/无截图变更；release/submodule docs 同步一致。
+- 交付哈希（与 CR20261206003 同批）：DLL `80cffe78a1b35aac0e2a80b7e7bacf059c31f41f4eb498ca19557aac51cf7fa5`、validator `5b0cbe7a2c8c10b8f2ac2a1f7b1e376ed846d4d546429d0d73f1ac336895d812`、schema `0387cb5c594fde09e66f35c1811936c1dc9752948c0304be4c272915000cafb4`、part-types `822f875a…`（未变）、part-types schema `3123d6ef…`（未变）、PropertyNames `dfdf356cfaf1d48d0808e160970cf9455404432ae961e731494a12d117050469`；`release/` 与 `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/` 已同步一致，`check_release_headers.py --submodule-root` PASS。
+- CR 状态：设计器项 **open**（待引擎 DLL/schema 交付后实施导出迁移、属性行过滤、预览/代码导出联调与验收）；引擎项 **closed**（2026-12-20 实施并验证交付）；未提交/未推送。
+
+#### 2026-12-20 设计器实现/联调复验通过 + 用户视觉验收通过（CR20261211005 双方 closed 闭环）
+
+- 设计器实现：基于引擎交付（DLL `80cffe78…`/validator `5b0cbe7a…`/schema `0387cb5c…`/PropertyNames `dfdf356c…`）完成普通目标 `context-menu-id` 模型字段写入与 JSON 导出/导入、`applyModelToEngine` 跳过 JSON-only 键、属性面板 `kSkip` 过滤通用行；旧 `.csd metadata.contextMenuTargets` 载入迁移/普通目标字段写回；画布 bench 根目标保留 metadata + `SetPtr` 兼容，预览 `ApplyContextMenuTargets`/画布绑定合并；多目标导入/导出、改目标清旧字段、改名/删除清理、撤销/重做快照覆盖；C/C++ 生成代码保留 `SetPtr` 兜底；同步 `docs/12-controls-menu.html`、`docs/13-components.html`、`control-testing.md` §1.10、`design/05_实施编码文档.md` 与设计器历史（条目 655~658）。
+- 设计器验证：Debug/Release 零警告重建，DLL/validator/schema/PropertyNames 与引擎交付一致；Debug `auto=2` **925/0**（新增 40 项 `cr11005` 断言）；Debug/Release `auto=3` 均 `preview context-menu-id bind OK` + `REPORT-OK`；`layouts/main_layout.json`、`selftest_cr11005_context_menu_export.json`、`selftest_cr11005_multi_export.json`、`selftest_cr11005_multi.json` 与迁移/画布根/普通目标 `.csd` 抽取 layout 经交付 validator `--strict` 全部 PASS。
+- 视觉验收：2026-12-20 用户完成标准加载/旧工程迁移/画布根/属性行场景人工视觉验收，确认没有问题；设计器项维持 **closed**（评审记录 `Temp/CR20261211005_Design_Review.md` §7/§7.4；设计器清单状态已同步）。
+- CR 状态：设计器项 **closed**／引擎项 **closed**；双方 closed，CR20261211005 闭环，满足归档门禁。未修改引擎源码/未重新交付；未提交/未推送。
+
 ### CR状态
 
-#### 设计器：open
-#### 引擎：open（2026-12-11 独立项登记；待设计；不阻塞 CR11002/003）
+#### 设计器：closed（2026-12-20 用户视觉验收通过；设计器实现/导出迁移/属性行过滤/预览/代码导出联调复验通过：auto=2 925/0、auto=3 `preview context-menu-id bind OK` + REPORT-OK、strict 主布局/fixtures PASS、Debug/Release 零警告）
+#### 引擎：closed（2026-12-20 实施并验证交付；test_cr_context_menu_id 107/107、test_cr_layout_callback_cycle 14/14、全量回归 113 OK/0 FAILED、validator ctest 67/67、Release strict PASS；DLL `80cffe78…`/schema `0387cb5c…`；不阻塞 CR11002/003）
 
 ## CR20261212001 CheckBox 预览 caption 不可见（解析期 DeferRecreate）
 
@@ -1759,7 +1818,7 @@ v4 `parts` 目标只能是模板根直接子控件，叶子 schema 仅 `label/bu
 
 ### CR状态
 
-#### 设计器：open（待设计器联调）
+#### 设计器：closed（2026-12-15 引擎交付 + auto=2 807/0、auto=3 root/panel OK、strict PASS）
 #### 2026-12-15 设计器联合评审（P1/P2 修订）
 
 - 评审文件：设计器 `Temp/CR20261214003_14004_Design_Review.md`。
@@ -1800,7 +1859,7 @@ CR14003 首版叶 part 类型固定 `panel`/`label`/`button`，字段白名单�
 
 ### CR状态
 
-#### 设计器：open（待设计器联调）
+#### 设计器：closed（2026-12-15 注册表驱动 + auto=2 807/0、auto=3 root/panel OK）
 #### 2026-12-15 设计器联合评审 P1/P2 修订
 
 - 设计文档已按 `Temp/CR20261214003_14004_Design_Review.md` 修订：release 表路径 `assets/schema/part-types.json`、设计器 exe-relative/开发回退、`typeRef` 字段语义、表自检/版本、`part_probe` 测试类型。
@@ -1819,3 +1878,393 @@ CR14003 首版叶 part 类型固定 `panel`/`label`/`button`，字段白名单�
 - 交付哈希：part-types `758ae9f476b2591b96bd5a9ea86ab6f7b9a36c1694149e8fac34c4cf3b5daa1a`；DLL/validator/schema 同 CR14003。
 
 #### 引擎：closed（初始表 + 外部化骨架已交付；待设计器联调）
+
+
+## CR20261215001 叶 part 类型扩展（CheckBox/EditBox/Image/Animation/Shape/Slider/NUD/ComboBox/TextArea/ProgressBar/ColorPicker）
+
+### 现状
+
+CR20261214004 已交付 `docs/schema/part-types.json` 与注册表骨架，但表项只有 `label`/`button`/`panel`；引擎 `LayoutParser::applyComponentParts` 的 `expectedType` 与 `EmbeddedConfig::schemaMatches` 仍硬编码三类；`applyObject` 顶层颜色字段未按 color 解析，颜色组/态未按 typeRef 区分；validator 固定 4 组 4 态；对象/数组字段尚无 applier。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-15 设计器提出
+
+- 范围：11 类直接子控件作为叶 part；根仍仅 panel；不跨层；组件目标 `{parts}` 语义不变。
+- 需要：part-types 扩充（controlType/typeRef/enum/runtimeKey/字段）、引擎集中 schema→ControlType 映射、顶层颜色/颜色组态/加载型字段 applier、validator 同步、设计器通用行渲染与回归。
+- 设计文档：`design/CR20261215001_LeafPartTypeExpansion_Design.md`（评审意见已吸收）。
+- 2026-12-15 评审确认：Slider 使用运行时颜色字段；加载字段（image/image-resource/animation.path）纳入；Image 同时给 image 与 image-resource 时 validator Error + 运行期 warn+skip；表 version 2 无旧版兼容分支。
+- 已确认：CheckBox 可选字段 style/layout/vertical-align/size-ratio 纳入首版。
+- 2026-12-15 设计器评审 B1~B4/S1~S3：已修订设计：part-types 表优先校验、Slider runtimeKey、password-char char 语义、CheckBox check-state 优先、ProgressBar 顺序、version 2 无旧版分支、Image 整 part 预检。
+- 2026-12-15 已实施并验证：part-types v2（14 类型/controlType/runtimeKey/enum/applyOrder/char/integer）、表优先校验、11 类字段、颜色组态、加载字段、password-char、CheckBox/ProgressBar 顺序。
+- 检视补丁：validator align9 非字符串拒绝；表自检 version==2 / controlType 唯一已知 / type/typeRef/enum 三选一；include/exclude 字段表成员与 colors 无允许叶子 Error；type:"color" 运行期兼容；补齐 password-char 空串、image 互斥整 part skip、Button 无 caption lazy-create、主题/负例测试。
+- 测试：`test_cr_part_type_expansion` **27/27**、全量回归 **109 OK / 0 FAILED**、validator ctest **65/65**、Release strict PASS。
+- 交付：DLL `91d4347f116e396346d0139c9005b566ffc012365c18a90929ffc1bc1063667e`、validator `7bd718b22f1cac202ce07b74e0b0d8e0485c33dd8f01ba060dee91171fdbba36`、part-types `822f875afc47465c1f39d0db73818704a83b2f3e855a65855539fc384edca52c`、schema `01c47919…`。
+- 设计器复验（2026-12-15）：DLL/validator/schema/part-types 哈希一致；auto=2 **850/0**（Debug/Release）、auto=3 `preview new part types OK + REPORT-OK`、strict PASS；5 项检视问题全部关闭，无新增阻断项。
+
+### CR状态
+
+#### 设计器：closed（2026-12-15 复验通过；auto=2 850/0、auto=3 OK、strict PASS）
+#### 引擎：closed（CR15001 已交付并复验通过）
+
+
+## CR20261215002 Button 叶 part 支持字体对齐（alignment）
+
+### 现状
+
+`button` 叶 part 字段表无 `alignment`；Button 顶层 schema 无 alignment，文本对齐仅内嵌 `caption-label.alignment`；`Button::setEnumProperty/getEnumProperty` 只处理 font，没有 align/alignment 转发/读回；`ensureCaptionLabel` 硬编码 center，`setCaptionLabel` 未保存对齐设置。设计器已准备通用 alignment 行/幽灵转发与 default propertyMap `alignment→align`。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-15 设计器提出
+
+- 范围：仅 button 叶 part 增加 `alignment`（`$defs/align9`），作用于内部 caption Label；不开放 Button 顶层 schema alignment。
+- 设计文档：`design/CR20261215002_ButtonAlignment_Design.md`（设计通过并实施）。
+- 依赖 CR20261215001 注册表 version 2（typeRef/runtimeKey/validator 通用字段回退）。
+- 方案：button 表项 `{path:"alignment", typeRef:"#/$defs/align9", runtimeKey:"align"}`；Button 保存 `m_captionAlignment`，转发/读回 caption Label，创建/替换/重建保持；validator 按 align9 校验并补负例。
+- 2026-12-15 设计器评审：同意解析 helper 共用；caption 直写不监听但用 `m_captionAlignmentExplicit` 修正 setCaptionLabel；顶层 schema 保持不开放；descriptor propertyMap 优先。设计已修订（B5）。
+- 2026-12-15 已实施并验证：Button alignment 表项/runtimeKey、共用解析 helper、`m_captionAlignmentExplicit`、setCaptionLabel B5、validator align9 表优先。
+- 测试：`test_cr_part_type_expansion` **27/27**（含 mid-right、空 caption、显式 alignment、无 caption lazy-create）；全量 **109 OK / 0 FAILED**；validator ctest **65/65**。
+- 交付同 CR15001。
+- 设计器复验（2026-12-15）：哈希一致；auto=2 850/0（Debug/Release）、auto=3 `preview new part types OK + REPORT-OK`、strict PASS；5 项检视问题关闭。
+
+### CR状态
+
+#### 设计器：closed（2026-12-15 联调复验通过）
+#### 引擎：closed（CR15002 已交付并复验通过）
+
+
+## CR20261215003 EditBox placeholder 颜色不受 colors.text 控制
+
+### 现状
+
+`EditBox::draw` 的 placeholder 固定使用 `SColor(128,128,128,255)`；`colors.text` 只作用于实际文本。`TextArea` 继承 EditBox 并覆盖 draw，当前未绘制 placeholder；`ComboBox`/`NumericUpDown` 继承 EditBox::draw。现有 schema/part-types 只有 `colors` 与 `placeholder`，无独立 placeholder 颜色字段。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-15 设计器提出
+
+- 设计文档：`design/CR20261215003_PlaceholderColor_Design.md`。
+- 优先方案（用户/评审已确认）：placeholder 继承 `colors.text.normal` 的 RGB 并按 alpha×0.55 降透明度（如不透明正文 → #RRGGBB8C），默认正文色未定制时保留现有默认灰观感；不新增 placeholder-color 字段。
+- 需同步普通 EditBox / TextArea / ComboBox 与 edit-box 叶 part，主题晚应用/模板+parts 显式 colors.text 不被覆盖；补引擎测试。
+- 设计发现：`TextArea::draw` 当前完全不绘制 placeholder，建议一并补齐多行 placeholder 绘制。
+
+#### 2026-12-16 引擎修订（按设计器评审 P0-1~P0-4 / P1）
+
+- 设计器评审结论：修改后通过（方向同意，需按 P0/P1 修订设计后再实施）。
+- 设计文档 v1.1 已修订：`design/CR20261215003_PlaceholderColor_Design.md`（**修订完成，待复核**）。
+- P0-1：改用 `SColor::alphaByte()` 字节域整数舍入 `(x*55+50)/100`；固化期望表（0→0、1→1、128→70、129→71、254→140、255→140/0x8C）；显式透明正文不 clamp。
+- P0-2：固化 TextArea placeholder 契约（`m_text.empty()` 判定、`\n`/`\r\n` 拆分与空行保留、首版不 word-wrap 超宽裁剪、坐标/缩放/clipRect、选区/正文/光标前顺序、不改 `m_lines`/滚动条/交互）。
+- P0-3：固化默认正文色按字节值（`toRRGGBBAA()`）等值判定：显式 `#DBDBDBFF` 回落 `#808080FF`，`#DBDBDBFE` 不回落按公式得 `#DBDBDB8C`；主题非默认正文色跟随、主题移除后回落、显式 `colors.text` 由 ThemeRuntime explicit 保护。
+- P0-4：`EditBox.h` protected `SColor resolvePlaceholderColor() const`（无副作用）；`ConstDef` 具名常量 `DEFAULT_PLACEHOLDER_COLOR`、`PLACEHOLDER_ALPHA_PERCENT=55`、`PLACEHOLDER_ALPHA_DENOMINATOR=100`；不新增 CABI/public ABI。
+- P1：测试补强（alpha 表、运行时切换、主题、TextArea 细节、text-area 叶 part、像素混合容差、NumericUpDown 显式回归）；文档同步三控件/组件/速查/交叉引用与可复现对比截图；设计器复验约定见设计 §6.2。
+- 尚未修改任何引擎实现文件；待设计器复核通过后实施。
+
+#### 2026-12-16 设计器复核通过
+
+- 结论：**复核通过，可进入引擎实施**；评审记录见 `Temp/CR20261215003_Design_Review.md` §6。
+- 核对：P0-1~P0-4 与 P1 均满足；alphaByte 256 字节回读精确；TextArea 契约与实现一致；字节比较可行；helper protected 无副作用；不新增 public ABI/CABI。
+- 非阻塞提醒：保留 `TextArea::draw()` 既有 `rebuildLines()` 守卫；主题测试使用实际通道（CSS 类型选择器 `edit-box`/`text-area`/`combo-box`；旧版 theme 类别 `editbox`/`textarea`/`numericupdown`）；helper 可改逐字节比较避免热路径临时字符串。
+- 设计器状态保持 open，待引擎实施交付后联调复验。
+
+#### 2026-12-16 引擎实施交付
+
+- 设计复核后实施：`ConstDef` 新增 `DEFAULT_PLACEHOLDER_COLOR`（`#808080FF`）、`PLACEHOLDER_ALPHA_PERCENT=55`、`PLACEHOLDER_ALPHA_DENOMINATOR=100`；`EditBox.h` protected `resolvePlaceholderColor() const`；`EditBox.cpp` 默认正文色 `#DBDBDBFF` 字节等值回落默认灰、其余 `(alphaByte*55+50)/100`，draw 使用 helper（逐字节比较，等价 `toRRGGBBAA()` 且热路径零分配）；`TextArea.cpp` 保留入口 `rebuildLines()` 守卫，在 `pushClipRect` 后/选区与光标前补齐空文本多行 placeholder（`m_text.empty()`、`\n` 拆分、`\r\n` 去 `\r`、保留空行、首版不 word-wrap 超宽裁剪、复用坐标/margin/scale/clip、不改 `m_lines`/滚动条/交互）；ComboBox/NumericUpDown 继承生效。
+- 测试：新增 `test_cr_placeholder_color` Debug/Release **89/89**（helper 字节表/无副作用、默认色 `#DBDBDBFF` 回落与 `#DBDBDBFE` 边界、显式色像素混合、运行时切换/清空、CSS 类型选择器主题跟随/改回默认/显式 `colors.text` 保护、TextArea 多行/CRLF/空行/末尾换行/word-wrap 不换行/clip/margin/scale/光标叠加/非空隐藏/滚动条、ComboBox/NumericUpDown、edit-box/text-area/combo-box 叶 part 渲染与根 recreate 重放）；全量回归 **110 OK / 0 FAILED**；validator ctest **65/65**；Release 专项 89/89；Release strict PASS（`layouts/*.json` 19/19 与 `docs/assets/controls/layouts/placeholder-color.json`）；既有专项抽测通过。
+- 文档与截图：`docs/controls/editbox.html` / `textarea.html` / `combobox.html`、`docs/advanced/components.html`、`docs/appendix/properties.html` / `declarative-syntax.html`、`docs/assets/controls/README.md`、`README.md`、`design/API_Mapping_Table.md` 已同步；新增 `docs/assets/controls/placeholder-color.png`（布局 `docs/assets/controls/layouts/placeholder-color.json`，manual_shots 实际渲染）。
+- 交付：Release 重建并同步 `release/` 与设计器 `subModules/UICornerstone/`；DLL `f26e30fc7e4f51913937733d7c97adc658e0edf02fc729b8128739c8342cb66a`、validator `9904bc1b223e526186e397035366975393bbe0fc9eb42178959ef243f359d6a1`、schema `01c47919…`、part-types `822f875a…`、part-types schema `3123d6ef…`、PropertyNames `fef8b853…`。
+- 未提交/推送（等待用户明确指示）。
+
+#### 2026-12-16 设计器联调复验通过
+
+- 交付/代码检视通过：DLL `f26e30fc7e4f51913937733d7c97adc658e0edf02fc729b8128739c8342cb66a`、validator `9904bc1b223e526186e397035366975393bbe0fc9eb42178959ef243f359d6a1` 与 `release/`、`subModules/UICornerstone/` 一致；schema `01c47919…`、part-types `822f875a…`、part-types schema `3123d6ef…`、PropertyNames `fef8b853…` 未变；`resolvePlaceholderColor()` 逐字节比较/alpha 55% 字节域公式、`EditBox::draw()` 替换、`TextArea::draw()` 空文本多行 placeholder 实现符合设计 v1.1，保留入口 `rebuildLines()` 守卫，未改字段契约。
+- 设计器验证：Debug/Release 重建零警告；auto=2 Debug/Release **857/0**；auto=3 Debug/Release `preview new part types OK` + `REPORT-OK`；`validate_layout --strict` 对 `layouts/main_layout.json` 与 `build/sdl3/Release/Temp/selftest_cr15001_parts_export.json` PASS（errors=0/warns=0）；`Temp/Comp_Part testing.csd` 提取副本 `comp_13/edit_8`（text 置空、placeholder `test`、colors.text `#FFFF00FF`）像素 `yellow=65 gray=2`，确认 edit-box 叶 part placeholder 随字体颜色变化。
+- 设计器文档：`design/guidelines/control-testing.md` 移除 placeholder 固定灰限制，更新为跟随 `colors.text`（默认正文色 `#DBDBDBFF` 回落 `#808080FF`，显式色 RGB+alpha 55%，TextArea 多行）并补视觉验收；`Temp/CR20261215003_Design_Review.md` 新增 §7 交付复验记录；设计器侧 `design/05_实施编码文档.md` v3.171 与 `design/guidelines/history.md` 第 643 条；未修改引擎仓库，未提交/推送。
+- 结论：设计器项 **closed**；引擎项 **closed**（归档门禁满足）。
+
+### CR状态
+
+#### 设计器：closed（2026-12-16 联调复验通过；auto=2 857/0、auto=3 OK、strict PASS）
+#### 引擎：closed（2026-12-16 实施并交付；test 89/89、全量 110 OK / 0 FAILED、validator 65/65、Release strict PASS）
+
+
+## CR20261216001 组件实例整体缩放（手柄拖动同步缩放模板内容）
+
+### 现状
+
+- 设计器组件实例是“透明占位 Panel + 模板展开幽灵树”：`CanvasPane::expandComponentGhosts` / `buildGhostNode` 的 `rootOverride` 仅将模板根幽灵的 x/y/w/h 设为实例占位 Panel 的 rect，模板内其余子控件仍按模板原始 rect/字号/线宽创建；`tickComponentGhosts` 尺寸变化时只同步幽灵根 rect（或按整数 w/h 重建）。拖动选中手柄只修改实例占位 Panel 的 rect，导致“只改 root 大小，子控件不缩放”。
+- 引擎 `LayoutParser::instantiateComponent` 展开组件模板时，仅用实例 `rect` 覆盖模板根 `rect`，不计算实例尺寸与模板设计尺寸的比例，也不向模板子树传递缩放；`FindControl(instanceId)` 返回的根控件变大，后代仍为模板原始像素尺寸。预览、导出运行期与设计画布“只改 root”表现一致。
+- 引擎已有统一复合缩放机制：`ControlImpl::m_xScale/m_xxScale` 沿父子链传播，`getScaleXX/YY` 影响 `drawRect` 宽高、子控件坐标、字体、描边、圆角、图片等；但组件实例展开未接入该机制。另 `ControlImpl::setScaleX/Y` 目前仅 `updateChildScale` 直接子控件，不递归 `refreshWith`、不触发 Label/EditBox 等派生控件字体重建；binding/C ABI 也没有运行期控件缩放 setter（创建工厂仅支持初始 xScale/yScale），不足以支撑设计器拖动时逐帧平滑更新。
+- 旧组件/引擎文档示例的模板根可能缺省 `rect` 或 `w/h<=0`；整体缩放必须对这类旧数据保持兼容回退，避免除零或改变既有行为。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-16 设计器提出（产品选择已确认）
+
+- 设计文档：`design/CR20261216001_ComponentInstanceScale_Design.md`（**引擎设计 v1.0 已输出，待评审**）。
+- 产品语义（用户已确认）：
+  1. 组件实例视为有固有设计尺寸的“新控件”：模板根 `rect.w/h` 为设计尺寸 `D`（必须 >0）；实例 `rect` 为最终外框 `R`；推导缩放比 `sx = R.w / D.w`、`sy = R.h / D.h`。模板内部按 `D` 布局后整体施加 `(sx, sy)`；`R == D` 时为 1:1 原尺寸。实例 `rect` 仍是唯一数据源，不新增 schema/导出字段。
+  2. 手柄交互：角手柄默认锁定宽高比（等比缩放，`sx == sy`），按住 Shift 允许自由 X/Y 非等比缩放；边手柄仅缩放对应单轴（左右手柄改 `sx`，上下手柄改 `sy`）。
+  3. 模板根设计尺寸变化：已有实例保持当前外框 `R` 不变，按新 `D` 重新推导 `sx/sy` 自适应（内容自动缩放到当前外框）；从工具箱新放置实例默认 `R = D`（100%）。设计器创建/编辑组件时保证模板根显式写入 `rect.w/h`。
+  4. 旧数据兼容：模板根缺少 `rect` 或 `w/h<=0` 时保持现有行为（按实例 rect 覆盖根，缩放 1，不做整体缩放），不崩溃/不除零；仅 `D.w/h>0` 时启用整体缩放。
+- 引擎侧要求：
+  1. **展开整体缩放**：`instantiateComponent` 以模板根设计尺寸 `D` 和实例外框 `R` 计算缩放并作用于整棵模板子树；后代位置/尺寸、字体大小、描边线宽、圆角、阴影、图片、内嵌控件等遵循引擎现有复合缩放语义同步缩放；模板根自身已有 `scale` 时与推导缩放相乘。嵌套组件按同一规则递归推导并叠加外层缩放。
+  2. **外部契约不变**：`FindControl(instanceId)` 根控件 id/事件/props/parts（含 `$root`、叶 part、嵌套组件 part）语义保持不变；实例根 `getRect()` 及外部父容器（anchor/h-flow/v-flow/grid）的占位、布局分配、命中测试按实例外框 `R`（最终尺寸）计算；模板内部布局按 `D` 计算后再整体缩放，不能出现外部按 `D` 占位导致溢出/错位。root recreate、reload、detach/reattach、parts 回放后缩放保持。
+  3. **运行期缩放能力**：提供 C ABI / binding 的控件缩放 setter（如 `UICornerstone_SetControlScale(instance, handle, sx, sy)` / `Control::SetScaleX/Y`），修正 `ControlImpl::setScaleX/Y` 使缩放变更递归刷新子树复合缩放并触发 Label/EditBox 等派生控件字体/文本重建；保证设计器可在拖动中逐帧更新幽灵根缩放而无需整棵重建。
+  4. **不破坏字段契约**：不新增布局 JSON 字段、不改 declarative schema/part-types/validator 字段契约；旧布局与无根 rect 组件按上述回退兼容。
+  5. **测试与文档**：同上（R==D、等比/非等比、嵌套/根 scale 相乘、父布局/命中/旧数据回退/运行期 setScale、全量回归与 validator ctest）。
+
+#### 2026-12-16 用户补充：普通容器手柄拖动子控件语义（纳入设计 §3）
+
+- 问题：普通容器中放置控件后拖动容器手柄时，容器内子控件如何变化？
+- 设计结论（已写入设计 §3）：**普通容器不自动缩放子控件**；只改变自身外框，子控件按现有布局语义响应：
+  - absolute：子项本地 rect 保持不变（百分比子项由既有 `resolveChildPercentages()` 按新容器尺寸重算）；容器移动时子项整体平移；`clip-children` 影响视觉裁剪；
+  - h-flow/v-flow：既有重排；固定子项尺寸不变，`flow-weight` 弹性子项按新可用空间变化；字体/线宽不缩放；
+  - grid：fixed/fr/auto 轨道按新内容区重算，子项 cell 尺寸随轨道变化；字体/线宽不缩放；
+  - anchor：锚点定位/`stretch-*`/`fill` 调整位置/对应尺寸；稀疏未锚定子项保持原 rect；字体/线宽不缩放。
+- 若普通容器内子控件本身是组件实例，布局重排改变其 `R_child` 时由该子组件按自身 `R_child/D_child` 重算缩放；组件模板内普通容器随外层实例复合缩放视觉变化，但内部仍按模板设计 `D` 布局；模板根编辑改变 `D` 时已有实例保持 `R` 并重新推导 `s_d`。
+- HandleControl 继续矩形语义；角手柄等比/Shift/单轴由设计器交互层实现（设计 §9 Q3 待确认是否需引擎内置比例锁）。
+
+#### 2026-12-16 引擎设计 v1.0 输出（尚未实施）
+
+- 设计文档：`design/CR20261216001_ComponentInstanceScale_Design.md` v1.0（待设计器评审）。
+- 核心方案：双矩形模型（外部 `R` 用于 `getRect()`/父布局/命中；内部本地设计矩形 `D` 用于布局/百分比/自绘制；复合缩放含派生 `s_d=R/D` 与模板根自有 `t`）；`instantiateComponent` 先按模板设计 `rect` 解析（缺省/非法回退旧路径），再标记组件根并应用外部 `R`；嵌套递归相乘；`ControlImpl::setRect/setScaleX/Y/refreshScaleWith` 推导与子树刷新；新增 C ABI `SetControlScale/GetControlScale` 与 Binding `SetScale/SetScaleX/SetScaleY/GetScaleX/GetScaleY`（无 PropertyNames/schema 变化）；HandleControl 组件根外部矩形换算用 `getRectScale`。
+- §3 明确普通容器不自动缩放子控件（见上）；§9 列出待评审确认：模板根自有 scale 视觉/命中口径、通用 ControlImpl 边框/圆角/阴影缩放范围、手柄比例锁归属、百分比子项语义、非 Panel 模板根范围、运行期 API 命名/是否暴露属性键。
+- 尚未修改任何引擎实现文件；待设计评审通过后实施。
+
+#### 2026-12-16 设计器评审（设计 v1.0 有条件通过）
+
+- 评审文档：`Temp/CR20261216001_Design_Review.md`。
+- 结论：**有条件通过，需修订设计后再实施**；方向（D/R 双矩形模型、`S = parentScale × t × s_d`、不新增包装控件/JSON/schema/part-types/PropertyNames 字段、嵌套相乘、旧模板缺 rect 回退、普通容器不自动缩放子控件、运行期 setter 与 setScaleX/Y 递归刷新/字体重建）同意。
+- P0：① `setParent`/detach-reattach 与派生缩放传播未闭环（当前 `setParent` 未含 derived、不递归刷新子树；需统一走 `refreshScaleWith`、补组件根/嵌套/父缩放容器/target 重挂载测试、明确拷贝赋值是否复制组件根元数据）；② 派生控件 `setRect` 早退/缓存与内部 `getRect`/子控件传 rect 审计不足（Label/CheckBox/Slider/NumericUpDown/Splitter 早退；Actor `match-parent-rect` 直接读 `getParent()->getRect()`；LuotiAni/ContextMenu；TextArea/ScrollBar/TreeView/StatusBar/CheckBox::createCaption 等；要求逐类审计清单与 R 2D→D、非 Panel 根、Actor match-parent 测试）；③ Q2 圆角/边框/阴影存在双重缩放歧义与 radius=0 方形边框实现路径需单一口径；④ Q5 非 Panel 模板根范围必须定稿（推荐方案 A：首版仅 Panel 根启用整体缩放、其他根旧行为回退并文档/validator 说明；或方案 B 完成全量审计与非 Panel 根测试）。
+- P1：设计器幽灵根需同步模板根自有 `t × s_d`（当前仅计划 s_d）；`HandleControl::draw()` 在 `t != 1` 时 `getRect()` 与 `getDrawRect()` 自几何不一致需修正并加 T10 t=2；逐帧拖拽字体/TextArea 行缓存性能策略；API/Binding 原子性与 Get 本地 t 语义、DynamicApi/release 同步；`instantiateComponent` 实例 rect 缺失/部分/非法/负值/NaN 与旧 `xScale/yScale`/时序边界。
+- 开放问题答复：Q1 按设计确认（`S=parent×t×s_d`、根视觉/命中 `R×t`、外部 `getRect`/父布局 `R`，幽灵端同步）；Q2 同意对所有 scale 控件统一补齐但 P0-3 单一口径且默认 scale=1 视觉不变；Q3 手柄等比/Shift/单轴由设计器交互层实现、引擎保持矩形语义但修正 `t!=1` 自几何；Q4 确认百分比语义；Q5 二选一定稿；Q6 接受命名且不新增运行时 scale 属性键/PropertyNames/schema。
+- 设计器状态保持 open（设计评审有条件通过，待修订设计复审），未修改引擎文件、未提交/推送。
+
+#### 2026-12-16 引擎设计 v1.1 修订（响应 P0-1~P0-4 / P1-1~P1-5，待复审）
+
+- 设计文档：`design/CR20261216001_ComponentInstanceScale_Design.md` v1.1（**修订完成，待复审；尚未实施**）。
+- P0-1：新增统一 `refreshWith` 公式（含 derived/父缩放/嵌套乘积）；`setParent` 统一对本控件及整棵子树 `refreshScaleWith(parentScale)`，覆盖解析期 deferred 与运行期 detach-reattach 两条路径；拷贝/赋值显式复制组件根元数据；补组件根/嵌套/父缩放容器/target 重挂载测试。
+- P0-2：新增双矩形审计清单（ControlImpl、Panel、Label、Button、CheckBox、EditBox、TextArea、ComboBox、NumericUpDown、Slider、ScrollBar、ProgressBar、ColorPicker、TabControl、WinFrame、ListView、TreeView、StatusBar、Splitter、LuotiAni、ContextMenu、Actor、MenuBar、Dialog/Popup/Menu/浮层等）；`ControlImpl::setRect` 组件根外部分支先于任何早退，`resized/moved` 重定向外部 R；`Actor::matchParentRect` 与 `MenuBar` 改读父 `getLocalRect()`；补 R=2D→D、Actor match-parent 2x 测试。
+- P0-3：单一缩放位置——`ShadowSpec` 保持逻辑值，仅 `ShadowRenderer` 内部 `cornerPx = cornerRadius × min(sx,sy)`（drawRectShadow/drawProgrammatic/bakeRectTexture 同步）；ControlImpl 背景/边框半径/线宽用 `minS`；radius=0 方形边框 minS>1 走 `drawRoundRect(...,0,...,borderPx)`，scale=1 保持原路径视觉不变；补默认 scale=1 与 2x 无双重缩放断言。
+- P0-4：定稿**方案 A**——首版仅模板根 `type=="panel"` 启用整体缩放；其他根旧行为回退（不标记组件根），`components.html` 明示限制，`LayoutValidator` 对非 Panel 模板根报 ERROR（提示透明 Panel 包装），运行期 LoadLayout 仍容错回退并一次警告；补 validator 负例与运行时回退测试。
+- P1-1：设计器幽灵根 `SetScale(t × s_d)`（模板根 scale 读取、缺省 1、嵌套递归）；补 t=2 幽灵/预览一致性断言。
+- P1-2：HandleControl `draw()` 自身 rect 改由目标 `getDrawRect()` 逆映射到父局部坐标，`updateResize` 用 `getRectScale` 换算外部 R；补 T10 t=2 场景（位置/拖动/释放外部 R 与视觉尺寸）。
+- P1-3：性能策略定稿——等值/同尺寸仅位置变化跳过子树刷新；Label/EditBox 字体像素量化缓存（仅量化字号变化重建）；TextArea 行缓存/滚动条 dirty 合并至下一帧 update（每帧最多一次、最终精确重建）；补重建计数/无滞后/60 步拖拽耗时断言与滚动条/光标无漂移断言。
+- P1-4：API/Binding 细节定稿——两轴原子校验；`GetControlScale` 返回本地 `t`（非 derived/复合）；`SetScaleX/Y` Get 失败直接返回不部分写/不重置另一轴为 1；同步 DynamicApi 解析、`release/binding/include`/源与 `API_Mapping_Table.md`；旧 DLL 缺符号安全 no-op/Get 失败；不新增运行时 scale 属性键。
+- P1-5：`instantiateComponent` 边界定稿——D 需 Panel 根+有限正数 w/h，非对象/缺字段/非数/百分比/非有限/<=0 回退旧行为；实例 rect 复用 parseRect 语义（缺失/非对象 R=D，部分补 0 诊断，负/非数/NaN/Inf 回退 R=D 诊断，合法百分比父解析后重算 s_d），D 的 x/y 不参与子布局、外部 R.left/top 覆盖时序，旧 `xScale/yScale` 不消费不参与派生/实例 scale 不覆盖模板 t；补全覆盖用例。
+- 开放问题 Q1~Q6 已全部按设计器答复落定并写入设计 §9.2；未修改任何引擎实现文件/测试；待设计器复审通过后实施。
+
+#### 2026-12-16 设计器复审通过（v1.1，Temp/CR20261216001_Design_Review.md §7.4）
+
+- 复核结论：v1.1 复审通过，可进入引擎实施；P0-1~P0-4 闭环，P1-1~P1-5 落入测试计划；§7.3 六项实施注意事项（getLocalRect 可访问、字体量化后轻量刷新、百分比标记与回退优先级、validator 旧布局兼容、ShadowRenderer 五处同步/radius=0 像素、SRect 比较含百分比标记）由引擎实施逐项落实。
+- 设计器项保持 open（待引擎交付后联调复验）；未修改任何引擎实现文件。
+
+#### 2026-12-16 引擎实施/验证/交付（CR20261216001）
+
+- 已按设计 v1.1 实施：`ControlImpl` 组件根 D/R 元数据与 `getLocalRect/getRectScale/setRect/resized/moved`、统一 `refreshScaleWith/setParent/setScale` 子树传播、拷贝/赋值元数据、`getContentRect/getMarginedRect` 本地 D、Actor/MenuBar/Splitter 父链 `getLocalRect`、`clip-children` JSON 解析；`ShadowRenderer` 圆角 min 口径五处同步与 `ControlImpl` 背景/边框 minS（radius=0 ringBand）；`LayoutParser::instantiateComponent` Panel + 有效 D 才启用、模板 D 解析与外部 R 边界/百分比标记/回退/警告、标记后应用 R 再注册/parts；`LayoutValidator` 非 Panel 模板根 ERROR 与新负例；`Label/EditBox` 量化像素字号缓存、`TextArea` 帧内合并、同尺寸/仅移动跳过刷新；`HandleControl` `getRectScale` 换算与 `draw()` 逆映射；C ABI `SetControlScale/GetControlScale` + Binding `SetScale/SetScaleX/Y/GetScaleX/Y` + DynamicApi 解析/旧 DLL 缺符号安全 + release binding 源/头同步。
+- 测试：新增 `test_cr_component_instance_scale` Debug **143/143**（T1~T12 几何/像素/API/HandleControl/性能/普通容器/边界）；`test_release_binding_probe` **15/15**；既有 `test_cr_component_root_panel` 24/24、`test_cr_placeholder_color` 89/89 通过；validator ctest **66/66**（含新负例 `bad_component_template_non_panel.json`）；截图布局 `docs/assets/controls/layouts/components-instance-scale.json` strict PASS 并生成 `docs/assets/controls/components-instance-scale.png`。
+- 文档/契约：更新 `components.html`、`panel.html`、`appendices/{capi,binding,properties,declarative-syntax}.html`、`advanced/scale.html`、`docs/assets/controls/README.md`、`README.md`、`design/API_Mapping_Table.md`；不新增 schema/part-types/PropertyNames 字段。
+- 全量回归 **111 OK / 0 FAILED**；Release 构建零新增警告，`test_cr_component_instance_scale` Release **143/143**、`test_release_binding_probe` Release **15/15**，validator ctest **66/66**，Release strict PASS。
+- 交付哈希：DLL `d3cd42edb7c118383218d4d1f327489822844aecbf954ecc62e25b99d38554c8`、validator `c3f7c49065634aed363d28e30f378bb7634d2453b877ca286ad3d821be42fb33`、schema `01c47919d90030c67d54ba316260b9e80c430e9b68114c10a905f467de57bafd`、part-types `822f875afc47465c1f39d0db73818704a83b2f3e855a65855539fc384edca52c`、part-types schema `3123d6efe2b5ef62c83a4250518655131113b54d70c6e224f19dd1465f325eac`、PropertyNames `fef8b853e481045a786a57e9377e02abcdf10630ab49e173cffbdabdbc35067c`。release 与 `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/` 已同步（LICENSE/README/.git 保留）；设计器项 open 待联调复验、引擎项 closed。
+- 状态：设计器项保持 open（待联调复验）；引擎项 **closed**。
+
+#### 2026-12-16 引擎返修 CR16001-CR1（TextArea 隐藏/字体未就绪缩放，待设计器复验）
+
+- 设计器代码检视（`Temp/CR20261216001_CodeReview.md` §3）：隐藏/字体未就绪时 `TextArea::update()` 无条件 `flushScaleLayout()` 清 dirty 并用旧字体重建行缓存；可见加载新字体后仅更新行高/滚动条不重建 word-wrap 行缓存，导致换行/滚动范围陈旧。
+- 修复：`EditBox` 新增 `getCurrentFontPixelSize/isFontLoadedForCurrentScale/ensureFontLoadedForCurrentScale`，可见 `update()`/`refreshScaleWith()` 在字体未就绪时按资源可用性保持 pending 重试或失败闸门；`TextArea::flushScaleLayout()` 在不可见/解析期延迟/目标字体未就绪时保留 `m_scaleLayoutDirty` 不重建；`TextArea::update()` 字体切换分支（含可见后延迟加载/重试成功）执行完整 `refreshLineHeightFromFont + rebuildLines + m_lastTextForRebuild + updateV/HScrollBar + ensureCursorVisible`，不可见/未就绪保持 dirty；非字体切换路径由 flush 合并一次。附带 `UICornerstone_GetControlScale` 增加 `instance->destroying` 检查；`Panel::resolveChildPercentages` 非法百分比回退日志按组件根弱引用去重。
+- 回归：`test_cr_component_instance_scale` 新增隐藏 word-wrap TextArea 多帧 update 保持 dirty/零旧字体重建、可见后延迟 provider 恢复一次完整重建、指标/滚动条/光标/像素与可见一次性缩放一致、destroying 下 Get/Set 返回 0；Debug/Release **154/154**。`test_release_binding_probe` Debug/Release **15/15**；全量回归 **111 OK / 0 FAILED**；validator ctest **66/66**；Release strict PASS。
+- 交付哈希：DLL `8ce5fb5461d2930b943209efec3627e669b5d632473a967c2c985d2b31c6f6dc`、validator `d149b21776230abb032b9e1aa56cbeb649ef556932f81d5c1e586527021d140d`、schema `01c47919d90030c67d54ba316260b9e80c430e9b68114c10a905f467de57bafd`、part-types `822f875afc47465c1f39d0db73818704a83b2f3e855a65855539fc384edca52c`、part-types schema `3123d6efe2b5ef62c83a4250518655131113b54d70c6e224f19dd1465f325eac`、PropertyNames `fef8b853e481045a786a57e9377e02abcdf10630ab49e173cffbdabdbc35067c`（后四项与基线一致，无字段变化）。release 与 `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/` 已同步（LICENSE/README/.git 保留）。
+- 状态：设计器项保持 open（待 CR16001-CR1 复验后启动联调）；引擎项 **closed**（CR16001-CR1 已修复并重新交付）。
+
+#### 2026-12-20 设计器实现/联调复验通过，CR20261216001 双方 closed（闭环）
+
+- 设计器实现按引擎设计 v1.1 完成：幽灵根按模板根 `D` 建逻辑 rect 并 `SetScale(t×s_d)`（嵌套递归、`SetScale` 同步模板根自有 scale）；`updateComponentGhostRoot`/`tickComponentGhosts` 在实例 `R` 变化时原地更新幽灵根 rect/scale，不重建树；模板根 `D` 编辑后已有实例保持 `R` 并按新 `D` 重算 `s_d`，新放置实例默认 `R=D`；非 `panel` 模板根统一包透明 Panel；角手柄默认锁宽高比、Shift 自由非等比、边手柄单轴、网格吸附保比例与锚定对缘；普通容器保持既有自由 resize、不缩放子控件；导出不新增字段。
+- 设计器验证：Debug/Release 重建零警告；auto=2 Debug/Release **885/0**（含 28 项 CR16001 新断言：非 panel 根包装、幽灵 2×/非等比/`t=2`/嵌套/tick 原地更新、模板 D 变化重算与新实例默认 `R=D`、导出无新字段、角手柄等比锁/Shift 自由/边单轴/网格吸附/探针兜底/普通容器不锁）；auto=3（`preview component scale 2x OK`、`preview component template t=2 OK`、`preview nested component scale OK` + `REPORT-OK`）Debug/Release 通过；导出 fixture `selftest_cr16001_scale_export.json` 与 `layouts/main_layout.json` 经交付 validator `--strict` PASS。
+- 视觉验证：2026-12-20 用户视觉验证通过；设计器清单 CR20261216001 设计器项 **closed**。
+- 引擎侧：CR16001-CR1 返修并重新交付（DLL `8ce5fb5461d2930b943209efec3627e669b5d632473a967c2c985d2b31c6f6dc`、validator `d149b21776230abb032b9e1aa56cbeb649ef556932f81d5c1e586527021d140d`；schema/part-types/part-types schema/PropertyNames 未变；`release/` 与 `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/` 已同步一致）；引擎项 **closed**。
+- 闭环与归档门禁：设计器项与引擎项均 **closed**，CR20261216001 闭环完成，满足归档条件；2026-12 当前月清单保留为当前月档案。未修改源码、未重新交付、未提交/未推送。
+
+### CR状态
+
+#### 设计器：closed（2026-12-20 用户视觉验证通过；设计器实现/联调复验通过：auto=2 Debug/Release 885/0、auto=3 3 项 + REPORT-OK、导出/主布局 strict PASS、Release 零警告）
+#### 引擎：closed（2026-12-16 CR16001-CR1 修复并交付；154/154、全量 111 OK / 0 FAILED、validator 66/66、Release strict PASS；release 与 subModules 哈希一致）
+
+## CR20261220001 C++ Binding Control::SetPtr 返回 void 无法观测 SetPtr 失败/ContextMenu 类型查询
+
+### 现状
+
+设计 21 阶段 1 生成胶水的 C++ 工程 bench 根 context-menu 运行时绑定调用 `Control::SetPtr(...)`，但 C++ Binding `Control::SetPtr` 返回 `void`（`binding/src/Control.cpp` 丢弃 `fnSetPtr` 返回值），生成的 `cs_apply_runtime_bindings` 无法像 C 函数表路径那样观测引擎 `SetPtr` 失败并返回 0。引擎 ContextMenu 控件运行时 `ControlType` 为 `popup`，也无法用 `GetType()` 可靠区分 ContextMenu 与普通 Popup 来做前置校验。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-20 初次提交CR
+
+- 建议/要求：将 C++ Binding `Control::SetPtr` 返回类型改为 `bool` 并透传 C ABI `SetPtr` 返回值（忽略返回值调用方保持源码兼容）；或提供可靠的 ContextMenu 类型/有效性查询接口，供生成胶水校验失败时返回 0。同步 `binding/src`、`DynamicApi` 旧 DLL 缺符号安全（旧 DLL 无对应导出时保持安全降级）与 release 发布头。
+- 验收：C++ 生成胶水在 bench 根 `SetPtr("context-menu", menu)` 失败时可观测并返回 0；旧 DLL/旧 binding 调用方兼容；C/C++/DynamicApi/release 回归通过。
+- 关联：`Temp/design21_taskD_event_glue.md` §3/§6、`Temp/design21_integration_review.md` §三.7。
+
+### CR状态
+
+#### 设计器：closed（2026-12-21 代码检视/联调复验通过：新头真实引擎探针 12/0、旧 void 头兼容探针 `/W4 /WX` PASS、auto=2 Debug/Release 1223/0、clean C++ 工程 exit 0、构建零警告；CR 双方 closed）
+#### 引擎：closed（2026-12-21 引擎实施/自检通过：`Control::SetPtr` 返回 bool 透传 C ABI 结果；Debug/Release binding 探针 23/23、全量 Debug 回归 113 OK / 0 FAILED、release/submodule 已同步、`check_release_headers.py --submodule-root` PASS；设计器联调复验通过，双方 closed）
+
+- 引擎分析/设计/实施记录：`design/CR20261220001_CppBinding_SetPtr_Return_Design.md`（2026-12-21 设计器评审通过后实施/自检完成、设计器联调复验通过；设计器项/引擎项均 closed）。
+- 设计器联调/闭环（2026-12-21）：见 `design/CR20261220001_CppBinding_SetPtr_Return_Design.md` §9；设计器 `EventGlue` 新增 `cs_detail_set_ptr_checked`（新 bool 头透传返回值、旧 void 头兼容回退），新头真实探针 12/0、旧头探针 PASS、auto=2 Debug/Release 1223/0、clean C++ 工程 exit 0；设计器项 closed，引擎项 closed，CR 闭环。引擎设计文档首部 CR 状态行已同步。
+
+## CR20261223001 TabControl 缺少 trailingControl 尾部槽
+
+### 现状
+
+TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingControl` / `TabSetTabLeadingControl` / `TabSetTabLeadingInteractive`），没有尾部槽 `trailingControl` API/JSON 键/属性。设计器代码编辑器需要将文件页签关闭按钮放在页签尾部以符合常见标签页使用习惯；目前设计器侧临时以宿主覆盖按钮配合 `TabGetItemRect` 定位实现（随页签布局同步、点击不误切换页签），但需自行预留标题尾部空间并维护按钮位置，页签溢出/主题变化/多标签复用场景下不如引擎原生槽稳定。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-23 初次提交CR
+
+- 建议/要求：TabControl 增加尾部槽 `trailingControl`（与 leadingControl 对称）：JSON `tabs[].trailingControl`；C ABI/Binding 新增 `TabSetTabTrailingControl` / `TabSetTabTrailingInteractive`（或统一槽接口），页签布局为尾部槽预留宽度，声明式/interactive=1 抑制点击切页，页签重排/删除/标题变化时同步移动；旧 DLL 缺符号安全降级；同步 schema/validator/DynamicApi/release 与文档测试。
+- 验收：leading/trailing 同存时顺序为 leading - title - trailing；点击 trailing 不切换页签并可触发槽点击事件；长标题截断、多页签、重排、关闭后其他页签槽位置正确；旧布局与旧 DLL 兼容；三后端/主题/缩放回归。
+
+#### 2026-12-23 引擎设计 v1.1 修订（响应设计器评审，待复核）
+
+- 设计文档：`design/CR20261223001_TabControl_TrailingControl_Design.md` v1.1（待复核，未实施）。
+- 阻塞项处理：保持页签自然宽度/不放缩放省略号；新增 Top/Bottom 细长水平滚动条（5 逻辑 px）与 Left/Right 对称垂直滚动条，仅溢出显示、外侧边 padding 内、颜色复用 `tab-hover-background`/`tab-indicator-color`；统一逻辑滚动偏移 `m_tabScroll` 钳制 `[0,maxScroll]`，页签/标题/槽/命中/裁剪及 `TabGetItemRect` 均应用滚动（视觉局部 rect，可部分/全部出视口）；滑块拖动/轨道按视口翻页/滚轮 48 逻辑 px 滚动消费且不切页/不 pressed/不污染焦点；溢出条/槽绘制与命中裁剪到页签条视口；ensure-visible 覆盖点击/键盘/程序化切换/增删/改标题/重排/resize/字号/槽变化，手动滚动不自动拉回；无溢出零布局/视觉差异。
+- 非阻塞修订：标题 Tooltip 可用宽在缩放后屏幕坐标扣除 trailing；槽重叠命中固定 leading 优先、单事件最多派发一个槽且无逐事件 warning 歧义；明确 trailing rect 高度/垂直居中、生命周期与拖动清理、边界交互测试/截图。
+- 设计器评审已确认 Q1~Q4（auto-width 但溢出滚动在本 CR；旧 DLL 缺符号 Binding false；同控件跨槽调用方责任；关闭按钮语义设计器决定）。状态：设计器/引擎 open，待设计 v1.1 复核通过后实施。
+
+#### 2026-12-23 设计 v1.1 设计器复核通过（无阻塞项；待两条 CR 一并实施）
+
+- 设计器复核意见：`Temp/CR20261223001_设计器评审意见.md` §6 **复核通过（无阻塞项）**，可按设计文档 v1.1 实施；确认 5 项实现口径：轨道点击按一页视口步进；滚动条厚 5 逻辑 px 位于外侧边 padding 不遮挡标题/槽/指示条；轨道复用 `tab-hover-background`/滑块 `tab-indicator-color` 不新增颜色键；滚轮每格 48 逻辑 px、scrollY 优先、正方向向起点/左/上，溢出消费无溢出透传；手动滚动可暂时滚出当前页，下一次点击/键盘/程序化/布局变化 ensure 恢复。
+- 非阻塞实施提醒：OS FocusLost 需接入滚动条拖动取消/捕获复位；滚动条 MouseMove 进入条带清 `m_hoveredTab`；拖动中标题/resize 变化处理捕获点；`relayout`/`ensure`/`applyTabScroll` 避免重入并同步槽 rect/滑块/命中；补移出窗口松开/轨道两端/含 X/Y 分量滚轮/缩放+滚动测试。
+- 用户要求两条 CR（CR20261223001 与 CR20261223002）均通过评审后再一起实施；当前 CR23001 设计器已复核通过、CR23002 v1.1 待复核；设计器/引擎项保持 open，未实施。
+
+#### 2026-12-23 引擎实施/自检完成（待设计器联调验收）
+
+- 设计文档：`design/CR20261223001_TabControl_TrailingControl_Design.md` v1.1 + §9 实施记录（v1.2 修订记录）；引擎项 closed。
+- 实施：`TabControl` trailing 槽（`TabPage::trailingControl/trailingInteractive`、布局顺序 leading→title→trailing、槽 rect/垂直居中/ownScale 只计一次、JSON `tabs[].trailingControl` 默认 interactive=1、非 object 容错跳过）、四方向溢出滚动条（5px 外侧边、轨道/滑块复用 tab 色、滑块拖动/轨道按一页视口步进/滚轮 48px scrollY 优先、溢出消费无溢出透传、不切页/不置 pressed/不改焦点）、`ensure-visible`（点击/键盘/程序化/增删/改标题/重排/resize/字号/槽变化）、槽与标题绘制/命中裁剪到条视口及 Tooltip 候选求交、`TabGetItemRect` 视觉局部矩形、OS FocusLost 取消滚动拖动；C ABI/Binding `TabSetTabTrailingControl/Interactive`（旧 DLL 缺符号 false、无断言校验）；schema/validator/schema negative 与文档/截图/release 同步。
+- 验证：新增 `test_cr_tab_trailing` Debug **112/112**；`test_release_binding_probe` **31/31**；validator ctest **68/68**；`test_tabcontrol` 45/45、`test_cr_leading_interactive` 22/22；全量 Debug 回归 `**115 OK / 0 FAILED**（`bash testing_scripts/run_regression.sh`，SDL3 Debug；含 `test_cr_tab_trailing`、`test_cr_focus_ring_source`、`test_release_binding_probe` 31/31、`test_tabcontrol`、`test_cr_leading_interactive`）`；三后端 `三后端 Debug：SDL3 / SFML / raylib 均构建并运行 `test_cr_tab_trailing` **112/112** 与 `test_cr_focus_ring_source` **75/75**（SFML 首帧字体加载较慢，测试在首帧渲染后立即执行检查；raylib 链接仅既有 LNK4098 警告）`；`Release 三后端构建 + `test_release_binding_probe` **31/31**；交付哈希 DLL `b21f8dde…`、validator `5cfc7ec2…`、schema `efb4f63b…`、PropertyNames `419b0b7b…`、`UICornerstone.h` `1e324539…`、`UICornerstone.cpp` `75f9968a…`；`release/` → `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/` 已 /MIR 同步（LICENSE/README/.git 保留），`check_release_headers.py --submodule-root` PASS（788 常量）；release validator strict 正例 PASS、negative `bad_tab_trailing_control_type.json` 正确报错 FAIL；文档/手册截图随 release/docs 同步`。
+- 文档：`docs/controls/tabcontrol.html`、`docs/appendix/properties.html` / `capi.html` / `binding.html` / `declarative-syntax.html`、`docs/assets/controls/README.md`、`README.md`、`design/API_Mapping_Table.md`；新增 `tabcontrol-trailing.png` / `tabcontrol-overflow.png` 及可复现布局（manual_shots 720×340 实渲染）。
+
+### CR状态
+
+#### 设计器：open（等待引擎交付后替换宿主覆盖关闭按钮并联动验收）
+#### 引擎：closed（2026-12-23 引擎实施/自检完成，待设计器联调验收）
+
+- 引擎分析/设计/实施记录：`design/CR20261223001_TabControl_TrailingControl_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检完成；设计器项 open / 引擎项 closed）。
+
+- 代码检视跟进（2026-12-24）：设计器代码检视通过（无阻塞项）；处理非阻塞观察并回归：TabControl 任意左键 MouseUp 入口统一 `applyPressState(false)`（修复页签 MouseDown 后在 5px 滚动条带/拖动/控件外提前返回路径残留 Pressed），带内 MouseUp 清 `m_hoveredTab=-1`；`setTabLeadingControl/setTabTrailingControl` 同槽重设保留 legacy 复位但跳过重复 `addControl/setContext/create`；`FocusManager::notifyControlFocused` 保留 `byKeyboard` 兼容形参并注明来源由 `setFocused/setFocusByKeyboard` 写入。新增 `test_cr_tab_style_scrollbar` Pressed 复位断言（band 内/控件外）：SDL3/SFML/raylib Debug **87/87**；`test_cr_tab_trailing` 三后端 **112/112**；`test_cr_slot_controls` **79/79**；`test_cr_focus_ring_source` **75/75**；全量 SDL3 Debug 回归 **117 OK / 0 FAILED**（日志 `Temp/regression_review_fix_20261224.log`）；Release 三后端核心 DLL 重编并同步 release/submodule（新 `UICornerstone.dll 58d1c5f2`），`test_release_binding_probe` Debug/Release 31/31，`check_release_headers.py --submodule-root` PASS（788 常量）。 引擎项保持 closed。
+
+
+## CR20261223002 焦点环按输入来源显示（指针点击不显示，仅键盘导航显示）
+
+### 现状
+
+- 引擎已有 `show-focus-ring`（显示焦点环）与 `focus-ring-always-visible`（默认 `true` 常显）属性，内部已有 `m_focusByKeyboard` 概念，但当前无法可靠区分指针聚焦与键盘导航聚焦。
+- `FocusManager::focusControl()` 固定调用 `setFocused(true, true)`，把所有聚焦都视为键盘聚焦；TabControl、ListView、TreeView 等控件的鼠标点击路径调用 `focusControl()`，因此鼠标点击后仍显示焦点环。
+- EditBox、Slider 等控件的鼠标点击走 `setFocused(true)`（`byKeyboard=false`），各控件路径不一致。
+- 预期交互：鼠标/指针点击聚焦不显示焦点环；键盘导航聚焦（Tab/Shift+Tab、方向键等）显示焦点环；同时保留 `show-focus-ring=false` 强制关闭与显式 `focus-ring-always-visible=true` 常显覆盖能力。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-23 初次提交CR
+
+- 建议/要求：
+  1. 在 FocusManager/输入层记录焦点来源（指针 vs 键盘，或统一 `setFocused(true, byKeyboard)` 语义）：鼠标/触摸指针点击聚焦记为 `byKeyboard=false`；Tab/Shift+Tab、方向键等键盘导航聚焦记为 `byKeyboard=true`；程序化聚焦 API 保持源码兼容，必要时提供显式来源参数/接口，并明确默认来源口径。
+  2. 默认显示策略：`show-focus-ring=true` 且 `focus-ring-always-visible=false`（建议将默认值由 `true` 调整为 `false`）时，仅键盘来源焦点显示焦点环，指针聚焦不显示；显式 `focus-ring-always-visible=true` 恢复常显（含指针聚焦）；`show-focus-ring=false` 始终不显示（明确二者优先级并写入文档）。
+  3. 统一所有可聚焦控件的鼠标/键盘聚焦路径（至少 TabControl/页签、ListView、TreeView、Button、CheckBox、ComboBox、EditBox、Slider、Radio 等），全部按焦点来源驱动焦点环，不再出现部分控件鼠标点击常显、部分控件不显的不一致。
+  4. 鼠标点击切换控件/空白/失焦、键盘导航、窗口失焦/恢复、隐藏/禁用/销毁控件时焦点环状态同步；不残留、不闪烁、不在隐藏控件上绘制。
+  5. 本 CR 独立于 CR20261223001（TabControl trailingControl）；同步更新属性默认值、用户手册、三后端/主题/缩放/旧布局回归与自动化测试。
+- 验收：
+  - 默认配置（`show-focus-ring=true`、`focus-ring-always-visible=false`）下：鼠标点击 TabControl 页签/ListView/TreeView 行/Button/CheckBox/ComboBox/EditBox/Slider 等控件不显示焦点环；随后按 Tab/Shift+Tab/方向键导航显示焦点环；键盘聚焦后再鼠标点击隐藏焦点环。
+  - `show-focus-ring=false` 时无论鼠标或键盘聚焦均不显示；显式 `focus-ring-always-visible=true` 时鼠标与键盘聚焦均显示常显焦点环；运行期切换两属性即时生效。
+  - 既有程序化聚焦调用兼容，焦点环命中/裁剪/滚动/弹窗边界不回归；TabControl 弹层/退出确认 ESC 等键盘路径不受影响。
+  - 三后端（SDL3/raylib/SFML 或对应可测后端）、主题、缩放、旧布局与旧 DLL（若涉及新接口）兼容；文档与用户手册同步。
+
+#### 2026-12-23 引擎设计 v1.1 修订（响应设计器评审，待复核）
+
+- 设计器评审意见：`Temp/CR20261223002_设计器评审意见.md`（v1.0 主体方向通过，暂不通过需修订）。
+- 设计文档：`design/CR20261223002_FocusRing_InputSource_Design.md` v1.1（2026-12-23 修订，待复核，未实施）。
+- 阻塞修订：① 来源改为事件级/分发期派生：仅 `MouseDown`/`FingerDown` 隐藏同窗口/实例实际聚焦的焦点环并置 Pointer；MouseMove/MouseUp/MouseWheel/FingerMove/FingerUp/TextInput/修饰键/普通字符/快捷键为中性；键盘白名单 KeyDown（Tab/Shift+Tab/方向键/Home/End/PageUp/PageDown/Ctrl+Tab/Ctrl+Shift+Tab/Enter/Return/Space）置 Keyboard（含焦点对象不变的内部导航），无持久 last source、不按 Push* 调用时刻判定；② 指针按下传播覆盖 owner + 活动/子视口所有实际持有焦点的 FocusManager，同实例/同窗口范围、跨实例隔离；键盘仅标记实际接收焦点的上下文；③ Q3 不新增 Button/CheckBox/ComboBox（含只读箭头）指针点击焦点转移，指针按下只隐藏旧环，保持焦点归属/点击回调/onFocusLost/IME/提交顺序；④ Q4 保持窗口 FocusLost 清焦点/回调生命周期不变，不保留焦点对象仅隐藏；⑤ `focusControl(ctl)` 固定默认 `byKeyboard=false`，新增显式重载，已聚焦控件刷新来源并核对 `notifyControlFocused`；Q1 键盘白名单、Q2 禁用仅隐藏环、Q5 默认 `focus-ring-always-visible=false` 与优先级确认。
+- 状态：设计器/引擎 open，待设计 v1.1 复核；用户要求与 CR20261223001 均通过评审后再一起实施。
+
+#### 2026-12-23 引擎实施/自检完成（待设计器联调验收）
+
+- 设计文档：`design/CR20261223002_FocusRing_InputSource_Design.md` v1.1 + §7 实施记录（v1.2 修订记录）；引擎项 closed。
+- 实施：默认 `focus-ring-always-visible=false`（`show-focus-ring=false` 最高，显式 always=true 常显覆盖，否则仅键盘来源显示）；事件级/分发期 `FocusManager::EventDispatchScope`（仅 `MouseDown/FingerDown` 隐藏同窗口/实例 owner+全部子视口实际持有焦点的环且不改焦点/不回调；白名单 KeyDown Tab/方向键/Home/End/PageUp/PageDown/Return/Space/Ctrl+Tab 置键盘含焦点对象不变的内部导航；Move/Up/Wheel/TextInput/字符/修饰/F/KeyUp 中性；无持久 last source）；`focusControl(ctl)` 固定默认 false + 新增 `focusControl(ctl, byKeyboard)` 重载、已聚焦用 `setFocusByKeyboard` 刷新来源不重复 onFocusGained；内部交接（TabControl/ListView/TreeView/EditBox/Slider/NumericUpDown/ColorPicker/Dialog 等）按触发源传参；不新增 Button/CheckBox/ComboBox 指针聚焦；禁用/隐藏仅隐藏环保留焦点对象；窗口 FocusLost 既有清焦点/回调生命周期保持；无新 C ABI/Binding/PropertyNames/schema 键。
+- 验证：新增 `test_cr_focus_ring_source` Debug **75/75**；全量 Debug 回归 `**115 OK / 0 FAILED**（`bash testing_scripts/run_regression.sh`，SDL3 Debug；含 `test_cr_tab_trailing`、`test_cr_focus_ring_source`、`test_release_binding_probe` 31/31、`test_tabcontrol`、`test_cr_leading_interactive`）`；三后端 `三后端 Debug：SDL3 / SFML / raylib 均构建并运行 `test_cr_tab_trailing` **112/112** 与 `test_cr_focus_ring_source` **75/75**（SFML 首帧字体加载较慢，测试在首帧渲染后立即执行检查；raylib 链接仅既有 LNK4098 警告）`；`Release 三后端构建 + `test_release_binding_probe` **31/31**；交付哈希 DLL `b21f8dde…`、validator `5cfc7ec2…`、schema `efb4f63b…`、PropertyNames `419b0b7b…`、`UICornerstone.h` `1e324539…`、`UICornerstone.cpp` `75f9968a…`；`release/` → `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/` 已 /MIR 同步（LICENSE/README/.git 保留），`check_release_headers.py --submodule-root` PASS（788 常量）；release validator strict 正例 PASS、negative `bad_tab_trailing_control_type.json` 正确报错 FAIL；文档/手册截图随 release/docs 同步`。
+- 文档：`docs/focus.html`、`docs/faq.html` Q10、`docs/appendix/properties.html` / `debugging.html`、`docs/advanced/tools.html` / `multiwindow.html`、`README.md`、`design/API_Mapping_Table.md`。
+
+### CR状态
+
+#### 设计器：open
+#### 引擎：closed（2026-12-23 引擎实施/自检完成，待设计器联调验收）
+
+- 引擎分析/设计/实施记录：`design/CR20261223002_FocusRing_InputSource_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检完成；设计器项 open / 引擎项 closed）。
+
+- 代码检视跟进（2026-12-24）：`notifyControlFocused` 兼容形参注释清理；同批修复 TabControl 左键抬起 Pressed 残留并回归（`test_cr_focus_ring_source` 75/75）；Release 核心 DLL 新哈希 `58d1c5f2` 已同步 submodule；引擎项保持 closed。
+
+
+## CR20261223003 TabControl 取消选中指示条、内缘悬浮滚动条与颜色键硬改名
+
+### 现状
+
+- `CR20261223001` 实现中，TabControl 选中页签仍绘制底部（Top/Bottom）或侧边（Left/Right）3px 选中指示条；溢出滚动条为外侧边 5 逻辑 px、常驻显示。实际视觉观感偏“外侧装饰线”，且指示条与滚动条争夺页签内缘空间。
+- 按用户确认的新视觉口径，参考 VS Code 一类现代编辑器：选中页签不再绘制指示条，改用页签背景色（配合 `selected-text`）区分；滚动条移到页签条内侧（贴内容区一侧），默认隐藏，仅在悬停/拖动/滚轮时以悬浮细条出现，命中区宽度保持 5 逻辑 px 不变。
+- `tab-indicator-color` 语义已不再对应“选中指示条”，用户明确选择**彻底硬改名、不留兼容别名**；旧 `.csd` 项目由一次性脚本清理旧字段，设计器运行时代码不保留旧键兼容/清理逻辑。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-23 初次提交CR
+
+- 建议/要求：
+  1. **取消选中指示条**：移除 TabControl 选中页签的 `kIndicatorH` 指示条绘制（Top/Bottom/Left/Right 全部方向）；选中态由 `tab-selected-background` 背景 + `selected-text` 区分。校准默认/设计器配色并遵循明暗主题方向：暗色主题常态最暗、悬停略亮于常态；亮色主题常态浅灰、悬停略暗于常态；两种主题下选中态视觉权重最高（更强背景/强调色 + 高亮 `selected-text`；若悬停比选中更亮，选中必须有明显色相变化/白字等更强区分，绝不能让悬停未选中比选中更像选中）；`normal/hover/selected` 三者须在像素测试中明确不同。`workspaceTabs` 等设计器宿主可显式配置 `tab-*` 配色并截图验收。
+  2. **内缘 5px 悬浮滚动条**：溢出时滚动条位于页签条内缘（贴近内容区一侧）：Top 在页签条下缘、Bottom 在上缘、Left 在右缘、Right 在左缘；厚 5 逻辑 px；沿滚动轴仍从 `padding` 到 `length - padding`；不占布局空间、不遮标题/`leading/trailing` 槽（去掉指示条后外侧 padding 足以留出约 3px 间隙）；轨道继续复用 `tab-hover-background`、滑块使用改名后的颜色键；可保持矩形/胶囊细条（不新增颜色键）。
+  3. **默认隐藏 + 悬浮显示**：默认不绘制滚动条；图标/轨道仅在以下情形显示：
+     - 指针悬停/进入页签条区域（建议整个页签条 hover 即显示，便于发现；离开页签条后隐藏）；
+     - 页签条滚轮滚动时（设置显示状态）；
+     - 拖动滑块期间即使指针移出页签条/控件仍保持显示，松开/取消后按指针位置恢复隐藏。
+     首版可不做淡入淡出定时器，仅按 hover/drag/wheel 状态显隐（如后续需要可留 600~800ms 停留，但需确定性测试）。
+  4. **命中区与交互不变**：滚动条命中带宽仍为 5 逻辑 px（不扩大到 10~12px）；默认隐藏只影响绘制，不改变命中带/事件优先级；沿用滑块拖动、轨道按一页视口步进、页签条滚轮 48 逻辑 px/格（scrollY 优先）、溢出消费/无溢出透传、不切页/不置 pressed/不改焦点、ensure-visible、`TabGetItemRect` 视觉矩形语义；隐藏状态下进入命中带的悬停/按下同样按原优先级处理。
+  5. **颜色键硬改名**：`tab-indicator-color` 硬改名 `tab-scrollbar-thumb-color`（`PropertyNames::kTabIndicatorColor` 移除并由 `kTabScrollbarThumbColor` 取代）；schema/validator/LayoutParser/属性默认/文档/截图/release/submodule 全链同步；不留旧键别名，旧键在 strict schema（`additionalProperties:false`）下明确报未知属性；使用新键的 C++/C 代码按新头编译。
+  6. **旧 `.csd` 迁移策略**：设计器/引擎运行时代码不内置 `tab-indicator-color` 兼容或自动清理；引擎完成后由设计器侧一次性脚本扫描现有 `.csd`（及工程内旧派生布局）删除 `tab-indicator-color` 字段，不迁移其旧颜色值；历史文件下次打开/保存/导出只使用新键或默认色。
+  7. **测试/文档**：新增/更新专项覆盖：无选中指示条像素、选中/常态/悬停背景区分、默认隐藏像素、hover/wheel/drag 显示与离开隐藏、移出控件拖动持续显示、内缘四方向坐标/裁剪/缩放、5px 命中带不变、槽/标题/关闭按钮不回归、旧键 strict 负例/新键正例、三后端/主题/缩放/截图与用户手册同步。
+- 设计器侧影响（后续联调）：`CanvasPane` 属性面板/模型配色键切到 `kTabScrollbarThumbColor` 且属性标签改为滚动条滑块色；`layouts/main_layout.json`/主题配色校准与 `auto=2` 回归；交付后同步 `subModules/UICornerstone` 并跑全量回归与 strict。
+- 状态：设计器侧保持 open，待引擎设计/实施交付后联调；引擎项 open。未修改引擎文件，未提交/推送。
+
+#### 2026-12-23 引擎设计 v1.0 交付与设计器评审通过（无阻塞项）
+
+- 引擎已输出设计文档 `D:/GitSpace/UIControls/design/CR20261223003_TabControl_SelectedStyle_OverlayScrollbar_Rename_Design.md` v1.0（待设计器/用户评审；未实施、未修改源码/schema/用户手册/release）；已同步引擎镜像清单 `requirements/UICornerstone_配合修改清单_2026-12.md`（设计器/引擎 open）及引擎 `design/guidelines/history.md`。
+- 设计器只读评审：`Temp/CR20261223003_设计器评审意见.md`，结论 **通过（无阻塞项）**。确认 §7 六项：①暗色默认 `#25252A/#2F3038/#3D4050` + `selected-text #EBEBEB` + `tab-scrollbar-thumb-color #007ACC`，亮色参考 `#E8ECF2/#D6DDE7/#1677FF` + 白字（引擎不自动亮暗切换）；②确定性显隐 `visible = hasScrollBar && (m_tabBarHovered || m_scrollDragging)`、整个页签条 hover 显示/离开隐藏、滚轮置显示、拖动移出保持、MouseUp 位置判定、取消复位；隐藏仅跳过绘制，5 逻辑 px 内缘命中带与优先级保持不变；③首版直角矩形 5px 细条，不做胶囊/圆角；④`selected-text` 保持 `#EBEBEB`；⑤活跃代码/schema/文档/布局/测试/release/submodule 零旧键，历史 CR/需求/设计记录保留废弃追溯引文；⑥设计器主题拆分 `--ds-tab-hover`/`--ds-tab-selected` 并修正 `tab-control:hover` 覆盖项，联调截图校准。
+- 设计器侧非阻塞实现注意：隐藏带内点击仍优先于页签需文档明确；拖动/取消/hover 状态在 `MouseMove`/`MouseLeave`/`onMouseLeave`/`relayout` 全部复位且拖动移出保持显示；实现时搜索活跃树确认旧键仅留在历史记录/迁移脚本；一次性迁移脚本待引擎交付后对旧 `.csd`/派生布局执行。
+- 设计器项保持 open，待引擎设计/实施交付后按新键/新配色联调并跑全量回归；引擎项 open；未修改引擎文件，未提交/推送。
+
+#### 2026-12-23 引擎实施/自检与发布同步完成（待设计器联调验收）
+
+- 设计文档：`design/CR20261223003_TabControl_SelectedStyle_OverlayScrollbar_Rename_Design.md`（v1.1，含 §9 实施记录）；引擎项 closed / 设计器项 open。
+- 实施：删除 `kIndicatorH` 与四方向 3 逻辑 px 选中指示条绘制，选中态仅由 `tab-selected-background` + `selected-text` 表达（选中页签 hover 时选中优先）；暗色默认 `tab-background #25252A` / `tab-hover-background #2F3038` / `tab-selected-background #3D4050` / `selected-text #EBEBEB` / `tab-scrollbar-thumb-color #007ACC`，亮色参考 `#E8ECF2` / `#D6DDE7` / `#1677FF` + 白字仅文档/主题参考（引擎不自动切换亮暗）。滚动条移至页签条内缘（Top 下缘 / Bottom 上缘 / Left 右缘 / Right 左缘）5 逻辑 px 直角细条，沿轴 `padding..length-padding`，不占布局、与标题/槽留约 3 逻辑 px 间隙，bar 视口裁剪与缩放映射；显隐 `isScrollBarVisible() = hasScrollBar() && (m_tabBarHovered || m_scrollDragging)`，整个页签条 hover / 页签条滚轮 / 拖动滑块即显示，离开/`MouseLeave`/`onMouseLeave`/取消（FocusLost/隐藏/禁用/relayout）隐藏并复位，拖动移出页签条/控件保持显示、MouseUp 按位置判定，无定时器；命中带宽仍 5 逻辑 px，隐藏仅跳过绘制、命中带与事件优先级/拖动/轨道翻页/滚轮 48 逻辑 px/ensure-visible/`TabGetItemRect`/裁剪语义不变（隐藏时内缘 5px 带仍优先于页签/槽）。`PropertyNames` 删除旧常量并新增 `kTabScrollbarThumbColor`（`tab-scrollbar-thumb-color`），`LayoutParser`/属性默认/绘制/主题全链切换新键，无别名/运行时兼容/自动清理；顺带补齐 `ControlBase::getStringProperty("control-type")` 缺失的 Shape/ListView/StatusBar/TabControl 映射，使 CSS 主题选择器 `tab-control` 正确匹配并验证新键主题覆盖。schema 删除旧键、新增新键并更新 tab 三态/selected-text x-default；validator 注册旧键 strict 负例；布局/示例/测试/截图/用户手册/附录/README/API_Mapping_Table 全链更新，新增 `_mouseMove` 真实事件截图探针与暗/亮配色/左缘溢出截图；历史设计/需求仅保留已废弃键追溯说明，活跃交付面（含 submodule）零旧键。
+- 验证：`test_cr_tab_style_scrollbar` 新增 SDL3/SFML/raylib Debug 均 **82/82**；`test_cr_tab_trailing` 三后端 Debug 均 **112/112**；`tools` ctest **69/69**（旧键负例正确 FAIL）；全量 SDL3 Debug 回归 **117 OK / 0 FAILED**（`Temp/regression_cr23003.log`）；Release 三后端 + `test_release_binding_probe` **Debug/Release 31/31**；发布产物哈希 `UICornerstone.dll 7064a1d0`、`validate_layout.exe bc64cb0b`、`schema d140eb21`、`PropertyNames.h 9f0cb784`、`UICornerstone.h 1e324539`；`check_release_headers.py --submodule-root` PASS（788 常量）；release validator strict 正例 PASS/旧键负例 FAIL；`release/` 已 /MIR 同步 `D:/GitSpace/CornerstoneDesigner/subModules/UICornerstone/`（保留 `.git`/`LICENSE`/`README.md`），活跃交付面零旧键；用户手册/附录/README/截图/schema 全链刷新。
+
+### CR状态
+
+#### 设计器：open（设计 v1.0 评审通过（无阻塞项）；待用户/引擎确认实施后按新色阶/悬浮条/新键联调）
+#### 引擎：closed（2026-12-23 引擎实施/自检与发布同步完成，待设计器联调验收）
+
+- 引擎分析/设计/实施记录：`design/CR20261223003_TabControl_SelectedStyle_OverlayScrollbar_Rename_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检/发布同步完成；设计器项 open / 引擎项 closed）。
+
+- 代码检视跟进（2026-12-24）：设计器代码检视通过（无阻塞项）；处理非阻塞观察并回归：TabControl 任意左键 MouseUp 入口统一 `applyPressState(false)`（修复页签 MouseDown 后在 5px 滚动条带/拖动/控件外提前返回路径残留 Pressed），带内 MouseUp 清 `m_hoveredTab=-1`；`setTabLeadingControl/setTabTrailingControl` 同槽重设保留 legacy 复位但跳过重复 `addControl/setContext/create`；`FocusManager::notifyControlFocused` 保留 `byKeyboard` 兼容形参并注明来源由 `setFocused/setFocusByKeyboard` 写入。新增 `test_cr_tab_style_scrollbar` Pressed 复位断言（band 内/控件外）：SDL3/SFML/raylib Debug **87/87**；`test_cr_tab_trailing` 三后端 **112/112**；`test_cr_slot_controls` **79/79**；`test_cr_focus_ring_source` **75/75**；全量 SDL3 Debug 回归 **117 OK / 0 FAILED**（日志 `Temp/regression_review_fix_20261224.log`）；Release 三后端核心 DLL 重编并同步 release/submodule（新 `UICornerstone.dll 58d1c5f2`），`test_release_binding_probe` Debug/Release 31/31，`check_release_headers.py --submodule-root` PASS（788 常量）。 引擎项保持 closed；设计文档/文档自检同步（`TabControl_Design.md` v4.1、历史示意标注、submodule docs README 同步）。

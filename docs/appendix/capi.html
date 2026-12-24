@@ -136,11 +136,13 @@
 <tr><td><code>UICornerstone_StatusBarSetItemLeadingInteractive(inst, bar, id, interactive)</code></td><td>CR20261126002：段槽交互标志（1=抑制段点击/菜单，0=legacy；仅已挂载槽；id 首匹配）</td></tr>
 <tr><td><code>StatusBarSetItemTextColor(inst, bar, id, color, state)</code> / <code>StatusBarSetItemBackgroundColor(inst, bar, id, color)</code></td><td>StatusBar 段着色（P0-55）：文本四态（state 可 NULL=normal）、段背景单色；回退链=显式态→段 normal→控件级</td></tr>
 <tr><td><code>StatusBarSetItemFontSize(inst, bar, id, size)</code> / <code>StatusBarSetItemTextShadow(inst, bar, id, color, ox, oy)</code> / <code>StatusBarSetItemFontName(inst, bar, id, name)</code> / <code>StatusBarSetItemHoverBackgroundColor(inst, bar, id, r,g,b,a)</code></td><td>StatusBar 段级字号（0=继承控件级）/ 文字阴影 / 字体名 / 显式悬停背景（P0-58/P0-63⑤/P0-64④；未设继承控件级/叠加）</td></tr>
-<tr><td><code>TabAddPage / TabSetTitle / TabSetPage / TabSetTabLeadingControl</code></td><td>TabControl 页操作</td></tr>
+<tr><td><code>TabAddPage / TabSetTitle / TabSetPage / TabSetTabLeadingControl / TabSetTabTrailingControl</code></td><td>TabControl 页操作（CR20261223001 新增尾部槽）</td></tr>
 <tr><td><code>UICornerstone_TabSetTabLeadingInteractive(inst, tab, index, interactive)</code></td><td>CR20261126002：页签槽交互标志（1=抑制切换，0=legacy；仅已挂载槽；错误实例/失效句柄返回 0 不触发断言）</td></tr>
+<tr><td><code>UICornerstone_TabSetTabTrailingControl(inst, tab, index, handle)</code></td><td>CR20261223001：页签尾部槽控件（与 leadingControl 对称；<code>handle=NULL</code> 清槽；返回 1=成功；实例/tab 非法、非 TabControl、index 越界、handle 无效返回 0 不触发断言；handle 需属于同实例有效控件）</td></tr>
+<tr><td><code>UICornerstone_TabSetTabTrailingInteractive(inst, tab, index, interactive)</code></td><td>CR20261223001：尾部槽交互标志（1=声明式抑制切页，0=legacy；仅已挂载 trailingControl 有效；错误/未挂载返回 0 不触发断言）</td></tr>
 <tr><td><code>TabRemovePage(inst, tab, index)</code></td><td>页移除（1=移除 0=越界；页保活可再挂载）</td></tr>
-<tr><td><code>TabMovePage(inst, tab, from, to)</code></td><td>页序调整（P0-91；完整迁移 title/page/leadingControl，currentIndex 重映射；1=移动 0=越界/同位）</td></tr>
-<tr><td><code>TabGetItemRect(inst, tab, index, &amp;x,&amp;y,&amp;w,&amp;h)</code></td><td>页签项矩形（P0-91；<b>TabControl 局部逻辑坐标</b>；1=成功 0=越界）</td></tr>
+<tr><td><code>TabMovePage(inst, tab, from, to)</code></td><td>页序调整（P0-91；完整迁移 title/page/leadingControl/trailingControl，currentIndex 重映射；1=移动 0=越界/同位）</td></tr>
+<tr><td><code>TabGetItemRect(inst, tab, index, &amp;x,&amp;y,&amp;w,&amp;h)</code></td><td>页签项矩形（P0-91/CR20261223001；<b>应用滚动偏移后的当前视觉局部逻辑矩形</b>，可部分/全部超出页签条视口；无溢出与旧版一致；1=成功 0=越界）</td></tr>
 <tr><td><code>TreeViewMoveNode(inst, tree, id, newParentId, index)</code></td><td>节点迁移（P0-94；换序/换父，完整子树，index&lt;0=追加）</td></tr>
 <tr><td><code>TreeViewGetNodeAt(inst, tree, x, y, buf, cap)</code></td><td>窗口坐标→行节点 id（P0-107：内容区扣除滚动条；空白/滚动条/越界返回 0；snprintf 式返回所需长度；纯查询不改选中）</td></tr>
 <tr><td><code>ListViewMoveRow(inst, lv, from, to)</code></td><td>行换序（P0-94；from→to 最终索引）</td></tr>
@@ -260,8 +262,12 @@ UICornerstone_SetFloat( inst, tree, "indent-width", 20.0f);</code></pre>
 <tr><td><code>UICornerstone_DestroyControl(inst, ctl)</code></td><td>销毁控件；CR20261211001：布局弹窗/Popup 族在 <code>close</code> 后仍由实例池保活，只有本函数真正释放并剪除 id（含 root 子树内 Popup/ContextMenu）</td></tr>
 <tr><td><code>const char* UICornerstone_GetControlId(inst, ctl)</code></td><td>控件 id（只读；字符串属性 <code>id</code> 的 C ABI 通道）</td></tr>
 <tr><td><code>UICornerstone_GetControlType(inst, ctl, char*, maxLen)</code></td><td>控件运行时类型名（与 JSON <code>"type"</code> 值一致，如 <code>"check-box"</code> / <code>"image"</code>；<code>"menu-item"</code> / <code>"menu-panel"</code> / <code>"handle-control"</code> 仅查询返回，实现见 design/CABI_Property_Design.md §8.2）</td></tr>
-<tr><td><code>UICornerstone_SetRect(inst, ctl, x, y, w, h)</code> / <code>GetRect(inst, ctl, float* x, *y, *w, *h)</code></td><td>位置尺寸读/写（rect 不含缩放）</td></tr>
+<tr><td><code>UICornerstone_SetRect(inst, ctl, x, y, w, h)</code> / <code>GetRect(inst, ctl, float* x, *y, *w, *h)</code></td><td>位置尺寸读/写（rect 不含缩放；组件实例根 <code>GetRect</code>/<code>SetRect</code> 使用外部 <code>R</code>）</td></tr>
+<tr><td><code>int UICornerstone_SetControlScale(inst, ctl, sx, sy)</code></td><td><b>CR20261216001</b>：设置控件本地缩放（等价 JSON <code>scale</code>；组件根为模板根自有 <code>t</code>，与 <code>R/D</code> 派生 <code>s_d</code> 相乘）。两轴原子校验：必须有限且 &gt;0；任一非法返回 0 且两轴均保持旧值；成功刷新整棵子树复合缩放/字体/文本并返回 1。</td></tr>
+<tr><td><code>int UICornerstone_GetControlScale(inst, ctl, float* outX, float* outY)</code></td><td>读取控件本地缩放 <code>m_xScale/m_yScale</code>（组件根返回模板自有 <code>t</code>，<b>不是</b> <code>s_d</code>/复合缩放）；输出指针可分别传 NULL；instance/ctl 无效返回 0。</td></tr>
 </table>
+
+<p class="note"><b>CR20261216001 组合含义</b>：组件实例根的 <code>GetRect</code> 返回外部占位矩形 <code>R</code>，<code>GetControlScale</code> 返回本地 <code>t</code>，设计尺寸 <code>D</code> 来自模板根；视觉外框与命中为换算后的 <code>R × t</code>（并叠加父链缩放），派生缩放 <code>s_d = R / D</code> 由引擎自动推导，不提供单独的复合 getter。干净示例：<code>GetRect → (x,y,w,h)</code> + <code>GetControlScale → (t.x,t.y)</code>；普通控件两者即本地矩形与自身缩放。运行时缩放的实时字体/文本刷新采用量化像素字号缓存与 TextArea 帧内合并，不卡顿；C ABI 不新增 <code>scale</code> 属性键。</p>
 
 <h2>8.6 事件与负载</h2>
 

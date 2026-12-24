@@ -225,7 +225,7 @@ bool ColorPicker::handleEvent(shared_ptr<Event> event) {
     if (event->m_type == EventType::KeyDown &&
         (event->keyEvent.keycode == KeyCode::Return || event->keyEvent.keycode == KeyCode::Space) &&
         getFocused() && !isPopupVisible()) {
-        togglePopup();
+        togglePopup(true);
         return true;
     }
     if (event->m_type == EventType::MouseDown &&
@@ -233,7 +233,7 @@ bool ColorPicker::handleEvent(shared_ptr<Event> event) {
         SPoint mp(event->mouseButton.x, event->mouseButton.y);
         if (isContainsPoint(mp.x, mp.y)) {
             applyPressState(true);   // P0-33⑤：按下切态
-            togglePopup();
+            togglePopup(false);
             return true;
         }
     }
@@ -302,7 +302,7 @@ SRect ColorPicker::computePopupRect() {
     return SRect(fx, fy, pw, ph);
 }
 
-void ColorPicker::openPopup() {
+void ColorPicker::openPopup(bool byKeyboard) {
     ensurePopupBuilt();
     if (!m_dialog) return;
     SRect pr = computePopupRect();
@@ -320,20 +320,20 @@ void ColorPicker::openPopup() {
     syncUIFromColor();
     m_dialog->open();
     if (m_hexInput)
-        GET_FOCUSMANAGER->focusControl(m_hexInput.get());
+        GET_FOCUSMANAGER->focusControl(m_hexInput.get(), byKeyboard);
 }
 
-void ColorPicker::closePopup() {
+void ColorPicker::closePopup(bool byKeyboard) {
     if (!m_dialog) return;
     m_dialog->close();
-    GET_FOCUSMANAGER->focusControl(this);
+    GET_FOCUSMANAGER->focusControl(this, byKeyboard);
 }
 
-void ColorPicker::togglePopup() {
+void ColorPicker::togglePopup(bool byKeyboard) {
     if (m_dialog && m_dialog->getVisible())
-        closePopup();
+        closePopup(byKeyboard);
     else
-        openPopup();
+        openPopup(byKeyboard);
 }
 
 bool ColorPicker::isPopupVisible() const {

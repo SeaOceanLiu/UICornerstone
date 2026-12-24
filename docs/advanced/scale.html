@@ -15,15 +15,15 @@
 
 <h1>5.5 控件缩放（Scale）</h1>
 
-<p>所有控件都支持 <strong>初始缩放系数</strong>（xScale / yScale）：创建时传入，或通过 JSON 声明、运行时属性设置。
-缩放作用于<strong>绘制内容</strong>——文字、线宽、贴图尺寸均按系数放大/缩小，而布局矩形（rect）保持不变。</p>
+<p>所有控件都支持 <strong>缩放系数</strong>（xScale / yScale）：创建时传入、通过 JSON 的 <code>"scale"</code> 声明，或在运行期用 <code>Control::SetScale*/SetScaleX/Y</code>（C ABI <code>UICornerstone_SetControlScale</code>）调整；属性系统不挂接 <code>xScale/yScale</code> 属性键。
+缩放作用于<strong>绘制内容</strong>——文字、线宽、贴图尺寸均按系数放大/缩小，而布局矩形（rect）与父布局占位保持不变。</p>
 
 <h2>5.5.1 缩放模型</h2>
 
 <p>缩放是控件的固有属性，遵循以下规则：</p>
 
 <ul>
-  <li><strong>内容缩放，布局不变</strong>：rect（x/y/w/h）仍决定命中测试与布局，只有绘制内容按系数缩放；</li>
+  <li><strong>内容缩放，布局不变</strong>：rect（x/y/w/h）仍决定父布局占位与 <code>getRect()</code>；绘制内容与命中测试按复合缩放后的 <code>getDrawRect()</code> 计算（缩放为 1 时等同 rect；组件实例根的双矩形/派生缩放见 <a href="components.html">5.9.5.3</a>）；</li>
   <li><strong>父子继承</strong>：控件的实际缩放系数为其 <em>自身系数 × 所有祖先系数</em>（累积连乘），
       引擎内部以 <code>xxScale / yyScale</code> 表示；</li>
   <li><strong>默认 1.0f</strong>：不传即原尺寸，所有 API 均以 1.0f 为默认；</li>
@@ -46,10 +46,10 @@ auto btn = ui-&gt;CreateButton("OK", 20, 20, 120, 36, 2.0f, 2.0f);
 // 不传即原尺寸
 auto lbl = ui-&gt;CreateLabel("标题", 24, 10, 10, 200, 40);</code></pre>
 
-<div class="tip">注意：C++ Binding 的缩放系数仅在<strong>创建时</strong>生效（运行时属性系统未挂接
-<code>xScale / yScale</code>，<code>SetFloat("xScale", ...)</code> 无效）。运行时要改变缩放，
-请用 JSON 布局的 <code>"scale"</code> 配合重新加载（见 5.5.4），或直接使用核心库原生
-<code>setScaleX / setScaleY</code> 接口。</div>
+<div class="tip">注意：C++ Binding 创建参数 <code>xScale / yScale</code> 仅设置初始缩放（运行时属性系统未挂接
+<code>xScale / yScale</code> 属性键，<code>SetFloat("xScale", ...)</code> 无效）。<b>CR20261216001</b> 起可用
+<code>Control::SetScale(sx, sy)</code> / <code>SetScaleX</code> / <code>SetScaleY</code>（对应 C ABI
+<code>UICornerstone_SetControlScale</code>）在运行期改变控件本地缩放，<code>GetScaleX/Y</code> 返回本地值（组件根为模板自有 <code>t</code>，不是派生/复合值）；<code>SetScaleX/Y</code> 不会在 Get 失败时部分写入或重置另一轴。详见 <a href="../appendix/binding.html">11 C++ Binding 速查表</a> 与 <a href="../appendix/capi.html">8 C ABI 速查表</a>。</div>
 
 <h2>5.5.3 C ABI 用法</h2>
 
@@ -59,6 +59,8 @@ auto lbl = ui-&gt;CreateLabel("标题", 24, 10, 10, 200, 40);</code></pre>
 
 // 2 倍缩放
 UIControlHandle big = UICornerstone_CreateLabel(g_inst, "标题", 24, 10, 10, 200, 40, 2.0f, 2.0f);</code></pre>
+
+<p>运行期调整/读取本地缩放使用 <code>UICornerstone_SetControlScale(inst, ctl, sx, sy)</code> / <code>UICornerstone_GetControlScale(inst, ctl, &amp;sx, &amp;sy)</code>（两轴原子校验有限且 &gt;0；成功刷新整棵子树与字体/文本；无 <code>xScale/yScale</code> 属性键；CR20261216001）。</p>
 
 <h2>5.5.4 JSON 声明式用法</h2>
 
@@ -71,15 +73,15 @@ UIControlHandle big = UICornerstone_CreateLabel(g_inst, "标题", 24, 10, 10, 20
   "scale": { "x": 2.0, "y": 2.0 }
 }</code></pre>
 
-<p>解析时等价于调用 <code>setScaleX / setScaleY</code>；布局加载后仍可用属性系统在运行时调整。</p>
+<p>解析时等价于以 <code>scale.x/y</code> 作为控件创建时的初始缩放；布局加载后需在运行期改变缩放时，请使用 C++ <code>setScaleX / setScaleY</code>、Binding <code>Control::SetScale/SetScaleX/SetScaleY</code> 或 C ABI <code>UICornerstone_SetControlScale</code>（属性系统未挂接 <code>xScale/yScale</code> 属性键，不能通过 <code>SetFloat("xScale", ...)</code> 调整；详见 5.5.2 与附录 8/11）。</p>
 
 <h2>5.5.5 典型场景</h2>
 
 <ul>
   <li><strong>高 DPI 界面</strong>：整棵 UI 树用同一系数创建，即全局放大；</li>
   <li><strong>非等比适配</strong>：x/y 系数不同，模拟 2.5D 斜切观感（配合 luotiani 变换时注意叠加语义）；</li>
-  <li><strong>运行时动画</strong>：核心库原生 <code>setScaleX / setScaleY</code> 可在回调中改变系数；
-      若通过 Binding 使用，用 <code>LoadLayout</code> 重新加载带 <code>"scale"</code> 的 JSON 实现等效效果。</li>
+  <li><strong>运行时动画</strong>：核心库原生 <code>setScaleX / setScaleY</code> 或 <code>setScale(sx,sy)</code> 可在回调中改变系数；
+      Binding 使用 <code>Control::SetScale/SetScaleX/SetScaleY</code>，C ABI 使用 <code>UICornerstone_SetControlScale</code>（两轴原子校验、子树与字体即时刷新；CR20261216001）。</li>
 </ul>
 
 <div class="tip">重要：<strong>内嵌动画的双重缩放陷阱</strong>——LuotiAni 经 <code>setParent</code> 继承按钮的复合缩放
@@ -87,6 +89,8 @@ UIControlHandle big = UICornerstone_CreateLabel(g_inst, "标题", 24, 10, 10, 20
 内嵌 LuotiAni 的构造 scale 必须传 <code>1.0f, 1.0f</code>，缩放只设置在按钮上
 （C ABI <code>UICornerstone_CreateAnimatedButton</code> 与 JSON 布局 <code>{"type":"button","luotiAni":...}</code> 均按此约定）。
 若动画再乘按钮系数，2x 按钮会把动画画成 4x。</div>
+
+<div class="tip">组件的模板根自有 <code>scale=t</code> 与实例 <code>R/D</code> 派生缩放相乘（<code>S = parentScale × t × s_d</code>），详见 <a href="components.html">5.9.5.3 组件实例整体缩放</a>；普通容器改外框不自动缩放子控件。通用圆角、边框线宽与阴影圆角逻辑值按复合缩放 <code>min(sx,sy)</code> 缩放（默认 <code>scale=1</code> 视觉不变）。</div>
 
 <div class="tip">提示：C ABI 创建函数的尾部两个参数即缩放系数，完整签名见附录 <a href="../appendix/capi.html">8 C ABI 速查表</a>；
 C++ Binding 工厂签名见附录 <a href="../appendix/binding.html">11 C++ Binding 速查表</a>。</div>
@@ -99,7 +103,8 @@ C++ Binding 工厂签名见附录 <a href="../appendix/binding.html">11 C++ Bind
   <li><code>test_scale_json</code> — JSON 布局路径（<code>"type":"button"</code> + <code>"luotiAni"</code> 内嵌动画）；</li>
   <li><code>test_scale_cabi</code> — C ABI 编程式路径（<code>CreateButton</code> / 状态图 Button 3 态 /
       <code>CreateAnimatedButton</code>）；</li>
-  <li><code>sample_scale</code>（Binding 样例）— 同一布局的 C++ 工厂断言 7 项。</li>
+  <li><code>sample_scale</code>（Binding 样例）— 同一布局的 C++ 工厂断言 7 项；</li>
+  <li><code>test_cr_component_instance_scale</code> — CR20261216001 组件实例 D/R 双矩形、派生缩放（1:1 / 2× / 非等比 / 嵌套 / 模板根自有 <code>t</code>）、运行期 C ABI/Binding 缩放与量化字体缓存（154 项）。</li>
 </ul>
 <p>三者均断言 <code>rect 与缩放系数无关</code>（布局矩形不随 scale 变化），并在自动模式下（<code>auto=&lt;秒&gt;</code>）
 注入点击验证内嵌动画按钮的 <code>click</code> 事件；2x 组目测验证内容为 1x 的 2 倍、动画不双重缩放。</p>

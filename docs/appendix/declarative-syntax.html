@@ -52,7 +52,7 @@
 <tr><td><code>theme-eligible</code></td><td>bool</td><td>是否参与主题匹配（内部辅助控件默认 false）</td></tr>
 <tr><td><code>box-shadow</code></td><td>object</td><td><code>{color,offset-x,offset-y,blur,spread,hover,pressed,disabled}</code>；CR20261112001：预烘焙柔和阴影（9-slice 缓存），<code>blur=0</code> 为硬边；CR20261116002：<code>hover/pressed/disabled</code> 为部分覆盖（缺省继承 normal，状态 <code>color</code> alpha=0 关闭该状态阴影）；<code>blur</code> 0~64、<code>spread>=0</code></td></tr>
 <tr><td><code>rect</code></td><td>object</td><td><code>{"x","y","w","h"}</code>；支持百分比字符串 <code>"50%"</code></td></tr>
-<tr><td><code>scale</code></td><td>object</td><td><code>{"x":1.0,"y":1.0}</code>；内容按系数缩放，布局矩形不变</td></tr>
+<tr><td><code>scale</code></td><td>object</td><td><code>{"x":1.0,"y":1.0}</code>；内容按复合系数缩放，布局矩形/父布局占位不变；组件模板根自有 <code>t</code> 与 <code>R/D</code> 派生相乘；通用圆角/边框/阴影圆角按 <code>min(sx,sy)</code> 缩放（CR20261216001）</td></tr>
 <tr><td><code>type</code></td><td>string</td><td>必填。kebab 小写，全部 26 种：<code>label / button / image / animation / edit-box / combo-box / text-area / check-box / progress-bar / slider / scroll-bar / panel / win-frame / color-picker / popup / confirm-popup / dialog / menu-bar / numeric-up-down / splitter / tree-view / context-menu（控件级 context-menu 键，非独立控件）/ list-view / status-bar / tab-control / shape</code></td></tr>
 <tr><td><code>visible</code> / <code>enabled</code></td><td>bool</td><td>可见 / 启用</td></tr>
 </table>
@@ -121,6 +121,7 @@
     { "caption":"Open", "shortcut":"Ctrl+O", "events":{"onClick":"onOpen"} },
     { "type":"separator" }, { "caption":"Delete", "onClick":"onDelete" } ] } }</code></pre>
 <p>控件级 <code>context-menu</code> 键：<code>items[]</code> 字段复用 MenuPanel 解析（caption / shortcut / type:separator / icon / leading 等）。独立 <code>type:"context-menu"</code> 自 CR20261109003 起支持 <code>items[]</code> 的 caption/shortcut/separator/onClick（events 优先），CR20261121001 起补 <code>leadingControl</code>/<code>leadingGap</code>；嵌套子菜单 V1 不支持。CR20261112002：独立类型可选 <code>rect</code> 持久化位置，items 非空时外框 w/h 自动等于内容尺寸、x/y 保持；空菜单保留 rect。CR20261113001：写 <code>rect</code> 后为绝对定位，设计态 <code>visible=1</code> / 重复显隐 / items 增删都不会被视口居中重置；未写 <code>rect</code> 时保留旧默认居中。</p>
+<p class="note"><b>CR20261211005 独立菜单目标绑定</b>：控件 JSON 新增 <code>"context-menu-id": "&lt;独立 context-menu id&gt;"</code>（string，JSON-only 键，无运行时属性/C ABI/Binding 新增），全部控件创建后延迟绑定，目标/菜单顺序无关，同一菜单可多目标共享。<code>context-menu-id</code> 与内嵌 <code>context-menu</code> 对象共存时显式 ID 优先并 warning，ID 缺失/重复/非 ContextMenu/空或非字符串仅运行期 warning 不影响加载；显式模式失败不回退旧内嵌/内层绑定；菜单销毁或 reload 后目标自动解绑。组件模板内局部 ContextMenu id 随实例前缀改写，外部全局 id 保持字面量；组件实例节点上的 <code>context-menu-id</code> 仅解析顶层/全局 id，不支持跨组件模板引用外层局部菜单（用全局 id 或放入自身模板）。画布 bench 根无控件 JSON 节点，继续使用 <code>SetPtr("context-menu", ...)</code> 兼容；完整说明见 <a href="../controls/contextmenu.html">4.7.4.2</a>。</p>
 
 <h3>edit-box</h3>
 <pre><code>{ "type":"edit-box", "id":"nameEdit",
@@ -185,6 +186,8 @@
   "colors":{"border":{"normal":"#808080FF"}},
   "children":[ { "type":"edit-box","id":"nameEdit","flow-weight":1,"rect":{"w":0,"h":30} },
                { "type":"button","id":"submitBtn","caption":"OK","rect":{"w":100,"h":35} } ] }</code></pre>
+
+<p class="note"><b>Panel 尺寸变化（CR20261216001）</b>：普通 Panel（非组件实例根）改外框不缩放子控件：absolute 本地 rect 保持、百分比子项重算；flow 固定/flex 重排；grid 轨道重算；anchor 按锚点/拉伸规则调整，未声明 anchor 的稀疏子项保持原 rect；字号/线宽/圆角/阴影不变。组件模板根 Panel 启用实例整体缩放，见 6.9 / <a href="../advanced/components.html">5.9.5.3</a>。另 <code>clip-children:true</code> 现可由 JSON 直接解析并按视觉内容区裁剪子项（含组件实例视觉 <code>R × t</code>）。</p>
 
 <h3>popup / confirm-popup / dialog（弹窗族）</h3>
 <pre><code>{ "type":"dialog", "id":"colorDlg",
@@ -264,10 +267,13 @@
 <h3>tab-control（四方向选项卡）</h3>
 <pre><code>{ "type":"tab-control", "id":"tabs", "rect": { "x": 120, "y": 80, "w": 560, "h": 240 }, "position":"top",
   "font-size":13, "currentIndex":0,
-  "tabs":[ { "title":"主页", "icon":"provider:icons/home", "page":{ "type":"panel" } } ],
+  "tabs":[ { "title":"主页", "icon":"provider:icons/home",
+             "leadingControl":{ "type":"check-box", "checked":true },
+             "trailingControl":{ "type":"button", "caption":"x" },
+             "page":{ "type":"panel" } } ],
   "events": { "onTabChange":"onTab" } }</code></pre>
-<p class="note">页签配色 JSON 键（P0-92）：<code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-indicator-color</code> / <code>tab-content-background</code>（单色 <code>#RRGGBB[AA]</code>）；<code>selected-text</code>（选中页签文字色）；<code>page-background</code>（字符串或四态对象，转发所有页）。</p>
-<p>属性键：<code>position</code>（top/bottom/left/right）/ <code>font-size</code> / <code>currentIndex</code>；<code>tabs[]</code>：<code>title</code> / <code>icon</code> / <code>page</code>（任意控件 JSON，递归解析，缺 rect 铺满内容区）。</p>
+<p class="note">页签配色 JSON 键（P0-92/CR20261223003）：<code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-scrollbar-thumb-color</code> / <code>tab-content-background</code>（单色 <code>#RRGGBB[AA]</code>；暗色默认 <code>#25252A</code> / <code>#2F3038</code> / <code>#3D4050</code> / <code>#007ACC</code> / <code>#323238</code>）；<code>selected-text</code>（选中页签文字色，默认 <code>#EBEBEB</code>）；<code>page-background</code>（字符串或四态对象，转发所有页）。原选中指示条色键已硬删除，strict schema 对已移除的旧键报未知属性错误，不保留别名。</p>
+<p>属性键：<code>position</code>（top/bottom/left/right）/ <code>font-size</code> / <code>currentIndex</code>；<code>tabs[]</code>：<code>title</code> / <code>icon</code> / <code>page</code>（任意控件 JSON，递归解析，缺 rect 铺满内容区）/ <code>leadingControl</code> / <code>trailingControl</code>（CR20261223001：尾部槽，递归控件 JSON，声明式默认 interactive=1 抑制切页；非法非对象跳过 warning）。页签总宽/总高超出页签条时在页签条内缘显示 5 逻辑 px 悬浮滚动条（Top 下缘 / Bottom 上缘 / Left 右缘 / Right 左缘；默认隐藏，悬停整个页签条/滚轮/拖动时显示，离开/取消隐藏；直角矩形不占布局与标题/槽留约 3 逻辑 px 间隙；轨道复用 <code>tab-hover-background</code>、滑块 <code>tab-scrollbar-thumb-color</code>；滚轮 48 逻辑 px/格，溢出消费、无溢出透传；<code>TabGetItemRect</code> 返回视觉局部矩形）。隐藏只跳过绘制，5 逻辑 px 命中带与优先级不变。</p>
 
 <h3>text-area</h3>
 <pre><code>{ "type":"text-area", "id":"notes",
@@ -341,6 +347,7 @@
 <tr><td>scroll-bar</td><td>四态</td><td>⊘</td><td>⊘</td><td>⊘</td><td>⊘</td><td>⊘</td></tr>
 <tr><td>dialog / popup / confirm-popup / context-menu</td><td>两态</td><td>两态</td><td>⊘</td><td>⊘</td><td>⊘</td><td>⊘</td></tr>
 </table>
+<p class="note"><b>CR20261215003 placeholder 着色</b>：<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> / <code>numeric-up-down</code> 的 <code>placeholder</code> 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值相等时显示 <code>#808080FF</code>；显式正文色为 RGB + alpha 55%（<code>#RRGGBB8C</code>），默认色等值边界、主题跟随与 TextArea 多行 placeholder 规则详见 <a href="../controls/editbox.html">4.9.2.1 EditBox</a> / <a href="../controls/textarea.html">4.24.2.1 TextArea</a> / <a href="properties.html">7.1 属性速查注</a>。</p>
 <p class="note">说明：① 输入控件文字仅 normal（输入框文字态语义牵强）、无阴影；② list/tree 控件级无文字与阴影（表头亦走 item 样式）；<b>item 级键</b>（item-id 定位）：<code>item-background</code> / <code>item-border</code> / <code>item-text</code> / <code>item-text-shadow</code>（四态对象，text-shadow 兼容单色字符串）+ <code>item-shadow</code> / <code>item-shadow-offset-x</code> / <code>item-shadow-offset-y</code> / <code>item-border-visible</code> / <code>item-disabled</code>；样式优先级 cell &gt; item（行）&gt; 控件级；③ <code>page-background</code> 转发至所有页 panel（页显式自设 <code>colors.background</code> 优先）；④ win-frame 背景作用于内容区 ClientPanel，边框作用于整体窗框；⑤ pressed 态对非交互控件（image/animation）与三态/两态控件不适用；⑥ 运行时可用的额外态（如输入控件 pressed）保留兼容但不声明；⑦ splitter：<code>colors.background</code> 三态驱动把手线色，<code>line</code> / <code>line-hover</code> / <code>line-drag</code> 专用键优先（显式专用 &gt; 通用组）；⑧ scroll-bar：厚度经 <code>thickness</code>（垂直→width / 水平→height），轨道/滑块色键 <code>track</code> / <code>thumb</code> / <code>thumb-hover</code> / <code>thumb-pressed</code> 经属性通道；⑨ <code>font</code> 支持 string 通道（<code>SetString/GetString("font")</code>，Get 返回字体枚举名）；⑩ <b>CR20261112001</b>：通用 <code>box-shadow</code> 对所有经 <code>beforeDraw</code> 的控件生效（透明 Label/Shape 也可显式声明）；MenuPanel/MenuBar 显式接入统一柔光缓存；<b>MenuItem / HandleControl 不支持</b>（设置后不绘制）；Shape V1 仅按包围盒（bbox），轮廓发光为 V2 独立 opt-in。</p>
 <h2>6.4 颜色格式</h2>
 
@@ -475,7 +482,8 @@ parser.registerHandler("handleSubmit", [](shared_ptr&lt;Control&gt; ctl){ /* ...
 }</code></pre>
 
 <p class="note">实例化：<code>type</code> 写组件名；模板 id 自动前缀 <code>实例id__</code>；占位符 <code>{{propName}}</code>（整串类型化见 P0-109）；组件实例上的 <code>bind</code> 不参与模板展开，绑定请写在具体控件条目上。</p>
-<p class="note"><b>CR20261211003/14003 实例 parts</b>：组件定义可声明 <code>parts</code> 暴露直接子控件（<code>id/schema/include/exclude</code>）或模板根（<code>id:"$root", schema:"panel"</code>），实例用同名 <code>parts</code> 覆盖；直接子控件解析为 <code>instanceId__part.id</code>，根目标使用实例实际 id。首版叶类型仅 <code>label</code>/<code>button</code>/<code>panel</code>，根仅 <code>panel</code>；<code>$root</code> 只在 <code>parts.id</code> 特殊（模板直接子控件 id/part 名不得使用，普通画布/实例 id 兼容）；根 part 值为普通属性对象，禁止 <code>{parts}</code>；字段白名单由 <code>schema/part-types.json</code> 注册表定义。示例见 <a href="../advanced/components.html">5.9.5.1</a>。</p>
+<p class="note"><b>CR20261211003/14003 实例 parts</b>：组件定义可声明 <code>parts</code> 暴露直接子控件（<code>id/schema/include/exclude</code>）或模板根（<code>id:"$root", schema:"panel"</code>），实例用同名 <code>parts</code> 覆盖；直接子控件解析为 <code>instanceId__part.id</code>，根目标使用实例实际 id。首版叶类型：<code>label</code>/<code>button</code>/<code>panel</code>/<code>check-box</code>/<code>edit-box</code>/<code>image</code>/<code>animation</code>/<code>shape</code>/<code>slider</code>/<code>numeric-up-down</code>/<code>combo-box</code>/<code>text-area</code>/<code>progress-bar</code>/<code>color-picker</code>，根仅 <code>panel</code>；<code>$root</code> 只在 <code>parts.id</code> 特殊（模板直接子控件 id/part 名不得使用，普通画布/实例 id 兼容）；根 part 值为普通属性对象，禁止 <code>{parts}</code>；字段白名单由 <code>schema/part-types.json</code> 注册表定义。示例见 <a href="../advanced/components.html">5.9.5.1</a>。</p>
+<p class="note"><b>CR20261216001 组件实例整体缩放</b>：模板根 <code>rect.w/h</code>（<code>D</code>，须有限正数）与实例 <code>rect</code>（外部 <code>R</code>）推导整体缩放，内部布局/百分比按 <code>D</code> 计算后整体施加 <code>S = parentScale × t × s_d</code>；外部 <code>GetRect</code>/父布局按 <code>R</code>。首版仅 <code>type == "panel"</code> 模板根启用；非 Panel/缺 <code>rect</code>/<code>w/h ≤ 0</code>/非法值时旧行为回退并诊断，validator 对非 Panel 模板根报 <code>ERROR</code>（请用透明 Panel 包装）。实例 <code>rect</code> 缺失/非法回退 <code>R=D</code>，百分比保留到父解析后重算；模板根自有 <code>scale</code> 保留，实例 <code>scale</code>/旧 <code>xScale/yScale</code> 不覆盖派生。普通容器拖动手柄不自动缩放子控件（见 4.16）；运行期缩放见 8/11 附录。完整规则与截图见 <a href="../advanced/components.html">5.9.5.3 组件实例整体缩放</a>。</p>
 <p class="note">完整的组件定义/占位符/事件映射/诊断说明见 <a href="../advanced/components.html">5.9 组件系统（Components）</a>。</p>
 
 <h2>6.10 热加载</h2>
@@ -487,7 +495,7 @@ reloader.reload();               // 手动触发</code></pre>
 
 <h3>槽控件（CR20261121001）</h3>
 <p style="text-align:center"><img src="../assets/controls/slot-controls.png" alt="声明式槽控件示例：TreeView 编辑器、ListView 行列、Tab/Status 前置槽" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p><code>tree-view.items[]</code> 支持 <code>editorControl/editorWidth/editorGap/editorAlign/rowHeight</code>；<code>list-view.rows[]/columns[]</code>、<code>tab-control.tabs[]</code>、<code>status-bar.items[]</code> 支持 <code>leadingControl</code>（递归控件对象）。根级可选 <code>max-nest-depth</code>（1..64，默认 8，单次解析生效）。Tab/Status 声明式槽挂树可交互并抑制宿主点击；CABI legacy 槽不抑制。</p>
+<p><code>tree-view.items[]</code> 支持 <code>editorControl/editorWidth/editorGap/editorAlign/rowHeight</code>；<code>list-view.rows[]/columns[]</code>、<code>tab-control.tabs[]</code>、<code>status-bar.items[]</code> 支持 <code>leadingControl</code>（递归控件对象）；<code>tab-control.tabs[]</code> 另支持 <code>trailingControl</code>（CR20261223001，布局顺序 <code>leading → title → trailing</code>，声明式默认 interactive=1）。根级可选 <code>max-nest-depth</code>（1..64，默认 8，单次解析生效）。Tab/Status 声明式槽挂树可交互并抑制宿主点击；CABI legacy 槽不抑制；页签溢出滚动条与槽/标题裁剪规则见 4.23.8/4.23.9。</p>
 <div class="chapter-nav">
   <a href="../integration.html">← 5.11 嵌入到你的逻辑回路中</a>
   <a href="properties.html">下一节：7 属性速查表 →</a>

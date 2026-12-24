@@ -523,8 +523,9 @@
     {
       "type": "tab-control",
       "tab-background": "#25252AFF",
-      "tab-selected-background": "#2D2D34FF",
-      "tab-indicator-color": "#007ACCFF",
+      "tab-hover-background": "#2F3038FF",
+      "tab-selected-background": "#3D4050FF",
+      "tab-scrollbar-thumb-color": "#007ACCFF",
       "selected-text": "#EBEBEBFF",
       "page-background": { "normal": "#323238FF" },
       "id": "tabs",

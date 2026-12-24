@@ -1,0 +1,34 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 400, "h": 260 },
+      "children": [
+        {
+          "type": "button",
+          "id": "btnId",
+          "caption": "Context ID",
+          "rect": { "x": 20, "y": 20, "w": 140, "h": 36 },
+          "context-menu-id": "cmDemo"
+        },
+        {
+          "type": "button",
+          "id": "btnBoth",
+          "caption": "Both",
+          "rect": { "x": 20, "y": 70, "w": 140, "h": 36 },
+          "context-menu-id": "cmDemo",
+          "context-menu": {
+            "items": [{ "caption": "Legacy embedded" }]
+          }
+        }
+      ]
+    },
+    {
+      "type": "context-menu",
+      "id": "cmDemo",
+      "rect": { "x": 0, "y": 0, "w": 10, "h": 10 },
+      "items": [{ "caption": "Copy" }, { "type": "separator" }, { "caption": "Paste" }]
+    }
+  ]
+}

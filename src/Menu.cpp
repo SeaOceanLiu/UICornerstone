@@ -1419,7 +1419,7 @@ void MenuBar::layoutEntries() {
     }
     // 更新菜单栏宽度（手动定位模式跳过：setRect 自由生效，条目 hitRect 仍按 0 起点排布）
     if (!m_manualPosition && getParent()) {
-        ControlImpl::setRect(SRect(0, 0, getParent()->getRect().width, m_barHeight));
+        ControlImpl::setRect(SRect(0, 0, getParent()->getLocalRect().width, m_barHeight));
     }
 }
 

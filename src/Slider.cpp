@@ -273,7 +273,10 @@ void Slider::commitValue()
 
 void Slider::setFocused(bool focused, bool byKeyboard)
 {
-    if (m_focused == focused) return;
+    if (m_focused == focused) {
+        if (focused) setFocusByKeyboard(byKeyboard);
+        return;
+    }
     if (focused) {
         if (!m_focusWatcherRegistered) {
             m_context->eventQueue->addBeforeEventHandlingWatcher(EventType::MouseDown, getThis());

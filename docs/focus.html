@@ -24,21 +24,27 @@
 <tr><td>Tab 环</td><td><code>Tab</code> / <code>Shift+Tab</code></td><td>在全部可聚焦控件间循环，跳过不可见/不可用控件；<code>setFocusable(true)</code> 或 <code>setTabIndex(n≥0)</code> 自动注册</td></tr>
 </table>
 
-<h2>3.6.2 焦点环绘制</h2>
+<h2>3.6.2 焦点环绘制（CR20261223002：按输入来源显示）</h2>
 
 <p>获得焦点的控件绘制三层叠加焦点环：黑线（inset 0）+ 白线（inset 1）+ 主题色（inset 2，默认 <code>#4285F4</code>），任何背景上都清晰可见。</p>
 
 <ul>
   <li><code>FocusRingStyle::Solid / Dashed</code> 两种样式；</li>
-  <li><code>m_focusRingAlwaysVisible</code> 默认 true（鼠标悬停也显示环）；设为 false 则仅键盘 Tab 聚焦时显示；</li>
-  <li>默认可聚焦控件：EditBox / TextArea / Slider / Button / CheckBox；</li>
-  <li>Button 聚焦时 Enter/Space 触发 onClick，CheckBox 聚焦时 Space 循环三态；</li>
-  <li>窗口失去系统焦点（<code>FocusLost</code>）自动清除本实例焦点。</li>
+  <li><b>默认策略</b>：<code>show-focus-ring=true</code>、<code>focus-ring-always-visible=false</code>；仅键盘来源焦点显示焦点环，鼠标/指针点击聚焦不显示；</li>
+  <li><b>优先级</b>：<code>show-focus-ring=false</code> 始终不显示（最高）→ 显式 <code>focus-ring-always-visible=true</code> 焦点在即显示（覆盖输入来源）→ 否则仅键盘来源（<code>m_focusByKeyboard=true</code>）显示；运行期 <code>SetBool</code> 切换立即生效；</li>
+  <li><b>事件级来源</b>：仅 <code>MouseDown/FingerDown</code> 隐藏当前焦点环（不改变焦点归属/不触发回调）；<code>MouseMove/MouseUp/MouseWheel/FingerMove/FingerUp/TextInput</code>、修饰键、普通字符、F 键、快捷键、<code>KeyUp</code> 为中性（不清环不点亮）；键盘导航/激活白名单 <code>KeyDown</code>（Tab/Shift+Tab、方向键、Home/End、PageUp/PageDown、Ctrl+Tab/Ctrl+Shift+Tab、Enter/Return、Space）显示环（焦点对象未变的控件内导航也标记当前焦点为键盘来源）；</li>
+  <li><b>多窗口/多视口</b>：指针按下遍历同窗口/实例 owner + 活动/子视口所有实际持有焦点的 FocusManager 隐藏环；键盘只标记实际接收焦点的上下文；跨实例/窗口互不影响；</li>
+  <li><b>控件路径</b>：鼠标点击已主动聚焦的控件（TabControl/ListView/TreeView/EditBox/TextArea/Slider/NumericUpDown/ColorPicker/弹层内焦点交接）按指针来源（<code>byKeyboard=false</code>）；键盘导航/激活及键盘触发的编辑/弹层焦点交接传 <code>true</code>；本 CR 不新增 Button/CheckBox/ComboBox（含只读 ComboBox 箭头）的指针点击焦点转移，点击仅隐藏旧环并保持焦点归属/回调/IME/提交顺序；</li>
+  <li><b>程序化聚焦</b>：<code>FocusManager::focusControl(ctl)</code> 固定默认 <code>byKeyboard=false</code>（不显示环）；需显示用 <code>focusControl(ctl, true)</code> 或 <code>setFocused(true, true)</code>；已聚焦控件再次设置会刷新来源标记但不重复触发 <code>onFocusGained</code>；</li>
+  <li><b>禁用/隐藏/销毁</b>：禁用时仅隐藏焦点环保留焦点对象/顺序/回调（Q2）；隐藏/祖先隐藏/销毁/清焦（<code>clearFocus</code>/<code>setFocused(false)</code>）不残留环；</li>
+  <li>默认可聚焦控件：EditBox / TextArea / Slider / Button / CheckBox 等；Button 聚焦时 Enter/Space 触发 onClick，CheckBox 聚焦时 Space 循环三态；</li>
+  <li>窗口失去系统焦点（<code>FocusLost</code>）保持既有生命周期：清除本实例焦点（含活动子视口）并触发既有失焦/提交行为，焦点环随之消失；<code>FocusGained</code> 不自动恢复环；</li>
+  <li><b>兼容</b>：默认 <code>focus-ring-always-visible</code> 由 <code>true</code> 调整为 <code>false</code>（行为变更）；旧布局/宿主如需旧常显行为请显式设置 <code>focus-ring-always-visible=true</code>；无新增 C ABI/Binding/PropertyNames/schema 键。</li>
 </ul>
 
 <h2>3.6.3 多窗口的焦点隔离</h2>
 
-<p>多实例/多窗口下每个窗口的焦点相互独立；WinFrame 隐藏时其内部控件被过滤并释放焦点；Ctrl+Tab 在 <code>...→WinFrameA→WinFrameB→Bench→...</code> 间轮转。</p>
+<p>多实例/多窗口下每个窗口的焦点相互独立；同一窗口的 owner 与子视口各自持有 FocusManager，指针按下会统一隐藏本窗口内实际持有焦点的焦点环，但键盘事件只标记实际接收焦点的上下文；WinFrame 隐藏时其内部控件被过滤并释放焦点；Ctrl+Tab 在 <code>...→WinFrameA→WinFrameB→Bench→...</code> 间轮转。</p>
 
 <div class="chapter-nav">
   <a href="events-focus.html">← 3.5 事件</a>

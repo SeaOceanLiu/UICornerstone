@@ -11,6 +11,17 @@
 #include <cmath>
 #include <climits>
 
+namespace {
+int quantizedEditFontPixelSize(int baseSize, float scale) {
+    if (!std::isfinite(scale) || scale <= 0.0f) return 1;
+    const double px = static_cast<double>(baseSize) * static_cast<double>(scale);
+    if (!std::isfinite(px) || px > 1000000.0) return 1;
+    long long v = std::llround(px);
+    if (v < 1) v = 1;
+    return static_cast<int>(v);
+}
+}
+
 EditBox::EditBox(Control *parent, SRect rect, float xScale, float yScale)
     : ControlImpl(parent, xScale, yScale)
     , m_cursorPosition(0)
@@ -74,6 +85,7 @@ void EditBox::create() {
         m_fontRetryBlocked = true;
     }
     updateTextOffset();
+    m_fontScaleDirty = false;
     // 激活文本输入：构造时可能无 context（未挂树）导致构造中的 startTextInput 未执行，
     // 挂树后 create() 由 setContext→recreate() 重跑，在此补齐
     InputBackend* ib = getInputBackend();
@@ -94,11 +106,51 @@ void EditBox::loadFontInternal() {
         return;
     }
 
-    int scaledFontSize = (int)(m_fontSize * getScaleXX());
+    int scaledFontSize = quantizedEditFontPixelSize(m_fontSize, getScaleXX());
+    ++m_fontLoadCount;
     m_font = getTextRenderer()->loadFontFromMemoryWithText(m_fontData->data(), m_fontData->size(), scaledFontSize, m_text);
+    m_loadedFontPixelSize = m_font ? scaledFontSize : -1;
     if (!m_font) {
         printf("Failed to load font for EditBox\n");
     }
+}
+
+int EditBox::getCurrentFontPixelSize() const {
+    return quantizedEditFontPixelSize(m_fontSize, m_xxScale);
+}
+
+bool EditBox::isFontLoadedForCurrentScale() const {
+    return m_font && m_loadedFontPixelSize == getCurrentFontPixelSize();
+}
+
+bool EditBox::ensureFontLoadedForCurrentScale() {
+    const int wanted = getCurrentFontPixelSize();
+    if (m_font && m_loadedFontPixelSize == wanted) {
+        m_fontLoadPending = false;
+        m_fontRetryBlocked = false;
+        return true;
+    }
+    // 渲染器/provider 尚未就绪：保持 pending（不置失败闸门），资源就绪后重试
+    if (GET_CONTEXT == nullptr || getTextRenderer() == nullptr || getResourceProvider() == nullptr) {
+        m_fontLoadPending = true;
+        m_fontRetryBlocked = false;
+        return false;
+    }
+    if (m_fontRetryBlocked) {
+        m_fontLoadPending = false;
+        return false;
+    }
+    m_fontLoadPending = false;
+    loadFontInternal();
+    if (m_font && m_loadedFontPixelSize == wanted) {
+        m_fontLoadPending = false;
+        m_fontRetryBlocked = false;
+        return true;
+    }
+    // provider 已就绪但加载失败：保留既有失败闸门，直到字体/字号变更或缩放刷新重置
+    m_fontLoadPending = false;
+    m_fontRetryBlocked = true;
+    return false;
 }
 
 std::string EditBox::getDisplayText() const {
@@ -279,9 +331,9 @@ void EditBox::deleteSelectedText() {
 
 void EditBox::update(void) {
     if (!getEnable()) return;   // enable 守卫（同 Label/Panel；ComboBox/TextArea/NumericUpDown 继承受益）
-    if (m_fontScaleDirty && m_visible) {
+    if (m_visible && (m_fontScaleDirty || m_fontLoadPending)) {
         m_fontScaleDirty = false;
-        loadFontInternal();
+        ensureFontLoadedForCurrentScale();
         updateTextOffset();
     }
     if (m_focused) {
@@ -292,6 +344,24 @@ void EditBox::update(void) {
         }
     }
     ControlImpl::update();   // P0-30：hover 检测 + 子控件递归（Panel 同款约定；原缺失致 EditBox 族 hover 不可达）
+}
+
+SColor EditBox::resolvePlaceholderColor() const {
+    const SColor textColor = m_textColor.getNormal();
+    const SColor defaultTextColor = ConstDef::DEFAULT_TEXT_NORMAL_COLOR;
+    if (textColor.redByte() == defaultTextColor.redByte() &&
+        textColor.greenByte() == defaultTextColor.greenByte() &&
+        textColor.blueByte() == defaultTextColor.blueByte() &&
+        textColor.alphaByte() == defaultTextColor.alphaByte()) {
+        return ConstDef::DEFAULT_PLACEHOLDER_COLOR;
+    }
+    const int alphaByte = static_cast<int>(textColor.alphaByte());
+    const int a = (alphaByte * ConstDef::PLACEHOLDER_ALPHA_PERCENT
+                   + ConstDef::PLACEHOLDER_ALPHA_DENOMINATOR / 2)
+                  / ConstDef::PLACEHOLDER_ALPHA_DENOMINATOR;
+    return SColor(static_cast<int>(textColor.redByte()),
+                  static_cast<int>(textColor.greenByte()),
+                  static_cast<int>(textColor.blueByte()), a);
 }
 
 void EditBox::draw(void) {
@@ -336,7 +406,7 @@ void EditBox::draw(void) {
         getTextRenderer()->drawText(m_font.get(), getDisplayText(),
             drawRect.left + m_textOffsetX, drawRect.top + m_textOffsetY, textColor);
     } else if (!m_placeholderText.empty() && m_font) {
-        SColor placeholderColor(128, 128, 128, 255);
+        SColor placeholderColor = resolvePlaceholderColor();
         getTextRenderer()->drawText(m_font.get(), m_placeholderText,
             drawRect.left + m_textOffsetX, drawRect.top + m_textOffsetY, placeholderColor);
     }
@@ -588,11 +658,25 @@ void EditBox::refreshScaleWith(float parentXX, float parentYY){
     float oldScaleY = getScaleYY();
     ControlImpl::refreshScaleWith(parentXX, parentYY);
     if (oldScaleX != getScaleXX() || oldScaleY != getScaleYY()) {
+        const int newPx = quantizedEditFontPixelSize(m_fontSize, getScaleXX());
+        const bool fontSamePx = (m_font && m_loadedFontPixelSize == newPx);
+        if (ControlImpl::isDeferredRecreate()) {
+            // 解析期延迟：由后续 create/update 按最终复合缩放加载字体
+            if (!fontSamePx) {
+                m_font.reset();
+                m_loadedFontPixelSize = -1;
+            }
+            m_fontLoadPending = true;
+            m_fontRetryBlocked = false;
+            m_fontScaleDirty = true;
+            return;
+        }
         m_fontLoadPending = true;
         m_fontRetryBlocked = false;
         if (m_visible) {
-            loadFontInternal();
-            if (m_font) m_fontLoadPending = false;
+            m_fontScaleDirty = false;
+            if (!fontSamePx) ensureFontLoadedForCurrentScale();
+            else m_fontLoadPending = false;
             updateTextOffset();
         } else {
             m_fontScaleDirty = true;
@@ -731,7 +815,10 @@ void EditBox::setOnEnter(OnEnterHandler handler) {
 }
 
 void EditBox::setFocused(bool focused, bool byKeyboard) {
-    if (m_focused == focused) return;
+    if (m_focused == focused) {
+        if (focused) setFocusByKeyboard(byKeyboard);
+        return;
+    }
 
     if (focused) {
         if (!m_focusWatcherRegistered) {

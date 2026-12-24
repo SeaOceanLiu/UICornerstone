@@ -1,0 +1,13 @@
+{
+  "controls": [
+    {
+      "type": "tab-control",
+      "id": "legacyTab",
+      "rect": { "x": 20, "y": 20, "w": 400, "h": 200 },
+      "tab-indicator-color": "#007ACC",
+      "tabs": [
+        { "title": "A" }
+      ]
+    }
+  ]
+}

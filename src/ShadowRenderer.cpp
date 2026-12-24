@@ -294,7 +294,8 @@ void ShadowCache::drawProgrammatic(RenderDevice* device, const ShadowSpec& spec,
     float blurPx = clampf(spec.blur, 0.0f, kMaxBlur) * std::max(sx, sy);
     float spreadX = std::max(0.0f, spec.spread) * sx;
     float spreadY = std::max(0.0f, spec.spread) * sy;
-    float radius = std::max(0.0f, spec.cornerRadius);
+    // CR20261216001：圆角逻辑值按复合缩放 min 口径单次缩放（与 ShadowRenderer 其余入口一致）
+    float radius = std::max(0.0f, spec.cornerRadius) * std::min(sx, sy);
 
     int layers = blurPx > 0.0f ? 4 : 1;
     for (int i = 0; i < layers; ++i) {
@@ -325,7 +326,8 @@ SharedTexture ShadowCache::bakeRectTexture(RenderDevice* device, const ShadowSpe
     int support = sigma > 0.0f ? static_cast<int>(std::ceil(3.0f * sigma)) : 0;
     int pad = static_cast<int>(std::ceil(spreadPx + static_cast<float>(support))) + 1;
 
-    float corner = clampf(spec.cornerRadius, 0.0f, kMaxCorner);
+    const float cornerScale = std::max(0.01f, std::min(scaleX, scaleY));
+    float corner = clampf(spec.cornerRadius, 0.0f, kMaxCorner) * cornerScale;
     int cornerCeil = static_cast<int>(std::ceil(corner));
     int texW = 0;
     int texH = 0;
@@ -485,9 +487,10 @@ void ShadowCache::drawRectShadow(RenderDevice* device, const ShadowSpec& spec,
     }
 
     float scale = std::max(0.01f, std::max(scaleX, scaleY));
+    float cornerScale = std::max(0.01f, std::min(scaleX, scaleY));
     float blurPx = clampf(spec.blur, 0.0f, kMaxBlur) * scale;
     float spreadPx = std::max(0.0f, spec.spread) * scale;
-    float cornerPx = clampf(spec.cornerRadius, 0.0f, kMaxCorner);
+    float cornerPx = clampf(spec.cornerRadius, 0.0f, kMaxCorner) * cornerScale;
 
     float sigma = blurPx > 0.0f ? blurPx * 0.5f : 0.0f;
     int support = sigma > 0.0f ? static_cast<int>(std::ceil(3.0f * sigma)) : 0;

@@ -25,9 +25,13 @@ private:
     Font* m_lastFontForLineHeight;
 
     std::string m_lastTextForRebuild;
+    // CR20261216001：缩放后的行缓存/滚动条合并刷新（每帧最多一次）与测试计数
+    bool m_scaleLayoutDirty = false;
+    int m_lineRebuildCount = 0;
 
 private:
     void rebuildLines();
+    void flushScaleLayout();
     void refreshLineHeightFromFont();
     void updateVScrollBar();
     void updateHScrollBar();
@@ -49,6 +53,8 @@ public:
     bool handleEvent(shared_ptr<Event> event) override;
     void setRect(SRect rect) override;
     void refreshScaleWith(float parentXX, float parentYY) override;
+    int getLineRebuildCountForTest() const { return m_lineRebuildCount; }
+    bool isScaleLayoutDirtyForTest() const { return m_scaleLayoutDirty; }
 
     void setText(const std::string& text);
     void insertTextAtCursor(const std::string& text);

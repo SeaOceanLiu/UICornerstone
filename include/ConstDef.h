@@ -80,6 +80,11 @@ public:
     static const SColor DEFAULT_TEXT_HOVER_COLOR;
     static const SColor DEFAULT_TEXT_DOWN_COLOR;
 
+    // CR20261215003：placeholder 默认灰与 alpha 缩放常量
+    static const SColor DEFAULT_PLACEHOLDER_COLOR;
+    static constexpr int PLACEHOLDER_ALPHA_PERCENT = 55;
+    static constexpr int PLACEHOLDER_ALPHA_DENOMINATOR = 100;
+
     static const SColor DEFAULT_TEXT_SHADOW_DISABLED_COLOR;
     static const SColor DEFAULT_TEXT_SHADOW_NORMAL_COLOR;
     static const SColor DEFAULT_TEXT_SHADOW_HOVER_COLOR;

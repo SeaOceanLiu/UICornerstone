@@ -18,7 +18,14 @@
 - **嵌套组件部件**：组件目标 part 递归暴露子组件公开 parts，实例以 `{parts:{...}}` 深合并覆盖；每层仍限直接子控件，支持模板默认 parts 与 `{{prop}}`（CR20261213001）。
 - **嵌套部件运行期重放**：组件根/内层根 recreate、target/父容器 detach/reattach、target id 变更/清空/恢复由 NestedPartStore 安全重放；id 冲突拒绝，target 缺失保留配置并 warning 一次；同 id replacement 由 C19 六顺序回归固化（CR20261213002/14001）。
 - **模板根 / Panel 部件**：`parts` 支持 `$root` 模板根和直接子 Panel 叶目标，首版字段 `colors`/`border-visible`/`box-shadow`；叶 part 类型/字段由 `docs/schema/part-types.json` 注册表统一约束（CR20261214003/14004）。
-- **菜单 / 右键 / 状态栏事件**：MenuBar 菜单项支持 `events.onClick`；独立 ContextMenu 支持声明式 `items[]`，外框随内容自动同步且 `rect` 持久化位置——显式 `rect`/`SetRect` 后为绝对定位，设计态 `visible=1` 与重复显隐均不会被视口居中重置，`show(x,y)` 才做视口钳制；StatusBar 支持 `items[].events.onClick`；任意控件可通过 `context-menu` 键或 `SetPtr("context-menu")` 绑定右键菜单（子控件优先、父兜底）。
+- **叶 part 类型扩展**：在 label/button/panel 基础上开放 `check-box`/`edit-box`/`image`/`animation`/`shape`/`slider`/`numeric-up-down`/`combo-box`/`text-area`/`progress-bar`/`color-picker`；Button part 支持 `alignment`；注册表 version 2 驱动字段/颜色组态/枚举/加载字段（CR20261215001/15002）。
+- **placeholder 颜色跟随正文色（CR20261215003）**：EditBox / TextArea / ComboBox / NumericUpDown（含叶 part）的 placeholder 复用 `colors.text.normal`：默认正文色 `#DBDBDBFF` 未定制时保持默认灰 `#808080FF`；显式正文色取 RGB + alpha 55%（`#RRGGBB8C`，字节域整数舍入），主题晚应用跟随且显式 `colors.text` 受保护；TextArea 补齐多行 placeholder（`\n`/`\r\n` 分行、保留空行、首版不 word-wrap、超宽裁剪）；不新增 `placeholder-color` 字段。
+- **组件实例整体缩放（CR20261216001）**：模板根 `type:"panel"` 且有有限正设计尺寸 `D=rect.w/h` 的组件实例按实例外框 `R` 推导整体缩放 `S = parentScale × t × R/D`，模板内部/百分比按 `D` 布局后整体视觉/命中缩放（`R×t`），嵌套相乘；外部 `GetRect`/父布局始终为 `R`；非 Panel/设计尺寸非法走旧行为回退、validator 报 ERROR（透明 Panel 包装）；新增运行期 C ABI `SetControlScale/GetControlScale` 与 Binding `SetScale/SetScaleX/SetScaleY/GetScaleX/GetScaleY`（两轴原子校验、Get 本地 t、旧 DLL 缺符号安全），不新增 schema/PropertyNames 字段；普通容器改外框不自动缩放子控件；通用圆角/边框/阴影按复合缩放 `min(sx,sy)` 统一缩放，`scale=1` 视觉不变。
+- **TabControl 尾部槽与悬浮溢出滚动（CR20261223001 / CR20261223003）**：`tabs[].trailingControl`（递归控件 JSON，布局 `leading → title → trailing`，声明式默认 interactive=1 抑制切页）；新增 C ABI/Binding `TabSetTabTrailingControl/Interactive`（旧 DLL 缺符号返回 false；同实例有效句柄校验）；多页签总尺寸超出页签条时保持自然尺寸并在页签条内缘显示 5 逻辑 px 直角悬浮滚动条（Top 下缘 / Bottom 上缘 / Left 右缘 / Right 左缘，不占布局，与标题/槽留约 3 逻辑 px 间隙）；默认隐藏，悬停整个页签条/页签条内滚轮/拖动滑块时显示（拖动移出页签条/控件仍保持，松开/取消按状态复位，无定时器）；轨道复用 `tab-hover-background`，滑块使用 `tab-scrollbar-thumb-color`（原选中指示条色键硬改名并全链删除、无别名）；隐藏只跳过绘制，5 逻辑 px 命中带与事件优先级不变；支持滑块拖动、轨道按一页视口步进、页签条滚轮 48 逻辑 px/格（scrollY 优先、溢出消费无溢出透传，不切页/不置 pressed/不污染焦点）；当前页在点击/键盘/程序化/增删/改标题/重排/resize/字号/槽变化后 ensure-visible，手动滚动可暂滚出当前页；槽与标题绘制/命中裁剪到页签条视口、Tooltip 可用宽按缩放后屏幕坐标扣除 trailing；`TabGetItemRect` 返回应用滚动后的视觉局部矩形；OS 窗口失焦取消滚动拖动；无溢出布局/视觉逐像素保持一致。
+- **TabControl 去选中指示条与配色梯度（CR20261223003）**：删除四方向 3px 选中指示条绘制，选中态由 `tab-selected-background` + `selected-text` 区分且选中页签 hover 时保持选中优先；暗色默认常态 `#25252A` → 悬停 `#2F3038` → 选中 `#3D4050`、`selected-text #EBEBEB`、滑块 `#007ACC`；亮色参考 `#E8ECF2` / `#D6DDE7` / `#1677FF` + 白字（引擎不自动切换亮暗，主题/宿主显式配置）。
+- **TabControl 颜色键硬改名（CR20261223003）**：原选中指示条色键 → `tab-scrollbar-thumb-color`（原选中指示条色常量删除、`kTabScrollbarThumbColor` 新增）；schema/validator/LayoutParser/属性默认/布局/测试/文档/release/submodule 全链同步；旧键在 strict schema 报未知属性、C ABI/属性 API 返回 0；旧 `.csd` 由设计器一次性脚本清理，运行时不保留兼容/别名。
+- **焦点环按输入来源显示（CR20261223002）**：默认 `focus-ring-always-visible=false`（由 true 调整），仅键盘导航/激活（Tab/Shift+Tab、方向键、Home/End、PageUp/PageDown、Ctrl+Tab、Enter/Space）显示焦点环；指针按下（MouseDown/FingerDown）隐藏同窗口/实例 owner+子视口实际持有焦点的环但不改变焦点归属/回调；Move/Up/Wheel/TextInput/修饰键/字符/F 键等为中性；`show-focus-ring=false` 始终关闭（最高），显式 `focus-ring-always-visible=true` 常显覆盖；`focusControl(ctl)` 固定默认 `byKeyboard=false`，新增 `focusControl(ctl, byKeyboard)` 显式重载，已聚焦刷新来源不重复 `onFocusGained`；不新增 Button/CheckBox/ComboBox（含只读箭头）指针点击焦点转移；禁用仅隐藏环保留焦点对象；保持窗口 FocusLost 既有清焦点/回调生命周期；无新增 C ABI/Binding/PropertyNames/schema 键。
+- **菜单 / 右键 / 状态栏事件**：MenuBar 菜单项支持 `events.onClick`；独立 ContextMenu 支持声明式 `items[]` 与 `context-menu-id` 延迟目标绑定（目标/菜单顺序无关、多目标共享、销毁/reload 解绑、与内嵌 `context-menu` 共存时显式 ID 优先；CR20261211005），外框随内容自动同步且 `rect` 持久化位置——显式 `rect`/`SetRect` 后为绝对定位，设计态 `visible=1` 与重复显隐均不会被视口居中重置，`show(x,y)` 才做视口钳制；StatusBar 支持 `items[].events.onClick`；任意控件可通过 `context-menu` 键或 `SetPtr("context-menu")` 绑定右键菜单（子控件优先、父兜底）。
 - **窗口控制**：创建期 `Hidden`/`Borderless`/`NoShadow`/`Utility`，运行期显示隐藏、AlwaysOnTop、Foreground；跨后端能力按矩阵降级（NoShadow/Utility 仅 SDL3，Utility Windows 任务栏隐藏）。
 - **纯显示控件右键目标**：LuotiAni/Actor 绑定 `context-menu` 后按 `getDrawRect()` 矩形命中，普通事件仍不参与命中；HandleControl V1 不支持右键菜单。
 - **Dialog 按钮顺序**：`button-order=cancel-confirm`（默认，取消左/确认右）/ `confirm-cancel`（确认左/取消右，Windows/KDE 风格）；显式 rect 优先，运行期 `confirm-visible` 支持隐藏/恢复。
@@ -226,6 +233,8 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_theme`：CSS-like/响应式主题；
 - `test_cr_menu_item_events`、`test_cr_statusbar_runtime`、`test_cr_contextmenu_dispatch`：MenuBar/StatusBar/ContextMenu item action 与全控件右键派发；
 - `test_cr_contextmenu_position`：ContextMenu 显式位置保持（CR20261113001，三后端 44/44）；
+- `test_cr_context_menu_id`：标准加载 `context-menu-id` 延迟绑定（顺序无关、多目标、缺失/重复/非法 warning 去重、显式 ID 优先/共存、ContextMenu 自引用、销毁/reload 解绑、组件局部/全局/跨模板边界、SetPtr 覆盖/清空/T12；107/107）；
+- `test_cr_layout_callback_cycle`：LayoutParser 回调 self-cycle 修复（TreeView `onSelect` sender/析构、CheckBox 双向绑定点击更新 DataContext/析构、反复加载释放；CR20261206003，14/14）；
 - `test_cr_shadow_state`：box-shadow 四态、主题状态选择器、优先级、缓存与状态清理（CR20261116002，三后端 77/77）；
 - `test_cr_shape_clip`：Shape 图元裁剪（默认 clip=true，box-shadow/父裁剪/缩放/多边形越界；CR20261117001，三后端 19/19）；
 - `test_cr_embedded_label`：Button/CheckBox `caption-label` 内嵌 Label（字段、inner wins、CheckBox recreate、阴影/对齐；CR20261116001，三后端 50/50）；
@@ -235,6 +244,11 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_nested_component_parts`：A/B/C 嵌套 parts、模板默认深合并、`{{prop}}`、多实例隔离、主题显式值（C17~C28），以及外层/内层根 recreate、target/父容器 detach/reattach、id 变更/冲突/空 id/恢复、双实例 warning、无 id、事务失败、销毁顺序、C19 同 id replacement 六顺序（CR20261213001/13002/14001，114/114）；
 - `test_cr_box_shadow_part`：部件 `box-shadow` 对象 normal 五字段、hover/pressed/disabled、状态回退、include/exclude 逐字段、主题晚应用（CR20261214002，14/14）；
 - `test_cr_component_root_panel`：模板根 `$root` 与 Panel 叶 part、嵌套 B→A、id 改名/重建/detach 重放、双实例隔离、注册表自检、运行期 warn+skip 防护（CR20261214003/14004，24/24）；
+- `test_cr_part_type_expansion`：11 类叶 part 字段/颜色/加载字段、Slider runtimeKey、password-char、CheckBox 冲突、ProgressBar 顺序、Button alignment/延迟 caption/mid-right（CR20261215001/15002，27/27）；
+- `test_cr_placeholder_color`：placeholder 颜色规则（alpha 舍入表、默认色 `#DBDBDBFF`/`#DBDBDBFE` 边界、运行时切换、主题晚应用/改回默认/显式保护）、TextArea 多行/CRLF/空行/缩放/margin/裁剪/光标叠加、ComboBox/NumericUpDown、edit-box/text-area/combo-box 叶 part 渲染与根 recreate（CR20261215003，89/89）；
+- `test_cr_component_instance_scale`：D/R 双矩形（1:1/2×/非等比/嵌套/模板 `t=2`）、圆角/边框/阴影像素探针、parts/生命周期/拷贝赋值、运行期 C ABI 原子校验、HandleControl `t=2` 自几何与拖动、Label/EditBox/TextArea 量化字体缓存与帧内合并性能/像素一致性、隐藏 word-wrap TextArea 缩放保留 dirty/可见延迟字体恢复完整重建与像素一致性、h-flow/v-flow/grid/anchor/百分比/普通容器不缩放/Actor match-parent-rect/MenuBar 父宽、旧数据与非 Panel 回退/validator 对应（CR20261216001 + CR16001-CR1，154/154）；
+- `test_cr_tab_trailing`：TabControl `tabs[].trailingControl`（JSON/递归/非法容错、四方向槽几何/缩放、interactive/legacy 点击与单次派发、重排/删除/替换清焦点）、溢出滚动（Top/Bottom/Left 滚动条位置与像素颜色、滚轮 X/Y、轨道翻页、滑块拖动含移出控件、ensure-visible 各触发、手动滚出不拉回、视口外槽不命中/不绘制、缩放逻辑偏移、C ABI 校验；CR20261223001，112/112）；
+- `test_cr_focus_ring_source`：焦点环输入来源（默认值/优先级、事件级中性/白名单、`focusControl` 默认 false/显式重载/已聚焦刷新、指针按下隐藏 owner+子视口、键盘仅标记接收上下文、Button/CheckBox 不新增指针聚焦、EditBox 指针不显环+键盘显环、禁用/隐藏/清焦/FocusLost、像素焦点环探针；CR20261223002，75/75）；
 - `test_cr_checkbox_caption`：CheckBox JSON caption 可见性、inner font.name/size 优先级、多 root/recreate/对齐基线（CR20261212001，32/32）；
 - `test_cr_treeview_editor`：TreeView 行内编辑器、逐节点行高、label-width、GetNodeRect（CR20261117002，三后端 29/29）；
 - `test_cr_slot_controls`：声明式槽控件（TreeView editor、ListView 行列、Tab/Status 挂树交互、深度；CR20261121001，三后端 79/79）；
@@ -246,7 +260,7 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_treeview_label_wrap`：TreeView label-wrap / label-wrap-max-lines、行高/编辑器/resize（CR20261127005+28002，三后端 39/39）；
 - `test_cr_splitter_handle_drag`：Splitter 手柄模式多次拖动 1:1、缩放/边界/应用 SetRect（CR20261127006，三后端 12/12）；
 - `test_cr_splitter_group_boundary`：Splitter 组边界（右侧/下侧留白、external second 采样、退化/重叠）、linked-layout-mode 三模式、stretch-x/stretch-y（CR20261205001，三后端 47/47）；
-- `test_release_binding_probe`：使用 `release/binding/include` 编译引用 4 个新常量（CR20261128001）；发布前运行 `testing_scripts/check_release_headers.py`；
+- `test_release_binding_probe`：使用 `release/binding/include` 编译引用 4 个新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001，23/23）；发布前运行 `testing_scripts/check_release_headers.py`；
 - `test_editbox_offset`：EditBox 首帧 placeholder/padding 偏移；
 - `test_window_visibility`：窗口 Hidden/Visible、AlwaysOnTop/Foreground、NoShadow/Utility。
 

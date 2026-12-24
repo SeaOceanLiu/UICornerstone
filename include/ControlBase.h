@@ -177,6 +177,7 @@ public:
 
     // === Focus API ===
     virtual void setFocused(bool focused, bool byKeyboard = false) = 0;
+    virtual void setFocusByKeyboard(bool byKeyboard) = 0;   // CR20261223002：已聚焦控件刷新来源（不触发回调）
     virtual bool getFocused() const = 0;
     virtual bool isMouseInside() const = 0;
     virtual bool isFocusable() const = 0;
@@ -216,6 +217,12 @@ public:
     virtual Control* getParent(void) = 0;
     virtual void setRect(SRect rect) = 0;
     virtual SRect getRect(void) = 0;
+    // 本地设计矩形（组件实例根外部 getRect() 为 R、本地设计矩形为 D；普通控件二者相同）。
+    // 供父链内部布局读取（如 Actor match-parent-rect / MenuBar 父宽），跨 Control* 可访问。
+    virtual SRect getLocalRect(void) = 0;
+    // 外部矩形到视觉尺寸的换算系数（普通控件=getScaleXX；组件实例根排除 R/D 派生缩放）。
+    virtual float getRectScaleXX(void) = 0;
+    virtual float getRectScaleYY(void) = 0;
     virtual float getScaleXX(void) = 0;
     virtual float getScaleYY(void) = 0;
     virtual void setScaleX(float xScale=1.0f) = 0;
@@ -321,7 +328,8 @@ class ControlImpl: virtual public Control, public enable_shared_from_this<Contro
 protected:
     bool m_isCreated;
     int m_id;
-    shared_ptr<class ContextMenu> m_contextMenu;   // 右键上下文菜单（决策点 2-B）
+    shared_ptr<class ContextMenu> m_contextMenu;   // 右键上下文菜单（决策点 2-B；内嵌/SetPtr 强持有）
+    weak_ptr<class ContextMenu> m_contextMenuRef;  // CR20261211005：context-menu-id 延迟弱绑定（布局池持有）
     Control* m_capturedChild = nullptr;           // P0-114：MouseDown 消费子控件（Up/Move 优先）
     bool m_visible;
     bool m_enable;
@@ -329,6 +337,15 @@ protected:
     float m_yScale;
     float m_xxScale;
     float m_yyScale;
+
+    // CR20261216001：组件实例根双矩形（外部 R / 本地设计 D）与派生缩放 s_d = R/D
+    bool m_isComponentRoot = false;
+    float m_componentDesignW = 0.0f;
+    float m_componentDesignH = 0.0f;
+    float m_componentDerivedScaleX = 1.0f;
+    float m_componentDerivedScaleY = 1.0f;
+    SRect m_componentExternalRect{0, 0, 0, 0};
+    bool m_componentPctFallbackWarned = false;   // CR16001-CR1：非法百分比 R 回退诊断一次
 
     StateColor m_bgColor; //背景颜色
     StateColor m_borderColor; //边框颜色
@@ -405,7 +422,7 @@ protected:
 
     // === Focus ring config ===
     bool m_showFocusRing = true;
-    bool m_focusRingAlwaysVisible = true;
+    bool m_focusRingAlwaysVisible = false;   // CR20261223002：默认仅键盘来源显示焦点环
     SColor m_focusRingColor{66, 133, 244, 255};
     FocusRingStyle m_focusRingStyle = FocusRingStyle::Solid;
 
@@ -420,13 +437,23 @@ protected:
     // 直接更新子控件的复合缩放值，避免通过 setParent(this) 传播缩放（setParent 会触发
     // inheritRenderer 等不必要开销，且与 Label::setParent 的脏-父检查冲突）
     void updateChildScale(Control* child) const {
-        auto* impl = dynamic_cast<ControlImpl*>(child);
-        if (impl) {
-            impl->m_xxScale = impl->m_xScale * m_xxScale;
-            impl->m_yyScale = impl->m_yScale * m_yyScale;
-        }
+        if (child) child->refreshScaleWith(m_xxScale, m_yyScale);
     }
 public:
+    // CR20261216001：组件实例根（首版仅 Panel 模板根）标记与外部矩形 R 应用
+    void markAsComponentRoot(float designW, float designH);
+    bool isComponentRoot() const { return m_isComponentRoot; }
+    float getComponentDesignW() const { return m_componentDesignW; }
+    float getComponentDesignH() const { return m_componentDesignH; }
+    float getComponentDerivedScaleX() const { return m_componentDerivedScaleX; }
+    float getComponentDerivedScaleY() const { return m_componentDerivedScaleY; }
+    void applyComponentExternalRect(const SRect& rect);
+    // 首次非法百分比 R 回退返回 true（供调用方记录一次诊断，避免高频重排刷日志）
+    bool markComponentPctFallbackWarned() {
+        if (m_componentPctFallbackWarned) return false;
+        m_componentPctFallbackWarned = true;
+        return true;
+    }
     // ── 字体上下文（JSON 字体声明 + 父链继承；LayoutParser 使用）──
     void setFontContext(FontName name, float size, bool isExplicit, bool nameExplicit) {
         m_fontContextName = name; m_fontContextSize = size;
@@ -450,6 +477,7 @@ public:
 
     // === Focus API ===
     void setFocused(bool focused, bool byKeyboard = false) override;
+    void setFocusByKeyboard(bool byKeyboard) override { if (m_focused) m_focusByKeyboard = byKeyboard; }
     bool getFocused() const override { return m_focused; }
     bool isMouseInside() const override { return m_mouseInside; }
     bool isFocusable() const override { return m_focusable; }
@@ -490,7 +518,7 @@ protected:
 public:
     bool tryDispatchContextMenuToChild(const shared_ptr<Event>& event);
     // P0-114/CR004：通用子控件派发 + 鼠标捕获（子控件消费 MouseDown 后，Up/Move 优先派发给它）
-    bool dispatchToChild(shared_ptr<Event> event, Control** consumedChild = nullptr);
+    bool dispatchToChild(shared_ptr<Event> event, Control** consumedChild = nullptr, Control* onlyChild = nullptr);
     void clearMouseCapture(bool resetState = true);
     Control* getMouseCapturedChild() const { return m_capturedChild; }
     bool beforeEventHandlingWatcher(shared_ptr<Event> event) override;
@@ -503,6 +531,11 @@ public:
     float getScaleYY(void) override;
     void setScaleX(float xScale=1.0f) override;
     void setScaleY(float yScale=1.0f) override;
+    // CR20261216001：两轴合并写入（一次整树缩放刷新；C ABI SetControlScale 原子语义）
+    virtual void setScale(float xScale, float yScale);
+    // 本地缩放（不含父级与 R/D 派生；C ABI GetControlScale 返回该值）
+    float getLocalScaleX(void) const { return m_xScale; }
+    float getLocalScaleY(void) const { return m_yScale; }
     void refreshScaleWith(float parentXX, float parentYY) override;
     void setRect(SRect rect) override;
     vector<shared_ptr<Control>>& getChildren() { return m_children; }
@@ -525,6 +558,9 @@ public:
         setRect(SRect{getRect().left, getRect().top, width, height});
     }
     SRect getRect(void) override;
+    SRect getLocalRect(void) override { return m_rect; }
+    float getRectScaleXX(void) override;
+    float getRectScaleYY(void) override;
     SRect getMarginedRect(void);
     virtual void setMargin(Margin margin);
     Margin getMargin(void) const override;
@@ -558,7 +594,10 @@ public:
     void setEnable(bool enable) override;
     bool getEnable(void) override;
     void setContextMenu(shared_ptr<class ContextMenu> menu);
-    shared_ptr<class ContextMenu> getContextMenu() const { return m_contextMenu; }
+    void setContextMenuRef(const weak_ptr<class ContextMenu>& menu);
+    void clearContextMenuBinding();
+    shared_ptr<class ContextMenu> getContextMenu() const;
+    shared_ptr<class ContextMenu> getOwnedContextMenu() const { return m_contextMenu; }
     RenderDevice* getRenderDevice(void) override;
     void setRenderDevice(RenderDevice* device) override;
     TextRenderer* getTextRenderer(void) override;

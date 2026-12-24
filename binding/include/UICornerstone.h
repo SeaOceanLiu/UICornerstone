@@ -257,11 +257,13 @@ public:
     int  TabAddPage(Control& tab, const std::string& title);
     int  TabRemovePage(Control& tab, int index);   // P0-69：1=移除 0=越界
     int  TabMovePage(Control& tab, int from, int to);            // P0-91：1=移动 0=越界/同位
-    bool TabGetItemRect(Control& tab, int index, UIRect& out);   // P0-91：页签项矩形（局部逻辑坐标）
+    bool TabGetItemRect(Control& tab, int index, UIRect& out);   // P0-91/CR20261223001：页签项视觉矩形（局部逻辑坐标，含滚动偏移）
     bool TabSetPage(Control& tab, int index, Control& page);
     bool TabSetTitle(Control& tab, int index, const std::string& title);
     bool TabSetTabLeadingControl(Control& tab, int index, Control& ctl);
     bool TabSetTabLeadingInteractive(Control& tab, int index, bool interactive);   // CR20261126002
+    bool TabSetTabTrailingControl(Control& tab, int index, Control& ctl);          // CR20261223001
+    bool TabSetTabTrailingInteractive(Control& tab, int index, bool interactive);  // CR20261223001
     void ShapeSetPoints(Control& sh, const std::vector<std::pair<float, float>>& pts); // 本地像素
     std::pair<float, float> ShapeMapToDrawPoint(Control& sh, float lx, float ly);      // 本地 → 全局
     // 多图元（组合图形）：与 C ABI 一一对应（覆盖层：选中框/控点/对齐线，动态改点集）

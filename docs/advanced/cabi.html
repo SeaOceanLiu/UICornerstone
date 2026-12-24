@@ -75,7 +75,7 @@ int main(void) {
     return 0;
 }</code></pre>
 
-<div class="tip">缩放：所有 <code>Create*</code> 尾部参数为 <code>xScale, yScale</code>（初始缩放系数，传 <code>1.0f, 1.0f</code> 保持原尺寸）。例：<code>UICornerstone_CreateButton(g_inst, "OK", 20, 20, 120, 36, 2.0f, 2.0f)</code> 创建 2 倍内容缩放的按钮。</div>
+<div class="tip">缩放：所有 <code>Create*</code> 尾部参数为 <code>xScale, yScale</code>（初始缩放系数，传 <code>1.0f, 1.0f</code> 保持原尺寸）。例：<code>UICornerstone_CreateButton(g_inst, "OK", 20, 20, 120, 36, 2.0f, 2.0f)</code> 创建 2 倍内容缩放的按钮。运行期调整/读取缩放请用 <code>UICornerstone_SetControlScale</code> / <code>UICornerstone_GetControlScale</code>（CR20261216001；属性系统不提供 <code>xScale/yScale</code> 键）。</div>
 
 <h2>5.4.2 程序化与声明式混用</h2>
 

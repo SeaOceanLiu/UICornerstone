@@ -1,0 +1,15 @@
+{
+  "controls": [
+    {
+      "type": "tab-control",
+      "id": "badTrail",
+      "rect": { "x": 20, "y": 20, "w": 400, "h": 200 },
+      "tabs": [
+        {
+          "title": "A",
+          "trailingControl": "not-an-object"
+        }
+      ]
+    }
+  ]
+}

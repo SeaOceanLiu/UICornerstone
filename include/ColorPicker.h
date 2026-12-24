@@ -81,11 +81,11 @@ private:
     void createClosedStateControls();
     void recreateClosedState();
     SRect computePopupRect();
-    void openPopup();
+    void openPopup(bool byKeyboard);
     // 弹窗子树惰性构建（首次打开时构建一次并缓存；create() 只建关闭态）
     void ensurePopupBuilt();
-    void closePopup();
-    void togglePopup();
+    void closePopup(bool byKeyboard);
+    void togglePopup(bool byKeyboard);
     void syncUIFromColor();
     void syncColorFromHex();
     void syncColorFromSliders();

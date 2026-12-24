@@ -104,8 +104,8 @@ void Actor::loadFromFile(fs::path filePath) {
         if (m_texture) {
             // 显式 rect 优先：仅当未显式指定尺寸时覆盖为纹理自然尺寸（换图后跟随新图）
             if (m_matchParentRect && getParent() != nullptr) {
-                m_rect.width = getParent()->getRect().width;
-                m_rect.height = getParent()->getRect().height;
+                m_rect.width = getParent()->getLocalRect().width;
+                m_rect.height = getParent()->getLocalRect().height;
             } else if (!m_explicitSize) {
                 m_rect.width = (float)m_texture->width();
                 m_rect.height = (float)m_texture->height();
@@ -158,8 +158,8 @@ void Actor::loadTextureFromSurface(Surface* surface) {
     // 显式 rect 优先：仅当未显式指定尺寸时覆盖为纹理自然尺寸（换图后跟随新图）
     if (m_matchParentRect && getParent() != nullptr) {
         // create() 时可能尚未挂树（setParent 尚未调用），尺寸由 setParent 修正
-        m_rect.width = getParent()->getRect().width;
-        m_rect.height = getParent()->getRect().height;
+        m_rect.width = getParent()->getLocalRect().width;
+        m_rect.height = getParent()->getLocalRect().height;
     } else if (!m_explicitSize) {
         m_rect.width = (float)surface->width();
         m_rect.height = (float)surface->height();
@@ -176,8 +176,8 @@ void Actor::setParent(Control *parent){
     Material::setParent(parent);
 
     if (m_matchParentRect && getParent() != nullptr) {
-        m_rect.width = getParent()->getRect().width;
-        m_rect.height = getParent()->getRect().height;
+        m_rect.width = getParent()->getLocalRect().width;
+        m_rect.height = getParent()->getLocalRect().height;
 
         if (m_surface && !m_texture) {
             m_texture = m_surface->createTexture(getRenderDevice());

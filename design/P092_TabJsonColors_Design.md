@@ -1,5 +1,7 @@
 ﻿# P092_TabJsonColors_Design — tab-* 配色键的 JSON 解析（导出应用丢失页签配色）
 
+> 历史键说明（CR20261223003）：本文出现的旧键 `tab-indicator-color` 已全链硬改名为 `tab-scrollbar-thumb-color`（旧键废弃、无别名，不再有效）；Tab 选中指示条已取消。
+
 > 提出方：CornerstoneDesigner（UI 设计器）
 > 需求来源：`requirements/UICornerstone_配合修改清单_第三批.md`（2026-10-12 追加：P0-92）
 > 前置：P0-89/90/91 批已实施并同步（`tab-*` 运行时键齐备）

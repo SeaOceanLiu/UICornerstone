@@ -31,7 +31,9 @@ int main(int argc, char** argv) {
     json contextMenus = doc.value("_contextMenus", json::array());
     json clicks = doc.value("_clicks", json::array());
     json hovers = doc.value("_hover", json::array());
-    doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks"); doc.erase("_hover");
+    json mouseMoves = doc.value("_mouseMove", json::array());
+    json texts = doc.value("_texts", json::array());
+    doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks"); doc.erase("_hover"); doc.erase("_mouseMove"); doc.erase("_texts");
     int w = atoi(argv[3]), h = atoi(argv[4]);
 #ifndef UICORNERSTONE_BACKEND_NAME
 #define UICORNERSTONE_BACKEND_NAME "sdl3"
@@ -44,6 +46,11 @@ int main(int argc, char** argv) {
         if (!v.is_object()) continue;
         UIControlHandle c = UICornerstone_FindControl(g, v.value("id", "").c_str());
         if (c) UICornerstone_SetBool(g, c, "visible", v.value("on", true) ? 1 : 0);
+    }
+    for (const auto& t : texts) {
+        if (!t.is_object()) continue;
+        UIControlHandle c = UICornerstone_FindControl(g, t.value("id", "").c_str());
+        if (c) UICornerstone_SetString(g, c, "text", t.value("text", "").c_str());
     }
     for (const auto& s : states) {
         if (!s.is_object()) continue;
@@ -88,6 +95,17 @@ int main(int argc, char** argv) {
         UIEvent up = down;
         up.type = UI_EVENT_MOUSE_UP;
         UICornerstone_PushUIEvent(g, &up);
+        UICornerstone_ProcessEvents(g);
+    }
+    // CR20261223003：可选鼠标移动注入（真实事件路径），用于悬浮滚动条/页签 hover 截图
+    for (const auto& m : mouseMoves) {
+        if (!m.is_object()) continue;
+        UIEvent move;
+        std::memset(&move, 0, sizeof(move));
+        move.type = UI_EVENT_MOUSE_MOVE;
+        *reinterpret_cast<float*>(move.data) = m.value("x", 0.0f);
+        *reinterpret_cast<float*>(move.data + 4) = m.value("y", 0.0f);
+        UICornerstone_PushUIEvent(g, &move);
         UICornerstone_ProcessEvents(g);
     }
     // CR20261127004：可选 hover 注入（Debug），用于 Tooltip 截图

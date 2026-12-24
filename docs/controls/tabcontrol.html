@@ -19,7 +19,7 @@
 
 <figure>
   <img src="../assets/controls/tabcontrol-overview.png" alt="TabControl 页签与当前页" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>顶部页签、选中指示条与 Settings 页内容。</figcaption>
+  <figcaption>顶部页签、选中背景与 Settings 页内容（选中态由 tab-selected-background + selected-text 区分，无选中指示条）。</figcaption>
 </figure>
 
 <h2>4.23.1 控件的创建</h2>
@@ -39,6 +39,7 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 
 <h2>4.23.2 控件的属性</h2>
 <p class="note"><b>CR20261126002 槽交互标志</b>：已挂载 leadingControl 后可用运行期 ABI 设置 <code>interactive</code>：<code>1</code>=声明式抑制（不切换页签/不触发段点击），<code>0</code>=legacy；替换槽后复位 legacy。Tab 用索引、Status 用段 id（首匹配）；换序后按新索引重设。</p>
+<p class="note"><b>CR20261223001 / CR20261223003 尾部槽与悬浮溢出滚动</b>：<code>tabs[].trailingControl</code> 对称 <code>leadingControl</code>（布局顺序 <code>leading → title → trailing</code>，槽宽高=字号×1.4 并垂直居中）；页签总宽/总高超出页签条时保持自然尺寸，在页签条内缘显示 5 逻辑 px 悬浮滚动条：Top 在下缘、Bottom 在上缘、Left 在右缘、Right 在左缘（贴内容区一侧，不占布局，与标题/槽留约 3 逻辑 px 间隙），默认隐藏，悬停整个页签条 / 页签条内滚轮 / 拖动滑块时显示；轨道复用 <code>tab-hover-background</code>、滑块为 <code>tab-scrollbar-thumb-color</code>；隐藏只跳过绘制，命中带宽仍为 5 逻辑 px 且优先级不变。选中态由 <code>tab-selected-background</code> + <code>selected-text</code> 区分，不再绘制选中指示条。滚动条支持拖动滑块、点击轨道按一页视口翻页、页签条滚轮 48 逻辑 px/格（scrollY 优先）；溢出时滚轮消费且不切页/不置 pressed/不改焦点；当前页在点击/键盘/程序化/增删/改标题/重排/resize/字号/槽变化后自动确保完整可见，手动滚动可暂时滚出当前页。槽与标题绘制/命中裁剪到页签条视口；<code>TabGetItemRect</code> 返回应用滚动后的当前视觉局部矩形（可部分/全部超出视口）。</p>
 
 <table>
 <tr><th>属性/字段</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -46,13 +47,17 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>13</td><td>页签文字字号</td></tr>
 <tr><td><code>currentIndex</code></td><td><code>kTabCurrentIndex</code></td><td>Int</td><td>0</td><td>当前页（首页自动选中）</td></tr>
 <tr><td><code>hovered-tab</code></td><td><code>kHoveredTab</code></td><td>Int</td><td>—</td><td><b>只读</b>（P0-91）：鼠标悬停页签索引；点击帧读 ≥0=点中该项 / -1=空白页签</td></tr>
-<tr><td colspan="5">JSON 可声明（P0-92）：<code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-indicator-color</code> / <code>tab-content-background</code>（单色）、<code>selected-text</code>（字符串）、<code>page-background</code>（字符串或四态对象，转发所有页）</td></tr>
-<tr><td><code>tab-background</code></td><td><code>kTabBackground</code></td><td>Color</td><td>(37,37,42)</td><td>常态页签底色（P0-90，单色）</td></tr>
-<tr><td><code>tab-hover-background</code></td><td><code>kTabHoverBackground</code></td><td>Color</td><td>(60,60,70)</td><td>悬停页签底色（P0-90）</td></tr>
-<tr><td><code>tab-selected-background</code></td><td><code>kTabSelectedBackground</code></td><td>Color</td><td>(45,45,52)</td><td>选中页签底色（P0-90）</td></tr>
-<tr><td><code>tab-indicator-color</code></td><td><code>kTabIndicatorColor</code></td><td>Color</td><td>(0,122,204)</td><td>选中指示条色（P0-90）</td></tr>
-<tr><td><code>tab-content-background</code></td><td><code>kTabContentBackground</code></td><td>Color</td><td>(50,50,56)</td><td>内容区底色（P0-90）</td></tr>
+<tr><td><code>tabs[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>—</td><td>CR20261121001：页签前置槽控件（递归控件 JSON；声明式默认抑制切页，CABI 默认 legacy）</td></tr>
+<tr><td><code>tabs[].trailingControl</code></td><td><code>kJsonTrailingControl</code></td><td>Object</td><td>—</td><td>CR20261223001：页签尾部槽控件（与 leadingControl 对称；递归控件 JSON；声明式默认抑制切页，CABI 默认 legacy）</td></tr>
+<tr><td colspan="5">JSON 可声明（P0-92/CR20261223003）：<code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-scrollbar-thumb-color</code> / <code>tab-content-background</code>（单色）、<code>selected-text</code>（字符串）、<code>page-background</code>（字符串或四态对象，转发所有页）</td></tr>
+<tr><td><code>tab-background</code></td><td><code>kTabBackground</code></td><td>Color</td><td>(37,37,42) #25252A</td><td>常态页签底色（P0-90/CR20261223003；暗色梯度最暗）</td></tr>
+<tr><td><code>tab-hover-background</code></td><td><code>kTabHoverBackground</code></td><td>Color</td><td>(47,48,56) #2F3038</td><td>悬停页签底色（暗色略亮于常态、低于选中；兼滚动条轨道）</td></tr>
+<tr><td><code>tab-selected-background</code></td><td><code>kTabSelectedBackground</code></td><td>Color</td><td>(61,64,80) #3D4050</td><td>选中页签底色（暗色选中权重最高；取消指示条后与 selected-text 共同表达选中态）</td></tr>
+<tr><td><code>tab-scrollbar-thumb-color</code></td><td><code>kTabScrollbarThumbColor</code></td><td>Color</td><td>(0,122,204) #007ACC</td><td>CR20261223003：悬浮滚动条滑块色（由原选中指示条色键硬改名，旧键已删除、无别名）</td></tr>
+<tr><td><code>selected-text</code></td><td><code>kSelectedText</code></td><td>Color</td><td>(235,235,235) #EBEBEB</td><td>选中页签文字色（与常态文字区分）</td></tr>
+<tr><td><code>tab-content-background</code></td><td><code>kTabContentBackground</code></td><td>Color</td><td>(50,50,56) #323238</td><td>内容区底色（P0-90）</td></tr>
 </table>
+<p class="note"><b>CR20261223003 配色梯度与主题</b>：去掉选中指示条后，选中态由 <code>tab-selected-background</code> + <code>selected-text</code> 表达，选中页签同时 hover 时保持选中态优先。引擎内置暗色默认：常态 <code>#25252A</code> → 悬停 <code>#2F3038</code> → 选中 <code>#3D4050</code>（亮度递增、选中最高），normal/hover/selected 三态像素必须明确不同；亮色参考（由主题/宿主显式配置，引擎不自动切换亮暗）：常态 <code>#E8ECF2</code>、悬停 <code>#D6DDE7</code>（略暗）、选中 <code>#1677FF</code> 强调蓝 + 白字 <code>#FFFFFF</code>。原选中指示条色键已全链硬删除：新键 <code>tab-scrollbar-thumb-color</code> 取代，schema 严格校验对旧键报未知属性，C ABI/属性 API 对旧键返回 0；不保留别名/运行时兼容，旧 <code>.csd</code> 由设计器一次性脚本清理。</p>
 
 <h2>4.23.3 控件的回调 / 事件</h2>
 
@@ -74,7 +79,10 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
   "type": "tab-control", "id": "tabs", "rect": { "x": 120, "y": 80, "w": 560, "h": 240 },
   "position": "top", "font-size": 13, "currentIndex": 0,
   "tabs": [
-    { "title": "主页", "icon": "provider:icons/home", "page": { "type": "panel" } },
+    { "title": "主页", "icon": "provider:icons/home",
+      "leadingControl": { "type": "check-box", "checked": true },
+      "trailingControl": { "type": "button", "caption": "x" },
+      "page": { "type": "panel" } },
     { "title": "设置", "page": { "type": "panel" } }
   ],
   "events": { "onTabChange": "onTab" }
@@ -82,7 +90,9 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 
 <table>
 <tr><th>JSON 键</th><th>类型</th><th>说明</th></tr>
-<tr><td><code>tabs[].icon</code></td><td>资源引用</td><td>页签图标</td></tr>
+<tr><td><code>tabs[].icon</code></td><td>资源引用</td><td>页签图标（legacy；与 <code>leadingControl</code> 并存时 leading 优先）</td></tr>
+<tr><td><code>tabs[].leadingControl</code></td><td>控件 JSON</td><td>页签前置槽控件（递归解析，挂树可交互；声明式默认 interactive=1）</td></tr>
+<tr><td><code>tabs[].trailingControl</code></td><td>控件 JSON</td><td>CR20261223001：页签尾部槽控件（递归解析，挂树可交互；声明式默认 interactive=1；非法非对象跳过并 warning）</td></tr>
 </table>
 
 <h2>4.23.6 C++ Binding 样例</h2>
@@ -90,7 +100,10 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 <pre><code>auto tc = ui->CreateTabControl(120, 80, 560, 240);
 tc.SetEnum(PropertyNames::kTabPosition, PropertyNames::kTabPositionTop);
 tc.SetInt(PropertyNames::kTabCurrentIndex, 0);
-tc.SetCallback(PropertyNames::kEventTabChanged, onTab);</code></pre>
+tc.SetCallback(PropertyNames::kEventTabChanged, onTab);
+auto closeBtn = ui->CreateButton(0, 0, 0, 18, 18, "x");
+bool ok = ui->TabSetTabTrailingControl(tc, 0, closeBtn);          // 旧 DLL 缺符号安全返回 false
+ui->TabSetTabTrailingInteractive(tc, 0, true);                    // true=命中抑制切页；false=legacy</code></pre>
 
 <h2>4.23.7 C ABI 调用样例</h2>
 
@@ -98,6 +111,9 @@ tc.SetCallback(PropertyNames::kEventTabChanged, onTab);</code></pre>
 int idx = UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 UIControlHandle pg = UICornerstone_CreatePanel(g_inst, 0, 0, 100, 100, 1.0f, 1.0f);
 UICornerstone_TabSetPage(g_inst, tc, idx, pg);
+UIControlHandle slot = UICornerstone_CreateLabel(g_inst, "x", 12.0f, 0, 0, 16, 16, 1.0f, 1.0f);
+UICornerstone_TabSetTabTrailingControl(g_inst, tc, idx, slot);
+UICornerstone_TabSetTabTrailingInteractive(g_inst, tc, idx, 1);
 UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 
 
@@ -109,12 +125,13 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 <table>
 <tr><th>方法</th><th>参数</th></tr>
 <tr><td><code>addTab(title, page)</code> / <code>insertTab(index, …)</code> / <code>removeTab(index)</code></td><td>页写（removeTab 钳制 currentIndex）</td></tr>
-<tr><td><code>moveTab(from, to)</code>（C ABI/Binding <code>TabMovePage(tab, from, to)</code>）</td><td>页序调整（P0-91）：完整迁移 title/page/leadingControl；currentIndex 重映射（被移动页跟随新位；区间 ±1）；越界/同位返回 0</td></tr>
-<tr><td><code>TabGetItemRect(tab, index, out)</code>（C ABI/Binding）</td><td>页签项矩形读回（P0-91）：<b>TabControl 局部逻辑坐标</b>（拖排落点/精确点击判定；越界返回 0）</td></tr>
+<tr><td><code>moveTab(from, to)</code>（C ABI/Binding <code>TabMovePage(tab, from, to)</code>）</td><td>页序调整（P0-91）：完整迁移 title/page/leadingControl/trailingControl 及其 interactive 标志；currentIndex 重映射（被移动页跟随新位；区间 ±1）；越界/同位返回 0</td></tr>
+<tr><td><code>TabGetItemRect(tab, index, out)</code>（C ABI/Binding）</td><td>页签项矩形读回（P0-91/CR20261223001）：返回<b>应用滚动偏移后的当前视觉局部逻辑矩形</b>，可部分/全部超出页签条视口；无溢出时与旧版一致；越界返回 0</td></tr>
 <tr><td><code>reorderable</code>（属性，通用 SetBool；教程见 <a href="../advanced/drag-drop.html">5.7</a>）</td><td>引擎内置页签拖动排序（P0-96 自含：起拖/自目标/落点/迁移全内置）；宿主自实现等价 = <code>TabGetItemRect</code> 判落点 + <code>TabMovePage</code> 迁移</td></tr>
 <tr><td><code>getTabCount()</code> / <code>getTabs()</code></td><td>页只读访问</td></tr>
 <tr><td><code>setCurrentIndex(i)</code> / <code>getCurrentIndex()</code></td><td>切换（触发 onTabChange + 页面显隐）</td></tr>
-<tr><td><code>setTabText(i, title)</code> / <code>setTabPage(i, page)</code> / <code>setTabLeadingControl(i, ctl)</code></td><td>页内容（触发 relayout；setTabPage 替换旧页时全摘除 + 保活）</td></tr>
+<tr><td><code>setTabText(i, title)</code> / <code>setTabPage(i, page)</code> / <code>setTabLeadingControl(i, ctl)</code> / <code>setTabTrailingControl(i, ctl)</code></td><td>页内容（触发 relayout；setTabPage 替换旧页时全摘除 + 保活；槽替换/清空清旧槽焦点并复位 legacy）</td></tr>
+<tr><td><code>setTabLeadingInteractive(i, interactive)</code> / <code>setTabTrailingInteractive(i, interactive)</code></td><td>槽交互标志：<code>true</code>=声明式抑制页签切换，<code>false</code>=legacy（派发后继续宿主行为）</td></tr>
 <tr><td><code>removeTab(index)</code></td><td>移除页（全摘除：tab/bench 残留清理 + 隐藏；面板保活，句柄有效可再 setTabPage）</td></tr>
 <tr><td><code>setPosition(TabPosition)</code> / <code>getPosition()</code></td><td>四方向（触发 relayout）</td></tr>
 <tr><td><code>setFontSize(px)</code> / <code>getFontSize()</code></td><td>页签字号（重建字体 + relayout）</td></tr>
@@ -126,10 +143,37 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 
 
 
-<h2>4.23.8 页签槽控件（CR20261121001）</h2>
-<p style="text-align:center"><img src="../assets/controls/tabcontrol-slot.png" alt="TabControl 页签前置槽控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p><code>tabs[]</code> 支持 <code>leadingControl</code>：挂树后可交互（任意事件/焦点/键盘）。声明式槽命中会抑制页签切换（即使子控件 MouseDown 返回 false）；旧 <code>icon</code>（legacy）命中不抑制，点击图标仍切换页签。CABI 运行时槽为 legacy 语义：事件照常派发但不抑制宿主行为。</p>
-<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
+<h2>4.23.8 页签槽控件（CR20261121001 / CR20261223001）</h2>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-slot.png" alt="TabControl 页签 leadingControl / trailingControl 槽控件（实际引擎渲染，无选中指示条）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>tabs[]</code> 支持 <code>leadingControl</code> 与 <code>trailingControl</code>：挂树后可交互（任意事件/焦点/键盘），布局固定为 <code>leading → title → trailing</code>，两侧槽都为页签预留 <code>字号×1.4 + 4</code> 逻辑 px；槽宽高 = <code>字号×1.4</code> 并垂直居中（缩放由 <code>slotOwnScale</code> 计入一次）。声明式槽命中会抑制页签切换（即使子控件 MouseDown 返回 false）；旧 <code>icon</code>（legacy）命中不抑制，点击图标仍切换页签。CABI 运行时槽为 legacy 语义：事件照常派发但不抑制宿主行为（用 <code>TabSetTabTrailingInteractive</code> 置 1 可切换为声明式抑制）。同一事件最多派发一个槽，leading 优先于 trailing；完全滚出视口的槽不绘制也不命中，部分可见槽仅视口内部分可命中。</p>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-trailing.png" alt="TabControl leadingControl 与 trailingControl 尾部关闭按钮（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p class="note"><b>旧 DLL/旧布局兼容</b>：旧 DLL 缺 <code>UICornerstone_TabSetTabTrailingControl/Interactive</code> 符号时，C++ Binding 方法安全返回 <code>false</code>（调用方可保留覆盖层降级）；旧 <code>LayoutParser</code> 忽略未知的 <code>tabs[].trailingControl</code> 键，其余 title/page/leadingControl 正常加载。同一控件跨槽复用由调用方负责，C ABI 仅校验句柄属于同实例且有效。</p>
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；标题可用宽在缩放后屏幕坐标扣除 trailing 槽预留，浮动候选裁剪到页签条视口；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
+
+<h2>4.23.9 页签溢出悬浮滚动条（CR20261223001 / CR20261223003）</h2>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-overflow.png" alt="TabControl 顶部页签条悬停时显示内缘悬浮滚动条（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-overflow-left.png" alt="TabControl 左侧竖向页签条悬停时显示内缘悬浮滚动条（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p>页签保持自然宽度/高度，不缩放、不加省略号、不设固定最大宽度；无溢出时不显示滚动条、布局与命中保持原样。总尺寸超出页签条时：</p>
+<ul>
+<li><b>位置与几何</b>：滚动条贴页签条内缘（贴内容区一侧）：Top 在页签条下缘、Bottom 在上缘、Left 在右缘、Right 在左缘；厚 5 逻辑 px、直角矩形细条，不占布局，沿轴从 <code>padding</code> 到 <code>length - padding</code>；页签条 padding 8 与滚动条 5 之间约留 3 逻辑 px 间隙，不遮挡标题与 leading/trailing 槽。滑块最小长度 24 逻辑 px。</li>
+<li><b>显隐条件</b>：默认隐藏；<code>visible = hasScrollBar() &amp;&amp; (m_tabBarHovered || m_scrollDragging)</code>，无淡入淡出/延时定时器。指针进入整个页签条任意位置（页签/空白/padding/槽/内缘带）即显示；移到内容区或离开控件/<code>MouseLeave</code> 立即隐藏；页签条滚轮滚动时置显示并滚动；拖动滑块期间即使指针移出页签条/控件仍保持显示；松开时若指针在页签条内仍显示、在条外隐藏；取消路径（窗口失焦/隐藏/禁用/relayout/溢出消失等）立即隐藏并复位拖动。</li>
+<li><b>命中与交互</b>：命中带宽始终为 5 逻辑 px（不扩大），<b>隐藏只跳过绘制，不改变命中带与事件优先级</b>——隐藏时内缘 5px 带内点击仍优先于页签/槽被滚动条消费（不切页/不置 pressed）；带外 1px 即回落页签命中。按住滑块拖动（指针移出页签条/控件仍持续到松开）；点击轨道按一页视口步进（点击滑块前/后分别减/加视口长度）；页签条区域滚轮每格 48 逻辑 px（<code>scrollY</code> 非 0 时优先，否则 <code>scrollX</code>；正方向向起点/左/上）。滚轮/拖动/轨道操作不切换页签、不置宿主 pressed、不改变焦点；无溢出时滚轮透传页面/容器。</li>
+<li><b>Ensure-visible / 语义</b>：当前页签在点击页签、键盘导航（方向键/Home/End 等）、<code>setCurrentIndex</code>/<code>currentIndex</code>、<code>addTab/insertTab/removeTab/moveTab</code>、改标题、resize、字号、槽变化后自动完整滚入视口；手动滚动/拖动/滚轮可暂时把当前页签滚出视口，不自动拉回，下一次点击/键盘/程序化/布局变化时恢复。溢出相关布局变化会取消进行中的滚动条拖动。拖动/轨道翻页/滚轮均不切页、不置 pressed、不改焦点；<code>TabGetItemRect</code> 返回应用滚动偏移后的视觉局部矩形；OS 窗口失焦也会取消拖动。</li>
+</ul>
+<p class="note"><b>缩放与颜色键</b>：滚动条矩形保持逻辑坐标，缩放时屏幕厚度随宿主随缩放渲染（如 2× 为 10 屏幕 px），但命中带始终为 5 逻辑 px，不随缩放扩大到 10~12 px；轨道复用 <code>tab-hover-background</code>，滑块使用 <code>tab-scrollbar-thumb-color</code>（CR20261223003 硬改名；不新增其它颜色键）。槽预留按槽自身 scale 计算（仅乘一次），标题 Tooltip 可用宽在缩放后屏幕坐标扣除 trailing 预留。</p>
+
+<h2>4.23.10 配色梯度与明暗主题（CR20261223003）</h2>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-colors-dark.png" alt="TabControl 暗色默认配色：常态、选中、悬停（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p style="text-align:center"><img src="../assets/controls/tabcontrol-colors-light.png" alt="TabControl 亮色参考配色：常态、选中、悬停（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<table>
+<tr><th>状态</th><th>暗色默认（引擎内置）</th><th>亮色参考（主题/宿主显式配置）</th></tr>
+<tr><td>常态页签 <code>tab-background</code></td><td><code>#25252A</code> (37,37,42)</td><td><code>#E8ECF2</code> (232,236,242)</td></tr>
+<tr><td>悬停页签 <code>tab-hover-background</code></td><td><code>#2F3038</code> (47,48,56)</td><td><code>#D6DDE7</code> (214,221,231)</td></tr>
+<tr><td>选中页签 <code>tab-selected-background</code></td><td><code>#3D4050</code> (61,64,80)</td><td><code>#1677FF</code> (22,119,255)</td></tr>
+<tr><td>选中文字 <code>selected-text</code></td><td><code>#EBEBEB</code> (235,235,235)</td><td><code>#FFFFFF</code></td></tr>
+</table>
+<p class="note"><b>梯度约束</b>：暗色常态最暗、悬停略亮于常态、选中亮度最高且带冷蓝灰偏移；亮色常态浅灰、悬停略暗于常态、选中用强强调蓝 + 白字保证权重最高。normal/hover/selected 三者必须像素明确不同；若悬停比选中更亮，选中必须通过更强色相/高亮文字保持明显区分，绝不能让悬停未选中比选中更像选中。选中页签同时被悬停时保持选中背景与选中文字，不被悬停覆盖。引擎默认始终为暗色梯度，不自动判断/切换亮暗主题；亮色由主题 CSS、<code>workspaceTabs</code> 等宿主显式配置。</p>
+
 <div class="chapter-nav">
   <a href="statusbar.html">← 4.22 StatusBar（状态栏）</a>
   <a href="textarea.html">下一节：4.24 TextArea →</a>

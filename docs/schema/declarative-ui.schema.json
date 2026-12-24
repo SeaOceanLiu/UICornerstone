@@ -101,6 +101,7 @@
       "additionalProperties": false
     },
     "align9": {
+      "type": "string",
       "enum": [
         "top-left",
         "mid-left",
@@ -588,6 +589,10 @@
         "context-menu": {
           "type": "object",
           "description": "控件级右键菜单（ContextMenu）：{items:[{caption,shortcut,type,icon,events:{onClick}…}]}（元素宽松校验；CR20261109003 独立 context-menu 支持 events.onClick）"
+        },
+        "context-menu-id": {
+          "type": "string",
+          "description": "CR20261211005：独立 ContextMenu 控件 id；全部控件创建后延迟绑定；与 context-menu 共存时显式 id 优先；目标/菜单顺序无关，缺失/重复仅运行期 warning"
         },
         "events": {
           "type": "object",
@@ -2546,13 +2551,17 @@
         },
         "tabs": {
           "type": "array",
-          "description": "页定义 [{title,icon,page:{控件JSON}}]（page 递归解析，缺 rect 铺满内容区；元素宽松校验）",
+          "description": "页定义 [{title,icon,page:{控件JSON},leadingControl,trailingControl}]（page/槽递归解析，缺 rect 铺满内容区；元素宽松校验）",
           "items": {
             "type": "object",
             "properties": {
               "leadingControl": {
                 "type": "object",
                 "description": "CR20261121001：页签槽控件（递归控件；挂树可交互）"
+              },
+              "trailingControl": {
+                "type": "object",
+                "description": "CR20261223001：页签尾部槽控件（与 leadingControl 对称；递归控件 JSON；声明式默认 interactive=1 抑制切页）"
               }
             }
           }
@@ -2571,7 +2580,9 @@
           "$ref": "#/$defs/font-spec"
         },
         "selected-text": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/color",
+          "x-default": "#EBEBEBFF",
+          "description": "选中页签文字色（CR20261223003：默认 #EBEBEB；配合 tab-selected-background 区分选中态，无指示条）"
         },
         "reorderable": {
           "type": "boolean",
@@ -2581,22 +2592,22 @@
         "tab-background": {
           "$ref": "#/$defs/color",
           "x-default": "#25252AFF",
-          "description": "常态页签底色（P0-92，单色；默认 37,37,42）"
+          "description": "常态页签底色（P0-92/CR20261223003 暗色梯度最低；默认 37,37,42）"
         },
         "tab-hover-background": {
           "$ref": "#/$defs/color",
-          "x-default": "#3C3C46FF",
-          "description": "悬停页签底色（P0-92；默认 60,60,70）"
+          "x-default": "#2F3038FF",
+          "description": "悬停页签底色（CR20261223003：暗色默认 47,48,56，略亮于常态、低于选中；兼滚动条轨道色）"
         },
         "tab-selected-background": {
           "$ref": "#/$defs/color",
-          "x-default": "#2D2D34FF",
-          "description": "选中页签底色（P0-92；默认 45,45,52）"
+          "x-default": "#3D4050FF",
+          "description": "选中页签底色（CR20261223003：暗色默认 61,64,80，选中视觉权重最高；取消选中指示条后选中态由本底色+selected-text 表达）"
         },
-        "tab-indicator-color": {
+        "tab-scrollbar-thumb-color": {
           "$ref": "#/$defs/color",
           "x-default": "#007ACCFF",
-          "description": "选中指示条色（P0-92；默认 0,122,204）"
+          "description": "CR20261223003：悬浮滚动条滑块色（硬改名自旧键，无别名；默认 0,122,204；轨道复用 tab-hover-background）"
         },
         "tab-content-background": {
           "$ref": "#/$defs/color",

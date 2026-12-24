@@ -1,0 +1,185 @@
+{
+  "_mouseMove": [
+    {
+      "x": 258,
+      "y": 130
+    }
+  ],
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "colors": {
+        "background": {
+          "normal": "#10141C"
+        }
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "shotTitle",
+          "rect": {
+            "x": 24,
+            "y": 14,
+            "w": 660,
+            "h": 32
+          },
+          "caption": "TabControl color gradient (light reference)",
+          "font": {
+            "size": 22
+          },
+          "colors": {
+            "text": {
+              "normal": "#F5F8FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "shotSub",
+          "rect": {
+            "x": 24,
+            "y": 48,
+            "w": 660,
+            "h": 22
+          },
+          "caption": "Normal / Selected / Hover: #E8ECF2 / #1677FF + #FFFFFF / #D6DDE7",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "tab-control",
+          "id": "colorTabs",
+          "rect": {
+            "x": 32,
+            "y": 104,
+            "w": 656,
+            "h": 180
+          },
+          "position": "top",
+          "currentIndex": 1,
+          "font-size": 18,
+          "tabs": [
+            {
+              "title": "Normal",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#FFFFFF"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 520,
+                      "h": 24
+                    },
+                    "caption": "Normal page",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#1E293B"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Selected",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#FFFFFF"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 520,
+                      "h": 24
+                    },
+                    "caption": "Selected page",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#1E293B"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "title": "Hover",
+              "page": {
+                "type": "panel",
+                "colors": {
+                  "background": {
+                    "normal": "#FFFFFF"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pageLabel",
+                    "rect": {
+                      "x": 24,
+                      "y": 22,
+                      "w": 520,
+                      "h": 24
+                    },
+                    "caption": "Hover page",
+                    "font": {
+                      "size": 16
+                    },
+                    "colors": {
+                      "text": {
+                        "normal": "#1E293B"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "tab-background": "#E8ECF2",
+          "tab-hover-background": "#D6DDE7",
+          "tab-selected-background": "#1677FF",
+          "tab-scrollbar-thumb-color": "#007ACC",
+          "tab-content-background": "#FFFFFF",
+          "selected-text": "#FFFFFF",
+          "colors": {
+            "text": "#475569"
+          }
+        }
+      ]
+    }
+  ]
+}

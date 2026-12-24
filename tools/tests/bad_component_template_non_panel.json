@@ -1,0 +1,18 @@
+{
+  "components": {
+    "LegacyCard": {
+      "template": {
+        "type": "button",
+        "rect": { "x": 0, "y": 0, "w": 120, "h": 40 },
+        "caption": "Legacy"
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "LegacyCard",
+      "id": "card",
+      "rect": { "x": 0, "y": 0, "w": 120, "h": 40 }
+    }
+  ]
+}

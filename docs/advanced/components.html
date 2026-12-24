@@ -154,7 +154,13 @@ result id:    topSearch__search</code></pre>
 ]</code></pre>
 <ul>
 <li><code>parts.id</code> 必须是模板内直接子控件 id，或模板根特殊 token <code>$root</code>；单 token，不允许点号/<code>__</code>/路径；直接子控件解析为 <code>instanceId__part.id</code>，根目标使用实例实际 prefixed id。</li>
-<li>实例 <code>parts</code> 只允许覆盖定义中已声明的 part 与字段白名单；允许字段由 <code>docs/schema/part-types.json</code> 注册表定义：<code>label</code> 支持 caption/colors/font/font-size/alignment/border-visible/shadow/text-shadow-blur/box-shadow，<code>button</code> 支持 caption/colors/font/font-size/border-visible/shadow/box-shadow，<code>panel</code>（根或直接子 Panel）支持 colors/border-visible/box-shadow；表外字段拒绝。</li>
+<li>实例 <code>parts</code> 只允许覆盖定义中已声明的 part 与字段白名单；允许字段由 <code>docs/schema/part-types.json</code> 注册表定义。首版叶类型：<code>label</code>、<code>button</code>、<code>panel</code>、<code>check-box</code>、<code>edit-box</code>、<code>image</code>、<code>animation</code>、<code>shape</code>、<code>slider</code>、<code>numeric-up-down</code>、<code>combo-box</code>、<code>text-area</code>、<code>progress-bar</code>、<code>color-picker</code>；表外字段/类型拒绝。对象/数组结构字段首版排除：items/range/tick/track/thumb/points/primitives/presets/presetLayout。</li>
+<li><code>button</code> part 额外支持 <code>alignment</code>（9 宫格，<code>$defs/align9</code>），作用于内部 caption Label；普通 Button 顶层 schema 仍不开放 alignment。</li>
+<li><code>slider</code> 扁平颜色字段使用运行时键：<code>border</code>/<code>track</code>/<code>track-fill</code>/<code>thumb</code>/<code>thumb-border</code>/<code>thumb-hover</code>/<code>tick</code>/<code>label</code>；<code>interval</code>/<code>length</code>/<code>thickness</code>/<code>size</code> 分别映射 <code>tick-interval</code>/<code>tick-length</code>/<code>track-thickness</code>/<code>label-font-size</code>，另支持 <code>thumb-shape</code>。</li>
+<li><code>edit-box.password-char</code> 是单字节字符字段：空串重置 <code>*</code>，单字符写入；多字符/多字节拒绝。</li>
+<li><strong>输入类叶 part placeholder 着色（CR20261215003）</strong>：<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> / <code>numeric-up-down</code> 叶 part 的 <code>placeholder</code> 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制或按值相等时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → <code>#RRGGBB8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。实例 part 显式 <code>colors.text</code> 晚应用主题仍保留；主题非默认正文色时 placeholder 跟随，改回默认色后回落默认灰；<code>text-area</code> 支持多行 placeholder（<code>\n</code>/<code>\r\n</code> 分行、首版不 word-wrap、超宽裁剪）。详见 <a href="../controls/editbox.html">4.9.2.1 EditBox</a>、<a href="../controls/textarea.html">4.24.2.1 TextArea</a>、<a href="../controls/combobox.html">4.6.2.1 ComboBox</a>。</li>
+<li><code>check-box</code> 同时给 <code>checked</code> 与 <code>check-state</code> 时 validator Error；运行期 <code>check-state</code> 最终生效。ProgressBar <code>text-mode</code> 最后应用，显式值优先；<code>custom-text</code> 优先于 <code>text</code>。</li>
+<li><code>image</code>/<code>image-resource</code>/<code>animation.path</code> 为加载型字段：同 part 同时给 image 与 image-resource 时 validator Error、运行期整 part warn+skip；加载失败 warn+skip，不崩溃。</li>
 <li>模板根 part 示例：<code>"root": { "id": "$root", "schema": "panel", "include": ["colors", "border-visible", "box-shadow"] }</code>；根 part 值是普通属性对象，禁止 <code>{parts}</code>（<code>{parts}</code> 只属于组件目标 part）。</li>
 <li><code>$root</code> 只在 <code>parts.id</code> 中特殊；组件模板直接子控件 id 与 part 名称不得使用 <code>$root</code>；普通画布控件 id/实例 id 保持兼容。</li>
 <li>非容器根（如 Button）可由设计器自动包一层透明 Panel；根 part 指向包装后的模板根 Panel，原控件属性通过直接子 Button part 暴露。</li>
@@ -162,7 +168,7 @@ result id:    topSearch__search</code></pre>
 <li>配置挂实例根/路径，实例根 create/recreate 回放；多实例按 id 前缀隔离；嵌套组件内部由内层实例自己的 parts 负责，外层不能穿透。</li>
 <li>目标缺失/类型不符/未声明 part/字段不在注册表：validator Error；运行期 warn + skip，不写错目标；<code>parts</code> 不写回布局 JSON，引擎只回放。</li>
 <li><code>box-shadow</code> 对象支持 <code>color</code>/<code>offset-x</code>/<code>offset-y</code>/<code>blur</code>/<code>spread</code> 及 <code>hover</code>/<code>pressed</code>/<code>disabled</code> 子对象；<code>box-shadow.blur</code> 对应运行时 <code>box-shadow-radius</code>。include/exclude 按原始路径逐字段匹配（如 <code>include:["box-shadow.color"]</code>、<code>include:["colors.background.normal"]</code>），exclude 优先；没有任何允许路径时静默跳过。</li>
-<li><b>当前限制</b>：首版叶 <code>schema</code> 仅 <code>label</code>/<code>button</code>/<code>panel</code>；模板根仅 <code>panel</code>；Dialog/Popup/WinFrame 根暂不支持；每层只覆盖直接子控件；扩展叶类型由类型注册表驱动。</li>
+<li><b>当前限制</b>：首版叶类型见上方列表；模板根仅 <code>panel</code>；Dialog/Popup/WinFrame 根暂不支持；每层只覆盖直接子控件；扩展叶类型由类型注册表驱动。</li>
 </ul>
 
 <h2>5.9.5.2 嵌套组件 parts（CR20261213001）</h2>
@@ -206,6 +212,24 @@ result id:    topSearch__search</code></pre>
 <li><b>v4 范围</b>：首次加载、设计器动态编辑、保存/重开、预览、C/C++ 导出。运行期重放由 CR20261213002 承接：外层/内层组件根 recreate、target detach/reattach、target id 变更/清空/恢复已支持；target 销毁后保留配置并 warning 一次，重新挂载同 id target 会按路径重放；id 冲突拒绝且不写错目标。同 id target 整体替换的 Button caption/颜色生命周期问题由 CR20261214001 独立跟踪。</li>
 </ul>
 
+<h2>5.9.5.3 组件实例整体缩放（CR20261216001）</h2>
+<p>组件实例被视为有<strong>固有设计尺寸</strong>的控件：模板根的 <code>rect.w/h</code> 是设计尺寸 <code>D</code>（必须为有限正数），实例的 <code>rect</code> 是最终外框 <code>R</code>。引擎按 <code>s_d = R / D</code> 推导缩放，并将模板内部按 <code>D</code> 布局后的整棵子树整体施加复合缩放 <code>S = parentScale × t × s_d</code>（<code>t</code> 为模板根自有 <code>scale</code>，缺省 1）。</p>
+<figure>
+  <img src="../assets/controls/components-instance-scale.png" alt="同一组件模板在 R=D 1:1、2 倍等比、非等比与普通容器未自动缩放下的对照" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>同一组件模板：<code>R=D</code> 保持 1:1；<code>R=2D</code> 整体等比 2×（文字、圆角、边框与阴影同步）；非等比按 X/Y 推导，圆角/边框线宽/阴影圆角按 <code>min(sx,sy)</code>；普通面板不是组件实例，改外框不会缩放内部子控件。</figcaption>
+</figure>
+<ul>
+  <li><strong>双矩形</strong>：外部 <code>getRect()</code>、父容器布局占位与 <code>GetRect</code> 始终为外部 <code>R</code>；内部子控件、<code>Panel</code> 布局/百分比解析以及 <code>getContentRect()</code>/<code>getMarginedRect()</code> 使用本地设计尺寸 <code>D</code>。模板根视觉矩形与命中测试为 <code>R × t</code>（<code>t=1</code> 即 <code>R</code>）。</li>
+  <li><strong>嵌套</strong>：内层组件以自身模板设计尺寸 <code>D_inner</code> 和位于外层设计坐标系中的 <code>R_inner</code> 推导，和外层 <code>parentScale × t × s_d</code> 自然相乘；嵌套 parts 覆盖、<code>$root</code>、主题与 <code>FindControl(instanceId)</code> 语义不变。</li>
+  <li><strong>模板根自有 scale</strong>：<code>t</code> 来自模板根 JSON 的 <code>scale</code>（缺省 1），实例顶层 <code>scale</code> 不能覆盖它；旧 <code>xScale/yScale</code> 转发字段不参与派生缩放。引擎与设计器幽灵端统一为 <code>t × s_d</code>。</li>
+  <li><strong>首版范围（方案 A）</strong>：仅模板根 <code>type == "panel"</code> 且 <code>rect.w/h</code> 为有限正数时启用整体缩放。其他模板根（Button/EditBox/...）或缺少合法 <code>rect</code>/<code>w/h ≤ 0</code>/非数值/非有限值：按旧行为回退（实例 rect 覆盖模板根，无派生缩放，不崩溃），运行期 <code>LoadLayout</code> 仍容错并记录一次警告；<code>LayoutValidator</code> 会对非 Panel 模板根报 <code>ERROR</code>，提示使用透明 <code>Panel</code> 包装（设计器创建组件已自动包装）。旧模板根缺 <code>rect</code> 不会自动获得整体缩放。</li>
+  <li><strong>实例 rect 边界</strong>：缺失/非对象 → <code>R = D</code>（1:1）；部分字段缺失按既有规则补 0 诊断；负宽高/非数/NaN/Inf 等非法尺寸 → 统一回退 <code>R = D</code> 并诊断；<code>x/y</code> 允许负坐标；合法百分比尺寸保留百分比标记，由父容器 <code>resolveChildPercentages()</code> 解析后重算 <code>s_d</code>。模板根 <code>D</code> 的 <code>x/y</code> 不参与子控件设计布局，外部 <code>R.left/top</code> 在解析后覆盖根位置。</li>
+  <li><strong>模板 D 变化与生命周期</strong>：改变模板根设计尺寸后重新加载，显式实例 <code>R</code> 保持并按新 <code>D</code> 重新推导 <code>s_d</code>；新放置实例缺省 <code>R = D</code>。root recreate、模板更新、detach/reattach（含父容器为缩放组件、嵌套组件/target 部件重放）后缩放与 parts 保持。</li>
+  <li><strong>普通容器对比</strong>：普通容器（非组件实例根）改外框<strong>不自动缩放子控件</strong>；absolute 保持本地 rect（百分比子项重新解析）、flow/grid/anchor 按既有布局规则重排/分配，子控件字体/线宽/圆角/阴影/缩放值不变。详见 <a href="../controls/panel.html">4.16 Panel</a>。</li>
+  <li><strong>运行期缩放 API</strong>：C ABI 新增 <code>UICornerstone_SetControlScale</code> / <code>UICornerstone_GetControlScale</code>，Binding 新增 <code>Control::SetScale</code> / <code>SetScaleX</code> / <code>SetScaleY</code> / <code>GetScaleX</code> / <code>GetScaleY</code>（详见 <a href="../appendix/capi.html">8 C ABI 速查表</a>、<a href="../appendix/binding.html">11 C++ Binding 速查表</a>）。两轴原子校验有限且 >0；<code>GetControlScale</code> 返回本地 <code>t</code>，不返回派生 <code>s_d</code>/复合缩放；不新增运行时 <code>scale</code> 属性键或 PropertyNames/schema 字段。</li>
+  <li><strong>圆角/边框/阴影</strong>：通用背景圆角、边框线宽与 <code>box-shadow</code> 圆角逻辑值按复合缩放 <code>min(sx,sy)</code> 缩放；radius=0 的方形边框在 <code>minS &gt; 1</code> 时走 <code>drawRoundRect(任意宽 ringBand)</code> 路径；默认 <code>scale=1</code> 视觉与旧版一致。</li>
+</ul>
+
 <h2>5.9.6 嵌套、顺序与限制</h2>
 
 <ul>
@@ -213,7 +237,8 @@ result id:    topSearch__search</code></pre>
 <li>递归引用（A→B→A）会被检测并拒绝，避免无限展开。</li>
 <li>实例只注入 <code>id</code>/<code>rect</code>/<code>enable</code>/<code>visible</code> 和模板 props；不能任意覆盖模板内部控件。需要可变属性时，用组件定义显式声明 <code>parts</code>（直接子控件 + 允许字段），或做成 <code>props</code> 写入模板。</li>
 <li>模板 id 总是加实例前缀；不要依赖“裸模板 id”在实例化后仍然不变。</li>
-<li>组件实例本身没有独立运行期对象/API；它展开为普通控件树。需要运行期替换结构时，重新 <code>LoadLayout</code> 或直接操作展开后的控件。</li>
+<li>组件实例本身没有独立运行期对象/API；它展开为普通控件树。需要运行期替换结构时，重新 <code>LoadLayout</code> 或直接操作展开后的控件；实例根可经 <code>FindControl(instanceId)</code> 取得并用 <code>UICornerstone_SetControlScale</code> / <code>Control::SetScale*</code> 运行期调整本地缩放（见 5.9.5.3）。</li>
+<li><strong>组件内 <code>context-menu-id</code>（CR20261211005）</strong>：模板内独立 <code>type:"context-menu"</code> 的 id 随实例加前缀，模板内目标引用同模板局部菜单 id 自动改写并绑定；模板内目标也可引用模板外全局 ContextMenu id。组件实例节点（<code>type</code> 为组件名）上的 <code>context-menu-id</code> 仅解析顶层/全局 id（不解析自身模板内部局部 id）；不支持跨组件模板引用外层模板的局部菜单（请使用全局 id 或把菜单放入引用方自身模板）。</li>
 <li>组件定义当前属于布局 JSON；不改变事件注册顺序：宿主的 action 仍应在 <code>LoadLayout</code> 前注册。</li>
 </ul>
 

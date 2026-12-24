@@ -33,6 +33,10 @@ message(STATUS "UICORNERSTONE_BUILD_DLL: ${UICORNERSTONE_BUILD_DLL}")
 set(PART_TYPES_JSON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/docs/schema/part-types.json")
 if(EXISTS "${PART_TYPES_JSON_FILE}")
     file(READ "${PART_TYPES_JSON_FILE}" PART_TYPES_JSON)
+    string(LENGTH "${PART_TYPES_JSON}" PART_TYPES_JSON_LEN)
+    math(EXPR PART_TYPES_JSON_HALF "${PART_TYPES_JSON_LEN} / 2")
+    string(SUBSTRING "${PART_TYPES_JSON}" 0 ${PART_TYPES_JSON_HALF} PART_TYPES_JSON_A)
+    string(SUBSTRING "${PART_TYPES_JSON}" ${PART_TYPES_JSON_HALF} -1 PART_TYPES_JSON_B)
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/include/PartTypeRegistryData.generated.h.in"
         "${CMAKE_BINARY_DIR}/generated/PartTypeRegistryData.generated.h"

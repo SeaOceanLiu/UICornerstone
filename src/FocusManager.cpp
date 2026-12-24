@@ -1,6 +1,50 @@
 ﻿#include "FocusManager.h"
 #include "ControlBase.h"
+#include "UIContext.h"
+#include "StateMachine.h"
 #include <algorithm>
+
+namespace {
+// 仅当前同步事件分发作用域有效；事件结束即恢复（非跨事件 last source）
+thread_local bool g_keyboardEventActive = false;
+
+bool isKeyboardFocusKey(KeyCode kc) {
+    switch (kc) {
+        case KeyCode::Tab:
+        case KeyCode::Left:
+        case KeyCode::Right:
+        case KeyCode::Up:
+        case KeyCode::Down:
+        case KeyCode::Home:
+        case KeyCode::End:
+        case KeyCode::PageUp:
+        case KeyCode::PageDown:
+        case KeyCode::Return:
+        case KeyCode::Space:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool isKeyboardFocusEvent(const Event& ev) {
+    return ev.m_type == EventType::KeyDown && isKeyboardFocusKey(ev.keyEvent.keycode);
+}
+
+bool isPointerDownEvent(const Event& ev) {
+    return ev.m_type == EventType::MouseDown || ev.m_type == EventType::FingerDown;
+}
+
+void notifyPointerDownRecursive(UIContext* ctx) {
+    if (!ctx) return;
+    if (ctx->focusManager) {
+        if (Control* cur = ctx->focusManager->getCurrentFocused())
+            cur->setFocusByKeyboard(false);
+    }
+    for (auto* child : ctx->children)
+        notifyPointerDownRecursive(child);
+}
+}   // namespace
 
 FocusManager::FocusManager()
 {
@@ -64,7 +108,8 @@ int FocusManager::getVisibleBoundaryCountExcluding(const Control* exclude) const
     return count;
 }
 
-void FocusManager::notifyControlFocused(Control* ctl, bool byKeyboard) {
+void FocusManager::notifyControlFocused(Control* ctl, bool /*byKeyboard*/) {
+    // 检视清理：byKeyboard 为兼容形参（来源由 setFocused/setFocusByKeyboard 统一写入）
     if (!ctl) return;
     if (ctl->getFocused()) {
         if (m_currentFocused == ctl) return;
@@ -87,13 +132,53 @@ void FocusManager::clearFocus() {
 }
 
 bool FocusManager::focusControl(Control* ctl) {
+    return focusControl(ctl, false);
+}
+
+bool FocusManager::focusControl(Control* ctl, bool byKeyboard) {
     if (!ctl || !ctl->isFocusable() || !ctl->getVisible() || !ctl->getEnable())
         return false;
     if (m_currentFocused && m_currentFocused != ctl)
         m_currentFocused->setFocused(false, false);
-    ctl->setFocused(true, true);
+    if (ctl->getFocused())
+        ctl->setFocusByKeyboard(byKeyboard);   // 已聚焦刷新来源，不重复 onFocusGained
+    else
+        ctl->setFocused(true, byKeyboard);
     m_currentFocused = ctl;
     return true;
+}
+
+void FocusManager::notifyPointerDownInWindow(UIContext* ctx) {
+    if (!ctx) return;
+    UIContext* root = ctx;
+    while (root->owner) root = root->owner;
+    notifyPointerDownRecursive(root);
+}
+
+void FocusManager::notifyKeyboardInput(UIContext* ctx) {
+    if (!ctx || !ctx->focusManager) return;
+    if (Control* cur = ctx->focusManager->getCurrentFocused()) {
+        if (cur->getFocused()) cur->setFocusByKeyboard(true);
+    }
+}
+
+bool FocusManager::isKeyboardEventInProgress() {
+    return g_keyboardEventActive;
+}
+
+FocusManager::EventDispatchScope::EventDispatchScope(UIContext* ctx, const Event& event) {
+    m_prevKeyboard = g_keyboardEventActive;
+    const bool keyboardEvent = isKeyboardFocusEvent(event);
+    g_keyboardEventActive = keyboardEvent;
+    if (isPointerDownEvent(event)) {
+        notifyPointerDownInWindow(ctx);      // 仅改来源标记，不改焦点归属/不触发回调
+    } else if (keyboardEvent) {
+        notifyKeyboardInput(ctx);            // 焦点对象未变时也标记当前焦点为键盘来源
+    }
+}
+
+FocusManager::EventDispatchScope::~EventDispatchScope() {
+    g_keyboardEventActive = m_prevKeyboard;
 }
 
 Control* FocusManager::findFocusScope(Control* ctl)
@@ -309,7 +394,7 @@ bool FocusManager::focusFirstBoundaryInteriorPrev(Control* fromScope)
     return false;
 }
 
-bool FocusManager::focusFirstInScope(Control* scope)
+bool FocusManager::focusFirstInScope(Control* scope, bool byKeyboard)
 {
     if (!scope) return false;
     // 键盘/焦点切换激活 scope 时通知（如 WinFrame 提升到顶层）
@@ -318,7 +403,7 @@ bool FocusManager::focusFirstInScope(Control* scope)
         if (isDescendantOf(scope, c) && isEffectivelyVisible(c) && c->getEnable()) {
             if (m_currentFocused && m_currentFocused != c)
                 m_currentFocused->setFocused(false, false);
-            c->setFocused(true, true);
+            c->setFocused(true, byKeyboard);
             m_currentFocused = c;
             return true;
         }
@@ -327,7 +412,7 @@ bool FocusManager::focusFirstInScope(Control* scope)
     if (scope->isFocusable() && scope->getVisible()) {
         if (m_currentFocused && m_currentFocused != scope)
             m_currentFocused->setFocused(false, false);
-        scope->setFocused(true, true);
+        scope->setFocused(true, byKeyboard);
         m_currentFocused = scope;
         return true;
     }

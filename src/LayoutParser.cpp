@@ -24,6 +24,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <exception>
 #include <initializer_list>
@@ -64,6 +65,11 @@ shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
     m_componentFrames.clear();
     m_componentInstanceIds.clear();
     m_componentInstanceSeq = 0;
+    m_componentRootWarned.clear();
+    m_pendingContextMenuBindings.clear();
+    m_contextMenuById.clear();
+    m_duplicateContextMenuIds.clear();
+    m_contextMenuWarned.clear();
     m_rawJsonContent = jsonContent;
     m_currentLineNo = 1;
     m_currentJsonPath = "root";
@@ -201,6 +207,9 @@ shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
     // 确保 setFontSize/setCaption 等能真正 recreate（否则字体已释放、文本缓存仍旧）。
     applyPendingComponentParts();
 
+    // CR20261211005：context-menu-id 延迟绑定（目标/菜单创建顺序无关）
+    applyPendingContextMenuBindings();
+
     // 字体继承后处理：未显式声明 font/fontSize 的控件沿父链继承最近显式值
     resolveFontInheritance(root.get());
 
@@ -285,6 +294,11 @@ void LayoutParser::clear() {
     m_componentFrames.clear();
     m_componentInstanceIds.clear();
     m_componentInstanceSeq = 0;
+    m_componentRootWarned.clear();
+    m_pendingContextMenuBindings.clear();
+    m_contextMenuById.clear();
+    m_duplicateContextMenuIds.clear();
+    m_contextMenuWarned.clear();
 }
 
 void LayoutParser::reset() {
@@ -468,8 +482,42 @@ shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, i
     // 顶层裸 MenuBar 分支已提前 return nullptr（入 m_menuBars，由挂 BENCH 路径承担），天然豁免。
     adoptContext(result);
 
+    // CR20261211005：context-menu-id 显式模式（延迟绑定，优先于同目标旧强/弱绑定与内嵌菜单）
+    bool queuedIdBinding = false;
+    if (result && j.contains(PropertyNames::kJsonContextMenuId)) {
+        const auto& idVal = j[PropertyNames::kJsonContextMenuId];
+        const string targetId = j.value(PropertyNames::kId, string());
+        if (idVal.is_string() && !idVal.get<string>().empty()) {
+            if (dynamic_cast<ContextMenu*>(result.get())) {
+                // ContextMenu 自身不作为绑定目标：忽略并跳过内嵌创建（防自引用/环）
+                warnContextMenuOnce("self:" + targetId,
+                                    "context-menu-id ignored on context-menu control \"" + targetId + "\"");
+                queuedIdBinding = true;
+            } else if (auto* ci = dynamic_cast<ControlImpl*>(result.get())) {
+                const string menuId = idVal.get<string>();
+                // P0-1：进入显式 ID 模式即刻清除已有强/弱绑定并移除该目标旧 pending
+                ci->clearContextMenuBinding();
+                erasePendingContextMenuForTarget(ci);
+                if (j.contains(PropertyNames::kJsonContextMenu) &&
+                    j[PropertyNames::kJsonContextMenu].is_object()) {
+                    warnContextMenuOnce("precedence:" + targetId,
+                        "both context-menu-id and context-menu present on control \"" + targetId +
+                        "\"; context-menu-id takes precedence");
+                }
+                auto targetSp = std::dynamic_pointer_cast<ControlImpl>(result);
+                m_pendingContextMenuBindings.push_back(
+                    {targetSp, menuId, targetId, m_currentJsonPath});
+                queuedIdBinding = true;
+            }
+        } else {
+            warnContextMenuOnce("invalid:" + targetId,
+                                "context-menu-id must be a non-empty string; ignored (control \"" + targetId + "\")");
+        }
+    }
+
     // 右键上下文菜单（决策点 2-C）：控件级 "contextMenu" 键（内嵌 items，复用 populateMenuPanel）
-    if (result && j.contains(PropertyNames::kJsonContextMenu) && j[PropertyNames::kJsonContextMenu].is_object()) {
+    if (result && !queuedIdBinding &&
+        j.contains(PropertyNames::kJsonContextMenu) && j[PropertyNames::kJsonContextMenu].is_object()) {
         auto cm = make_shared<ContextMenu>(parent, 1.f, 1.f);
         const auto& cmj = j[PropertyNames::kJsonContextMenu];
         if (cmj.contains(PropertyNames::kItems) && cmj[PropertyNames::kItems].is_array()) {
@@ -477,6 +525,8 @@ shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, i
         }
         if (auto* ci = dynamic_cast<ControlImpl*>(result.get())) {
             ci->setContextMenu(cm);
+            // 外层内嵌强绑定覆盖模板先前 pending 局部 ID 弱绑定（不因后置弱绑定反向覆盖）
+            erasePendingContextMenuForTarget(ci);
         }
     }
 
@@ -1008,7 +1058,7 @@ shared_ptr<Control> LayoutParser::parseTabControl(const json& j, Control* parent
     {
         static const char* kTabColorKeys[] = {
             PropertyNames::kTabBackground, PropertyNames::kTabHoverBackground,
-            PropertyNames::kTabSelectedBackground, PropertyNames::kTabIndicatorColor,
+            PropertyNames::kTabSelectedBackground, PropertyNames::kTabScrollbarThumbColor,
             PropertyNames::kTabContentBackground };
         for (const char* key : kTabColorKeys) {
             if (j.contains(key) && j[key].is_string()) {
@@ -1076,6 +1126,18 @@ shared_ptr<Control> LayoutParser::parseTabControl(const json& j, Control* parent
                 if (slot) {
                     tc->setTabLeadingControl(idx, slot);
                     tc->setTabLeadingInteractive(idx, true);
+                }
+            }
+            // CR20261223001：页签尾部槽（声明式默认 interactive=true 抑制切页）
+            if (tj.contains(PropertyNames::kJsonTrailingControl)) {
+                if (tj[PropertyNames::kJsonTrailingControl].is_object()) {
+                    auto slot = parseSlotControl(tj[PropertyNames::kJsonTrailingControl], "tab-control trailingControl");
+                    if (slot) {
+                        tc->setTabTrailingControl(idx, slot);
+                        tc->setTabTrailingInteractive(idx, true);
+                    }
+                } else {
+                    logWarn("tab-control trailingControl: must be an object, skipped");
                 }
             }
         }
@@ -1635,6 +1697,10 @@ shared_ptr<Panel> LayoutParser::parsePanel(const json& j, Control* parent) {
 
     if (j.contains(PropertyNames::kTransparent) && j[PropertyNames::kTransparent].is_boolean()) {
         panel->setTransparent(j[PropertyNames::kTransparent].get<bool>());
+    }
+    // CR20261216001：clip-children 声明式解析（T6 组件实例按视觉 R*t 裁剪）
+    if (j.contains(PropertyNames::kClipChildren) && j[PropertyNames::kClipChildren].is_boolean()) {
+        panel->setClipChildren(j[PropertyNames::kClipChildren].get<bool>());
     }
 
     if (j.contains(PropertyNames::kJsonBgColor)) {
@@ -3288,6 +3354,7 @@ shared_ptr<ContextMenu> LayoutParser::parseContextMenu(const json& j, Control* p
     cm->create();
     cm->syncSize();   // CR20261112002/B3：create 后字体真实可用，强制重算并同步外框
     m_popupLifetime.push_back(cm);
+    registerContextMenuId(cmId, cm);   // CR20261211005：注册独立菜单 id（延迟绑定用）
     return cm;
 }
 
@@ -3862,8 +3929,8 @@ void LayoutParser::parseEvents(shared_ptr<ControlImpl> ctrl, const json& j) {
             if (it == m_handlers.end()) logMissingHandler(handlerName, ctrlId);   // P0-89
             if (it != m_handlers.end()) {
                 auto handler = it->second;
-                tv->setOnSelect([handler, tv](shared_ptr<TreeView>, const string&) {
-                    handler(tv);
+                tv->setOnSelect([handler](shared_ptr<TreeView> sender, const string&) {
+                    handler(sender);
                 });
             }
         }
@@ -4143,8 +4210,7 @@ static void bindProperty(DataContext* dataContext, shared_ptr<ControlImpl> ctrl,
     if (prop == PropertyNames::kCheckState) {
             if (auto cb = dynamic_pointer_cast<CheckBox>(ctrl)) {
                 auto s = source;
-                shared_ptr<CheckBox> weakCB = cb;
-                cb->setOnCheckChanged([s, dataContext, weakCB](shared_ptr<CheckBox>, CheckState, CheckState newState) {
+                cb->setOnCheckChanged([s, dataContext](shared_ptr<CheckBox>, CheckState, CheckState newState) {
                     string vs = PropertyNames::kCheckUnchecked;
                     if (newState == CheckState::Checked) vs = PropertyNames::kCheckChecked;
                     else if (newState == CheckState::Indeterminate) vs = PropertyNames::kCheckIndeterminate;
@@ -4184,6 +4250,96 @@ void LayoutParser::parseBindings(shared_ptr<ControlImpl> ctrl, const json& j) {
         bindProperty(m_dataContext, ctrl, prop, source, mode);
     }
     popJsonPath();
+}
+
+// ==================== CR20261211005：context-menu-id 延迟绑定 ====================
+
+void LayoutParser::warnContextMenuOnce(const string& key, const string& message) {
+    if (m_contextMenuWarned.insert(key).second) logWarn(message);
+}
+
+void LayoutParser::registerContextMenuId(const string& id, const shared_ptr<ContextMenu>& menu) {
+    if (id.empty()) return;
+    if (m_contextMenuById.find(id) != m_contextMenuById.end()) {
+        m_duplicateContextMenuIds.insert(id);
+        warnContextMenuOnce("duplicate:" + id,
+            "duplicate context-menu id \"" + id + "\"; targets referencing it will not be bound");
+        return;
+    }
+    m_contextMenuById[id] = menu;
+}
+
+void LayoutParser::erasePendingContextMenuForTarget(Control* target) {
+    if (!target) return;
+    m_pendingContextMenuBindings.erase(
+        std::remove_if(m_pendingContextMenuBindings.begin(), m_pendingContextMenuBindings.end(),
+            [target](const PendingContextMenuBinding& p) {
+                return p.target.lock().get() == target;
+            }),
+        m_pendingContextMenuBindings.end());
+}
+
+void LayoutParser::collectLocalContextMenuIds(const json& node, unordered_set<string>& out) const {
+    if (node.is_object()) {
+        auto tit = node.find(PropertyNames::kJsonType);
+        auto iit = node.find(PropertyNames::kId);
+        // P0-2：仅收集 type:"context-menu" 控制节点 id，不收集 items/rows/菜单条目的数据 id
+        if (tit != node.end() && tit->is_string() &&
+            tit->get<string>() == PropertyNames::kControlTypeContextMenu &&
+            iit != node.end() && iit->is_string() && !iit->get<string>().empty()) {
+            out.insert(iit->get<string>());
+        }
+        for (auto it = node.begin(); it != node.end(); ++it)
+            collectLocalContextMenuIds(it.value(), out);
+    } else if (node.is_array()) {
+        for (const auto& item : node)
+            collectLocalContextMenuIds(item, out);
+    }
+}
+
+void LayoutParser::applyPendingContextMenuBindings() {
+    unordered_set<string> warned;
+    auto warnOnce = [&](const string& key, const string& msg) {
+        if (warned.insert(key).second) logWarn(msg);
+    };
+    for (auto& pending : m_pendingContextMenuBindings) {
+        auto target = pending.target.lock();
+        if (!target) continue;
+        const string who = pending.targetId.empty() ? string("<no-id>") : pending.targetId;
+        auto fail = [&](const string& reason) {
+            // 显式模式失败/跳过：保持/恢复为无强/弱绑定，绝不回退旧对象/内层绑定
+            target->clearContextMenuBinding();
+            warnOnce(reason + ":" + pending.menuId,
+                     "context-menu-id \"" + pending.menuId + "\" on control \"" + who +
+                     "\": " + reason + "; ignored");
+        };
+        auto menuIt = m_contextMenuById.find(pending.menuId);
+        if (menuIt == m_contextMenuById.end()) {
+            if (m_controlsById.count(pending.menuId))
+                fail("does not reference a context-menu control");
+            else
+                fail("not found");
+            continue;
+        }
+        if (m_duplicateContextMenuIds.count(pending.menuId)) {
+            fail("ambiguous duplicate context-menu id");
+            continue;
+        }
+        auto menu = menuIt->second.lock();
+        if (!menu || !menu->isBindingValid()) {
+            fail("context-menu unavailable or detached");
+            continue;
+        }
+        if (target.get() == menu.get()) {
+            fail("self reference");
+            continue;
+        }
+        weak_ptr<ContextMenu> ref(menu);
+        target->setContextMenuRef(ref);
+    }
+    m_pendingContextMenuBindings.clear();
+    m_contextMenuById.clear();
+    m_duplicateContextMenuIds.clear();
 }
 
 void LayoutParser::parseChildren(shared_ptr<Control> container, const json& j) {
@@ -4668,21 +4824,37 @@ void LayoutParser::remapEvents(json& node, const json& instanceEvents) {
     }
 }
 
-void LayoutParser::prefixIds(json& node, const string& prefix) {
+void LayoutParser::prefixIds(json& node, const string& prefix,
+                             const unordered_set<string>* localContextMenuIds) {
     if (node.is_object()) {
         // Prefix the id if present
         if (node.contains(PropertyNames::kId) && node[PropertyNames::kId].is_string()) {
             string originalId = node[PropertyNames::kId].get<string>();
             node[PropertyNames::kId] = prefix + "__" + originalId;
         }
+        // CR20261211005：仅非组件实例控制节点命中本模板局部 ContextMenu id 时改写引用；
+        // 组件实例节点保持字面量（仅顶层/全局 ID）；数据条目同名字符串不参与。
+        if (localContextMenuIds &&
+            node.contains(PropertyNames::kJsonContextMenuId) &&
+            node[PropertyNames::kJsonContextMenuId].is_string()) {
+            const bool isComponentInstance =
+                node.contains(PropertyNames::kJsonType) &&
+                node[PropertyNames::kJsonType].is_string() &&
+                m_components.find(node[PropertyNames::kJsonType].get<string>()) != m_components.end();
+            if (!isComponentInstance) {
+                const string menuId = node[PropertyNames::kJsonContextMenuId].get<string>();
+                if (localContextMenuIds->find(menuId) != localContextMenuIds->end())
+                    node[PropertyNames::kJsonContextMenuId] = prefix + "__" + menuId;
+            }
+        }
 
         // Recurse
         for (auto it = node.begin(); it != node.end(); ++it) {
-            prefixIds(it.value(), prefix);
+            prefixIds(it.value(), prefix, localContextMenuIds);
         }
     } else if (node.is_array()) {
         for (auto& item : node) {
-            prefixIds(item, prefix);
+            prefixIds(item, prefix, localContextMenuIds);
         }
     }
 }
@@ -4877,13 +5049,6 @@ void LayoutParser::applyComponentParts(const string& name, const json& compDef,
         return;
     }
 
-    auto expectedType = [](const string& schema, ControlType& out) {
-        if (schema == PropertyNames::kControlTypeLabel) { out = ControlType::Label; return true; }
-        if (schema == PropertyNames::kControlTypeButton) { out = ControlType::Button; return true; }
-        if (schema == PropertyNames::kControlTypePanel) { out = ControlType::Panel; return true; }
-        return false;
-    };
-
     for (auto it = partsVal.begin(); it != partsVal.end(); ++it) {
         const string& partName = it.key();
         if (!validComponentPartToken(partName) || partName == "$root") {
@@ -4932,6 +5097,12 @@ void LayoutParser::applyComponentParts(const string& name, const json& compDef,
             }
         }
         if (unknownField) continue;
+        if (schema == "image" && it.value().contains("image") &&
+            it.value().contains("image-resource")) {
+            logWarn("component \"" + name + "\" part \"" + partName +
+                    "\" image and image-resource are mutually exclusive");
+            continue;
+        }
 
         const bool isRootTarget = (id == "$root");
         string fullId;
@@ -4971,8 +5142,8 @@ void LayoutParser::applyComponentParts(const string& name, const json& compDef,
                         "\" target is not a direct child (cross-level rejected): " + fullId);
                 continue;
             }
-            ControlType expected = ControlType::None;
-            if (expectedType(schema, expected) && target->getControlType() != expected) {
+            ControlType expected = PartTypeRegistry::controlTypeForSchema(schema);
+            if (expected != ControlType::None && target->getControlType() != expected) {
                 logWarn("component \"" + name + "\" part \"" + partName +
                         "\" schema/type mismatch: " + schema);
                 continue;
@@ -5030,6 +5201,145 @@ void LayoutParser::finalizePendingCheckBoxCaptions() {
         if (entry.fontSizeSet) entry.box->setCaptionSize(entry.fontSize);
         entry.box->rebuildCaptionAfterParse();
     }
+}
+
+// CR20261216001：组件模板根设计尺寸 D（仅 panel + 有限正数 number w/h）与实例外部 R 解析。
+// 复刻 parseRect 字段语义（number/百分比字符串，缺失补 0 诊断，非数值忽略），
+// 并额外拒绝 NaN/Inf/非正尺寸：外部 R 统一回退模板 D（1:1）并诊断。
+bool LayoutParser::extractComponentDesignSize(const json& expanded, float& outW, float& outH) const {
+    if (!expanded.is_object()) return false;
+    if (!expanded.contains(PropertyNames::kJsonType) || !expanded[PropertyNames::kJsonType].is_string())
+        return false;
+    if (expanded[PropertyNames::kJsonType].get<string>() != PropertyNames::kControlTypePanel)
+        return false;
+    if (!expanded.contains(PropertyNames::kJsonRect) || !expanded[PropertyNames::kJsonRect].is_object())
+        return false;
+    const json& rj = expanded[PropertyNames::kJsonRect];
+    if (!rj.contains(PropertyNames::kJsonW) || !rj.contains(PropertyNames::kJsonH)) return false;
+    if (!rj[PropertyNames::kJsonW].is_number() || !rj[PropertyNames::kJsonH].is_number()) return false;
+    const double dw = rj[PropertyNames::kJsonW].get<double>();
+    const double dh = rj[PropertyNames::kJsonH].get<double>();
+    if (!std::isfinite(dw) || !std::isfinite(dh) || dw <= 0.0 || dh <= 0.0) return false;
+    const float fw = static_cast<float>(dw);
+    const float fh = static_cast<float>(dh);
+    if (!std::isfinite(fw) || !std::isfinite(fh) || fw <= 0.0f || fh <= 0.0f) return false;
+    outW = fw;
+    outH = fh;
+    return true;
+}
+
+void LayoutParser::parseComponentExternalRect(const json& instanceJ, const json& templateRootRect,
+                                               float designW, float designH, const string& compName,
+                                               SRect& outR) const {
+    // 默认 R = 模板根 rect（1:1，保留模板根 x/y；缺失归一 0）
+    SRect fallback;
+    fallback.left = 0.0f; fallback.top = 0.0f;
+    fallback.width = designW; fallback.height = designH;
+    if (templateRootRect.is_object()) {
+        auto readDefault = [&](const char* key, float& pixel, bool& isPct, float& pct) {
+            if (!templateRootRect.contains(key)) return;
+            const json& v = templateRootRect[key];
+            if (v.is_number()) {
+                const double d = v.get<double>();
+                if (std::isfinite(d)) {
+                    const float f = static_cast<float>(d);
+                    if (std::isfinite(f)) pixel = f;
+                }
+            } else if (v.is_string()) {
+                const string str = v.get<string>();
+                if (str.size() > 1 && str.back() == '%') {
+                    char* end = nullptr;
+                    const float val = std::strtof(str.c_str(), &end);
+                    if (end != str.c_str() && end == str.c_str() + (str.size() - 1) &&
+                        std::isfinite(val)) {
+                        isPct = true;
+                        pct = val;
+                    }
+                }
+            }
+        };
+        readDefault(PropertyNames::kJsonX, fallback.left, fallback.leftIsPct, fallback.leftPct);
+        readDefault(PropertyNames::kJsonY, fallback.top, fallback.topIsPct, fallback.topPct);
+    }
+
+    if (!instanceJ.is_object() || !instanceJ.contains(PropertyNames::kJsonRect) ||
+        !instanceJ[PropertyNames::kJsonRect].is_object()) {
+        outR = fallback;   // 缺失/非对象：R = 模板根 D（保留模板 x/y）
+        return;
+    }
+
+    const json& rj = instanceJ[PropertyNames::kJsonRect];
+    bool nonFinite = false;
+    auto parseField = [&](const char* key, float& pixel, bool& isPct, float& pct) {
+        if (!rj.contains(key)) return;
+        const json& v = rj[key];
+        if (v.is_number()) {
+            const double d = v.get<double>();
+            if (!std::isfinite(d)) { nonFinite = true; return; }
+            const float f = static_cast<float>(d);
+            if (!std::isfinite(f)) { nonFinite = true; return; }
+            pixel = f;
+        } else if (v.is_string()) {
+            const string str = v.get<string>();
+            if (str.size() > 1 && str.back() == '%') {
+                char* end = nullptr;
+                const float val = std::strtof(str.c_str(), &end);
+                if (end != str.c_str() && end == str.c_str() + (str.size() - 1)) {
+                    if (!std::isfinite(val)) { nonFinite = true; return; }
+                    isPct = true;
+                    pct = val;
+                }
+                // 非法百分比字符串：按 parseRect 语义忽略补 0
+            }
+        }
+        // 非 number / 非 percent string：忽略补 0（保持 parseRect 行为）
+    };
+
+    float l = 0.0f, t = 0.0f, w = 0.0f, h = 0.0f;
+    bool lp = false, tp = false, wp = false, hp = false;
+    float lv = 0.0f, tv = 0.0f, wv = 0.0f, hv = 0.0f;
+    parseField(PropertyNames::kJsonX, l, lp, lv);
+    parseField(PropertyNames::kJsonY, t, tp, tv);
+    parseField(PropertyNames::kJsonW, w, wp, wv);
+    parseField(PropertyNames::kJsonH, h, hp, hv);
+
+    vector<string> missing;
+    if (!rj.contains(PropertyNames::kJsonX)) missing.push_back(PropertyNames::kJsonX);
+    if (!rj.contains(PropertyNames::kJsonY)) missing.push_back(PropertyNames::kJsonY);
+    if (!rj.contains(PropertyNames::kJsonW)) missing.push_back(PropertyNames::kJsonW);
+    if (!rj.contains(PropertyNames::kJsonH)) missing.push_back(PropertyNames::kJsonH);
+    if (!missing.empty()) {
+        string fields;
+        for (size_t i = 0; i < missing.size(); ++i) {
+            if (i > 0) fields += ", ";
+            fields += missing[i];
+        }
+        logWarn("rect missing field(s): " + fields + ", defaulting to 0");
+    }
+
+    if (nonFinite) {
+        logWarn("component \"" + compName +
+                "\" instance rect contains non-finite value; falling back to template design rect");
+        outR = fallback;
+        return;
+    }
+
+    // 百分比尺寸在父解析前保留标记（像素暂 0，派生缩放暂 1）；数值尺寸必须 > 0
+    const bool wPctOk = wp && std::isfinite(wv) && wv > 0.0f;
+    const bool hPctOk = hp && std::isfinite(hv) && hv > 0.0f;
+    const bool wNumOk = !wp && std::isfinite(w) && w > 0.0f;
+    const bool hNumOk = !hp && std::isfinite(h) && h > 0.0f;
+    if (!(wPctOk || wNumOk) || !(hPctOk || hNumOk)) {
+        logWarn("component \"" + compName +
+                "\" instance rect width/height invalid (need finite > 0); falling back to template design rect");
+        outR = fallback;
+        return;
+    }
+
+    SRect r(l, t, wp ? 0.0f : w, hp ? 0.0f : h);
+    r.leftIsPct = lp; r.topIsPct = tp; r.widthIsPct = wp; r.heightIsPct = hp;
+    r.leftPct = lv; r.topPct = tv; r.widthPct = wv; r.heightPct = hv;
+    outR = r;
 }
 
 shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const json& instanceJ, Control* parent, int index) {
@@ -5113,7 +5423,12 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
 
     // Prefix IDs for uniqueness (BEFORE injecting instance id/rect, so root ID isn't double-prefixed)
     const string idPrefix = instanceId;
-    prefixIds(expanded, idPrefix);
+    // CR20261211005：仅收集模板内 type:"context-menu" 控制节点 id（P0-2）
+    {
+        unordered_set<string> localContextMenuIds;
+        collectLocalContextMenuIds(expanded, localContextMenuIds);
+        prefixIds(expanded, idPrefix, &localContextMenuIds);
+    }
     buildComponentChildSegments(m_componentFrames.back(), expanded, compDef, idPrefix);
 
     // Inject instance attributes LAST so they override template/defaults without double-prefixing
@@ -5122,9 +5437,7 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
     } else {
         expanded[PropertyNames::kId] = instanceId;
     }
-    if (instanceJ.contains(PropertyNames::kJsonRect) && instanceJ[PropertyNames::kJsonRect].is_object()) {
-        expanded[PropertyNames::kJsonRect] = instanceJ[PropertyNames::kJsonRect];
-    }
+    // 新路径保留模板 D；旧路径的实例 rect 覆盖已在上方完成
     // Forward other standard control attributes
     for (const string& attr : {"xScale", "yScale", "enable", "visible"}) {
         if (instanceJ.contains(attr)) {
@@ -5132,8 +5445,55 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
         }
     }
 
+    // CR20261216001：先按模板根 panel + 有限正数 D 判定整体缩放路径；
+    // 否则保持旧行为（实例 rect 覆盖模板根、无派生缩放、不崩溃）。
+    float componentDesignW = 0.0f;
+    float componentDesignH = 0.0f;
+    const bool useComponentScale = extractComponentDesignSize(expanded, componentDesignW, componentDesignH);
+    const bool templateRootIsPanel = expanded.is_object() &&
+        expanded.contains(PropertyNames::kJsonType) && expanded[PropertyNames::kJsonType].is_string() &&
+        expanded[PropertyNames::kJsonType].get<string>() == PropertyNames::kControlTypePanel;
+    if (!useComponentScale) {
+        if (!templateRootIsPanel && expanded.is_object() &&
+            expanded.contains(PropertyNames::kJsonType) && expanded[PropertyNames::kJsonType].is_string()) {
+            const string rootType = expanded[PropertyNames::kJsonType].get<string>();
+            if (m_componentRootWarned.insert("nonpanel:" + name).second) {
+                logWarn("component \"" + name + "\" template root type \"" + rootType +
+                        "\" is not panel; overall instance scaling supports panel roots only, "
+                        "falling back to legacy behavior (wrap non-container roots in a transparent panel)");
+            }
+        } else if (templateRootIsPanel) {
+            if (m_componentRootWarned.insert("invalidd:" + name).second) {
+                logWarn("component \"" + name +
+                        "\" template root rect has no finite positive design w/h; "
+                        "falling back to legacy behavior (instance will not scale)");
+            }
+        }
+    }
+    // 旧路径：实例 rect 覆盖模板根（保持既有兼容行为）；新路径保留模板根 D 供 parseControl 解析
+    if (!useComponentScale && instanceJ.contains(PropertyNames::kJsonRect) &&
+        instanceJ[PropertyNames::kJsonRect].is_object()) {
+        expanded[PropertyNames::kJsonRect] = instanceJ[PropertyNames::kJsonRect];
+    }
+
     // Parse the expanded template
     shared_ptr<Control> result = parseControl(expanded, parent, index);
+
+    if (result && useComponentScale) {
+        json emptyRootRect = json::object();
+        const json& templateRootRect = (expanded.contains(PropertyNames::kJsonRect) &&
+                                        expanded[PropertyNames::kJsonRect].is_object())
+            ? expanded[PropertyNames::kJsonRect] : emptyRootRect;
+        SRect externalR;
+        parseComponentExternalRect(instanceJ, templateRootRect, componentDesignW, componentDesignH,
+                                   name, externalR);
+        if (auto* rootImpl = dynamic_cast<ControlImpl*>(result.get())) {
+            rootImpl->markAsComponentRoot(componentDesignW, componentDesignH);
+            rootImpl->applyComponentExternalRect(externalR);
+            if (auto* rootPanel = dynamic_cast<Panel*>(result.get()))
+                rootPanel->setRect(externalR);   // 以 D 幂等重排/解析百分比，保证时序确定
+        }
+    }
 
     if (result && ctx && rootKey)
         ctx->registerNestedComponentRoot(rootKey, instanceId, name, result,

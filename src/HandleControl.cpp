@@ -274,13 +274,14 @@ void HandleControl::updateResize(const SPoint& mousePos)
         newScreen.height = m_minHeight;
     }
 
-    // 屏幕坐标 → 局部坐标
+    // 屏幕坐标 → 局部坐标（CR20261216001：组件根目标用 getRectScale 排除 R/D 派生，
+    // 得到外部 R 尺寸；普通控件等价原 getScaleXX/YY）
     Control* parent = m_target->getParent();
     SRect parentDraw = parent->getDrawRect();
     float scaleX = parent->getScaleXX();
     float scaleY = parent->getScaleYY();
-    float targetScaleX = m_target->getScaleXX();
-    float targetScaleY = m_target->getScaleYY();
+    float targetScaleX = m_target->getRectScaleXX();
+    float targetScaleY = m_target->getRectScaleYY();
 
     float localLeft   = (newScreen.left - parentDraw.left) / scaleX;
     float localTop    = (newScreen.top  - parentDraw.top)  / scaleY;
@@ -466,18 +467,21 @@ void HandleControl::draw()
         return;
     }
 
-    // 校正自身位置（跟随目标）
-    SRect tr = m_target->getRect();
-    float halfHandle = m_handleSize / 2.0f;
-    setRect(SRect(
-        tr.left - halfHandle,
-        tr.top - halfHandle,
-        tr.width  + m_handleSize,
-        tr.height + m_handleSize
-    ));
-
-    // 获取目标控件屏幕坐标
+    // 获取目标控件屏幕坐标（视觉 R×t）；自身占位由目标视觉矩形逆映射到父局部坐标，
+    // CR20261216001 P1-2：t != 1 时也覆盖视觉 R×t + 手柄区。
     SRect targetScreen = m_target->getDrawRect();
+    float halfHandle = m_handleSize / 2.0f;
+    Control* parent = m_target->getParent();
+    SRect parentDraw = parent ? parent->getDrawRect() : SRect(0, 0, 0, 0);
+    float psx = parent ? parent->getScaleXX() : 1.0f;
+    float psy = parent ? parent->getScaleYY() : 1.0f;
+    if (psx == 0.0f) psx = 1.0f;
+    if (psy == 0.0f) psy = 1.0f;
+    const float selfLeft = (targetScreen.left - halfHandle - parentDraw.left) / psx;
+    const float selfTop  = (targetScreen.top  - halfHandle - parentDraw.top)  / psy;
+    const float selfW    = (targetScreen.width  + m_handleSize) / psx;
+    const float selfH    = (targetScreen.height + m_handleSize) / psy;
+    setRect(SRect(selfLeft, selfTop, selfW, selfH));
     updateHandleAreas(targetScreen);
 
     GraphTool::DrawingContext ctx(getRenderDevice());

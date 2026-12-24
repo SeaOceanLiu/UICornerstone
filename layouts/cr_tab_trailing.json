@@ -1,0 +1,33 @@
+{
+  "viewport": {
+    "width": 800,
+    "height": 500,
+    "background": "#10141CFF"
+  },
+  "controls": [
+    {
+      "type": "tab-control",
+      "id": "crTabTrail",
+      "rect": { "x": 20, "y": 20, "w": 420, "h": 220 },
+      "position": "top",
+      "tab-background": "#25252A",
+      "tab-hover-background": "#2F3038",
+      "tab-selected-background": "#3D4050",
+      "tab-scrollbar-thumb-color": "#007ACC",
+      "selected-text": "#EBEBEB",
+      "tabs": [
+        {
+          "title": "A",
+          "leadingControl": { "type": "check-box", "checked": true },
+          "trailingControl": { "type": "button", "caption": "x" },
+          "page": { "type": "panel" }
+        },
+        {
+          "title": "B",
+          "trailingControl": { "type": "label", "caption": "B" },
+          "page": { "type": "panel" }
+        }
+      ]
+    }
+  ]
+}

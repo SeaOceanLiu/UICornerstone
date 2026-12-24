@@ -1,5 +1,7 @@
 ﻿# CR20261102001 — CSS-like 主题样式表 / 类与角色（分析 + 设计）
 
+> 历史键说明（CR20261223003）：本文出现的旧键 `tab-indicator-color` 已全链硬改名为 `tab-scrollbar-thumb-color`（旧键废弃、无别名，不再有效）；Tab 选中指示条已取消。
+
 > 来源：`requirements/UICornerstone_配合修改清单_2026-11.md`（CR20261102001）
 > 提出方：CornerstoneDesigner
 > 状态：**已实施（2026-11-03；待设计器联验）**——核心引擎/主题运行时/C ABI/Binding/schema/文档/测试已落地；全量回归 55 OK + 4 项预存失败（基线 54+新增 test_cr_theme）。

@@ -1,5 +1,7 @@
 # TabControl（选项卡控件）需求分析
 
+> 历史说明（2026-12-23）：本文为 v1 早期分析，包含当时的“选中指示条、页签条无滚动”等方案；相关口径已由 `design/TabControl_Design.md`（v4）、`design/CR20261223001_TabControl_TrailingControl_Design.md` 与 `design/CR20261223003_TabControl_SelectedStyle_OverlayScrollbar_Rename_Design.md` 取代（当前：无选中指示条，选中背景 + `selected-text`；内缘 5 逻辑 px 悬浮滚动条默认隐藏/悬浮显隐；`tab-scrollbar-thumb-color`）。
+
 > 状态：**已拍板（2026-08-17）· 转主设计开发 Session 实施**
 > 关联：[StatusBar_Analysis.md](StatusBar_Analysis.md)（icon 机制一期拍板，Tab 直接复用）、[TreeView_Enhancement_Design.md](TreeView_Enhancement_Design.md)（JSON item 内嵌控件递归解析先例）、[ComboBox_Design.md](ComboBox_Design.md)（组合控件先例）、[Menu_Enhancement_Analysis.md](Menu_Enhancement_Analysis.md)（键盘导航后续统一）
 > 效果图：[TabControl_Preview.svg](TabControl_Preview.svg)（嵌入 §3）

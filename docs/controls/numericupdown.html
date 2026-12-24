@@ -1,4 +1,4 @@
-﻿ï»¿ï»¿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -18,10 +18,16 @@
 <p>NumericUpDown 是数值输入控件：编辑框 + 上下箭头按钮，支持范围钳位、步长/页步长、小数精度、只读模式与长按自动步进。继承链：<code>NumericUpDown → EditBox → ControlImpl → Control</code>。</p>
 
 <div class="note">缩放联动：编辑文本继承 EditBox 字体链路，置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时字号随复合缩放系数重建。</div>
+<div class="note">placeholder 着色（CR20261215003）：继承 EditBox，复用 <code>colors.text.normal</code> 规则——默认正文色时保持默认灰 <code>#808080FF</code>，显式正文色取 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；详见 <a href="editbox.html">4.9.2.1 EditBox placeholder 颜色规则</a>。</div>
 
 <figure>
   <img src="../assets/controls/numericupdown-overview.png" alt="NumericUpDown 整数、小数与只读" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>整数、两位小数和只读/占位状态对比。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/placeholder-color.png" alt="NumericUpDown 等输入控件默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>NumericUpDown placeholder 颜色对比（CR20261215003）：清空编辑文本时显示 placeholder；默认灰 <code>#808080FF</code>，显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>，如 <code>#8B5CF6FF</code> → <code>#8B5CF68C</code>）。</figcaption>
 </figure>
 
 <h2>4.15.1 控件的创建</h2>
@@ -56,6 +62,7 @@ UIControlHandle nud = UICornerstone_CreateNumericUpDown(g_inst, 20, 78, 180, 32,
 <tr><td><code>button-width</code></td><td><code>kButtonWidth</code></td><td>Float</td><td>28</td><td>箭头区宽度</td></tr>
 <tr><td><code>decimals</code></td><td><code>kDecimals</code></td><td>Int</td><td>0</td><td>小数精度（唯一 int 属性）</td></tr>
 <tr><td><code>page-step</code></td><td><code>kPageStep</code></td><td>Float</td><td>10.0</td><td>页步长</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 <a href="editbox.html">4.9.2.1</a>）</td></tr>
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0 / 100</td><td>范围</td></tr>
 <tr><td><code>range-max</code></td><td><code>kRangeMax</code></td><td>Float</td><td>0 / 100</td><td>范围</td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读模式</td></tr>

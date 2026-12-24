@@ -55,8 +55,11 @@ bool Control::GetContentPadding(float& left, float& top, float& right, float& bo
 void Control::SetEnum(const char* prop, const std::string& value) {
     if (IsValid()) UICornerstone::Dyn::API().fnSetEnum(m_state->instance, m_state->handle, prop, value.c_str());
 }
-void Control::SetPtr(const char* prop, void* value) {
-    if (IsValid()) UICornerstone::Dyn::API().fnSetPtr(m_state->instance, m_state->handle, prop, value);
+bool Control::SetPtr(const char* prop, void* value) {
+    if (!IsValid()) return false;
+    auto& api = UICornerstone::Dyn::API();
+    if (!api.fnSetPtr) return false;   // 旧 DLL 缺符号安全降级
+    return api.fnSetPtr(m_state->instance, m_state->handle, prop, value) != 0;
 }
 
 // ============================================================
@@ -156,6 +159,44 @@ UIRect Control::GetRect() const {
     UIRect r{0, 0, 0, 0};
     if (IsValid()) UICornerstone::Dyn::API().fnGetRect(m_state->instance, m_state->handle, &r.x, &r.y, &r.w, &r.h);
     return r;
+}
+void Control::SetScale(float scaleX, float scaleY) {
+    if (!IsValid()) return;
+    auto& api = UICornerstone::Dyn::API();
+    if (!api.fnSetControlScale) return;   // 旧 DLL 缺符号：安全 no-op
+    api.fnSetControlScale(m_state->instance, m_state->handle, scaleX, scaleY);
+}
+void Control::SetScaleX(float scaleX) {
+    if (!IsValid()) return;
+    auto& api = UICornerstone::Dyn::API();
+    if (!api.fnSetControlScale || !api.fnGetControlScale) return;
+    float curX = 0.0f, curY = 0.0f;
+    if (!api.fnGetControlScale(m_state->instance, m_state->handle, &curX, &curY)) return;   // Get 失败不部分写
+    api.fnSetControlScale(m_state->instance, m_state->handle, scaleX, curY);
+}
+void Control::SetScaleY(float scaleY) {
+    if (!IsValid()) return;
+    auto& api = UICornerstone::Dyn::API();
+    if (!api.fnSetControlScale || !api.fnGetControlScale) return;
+    float curX = 0.0f, curY = 0.0f;
+    if (!api.fnGetControlScale(m_state->instance, m_state->handle, &curX, &curY)) return;   // Get 失败不部分写
+    api.fnSetControlScale(m_state->instance, m_state->handle, curX, scaleY);
+}
+float Control::GetScaleX() const {
+    if (!IsValid()) return 0.0f;
+    auto& api = UICornerstone::Dyn::API();
+    if (!api.fnGetControlScale) return 0.0f;
+    float x = 0.0f, y = 0.0f;
+    if (!api.fnGetControlScale(m_state->instance, m_state->handle, &x, &y)) return 0.0f;
+    return x;
+}
+float Control::GetScaleY() const {
+    if (!IsValid()) return 0.0f;
+    auto& api = UICornerstone::Dyn::API();
+    if (!api.fnGetControlScale) return 0.0f;
+    float x = 0.0f, y = 0.0f;
+    if (!api.fnGetControlScale(m_state->instance, m_state->handle, &x, &y)) return 0.0f;
+    return y;
 }
 Control Control::AddChild(Control child) {
     if (IsValid() && child.IsValid())

@@ -32,8 +32,8 @@
 <tr><td><code>transparent</code></td><td><code>kTransparent</code></td><td>Bool</td><td>背景透明</td></tr>
 <tr><td><code>visible</code></td><td><code>kVisible</code></td><td>Bool</td><td>可见性</td></tr>
 <tr><td><code>focusable</code></td><td><code>kFocusable</code></td><td>Bool</td><td>可聚焦</td></tr>
-<tr><td><code>show-focus-ring</code></td><td><code>kShowFocusRing</code></td><td>Bool</td><td>显示焦点环</td></tr>
-<tr><td><code>focus-ring-always-visible</code></td><td><code>kFocusRingAlwaysVisible</code></td><td>Bool</td><td>焦点环常显</td></tr>
+<tr><td><code>show-focus-ring</code></td><td><code>kShowFocusRing</code></td><td>Bool</td><td>默认 true；显示焦点环（<code>false</code> 优先级最高，永不显示）</td></tr>
+<tr><td><code>focus-ring-always-visible</code></td><td><code>kFocusRingAlwaysVisible</code></td><td>Bool</td><td>默认 <b>false</b>（CR20261223002）：仅键盘来源显示；显式 <code>true</code> 覆盖来源常显（旧版默认为 true）</td></tr>
 <tr><td><code>focus-ring-color</code></td><td><code>kFocusRingColor</code></td><td>Color</td><td>焦点环颜色</td></tr>
 <tr><td><code>focus-ring-style</code></td><td><code>kFocusRingStyle</code></td><td>Enum</td><td>焦点环样式（<code>solid</code> / <code>dashed</code>）</td></tr>
 <tr><td><code>focus-boundary</code></td><td><code>kFocusBoundary</code></td><td>Bool</td><td>焦点边界</td></tr>
@@ -62,6 +62,10 @@
 <h3>7.1.1 视觉能力矩阵（按控件类型）</h3>
 <p class="note">矩阵已迁移至用户手册 <a href="declarative-syntax.html">6 声明式 UI 语法速查表 → 6.3.1 视觉能力矩阵（按控件类型）</a>（唯一权威来源，避免双份漂移）。本表为运行时属性键全量参考。</p>
 <p class="note">布局 JSON 的 <code>colors</code> 组为状态对象（<code>{normal,hover,pressed,disabled}</code> 按类型态子集）；顶层 <code>text-shadow</code> 布局键已移除（文本阴影色统一经 <code>colors.text-shadow</code>；运行时属性键 <code>text-shadow</code> 仍可用）。</p>
+<p class="note"><b>CR20261215003 placeholder 着色</b>：EditBox / TextArea / ComboBox / NumericUpDown（含 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 叶 part）的 <code>placeholder</code> 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段：默认正文色 <code>#DBDBDBFF</code> 未定制或按字节值相等时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>；显式透明保持透明；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>）；主题非默认正文色时跟随、改回默认色后回落，显式 <code>colors.text</code> 受主题显式值保护。TextArea 多行 placeholder 按 <code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap，超宽裁剪。详见 <a href="../controls/editbox.html">4.9.2.1</a> / <a href="../controls/textarea.html">4.24.2.1</a>。</p>
+
+<p class="note"><b>CR20261216001 组件实例整体缩放与通用圆角/边框/阴影</b>：不新增运行时属性键、PropertyNames、JSON 字段或 schema 字段。组件实例以模板根 <code>rect.w/h</code> 为设计尺寸 <code>D</code>、实例 <code>rect</code> 为外部 <code>R</code>，内部按 <code>S = parentScale × t × R/D</code> 缩放；外部 <code>GetRect</code>/父布局始终为 <code>R</code>。运行期调整缩放使用专用 C ABI <code>UICornerstone_SetControlScale/GetControlScale</code> 或 Binding <code>Control::SetScale*/GetScale*</code>（非属性键；<code>GetControlScale</code> 返回本地 <code>t</code>，两轴非法输入原子拒绝）。通用背景圆角、边框线宽与 <code>box-shadow</code> 圆角逻辑值按复合缩放 <code>min(sx,sy)</code> 缩放（默认 <code>scale=1</code> 视觉不变）。</p>
+<p class="note"><b>CR20261211005 context-menu-id（仅 JSON 键）</b>：控件 JSON 的 <code>"context-menu-id": "&lt;独立 ContextMenu id&gt;"</code> 延迟绑定独立菜单（全部控件创建后统一解析，顺序无关、多目标共享、销毁/reload 自动解绑）；与内嵌 <code>context-menu</code> 共存时显式 ID 优先并跳过内嵌；缺失/重复/非 ContextMenu/自引用仅运行期 warning，不回退旧绑定。该键<b>不是</b>运行时属性键，无新增 C ABI/Binding 函数；属性面板/运行时仍用 <code>SetPtr("context-menu", ...)</code> 或既有 <code>context-menu</code> 绑定。详见 <a href="../controls/contextmenu.html">4.7.4.2</a>。</p>
 
 <h2>7.2 按控件速查（字母序）</h2>
 
@@ -157,6 +161,7 @@
 <tr><td><code>list-panel</code></td><td><code>kListPanel</code></td><td>Ptr（只读）</td><td>下拉列表面板 / 滚动条句柄</td></tr>
 <tr><td><code>list-scroll-bar</code></td><td><code>kListScrollBar</code></td><td>Ptr（只读）</td><td>下拉列表面板 / 滚动条句柄</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（颜色规则见 7.1 注）</td></tr>
 </table>
 
 <h3>ContextMenu（右键菜单，绑定在任意控件的 <code>context-menu</code> 键上）</h3>
@@ -199,7 +204,7 @@
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false（P0-83：EditBox/TextArea 禁编辑，保留选择/复制/滚动）</td></tr>
 <tr><td><code>password-char</code></td><td><code>kPasswordChar</code></td><td>Bool / String</td><td>false / "●"</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（颜色规则见 7.1 注）</td></tr>
 </table>
 
 <h3>HandleControl（无 JSON 类型）</h3>
@@ -320,7 +325,11 @@
 </table>
 
 <h3>Panel（类型 <code>panel</code>）</h3>
-<p>无特有属性键（仅通用属性）；容器能力经 JSON <code>"children"</code> + <code>"layout"</code>（h-flow / v-flow / anchor / grid，见 6.5）声明，编程式经 <code>AddChild</code> / <code>CreatePanel</code>。</p>
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
+<tr><td><code>clip-children</code></td><td><code>kClipChildren</code></td><td>Bool</td><td>0（关闭）；子项裁剪（按视觉内容区；CR20261216001 起支持 JSON 直接解析）</td></tr>
+</table>
+<p>容器能力经 JSON <code>"children"</code> + <code>"layout"</code>（h-flow / v-flow / anchor / grid，见 6.5）声明，编程式经 <code>AddChild</code> / <code>CreatePanel</code>。</p>
 <p>布局子属性（需先 <code>child-id</code> 定位目标子控件）：<code>flow-weight</code>（Float）、<code>anchor</code>（Enum）、<code>anchor-offset-x</code> / <code>anchor-offset-y</code>（Float）、<code>grid-row</code> / <code>grid-col</code> / <code>grid-row-span</code> / <code>grid-col-span</code>（Int）。</p>
 
 <h3>ProgressBar（类型 <code>progress-bar</code>）</h3>
@@ -438,11 +447,13 @@
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>13</td></tr>
 <tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum</td><td>HarmonyOS_Sans_SC_Regular（P0-26）</td></tr>
 <tr><td><code>selected-text</code></td><td><code>kSelectedText</code></td><td>Color</td><td>选中页签文字色（常态页签用 <code>colors.text</code> 四态；P0-26）</td></tr>
-<tr><td><code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-indicator-color</code> / <code>tab-content-background</code></td><td><code>kTabBackground</code> … <code>kTabContentBackground</code></td><td>Color</td><td>页签条配色（P0-90，单色；默认=原硬编码常量）</td></tr>
+<tr><td><code>tab-background</code> / <code>tab-hover-background</code> / <code>tab-selected-background</code> / <code>tab-scrollbar-thumb-color</code> / <code>tab-content-background</code></td><td><code>kTabBackground</code> … <code>kTabContentBackground</code> / <code>kTabScrollbarThumbColor</code></td><td>Color</td><td>页签条与滚动条滑块配色（P0-90/CR20261223003，单色；暗色默认 <code>#25252A</code>/<code>#2F3038</code>/<code>#3D4050</code>/<code>#007ACC</code>/<code>#323238</code>；<code>selected-text</code> 默认 <code>#EBEBEB</code>；原选中指示条色键已硬删除）</td></tr>
 <tr><td><code>hovered-tab</code></td><td><code>kHoveredTab</code></td><td>Int</td><td>悬停页签索引只读读回（P0-91；-1=空白）</td></tr>
 <tr><td><code>tabs[].leadingControl</code></td><td><code>kJsonLeadingControl</code></td><td>Object</td><td>CR20261121001：页签前置槽控件（递归控件 JSON；挂树可交互）。声明式槽命中抑制页签切换；CABI legacy 槽不抑制</td></tr>
+<tr><td><code>tabs[].trailingControl</code></td><td><code>kJsonTrailingControl</code></td><td>Object</td><td>CR20261223001：页签尾部槽控件（与 leadingControl 对称；递归控件 JSON；声明式默认 interactive=1 抑制切页；非法非对象跳过 warning）</td></tr>
 </table>
-<p>页数据经 JSON <code>tabs[]</code>（title / icon / page）；C ABI 专用函数 <code>TabAddPage / TabSetPage</code> 等见 8.3.1。</p>
+<p>页数据经 JSON <code>tabs[]</code>（title / icon / page / leadingControl / trailingControl）；C ABI 专用函数 <code>TabAddPage / TabSetPage / TabSetTabTrailingControl</code> 等见 8.3.1。</p>
+<p class="note"><b>CR20261223001 / CR20261223003 页签溢出悬浮滚动条</b>：页签保持自然尺寸；总宽/总高超出页签条时在页签条内缘显示 5 逻辑 px 悬浮滚动条（Top 下缘 / Bottom 上缘 / Left 右缘 / Right 左缘，直角矩形，不占布局，与标题/槽留约 3 逻辑 px 间隙），默认隐藏，悬停整个页签条/滚轮/拖动滑块时显示，离开/取消隐藏（无定时器）；隐藏只跳过绘制，5 逻辑 px 命中带与优先级不变。轨道复用 <code>tab-hover-background</code>，滑块使用 <code>tab-scrollbar-thumb-color</code>（原选中指示条色键硬删除无别名，schema strict 报未知属性；旧 .csd 由设计器脚本清理）。支持滑块拖动、轨道按一页视口步进、页签条滚轮 48 逻辑 px/格（scrollY 优先），均不切页/不置 pressed/不改焦点；<code>TabGetItemRect</code> 返回应用滚动偏移后的视觉局部矩形；当前页在点击/键盘/程序化/增删/改标题/重排/resize/字号/槽变化后自动 ensure-visible，手动滚动不自动拉回；槽/标题绘制与命中裁剪到页签条视口。选中态由 <code>tab-selected-background</code> + <code>selected-text</code> 表达，不再绘制选中指示条。</p>
 <h3>TextArea（类型 <code>text-area</code>）</h3>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
@@ -454,7 +465,7 @@
 <tr><td><code>scroll-y</code></td><td><code>kScrollY</code></td><td>Int</td><td>0</td></tr>
 <tr><td><code>scrollbar-thickness</code></td><td><code>kScrollbarThickness</code></td><td>Float</td><td>16</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（多行：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap；颜色规则见 7.1 注）</td></tr>
 <tr><td><code>word-wrap</code></td><td><code>kWordWrap</code></td><td>Bool</td><td>—</td></tr>
 <tr><td><code>auto-scroll</code></td><td><code>kAutoScroll</code></td><td>Bool</td><td>false</td></tr>
 </table>

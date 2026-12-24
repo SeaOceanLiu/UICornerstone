@@ -37,7 +37,8 @@ public:
     void SetContentPadding(float left, float top, float right, float bottom);
     bool GetContentPadding(float& left, float& top, float& right, float& bottom) const;
     void SetEnum(const char* prop, const std::string& value);
-    void SetPtr(const char* prop, void* value);
+    // CR20261220001：返回 C ABI SetPtr 结果；无效控件/缺符号/C ABI 返回 0 时为 false。
+    bool SetPtr(const char* prop, void* value);
 
     // ── 属性读取（一一对应 C ABI：UICornerstone_Get*）──
     UIColor      GetColor(const char* prop) const;
@@ -57,6 +58,13 @@ public:
     // ── 控件操作（一一对应 C ABI：UICornerstone_*Control / SetRect 等）──
     void SetRect(float x, float y, float w, float h);
     UIRect GetRect() const;
+    // CR20261216001：控件本地缩放（组件根为模板自有 t，与 R/D 派生相乘）；
+    // SetScaleX/Y 经 GetControlScale 取另一轴，Get 失败不部分写入。
+    void SetScale(float scaleX, float scaleY);
+    void SetScaleX(float scaleX);
+    void SetScaleY(float scaleY);
+    float GetScaleX() const;
+    float GetScaleY() const;
     // P0-50：挂载子控件（目标 = this，须为 Panel；WinFrame 请用其 client-panel 代理）。
     // 返回 child；任意旧父自动摘除；非 Panel/自身/祖先环静默无操作。
     Control AddChild(Control child);

@@ -852,7 +852,7 @@ UICORNERSTONE_API int UICornerstone_TabAddPage(UIInstance instance, UIControlHan
 UICORNERSTONE_API int UICornerstone_TabRemovePage(UIInstance instance, UIControlHandle tab, int index);
 // P0-91：页序调整（完整迁移 title/page/leadingControl；currentIndex 重映射）；1=移动 0=越界/同位
 UICORNERSTONE_API int UICornerstone_TabMovePage(UIInstance instance, UIControlHandle tab, int from, int to);
-// P0-91：页签项矩形（TabControl 局部逻辑坐标）；1=成功 0=越界
+// P0-91：页签项矩形（P0-91；CR20261223001：应用滚动偏移后的当前视觉局部矩形，可部分/全部超出页签条视口）；1=成功 0=越界
 UICORNERSTONE_API int UICornerstone_TabGetItemRect(UIInstance instance, UIControlHandle tab, int index,
     float* x, float* y, float* w, float* h);
 UICORNERSTONE_API int UICornerstone_TabSetTitle(UIInstance instance, UIControlHandle tab,
@@ -864,6 +864,14 @@ UICORNERSTONE_API int UICornerstone_TabSetTabLeadingControl(UIInstance instance,
 /* CR20261126002：运行期槽交互标志。interactive!=0=声明式抑制（Tab 命中不切页/Status 命中不触发段事件）；
  * 0=legacy；仅对已挂载槽生效；错误实例/失效句柄返回 0 且不触发 Debug 断言。 */
 UICORNERSTONE_API int UICornerstone_TabSetTabLeadingInteractive(UIInstance instance, UIControlHandle tab,
+    int index, int interactive);
+/* CR20261223001：页签尾部槽控件（与 leadingControl 对称；handle=NULL 解除挂载）。
+ * 返回 1=成功；0=instance/tab 非法、非 TabControl、index 越界、handle 无效（跨实例/失效）且不触发断言。 */
+UICORNERSTONE_API int UICornerstone_TabSetTabTrailingControl(UIInstance instance, UIControlHandle tab,
+    int index, UIControlHandle handle);
+/* CR20261223001：尾部槽交互标志。interactive!=0=声明式抑制（命中不切页）；0=legacy。
+ * 仅对已挂载 trailingControl 且 index 有效时生效；错误/未挂载返回 0，不触发 Debug 断言。 */
+UICORNERSTONE_API int UICornerstone_TabSetTabTrailingInteractive(UIInstance instance, UIControlHandle tab,
     int index, int interactive);
 
 // 创建"动画按钮"：Button 承载内嵌 LuotiAni 动画（LuotiAni 仅作为按钮的内部
@@ -882,6 +890,14 @@ UICORNERSTONE_API int UICornerstone_AnimationPrepare(UIInstance instance, UICont
 UICORNERSTONE_API int UICornerstone_AnimationSetFrameFilter(UIInstance instance, UIControlHandle ctl, int bilinear);
 
 /* ============ 控件通用操作 ============ */
+/* CR20261216001：控件本地缩放（等价 JSON scale；组件根为模板根自有 t，会与 R/D 派生缩放相乘）。
+   SetControlScale 两轴原子校验 finite 且 >0；非法值返回 0 且两轴均保持旧值；成功刷新子树与派生字体/文本。
+   GetControlScale 返回本地 m_xScale/m_yScale（组件根为 t，不是派生 s_d/复合缩放）；
+   outScaleX/outScaleY 可空；instance/ctl 无效返回 0。 */
+UICORNERSTONE_API int UICornerstone_SetControlScale(UIInstance instance, UIControlHandle ctl,
+                                                    float scaleX, float scaleY);
+UICORNERSTONE_API int UICornerstone_GetControlScale(UIInstance instance, UIControlHandle ctl,
+                                                    float* outScaleX, float* outScaleY);
 UICORNERSTONE_API void UICornerstone_SetRect(UIInstance instance, UIControlHandle ctl, float x, float y, float w, float h);
 // 读取控件 rect（**直接父局部坐标**，即 m_rect 原值；与 getDrawRect 的窗口全局域不同——
 // 全局域 = 父链递归累加，容器位置判定请用全局域换算）。

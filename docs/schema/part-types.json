@@ -1,51 +1,819 @@
 {
-  "version": 1,
+  "version": 2,
   "types": [
     {
       "schema": "label",
+      "controlType": "Label",
       "root": false,
       "child": true,
       "propertyMap": true,
       "fields": [
-        { "path": "caption", "type": "string" },
-        { "path": "colors", "typeRef": "#/$defs/colors-full" },
-        { "path": "font", "typeRef": "#/$defs/font-spec" },
-        { "path": "font-size", "type": "number" },
-        { "path": "alignment", "type": "string" },
-        { "path": "border-visible", "type": "boolean" },
-        { "path": "shadow", "typeRef": "#/$defs/shadow" },
-        { "path": "text-shadow-blur", "type": "number" },
-        { "path": "box-shadow", "typeRef": "#/$defs/box-shadow" }
+        {
+          "path": "caption",
+          "type": "string"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-full"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "number"
+        },
+        {
+          "path": "alignment",
+          "type": "string",
+          "runtimeKey": "align"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "shadow",
+          "typeRef": "#/$defs/shadow"
+        },
+        {
+          "path": "text-shadow-blur",
+          "type": "number"
+        },
+        {
+          "path": "box-shadow",
+          "typeRef": "#/$defs/box-shadow"
+        }
       ],
       "doc": "Label leaf target; direct child; text replayed by engine"
     },
     {
       "schema": "button",
+      "controlType": "Button",
       "root": false,
       "child": true,
       "propertyMap": true,
       "fields": [
-        { "path": "caption", "type": "string" },
-        { "path": "colors", "typeRef": "#/$defs/colors-full" },
-        { "path": "font", "typeRef": "#/$defs/font-spec" },
-        { "path": "font-size", "type": "number" },
-        { "path": "border-visible", "type": "boolean" },
-        { "path": "shadow", "typeRef": "#/$defs/shadow" },
-        { "path": "box-shadow", "typeRef": "#/$defs/box-shadow" }
+        {
+          "path": "caption",
+          "type": "string"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-full"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "number"
+        },
+        {
+          "path": "alignment",
+          "typeRef": "#/$defs/align9",
+          "runtimeKey": "align"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "shadow",
+          "typeRef": "#/$defs/shadow"
+        },
+        {
+          "path": "box-shadow",
+          "typeRef": "#/$defs/box-shadow"
+        }
       ],
-      "doc": "Button leaf target; direct child; caption synced by engine"
+      "doc": "Button leaf target; direct child; alignment forwarded to caption label"
     },
     {
       "schema": "panel",
+      "controlType": "Panel",
       "root": true,
       "child": true,
       "propertyMap": true,
       "fields": [
-        { "path": "colors", "typeRef": "#/$defs/colors-full" },
-        { "path": "border-visible", "type": "boolean" },
-        { "path": "box-shadow", "typeRef": "#/$defs/box-shadow" }
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-full"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "box-shadow",
+          "typeRef": "#/$defs/box-shadow"
+        }
       ],
       "doc": "Panel; v1 root ($root) and direct child Panel; container visual fields"
+    },
+    {
+      "schema": "check-box",
+      "controlType": "CheckBox",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "caption",
+          "type": "string"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-full"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "shadow",
+          "typeRef": "#/$defs/shadow"
+        },
+        {
+          "path": "checked",
+          "type": "boolean",
+          "applyOrder": 10
+        },
+        {
+          "path": "tri-state",
+          "type": "boolean"
+        },
+        {
+          "path": "check-state",
+          "enum": [
+            "unchecked",
+            "checked",
+            "indeterminate"
+          ],
+          "applyOrder": 20
+        },
+        {
+          "path": "check-color",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "box-border-color",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "cross-color",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "indeterminate-color",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "style",
+          "enum": [
+            "classic",
+            "cross",
+            "circle"
+          ]
+        },
+        {
+          "path": "layout",
+          "enum": [
+            "text-right",
+            "text-left"
+          ]
+        },
+        {
+          "path": "vertical-align",
+          "enum": [
+            "center",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "path": "size-ratio",
+          "type": "number"
+        }
+      ],
+      "doc": "CheckBox leaf target; direct child"
+    },
+    {
+      "schema": "edit-box",
+      "controlType": "EditBox",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "text",
+          "type": "string"
+        },
+        {
+          "path": "placeholder",
+          "type": "string"
+        },
+        {
+          "path": "read-only",
+          "type": "boolean"
+        },
+        {
+          "path": "password-mode",
+          "type": "boolean"
+        },
+        {
+          "path": "password-char",
+          "type": "char"
+        },
+        {
+          "path": "alignment",
+          "typeRef": "#/$defs/align9",
+          "runtimeKey": "align"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-input"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "EditBox leaf target; direct child; password-char is single byte/empty"
+    },
+    {
+      "schema": "image",
+      "controlType": "Image",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "image",
+          "type": "string"
+        },
+        {
+          "path": "image-resource",
+          "type": "string"
+        },
+        {
+          "path": "alpha",
+          "type": "integer"
+        },
+        {
+          "path": "scale-type",
+          "enum": [
+            "stretch",
+            "fit-center",
+            "center-crop",
+            "none",
+            "tile"
+          ]
+        },
+        {
+          "path": "match-parent-rect",
+          "type": "boolean"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-3state"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "Image leaf target; direct child; image/image-resource mutually exclusive"
+    },
+    {
+      "schema": "animation",
+      "controlType": "Animation",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "path",
+          "type": "string"
+        },
+        {
+          "path": "playing",
+          "type": "boolean"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-3state"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "Animation leaf target; direct child; path loads/reloads description file"
+    },
+    {
+      "schema": "shape",
+      "controlType": "Shape",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "shape",
+          "enum": [
+            "rect",
+            "filled-rect",
+            "round-rect",
+            "circle",
+            "ellipse",
+            "polyline",
+            "polygon"
+          ]
+        },
+        {
+          "path": "fill",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "stroke",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "line-width",
+          "type": "number"
+        },
+        {
+          "path": "radius",
+          "type": "number"
+        },
+        {
+          "path": "ring-width",
+          "type": "number"
+        },
+        {
+          "path": "clip",
+          "type": "boolean"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-3state"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "Shape leaf target; direct child; points/primitives deferred"
+    },
+    {
+      "schema": "slider",
+      "controlType": "Slider",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "value",
+          "type": "number"
+        },
+        {
+          "path": "step",
+          "type": "number"
+        },
+        {
+          "path": "interval",
+          "type": "number",
+          "runtimeKey": "tick-interval"
+        },
+        {
+          "path": "length",
+          "type": "number",
+          "runtimeKey": "tick-length"
+        },
+        {
+          "path": "thickness",
+          "type": "number",
+          "runtimeKey": "track-thickness"
+        },
+        {
+          "path": "size",
+          "type": "integer",
+          "runtimeKey": "label-font-size"
+        },
+        {
+          "path": "thumb-shape",
+          "enum": [
+            "square",
+            "circle"
+          ]
+        },
+        {
+          "path": "reverse",
+          "type": "boolean"
+        },
+        {
+          "path": "style",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        {
+          "path": "show-value-label",
+          "type": "boolean"
+        },
+        {
+          "path": "label-format",
+          "type": "string"
+        },
+        {
+          "path": "label-gap",
+          "type": "number"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-full"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "shadow",
+          "typeRef": "#/$defs/shadow"
+        },
+        {
+          "path": "border",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "track",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "track-fill",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "thumb",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "thumb-border",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "thumb-hover",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "tick",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "label",
+          "typeRef": "#/$defs/color"
+        }
+      ],
+      "doc": "Slider leaf target; direct child; object styles deferred; flat colors use runtime keys"
+    },
+    {
+      "schema": "numeric-up-down",
+      "controlType": "NumericUpDown",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "value",
+          "type": "number"
+        },
+        {
+          "path": "step",
+          "type": "number"
+        },
+        {
+          "path": "page-step",
+          "type": "number"
+        },
+        {
+          "path": "decimals",
+          "type": "integer"
+        },
+        {
+          "path": "button-width",
+          "type": "number"
+        },
+        {
+          "path": "placeholder",
+          "type": "string"
+        },
+        {
+          "path": "read-only",
+          "type": "boolean"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-input"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "NumericUpDown leaf target; direct child; range deferred"
+    },
+    {
+      "schema": "combo-box",
+      "controlType": "ComboBox",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "text",
+          "type": "string"
+        },
+        {
+          "path": "editable",
+          "type": "boolean"
+        },
+        {
+          "path": "placeholder",
+          "type": "string"
+        },
+        {
+          "path": "selected-index",
+          "type": "integer"
+        },
+        {
+          "path": "arrow-width",
+          "type": "number"
+        },
+        {
+          "path": "item-height",
+          "type": "number"
+        },
+        {
+          "path": "max-visible-items",
+          "type": "integer"
+        },
+        {
+          "path": "cycle-enabled",
+          "type": "boolean"
+        },
+        {
+          "path": "alignment",
+          "typeRef": "#/$defs/align9",
+          "runtimeKey": "align"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-input"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "ComboBox leaf target; direct child; items deferred"
+    },
+    {
+      "schema": "text-area",
+      "controlType": "TextArea",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "text",
+          "type": "string"
+        },
+        {
+          "path": "placeholder",
+          "type": "string"
+        },
+        {
+          "path": "read-only",
+          "type": "boolean"
+        },
+        {
+          "path": "auto-scroll",
+          "type": "boolean"
+        },
+        {
+          "path": "word-wrap",
+          "type": "boolean"
+        },
+        {
+          "path": "line-height",
+          "type": "integer"
+        },
+        {
+          "path": "scrollbar-thickness",
+          "type": "number"
+        },
+        {
+          "path": "alignment",
+          "typeRef": "#/$defs/align9",
+          "runtimeKey": "align"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-input"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "TextArea leaf target; direct child"
+    },
+    {
+      "schema": "progress-bar",
+      "controlType": "ProgressBar",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "value",
+          "type": "number"
+        },
+        {
+          "path": "text",
+          "type": "string",
+          "applyOrder": 10
+        },
+        {
+          "path": "custom-text",
+          "type": "string",
+          "applyOrder": 11
+        },
+        {
+          "path": "style",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        {
+          "path": "text-mode",
+          "enum": [
+            "none",
+            "percent",
+            "custom"
+          ],
+          "applyOrder": 20
+        },
+        {
+          "path": "alignment",
+          "typeRef": "#/$defs/align9",
+          "runtimeKey": "align"
+        },
+        {
+          "path": "animation-speed",
+          "type": "number"
+        },
+        {
+          "path": "background",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "progress",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-3full"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "shadow",
+          "typeRef": "#/$defs/shadow"
+        }
+      ],
+      "doc": "ProgressBar leaf target; direct child; range deferred"
+    },
+    {
+      "schema": "color-picker",
+      "controlType": "ColorPicker",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "color",
+          "type": "string"
+        },
+        {
+          "path": "closed-font-size",
+          "type": "integer"
+        },
+        {
+          "path": "closed-swatch-size",
+          "type": "number"
+        },
+        {
+          "path": "closed-text-color",
+          "typeRef": "#/$defs/color",
+          "runtimeKey": "closed-text"
+        },
+        {
+          "path": "popup-bg",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "allow-expression",
+          "type": "boolean"
+        },
+        {
+          "path": "color-expression",
+          "type": "string"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-full"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        },
+        {
+          "path": "shadow",
+          "typeRef": "#/$defs/shadow"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        }
+      ],
+      "doc": "ColorPicker leaf target; direct child; presets/presetLayout deferred"
     }
   ]
 }

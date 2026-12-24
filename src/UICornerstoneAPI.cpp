@@ -938,6 +938,38 @@ void UICornerstone_PushUIEvent(UIInstance instance, const UIEvent* ue) {
     }
 }
 
+// CR20261223001：窗口失焦（OS 可能不向控件派发 FocusLost 事件）→ 取消同窗口/实例页签滚动条拖动
+static void cancelTabScrollDragTree(Control* ctl) {
+    auto* impl = dynamic_cast<ControlImpl*>(ctl);
+    if (!impl) return;
+    if (auto* tc = dynamic_cast<TabControl*>(ctl)) {
+        tc->cancelScrollDrag();
+        // 捕获复位：清理父链上对本控件的鼠标捕获（滚动条拖动由父级捕获 TabControl）
+        for (Control* p = ctl->getParent(); p; p = p->getParent()) {
+            auto* pi = dynamic_cast<ControlImpl*>(p);
+            if (pi && pi->getMouseCapturedChild() == ctl) pi->clearMouseCapture(false);
+        }
+    }
+    for (auto& child : impl->getChildren()) cancelTabScrollDragTree(child.get());
+}
+
+static void cancelWindowTransientInput(UIInstance instance) {
+    if (!instance) return;
+    UIInstance root = instance;
+    while (root->owner) root = root->owner;
+    std::vector<UIInstance> pending{root};
+    while (!pending.empty()) {
+        UIInstance ctx = pending.back();
+        pending.pop_back();
+        if (!ctx) continue;
+        if (ctx->bench) {
+            // bench 类型为 Bench/ControlImpl（含子树）
+            cancelTabScrollDragTree(static_cast<Control*>(ctx->bench));
+        }
+        for (auto* child : ctx->children) pending.push_back(child);
+    }
+}
+
 // 单实例事件泵：poll 属于本实例窗口的事件并分发（只消费自己的事件，
 // 不消费其他窗口的事件，多实例共享全局队列时的隔离保证）。
 // 返回是否处理了至少一个事件。
@@ -971,6 +1003,7 @@ static bool pumpInstanceEvents(UIInstance instance) {
             if (instance->focusManager) instance->focusManager->clearFocus();
             if (instance->activeViewport && instance->activeViewport->focusManager)
                 instance->activeViewport->focusManager->clearFocus();
+            cancelWindowTransientInput(instance);   // CR20261223001：取消滚动条拖动/捕获
             break;
         case EventType::FocusGained:
             break;
@@ -1044,6 +1077,7 @@ int UICornerstone_ProcessEvents(UIInstance instance) {
             if (instance->focusManager) instance->focusManager->clearFocus();
             if (instance->activeViewport && instance->activeViewport->focusManager)
                 instance->activeViewport->focusManager->clearFocus();
+            cancelWindowTransientInput(instance);   // CR20261223001：取消滚动条拖动/捕获
         } else if (event.m_type == EventType::KeyDown || event.m_type == EventType::KeyUp) {
             if (!tryViewportScopeSwitch(instance, event)) {
                 dispatchToBench(keyboardTarget(instance), event);   // P0-84b
@@ -2885,6 +2919,33 @@ int UICornerstone_TabSetTabLeadingInteractive(UIInstance instance, UIControlHand
     return 1;
 }
 
+// CR20261223001：页签尾部槽（无断言校验；失败不改状态）
+int UICornerstone_TabSetTabTrailingControl(UIInstance instance, UIControlHandle tab,
+    int index, UIControlHandle handle)
+{
+    auto* v = tabControlOfNoAssert(instance, tab);
+    if (!v || index < 0 || index >= v->getTabCount()) return 0;
+    Control* ctl = nullptr;
+    if (handle) {
+        Control* raw = static_cast<Control*>(handle);
+        if (!instance->ownsControl(raw)) return 0;
+        ctl = raw;
+    }
+    v->setTabTrailingControl(index, ctl ? ctl->getThis() : nullptr);
+    return 1;
+}
+
+int UICornerstone_TabSetTabTrailingInteractive(UIInstance instance, UIControlHandle tab,
+    int index, int interactive)
+{
+    auto* v = tabControlOfNoAssert(instance, tab);
+    if (!v) return 0;
+    const auto& tabs = v->getTabs();
+    if (index < 0 || index >= (int)tabs.size() || !tabs[index].trailingControl) return 0;
+    v->setTabTrailingInteractive(index, interactive != 0);
+    return 1;
+}
+
 UIControlHandle UICornerstone_CreateListView(UIInstance instance,
     float x, float y, float w, float h, float xScale, float yScale)
 {
@@ -3274,6 +3335,32 @@ int UICornerstone_AnimationSetFrameFilter(UIInstance instance, UIControlHandle c
 // ============================================================
 // 控件通用操作
 // ============================================================
+int UICornerstone_SetControlScale(UIInstance instance, UIControlHandle ctl,
+                                  float scaleX, float scaleY) {
+    if (!instance || instance->destroying || !ctl) return 0;
+    if (!std::isfinite(scaleX) || !std::isfinite(scaleY) || scaleX <= 0.0f || scaleY <= 0.0f)
+        return 0;
+    // 无断言归属校验：失效/跨实例句柄按契约返回 0（不触发 Debug 断言/弹窗）
+    Control* ctlV = static_cast<Control*>(ctl);
+    if (!instance->ownsControl(ctlV)) return 0;
+    auto* impl = dynamic_cast<ControlImpl*>(ctlV);
+    if (!impl) return 0;
+    impl->setScale(scaleX, scaleY);
+    return 1;
+}
+
+int UICornerstone_GetControlScale(UIInstance instance, UIControlHandle ctl,
+                                  float* outScaleX, float* outScaleY) {
+    if (!instance || instance->destroying || !ctl) return 0;
+    Control* ctlV = static_cast<Control*>(ctl);
+    if (!instance->ownsControl(ctlV)) return 0;
+    auto* impl = dynamic_cast<ControlImpl*>(ctlV);
+    if (!impl) return 0;
+    if (outScaleX) *outScaleX = impl->getLocalScaleX();
+    if (outScaleY) *outScaleY = impl->getLocalScaleY();
+    return 1;
+}
+
 void UICornerstone_SetRect(UIInstance instance, UIControlHandle ctl, float x, float y, float w, float h) {
     if (!instance || !ctl) return;
     Control* ctlV = validateControl(instance, ctl);

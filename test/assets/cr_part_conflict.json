@@ -1,0 +1,22 @@
+{
+  "components": {
+    "A": {
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 180, "h": 60 },
+        "children": [
+          { "type": "check-box", "id": "chk", "rect": { "x": 10, "y": 10, "w": 160, "h": 30 }, "caption": "C" }
+        ]
+      },
+      "parts": {
+        "chk": { "id": "chk", "schema": "check-box", "include": [ "checked", "check-state" ] }
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "A", "id": "a", "rect": { "x": 20, "y": 20, "w": 180, "h": 60 },
+      "parts": { "chk": { "checked": false, "check-state": "indeterminate" } }
+    }
+  ]
+}

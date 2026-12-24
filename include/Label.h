@@ -37,6 +37,10 @@ enum class LabelDirection: int{
     LD_BOTTOM_TO_TOP
 };
 
+// CR20261215002：9 宫格 alignment 解析/格式化共用 helper（大小写不敏感）。
+bool parseAlignmentMode(const char* value, AlignmentMode& out);
+const char* alignmentModeToString(AlignmentMode mode);
+
 class Label: public ControlImpl {
     friend class LabelBuilder;
     using OnClickHandler = std::function<void (shared_ptr<Label>)>;
@@ -55,6 +59,8 @@ private:
     string m_caption;
     bool m_shadowEnabled;
     bool m_fontScaleDirty;
+    int m_loadedFontPixelSize = -1;   // CR20261216001：已加载字体的像素字号（量化缓存）
+    int m_fontLoadCount = 0;          // CR20261216001：字体实际加载次数（测试/性能断言）
     FontName m_fontName;
     fs::path m_fontFile;
     std::string m_fontResourceId;   // font-resource 内存字体引用：parse 阶段记忆，create() 补读
@@ -89,6 +95,7 @@ private:
     void loadFromFile(fs::path filePath);   // 任意字体文件路径（font-file 属性）→ 走 provider 查询
     void loadFromResource(string resourceId);
     void createMultilineText(void);
+    void rebuildTextCachesOnly(void);   // CR20261216001：字号像素不变时轻量重建文本布局/缓存
     void computeLineOffsets(void);
     void truncateLine(string& line, float maxWidth);
     SSize getTextSize(const string& text);
@@ -118,6 +125,8 @@ public:
     void setMargin(Margin margin) override;
     void setFontSize(int fontSize);
     int getFontSize(void) const { return m_fontSize; }
+    int getLoadedFontPixelSizeForTest() const { return m_loadedFontPixelSize; }
+    int getFontLoadCountForTest() const { return m_fontLoadCount; }
     FontName getFontName(void) const { return m_fontName; }   // CR20261116001：CheckBox 快照回读
     void setShadow(bool enabled);
     void setShadowOffset(SPoint offset);

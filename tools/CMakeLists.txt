@@ -81,7 +81,10 @@ set(BAD_LAYOUTS
     bad_nested_template_default.json
     bad_nested_type_mismatch.json
     bad_nested_cycle.json
-    bad_nested_depth.json)
+    bad_nested_depth.json
+    bad_context_menu_id_type.json
+    bad_tab_trailing_control_type.json
+    bad_tab_indicator_legacy_key.json)
 foreach(bad ${BAD_LAYOUTS})
     add_test(NAME "negative_${bad}"
         COMMAND validate_layout --strict
@@ -148,11 +151,49 @@ set(BAD_ROOT_PANEL
     bad_root_part_value_parts.json
     bad_root_part_schema.json
     bad_root_template_not_panel.json
+    bad_component_template_non_panel.json
     bad_panel_non_direct.json
     bad_root_direct_child_id.json
     bad_root_part_name.json
     bad_panel_field_font.json)
 foreach(bad ${BAD_ROOT_PANEL})
+    add_test(NAME "negative_${bad}"
+        COMMAND validate_layout --strict
+            "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+            "--property-names=${GEN_DIR}/PropertyNames.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/${bad}")
+    set_tests_properties("negative_${bad}" PROPERTIES WILL_FAIL TRUE)
+endforeach()
+
+# ── CR20261215001/15002：叶 part 类型扩展/Button alignment ──
+add_test(NAME slider_track_object_good
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/slider_track_object_good.json")
+set(BAD_PART_TYPE_EXPANSION
+    bad_part_checked_state.json
+    bad_part_password_char.json
+    bad_part_alignment.json
+    bad_part_alignment_number.json
+    bad_part_alignment_null.json
+    bad_part_image_both.json
+    bad_part_colors_include.json
+    bad_part_include_unknown.json
+    bad_part_colors_input_text_hover.json
+    bad_part_colors_3full_pressed.json
+    bad_part_type_0_check-box.json
+    bad_part_type_1_edit-box.json
+    bad_part_type_2_image.json
+    bad_part_type_3_animation.json
+    bad_part_type_4_shape.json
+    bad_part_type_5_slider.json
+    bad_part_type_6_numeric-up-down.json
+    bad_part_type_7_combo-box.json
+    bad_part_type_8_text-area.json
+    bad_part_type_9_progress-bar.json
+    bad_part_type_10_color-picker.json)
+foreach(bad ${BAD_PART_TYPE_EXPANSION})
     add_test(NAME "negative_${bad}"
         COMMAND validate_layout --strict
             "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"

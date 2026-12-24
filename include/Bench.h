@@ -52,7 +52,7 @@ public:
     void setScaleX(float xScale=1.0f) override;
     void setScaleY(float yScale=1.0f) override;
     // 幂等合并入口（一次整树 refresh；相等快速返回）；setScaleX/Y 委托本方法
-    void setScale(float xScale, float yScale);
+    void setScale(float xScale, float yScale) override;
     // 手动缩放（画布语义）：置 override 标志后 setScale——off 分支 recompute
     // 不再重置为 1（设计器画布 SetInstanceScale 语义，v1.1.1）
     void setManualScale(float xScale, float yScale);

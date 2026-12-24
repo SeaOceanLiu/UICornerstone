@@ -1,5 +1,6 @@
 ﻿#include "UIContext.h"
 #include "EmbeddedConfig.h"
+#include "PartTypeRegistry.h"
 #include "NestedPartStore.h"
 
 #include "Button.h"
@@ -171,9 +172,8 @@ void markFontExplicit(Control* target, bool nameSet, bool sizeSet,
     impl->setFontContext(n, s, true, true);
 }
 
-bool applyScalar(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
-                 const std::string& path, const nlohmann::json& v) {
-    const std::string key = mappedKey(cfg, path);
+bool applyScalar(UIContext* ctx, Control* target, const std::string& key,
+                 const nlohmann::json& v) {
     bool ok = false;
     if (v.is_boolean()) {
         ok = target->setBoolProperty(key.c_str(), v.get<bool>() ? 1 : 0) != 0;
@@ -206,7 +206,7 @@ bool applyScalar(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
 }
 
 void applyColors(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
-                 const nlohmann::json& colors) {
+                 const nlohmann::json& colors, const std::string& typeRef) {
     struct Group {
         const char* name;
         const char* normal;
@@ -232,6 +232,17 @@ void applyColors(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
         if (!group) continue;
 
         const std::string basePath = std::string("colors.") + group->name;
+        const std::string groupName = group->name;
+        unsigned stateMask = 15u;
+        if (typeRef == "#/$defs/colors-input") {
+            stateMask = (groupName == "background" || groupName == "border") ? (1u | 2u | 8u) :
+                (groupName == "text" ? 1u : 0u);
+        } else if (typeRef == "#/$defs/colors-3state") {
+            stateMask = (groupName == "background" || groupName == "border") ? (1u | 2u | 8u) : 0u;
+        } else if (typeRef == "#/$defs/colors-3full") {
+            stateMask = 1u | 2u | 8u;
+        }
+        if (stateMask == 0u) continue;
         const nlohmann::json& value = it.value();
         auto applyOne = [&](const char* prop, const nlohmann::json& cv) {
             SColor c;
@@ -242,16 +253,18 @@ void applyColors(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
         };
 
         if (value.is_string()) {
-            if (isAllowed(cfg, basePath + ".normal"))
+            if ((stateMask & 1u) && isAllowed(cfg, basePath + ".normal"))
                 applyOne(group->normal, value);
             continue;
         }
         if (!value.is_object()) continue;
 
         const char* stateNames[] = {"normal", "hover", "pressed", "disabled"};
+        const unsigned stateBits[] = {1u, 2u, 4u, 8u};
         const char* stateProps[] = {group->normal, group->hover,
                                     group->pressed, group->disabled};
         for (int i = 0; i < 4; ++i) {
+            if (!(stateMask & stateBits[i])) continue;
             if (!value.contains(stateNames[i])) continue;
             const std::string statePath = basePath + "." + stateNames[i];
             if (!isAllowed(cfg, statePath)) continue;
@@ -470,12 +483,35 @@ bool applyRectObject(Control* target, Control* host, const std::string& part,
 void applyObject(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
                  const nlohmann::json& object, EmbeddedConfigStore& store,
                  Control* host, const std::string& prefix) {
-    for (auto it = object.begin(); it != object.end(); ++it) {
-        const std::string path = prefix.empty() ? it.key() : prefix + "." + it.key();
-        const nlohmann::json& value = it.value();
+    const PartTypeSpec* typeSpec = PartTypeRegistry::find(cfg.schema);
+    std::vector<std::string> keys;
+    keys.reserve(object.size());
+    for (auto it = object.begin(); it != object.end(); ++it) keys.push_back(it.key());
+    std::stable_sort(keys.begin(), keys.end(), [&](const std::string& a, const std::string& b) {
+        const PartFieldSpec* fa = typeSpec ? PartTypeRegistry::fieldFor(*typeSpec, a) : nullptr;
+        const PartFieldSpec* fb = typeSpec ? PartTypeRegistry::fieldFor(*typeSpec, b) : nullptr;
+        const int oa = fa ? fa->applyOrder : 0;
+        const int ob = fb ? fb->applyOrder : 0;
+        if (oa != ob) return oa < ob;
+        return a < b;
+    });
+
+    for (const auto& key : keys) {
+        auto objIt = object.find(key);
+        if (objIt == object.end()) continue;
+        const nlohmann::json& value = objIt.value();
+        const std::string path = prefix.empty() ? key : prefix + "." + key;
+        const PartFieldSpec* fspec = typeSpec ? PartTypeRegistry::fieldFor(*typeSpec, key) : nullptr;
+        std::string runtimeKey = mappedKey(cfg, path);
+        if (runtimeKey == path && fspec && !fspec->runtimeKey.empty())
+            runtimeKey = fspec->runtimeKey;
+        {
+            auto pm = cfg.propertyMap.find(path);
+            if (pm != cfg.propertyMap.end()) runtimeKey = pm->second;
+        }
 
         // CR20261203005：object 型 part 字段（首批 rect）；后续对象按目标 schema 增量。
-        if (it.key() == "rect" && value.is_object()) {
+        if (key == "rect" && value.is_object()) {
             if (pathMatches(cfg.exclude, path)) continue;
             if (!isAllowed(cfg, path)) {
                 warnOnce(store, cfg, host, "field not allowed: " + path);
@@ -492,20 +528,58 @@ void applyObject(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
                 warnOnce(store, cfg, host, "rect requires x/y/w/h numbers");
             continue;
         }
-        if (it.key() == "colors" && value.is_object()) {
-            applyColors(ctx, target, cfg, value);
+        if (key == "colors" && value.is_object()) {
+            applyColors(ctx, target, cfg, value,
+                        fspec ? fspec->typeRef : std::string());
             continue;
         }
-        if (it.key() == "font" && value.is_object()) {
+        if (key == "font" && value.is_object()) {
             applyFont(ctx, target, cfg, value);
             continue;
         }
-        if (it.key() == "shadow" && value.is_object()) {
+        if (key == "shadow" && value.is_object()) {
             applyShadow(ctx, target, cfg, value);
             continue;
         }
-        if (it.key() == "box-shadow" && value.is_object()) {
+        if (key == "box-shadow" && value.is_object()) {
             applyBoxShadow(ctx, target, cfg, value, store, host);
+            continue;
+        }
+        if (fspec && fspec->type == "char") {
+            if (pathMatches(cfg.exclude, path)) continue;
+            if (!isAllowed(cfg, path)) {
+                warnOnce(store, cfg, host, "field not allowed: " + path);
+                continue;
+            }
+            if (!value.is_string() || value.get<std::string>().size() > 1) {
+                warnOnce(store, cfg, host, "char field must be empty or single byte: " + path);
+                continue;
+            }
+            const std::string text = value.get<std::string>();
+            const int ch = text.empty() ? static_cast<int>('*') :
+                static_cast<int>(static_cast<unsigned char>(text[0]));
+            if (target->setIntProperty(runtimeKey.c_str(), ch))
+                recordNumber(ctx, target, runtimeKey.c_str(), static_cast<double>(ch));
+            else
+                warnOnce(store, cfg, host, "apply failed: " + path);
+            continue;
+        }
+        // CR20261215001：注册表 typeRef=color 的顶层颜色字段（含 {r,g,b,a} 对象）。
+        if (fspec && (fspec->type == "color" || fspec->typeRef == "#/$defs/color")) {
+            if (pathMatches(cfg.exclude, path)) continue;
+            if (!isAllowed(cfg, path)) {
+                warnOnce(store, cfg, host, "field not allowed: " + path);
+                continue;
+            }
+            SColor c;
+            if (!parseColorValue(value, c)) {
+                warnOnce(store, cfg, host, "invalid color: " + path);
+                continue;
+            }
+            if (target->setColorProperty(runtimeKey.c_str(), c))
+                recordColor(ctx, target, runtimeKey.c_str(), c);
+            else
+                warnOnce(store, cfg, host, "apply failed: " + path);
             continue;
         }
         if (value.is_object()) {
@@ -517,7 +591,7 @@ void applyObject(UIContext* ctx, Control* target, const EmbeddedConfig& cfg,
             warnOnce(store, cfg, host, "field not allowed: " + path);
             continue;
         }
-        if (!applyScalar(ctx, target, cfg, path, value))
+        if (!applyScalar(ctx, target, runtimeKey, value))
             warnOnce(store, cfg, host, "apply failed: " + path);
     }
 }
@@ -543,10 +617,8 @@ bool applyRectObject(Control* target, Control* host, const std::string& part,
 
 bool schemaMatches(const std::string& schema, Control* target) {
     if (!target) return false;
-    if (schema == "label") return target->getControlType() == ControlType::Label;
-    if (schema == "button") return target->getControlType() == ControlType::Button;
-    if (schema == "panel") return target->getControlType() == ControlType::Panel;
-    return false;
+    const ControlType expected = PartTypeRegistry::controlTypeForSchema(schema);
+    return expected != ControlType::None && target->getControlType() == expected;
 }
 
 Control* resolveTarget(Control* host, const EmbeddedConfig& cfg) {

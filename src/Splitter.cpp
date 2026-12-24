@@ -378,7 +378,7 @@ void Splitter::updateEngineDrag(float deltaLogic) {
         SRect r2 = k->getRect();
         fixedOthers += m_orientation ? r2.width : r2.height;
     }
-    float containerInner = m_orientation ? pctl->getRect().width : pctl->getRect().height;
+    float containerInner = m_orientation ? pctl->getLocalRect().width : pctl->getLocalRect().height;
     float splitterThick = getThickness();
     float maxByFixed = containerInner - fixedOthers - splitterThick;
 
@@ -414,7 +414,7 @@ void Splitter::updateEngineDrag(float deltaLogic) {
 
     // ratio 回调：splitter 中线 / 容器内宽（逻辑坐标）
     Control* p = getParent();
-    float inner = p ? (m_orientation ? p->getRect().width : p->getRect().height) : 0.0f;
+    float inner = p ? (m_orientation ? p->getLocalRect().width : p->getLocalRect().height) : 0.0f;
     if (inner > 0.0f) {
         SRect sr = getRect();
         float center = m_orientation ? (sr.left + m_thickness * 0.5f) : (sr.top + m_thickness * 0.5f);
@@ -439,8 +439,8 @@ bool Splitter::computeAvailableSpan(float& origin, float& span,
 
     const SRect fr = m_first->getRect();
     const SRect sr = m_second->getRect();
-    const float parentSize = m_orientation ? p->getRect().width
-                                           : p->getRect().height;
+    const float parentSize = m_orientation ? p->getLocalRect().width
+                                           : p->getLocalRect().height;
     const float firstEdge = m_orientation ? fr.left + fr.width : fr.top + fr.height;
     const float secondEdge = m_orientation ? sr.left + sr.width : sr.top + sr.height;
 
@@ -468,14 +468,14 @@ void Splitter::normalizeOrientationUnion() {
 
     if (m_orientation) {          // 竖条：Y 为 cross-axis，X 为 axis
         const float top = std::max(0.0f, std::min(fr.top, sr.top));
-        const float bottom = std::min(p->getRect().height,
+        const float bottom = std::min(p->getLocalRect().height,
             std::max(fr.top + fr.height, sr.top + sr.height));
         m_rect.top = top;
         m_rect.height = std::max(0.0f, bottom - top);
         m_rect.width = m_thickness;
     } else {                      // 横条：X 为 cross-axis，Y 为 axis
         const float left = std::max(0.0f, std::min(fr.left, sr.left));
-        const float right = std::min(p->getRect().width,
+        const float right = std::min(p->getLocalRect().width,
             std::max(fr.left + fr.width, sr.left + sr.width));
         m_rect.left = left;
         m_rect.width = std::max(0.0f, right - left);
@@ -620,7 +620,7 @@ void Splitter::updateDrag(const SPoint& mousePos) {
     const bool siblings = hasFirst && hasSecond && p &&
         m_first->getParent() == p && m_second->getParent() == p;
     if ((!hasFirst && !hasSecond) || (hasFirst && hasSecond && !siblings)) {
-        SRect pr = p->getRect();
+        SRect pr = p->getLocalRect();
         if (m_orientation) {
             float inner = pr.width - m_thickness;
             // CR20261127006：delta 是从按下点起的累计位移，必须以拖拽起点为基准，

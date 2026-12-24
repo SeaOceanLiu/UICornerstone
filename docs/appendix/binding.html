@@ -120,8 +120,7 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td>拖拽事件访问器：<code>Event.IsDragStart/IsDragOver/IsDrop/IsDragEnd/IsReordered/IsTabReordered</code>；<code>GetDragKind/Id/Index/Text/UserData/Source</code>；<code>GetHintKind/Index/TargetId</code>；<code>GetDropped</code></td><td>P0-105：拖拽/内置换序事件负载（binding 访问器；<code>GetNodeId()</code> 仅 tree 事件有效，drag 请用 <code>GetDragId()</code>）</td></tr>
 </table>
 
-<p>缩放说明见<a href="../advanced/scale.html">5.5 控件缩放</a>：系数作用于绘制内容，rect 不变，
-父子累积连乘；C++ Binding 仅创建时生效（运行时属性系统未挂接 xScale/yScale）。</p>
+<p>缩放说明见<a href="../advanced/scale.html">5.5 控件缩放</a>：系数作用于绘制内容，布局 rect 不变，父子累积连乘。创建时 <code>xScale/yScale</code> 为初始系数；<b>CR20261216001</b> 起可在运行期用 <code>Control::SetScale/SetScaleX/SetScaleY</code> 调整（对应 C ABI <code>SetControlScale/GetControlScale</code>）。<code>GetScaleX/Y</code> 返回本地缩放 <code>t</code>（组件根为模板自有 <code>t</code>，不是 <code>R/D</code> 派生或父链复合值）；<code>SetScaleX/Y</code> 先经 <code>GetControlScale</code> 取另一轴，Get 失败时不调用 Set、不部分写入也不重置另一轴；旧 DLL 缺符号时 Set 安全 no-op、Get 返回 <code>0</code>。</p>
 
 <h2>11.5 Control 代理类</h2>
 
@@ -129,7 +128,8 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><th>方法</th><th>说明</th></tr>
 <tr><td><code>bool IsValid() const</code></td><td>句柄是否有效（控件销毁后自动失效）</td></tr>
 <tr><td><code>GetColor / GetStateColor / GetBool / GetInt / GetFloat / GetString / GetEnum / GetPtr</code></td><td>属性读取</td></tr>
-<tr><td><code>SetColor / SetStateColor / SetBool / SetInt / SetFloat / SetString / SetEnum / SetPtr</code></td><td>属性写入（一一对应 C ABI <code>UICornerstone_Set*</code>）</td></tr>
+<tr><td><code>SetColor / SetStateColor / SetBool / SetInt / SetFloat / SetString / SetEnum</code></td><td>属性写入（一一对应 C ABI <code>UICornerstone_Set*</code>，返回 <code>void</code>）</td></tr>
+<tr><td><code>bool SetPtr(const char* prop, void* value)</code></td><td>CR20261220001：指针属性写入（对应 <code>UICornerstone_SetPtr</code>）；成功返回 <code>true</code>，无效控件/旧 DLL 缺符号/C ABI 返回 0（未知属性、非 ContextMenu 指针等）返回 <code>false</code>；忽略返回值的既有语句调用保持源码兼容</td></tr>
 <tr><td><code>ApplyTheme / SetThemeVariant / GetThemeVariant / RefreshResponsiveTheme / GetActiveMedia</code></td><td>CR20261102001/003：CSS-like 主题、变体与响应式</td></tr>
 <tr><td><code>ClearThemeOverrides(Control&amp;)</code></td><td>清除控件显式覆盖并重算</td></tr>
 <tr><td><code>Control::SetContentPadding / GetContentPadding</code></td><td>通用内容内边距（CR20261102002）</td></tr>
@@ -143,6 +143,7 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>void Destroy()</code></td><td>销毁控件；CR20261211001：布局弹窗/Popup 族在关闭后仍由实例池保活，只有 Destroy 才真正释放并剪除 id</td></tr>
 <tr><td><code>void SetCallback(const char* event, EventCallback)</code></td><td>类型安全事件回调（lambda）；空 <code>EventCallback</code>=解绑（P0-86，传 nullptr 给引擎 erase）</td></tr>
 <tr><td><code>void SetRect(float x, float y, float w, float h)</code></td><td>调整布局矩形</td></tr>
+<tr><td><code>void SetScale(float sx, float sy)</code> / <code>SetScaleX(float sx)</code> / <code>SetScaleY(float sy)</code> / <code>float GetScaleX() const</code> / <code>float GetScaleY() const</code></td><td><b>CR20261216001</b>：运行期控件本地缩放；<code>SetScale</code> 两轴原子校验有限且 &gt;0；<code>GetScaleX/Y</code> 返回本地 <code>t</code>（组件根不是派生/复合值；无效句柄/旧 DLL 缺符号返回 <code>0</code>）；<code>SetScaleX/Y</code> 读取另一轴再写，Get 失败不部分写入。</td></tr>
 </table>
 
 <p class="note"><b>CR20261127003 GetPtr 懒创建</b>：Button 的 <code>Control::GetPtr("caption-label")</code> 首次调用会创建空文本内嵌 Label（若尚不存在），重复返回同一原始句柄；不要在每帧/批量遍历中无条件调用。<code>setCaption("")</code> 不会销毁；之后仍可用 <code>FromHandle</code> + 通用 <code>Set*/Get*</code> 操作。C++ <code>getCaptionLabel()</code> 为纯查询（未创建时 null）。</p>
@@ -293,7 +294,10 @@ int i = ui->TabAddPage(tc, u8"主页");
 ui->TabSetPage(tc, i, page);
 ui->TabRemovePage(tc, i);   // 移除页（页保活，句柄可再 setTabPage）
 ui->TabMovePage(tc, 0, 2);  // P0-91：页序调整（currentIndex 重映射）
-UIRect r{}; ui->TabGetItemRect(tc, 0, r);   // P0-91：页签项矩形（局部逻辑坐标）
+auto closeBtn = ui->CreateButton(0, 0, 0, 18, 18, "x");
+bool ok = ui->TabSetTabTrailingControl(tc, 0, closeBtn);  // CR20261223001：旧 DLL 缺符号返回 false
+ui->TabSetTabTrailingInteractive(tc, 0, true);            // true=抑制切页；false=legacy
+UIRect r{}; ui->TabGetItemRect(tc, 0, r);   // P0-91/CR20261223001：应用滚动偏移后的视觉局部矩形（可超出视口）
 
 // Shape：多图元
 auto sh = ui->CreateShape(40, 40, 90, 90);
@@ -303,8 +307,10 @@ ui->ShapeSetPrimitiveColor(sh, p, "fill", color);
 // ContextMenu：组装 + 控件右键绑定
 auto menu = ui->CreateContextMenu(0, 0, 10, 10);
 ui->ContextMenuAddItem(menu, u8"复制", "Ctrl+C");
-lbl.SetPtr(PropertyNames::kPropContextMenu, menu.Handle());</code></pre>
+lbl.SetPtr(PropertyNames::kPropContextMenu, menu.Handle());   // CR20261220001：成功 true / 失败 false，可检查返回值也可忽略</code></pre>
+<p class="note"><b>CR20261220001 SetPtr 返回值</b>：<code>Control::SetPtr</code> 返回 <code>bool</code>，透传 C ABI <code>UICornerstone_SetPtr</code> 的 1/0 结果；无效控件、旧 DLL 缺 <code>SetPtr</code> 符号、未知属性或值类型不符返回 <code>false</code>。仅返回类型由 <code>void</code> 改为 <code>bool</code>，忽略返回值的既有调用方重新编译即兼容；C ABI <code>UICornerstone_SetPtr</code>、DLL 接口与属性键均未变化。</p>
 <p class="note"><b>CR20261126002 槽交互标志</b>：<code>TabSetTabLeadingInteractive(tab, index, interactive)</code> / <code>StatusBarSetItemLeadingInteractive(bar, id, interactive)</code>；<code>true</code>=声明式抑制（Tab 命中不切页、Status 命中不触发段事件），<code>false</code>=legacy；仅对已挂载槽生效；替换槽后复位 legacy；函数缺失/句柄无效时 Binding 返回 false。</p>
+<p class="note"><b>CR20261223001 / CR20261223003 尾部槽与悬浮溢出滚动</b>：新增 <code>TabSetTabTrailingControl(tab, index, ctl)</code> / <code>TabSetTabTrailingInteractive(tab, index, interactive)</code>（与 leading 同名风格）；旧 DLL 缺符号或无效控件安全返回 <code>false</code>。TabControl 溢出时保持页签自然尺寸，在页签条内缘显示 5 逻辑 px 悬浮滚动条（Top 下缘 / Bottom 上缘 / Left 右缘 / Right 左缘，直角矩形不占布局；默认隐藏，悬停整个页签条/滚轮/拖动时显示；轨道复用 <code>tab-hover-background</code>，滑块使用 <code>tab-scrollbar-thumb-color</code>——原选中指示条色键硬删除无别名，属性 API/C ABI 旧键返回 0）；支持滑块拖动、轨道按一页视口步进、滚轮 48 逻辑 px/格（scrollY 优先、溢出消费无溢出透传），均不切页/不置 pressed/不改焦点；隐藏只跳过绘制不改 5 逻辑 px 命中带与优先级；当前页在点击/键盘/程序化/增删/改标题/重排/resize/字号/槽变化后自动 ensure-visible；<code>TabGetItemRect</code> 返回视觉局部矩形（可部分/全部超出视口）；滑块色与三态配色由通用 <code>SetColor/GetColor</code>（C++ Binding）与 C ABI <code>UICornerstone_SetColor/GetColor</code> 读写，不新增专用函数。</p>
 
 <h2>11.6 事件访问器（Event 类）</h2>
 

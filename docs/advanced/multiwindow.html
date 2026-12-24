@@ -147,7 +147,7 @@ UICornerstone_DestroyInstance(inst1);</code></pre>
 <ul>
   <li><strong>事件隔离</strong>：同位置点击各自实例各自触发，事件不跨实例；</li>
   <li><strong>Action 隔离</strong>：两实例可注册同名 action，各绑各的控件；</li>
-  <li><strong>焦点隔离</strong>：每实例独立 FocusManager，多窗口可同时各有焦点环；FocusLost 清本实例 + 活动子视口焦点；</li>
+  <li><strong>焦点隔离</strong>：每实例独立 FocusManager；同窗口 owner/子视口共享焦点环来源规则（指针按下隐藏本窗口内实际持有焦点的环、键盘仅标记实际接收焦点的上下文、跨实例/窗口隔离）；FocusLost 清本实例 + 活动子视口焦点并保持既有回调生命周期；</li>
   <li><strong>悬停隔离</strong>：注入鼠标到 A 窗口不影响 B 窗口 hover；</li>
   <li><strong>销毁安全</strong>：销毁活动视口 / 实例后 Debug 断言无悬垂引用（AliveCount 精确）；</li>
   <li><strong>Ctrl+Tab 跨视口规则</strong>：视口内存在可见焦点边界（WinFrame/Dialog）时优先视口内切换；全部隐藏才跨视口；<code>Ctrl+Shift+Tab</code> 反向。</li>

@@ -24,6 +24,16 @@ bool ControlImpl::isDeferredRecreate() { return s_deferRecreateDepth > 0; }
 #include "Bench.h"
 #include "ShadowRenderer.h"
 #include <cstring>
+#include <cmath>
+namespace {
+bool componentRectEqual(const SRect& a, const SRect& b) {
+    return a.left == b.left && a.top == b.top && a.width == b.width && a.height == b.height &&
+           a.leftIsPct == b.leftIsPct && a.topIsPct == b.topIsPct &&
+           a.widthIsPct == b.widthIsPct && a.heightIsPct == b.heightIsPct &&
+           a.leftPct == b.leftPct && a.topPct == b.topPct &&
+           a.widthPct == b.widthPct && a.heightPct == b.heightPct;
+}
+}
 ControlImpl::ControlImpl(Control *parent, float xScale, float yScale):
     // m_weakThis(this),
     // m_sharedThis(nullptr),
@@ -73,13 +83,19 @@ ControlImpl::ControlImpl(const ControlImpl &other):
     m_isBorderVisible(other.m_isBorderVisible),
     m_state(other.m_state),
     m_id(other.m_id),
-    m_parent(other.m_parent),
+    m_parent(nullptr),
     m_enable(other.m_enable),
     m_visible(other.m_visible),
     m_xScale(other.m_xScale),
     m_yScale(other.m_yScale),
-    m_xxScale(other.m_xxScale),
-    m_yyScale(other.m_yyScale),
+    m_xxScale(other.m_xScale),
+    m_yyScale(other.m_yScale),
+    m_isComponentRoot(other.m_isComponentRoot),
+    m_componentDesignW(other.m_componentDesignW),
+    m_componentDesignH(other.m_componentDesignH),
+    m_componentDerivedScaleX(other.m_componentDerivedScaleX),
+    m_componentDerivedScaleY(other.m_componentDerivedScaleY),
+    m_componentExternalRect(other.m_componentExternalRect),
 
     m_bgColor(other.m_bgColor),
     m_borderColor(other.m_borderColor),
@@ -93,6 +109,9 @@ ControlImpl::ControlImpl(const ControlImpl &other):
 {
     liveControls().insert(this);
     m_eventQueueInstance = other.m_eventQueueInstance;
+    // CR20261216001：复制后不继承父链，按空父缩放刷新（含组件根 derived）
+    m_xxScale = m_xScale * (m_isComponentRoot ? m_componentDerivedScaleX : 1.0f);
+    m_yyScale = m_yScale * (m_isComponentRoot ? m_componentDerivedScaleY : 1.0f);
 
     for(const auto& child : other.m_children){
         // shared_ptr<ControlImpl> newChild = make_shared<ControlImpl>(&child); // Todo: 这里需要深拷贝
@@ -107,18 +126,26 @@ ControlImpl& ControlImpl::operator=(const ControlImpl &other){
     m_isBorderVisible = other.m_isBorderVisible;
     m_state = other.m_state;
     m_id = other.m_id;
-    m_parent = other.m_parent;
+    m_parent = nullptr;   // CR20261216001：复制后不继承父链
     m_enable = other.m_enable;
     m_visible = other.m_visible;
     m_xScale = other.m_xScale;
     m_yScale = other.m_yScale;
-    m_xxScale = other.m_xxScale;
-    m_yyScale = other.m_yyScale;
+    m_isComponentRoot = other.m_isComponentRoot;
+    m_componentDesignW = other.m_componentDesignW;
+    m_componentDesignH = other.m_componentDesignH;
+    m_componentDerivedScaleX = other.m_componentDerivedScaleX;
+    m_componentDerivedScaleY = other.m_componentDerivedScaleY;
+    m_componentExternalRect = other.m_componentExternalRect;
+    // 按空父缩放刷新（含组件根 derived）
+    m_xxScale = m_xScale * (m_isComponentRoot ? m_componentDerivedScaleX : 1.0f);
+    m_yyScale = m_yScale * (m_isComponentRoot ? m_componentDerivedScaleY : 1.0f);
     m_renderDevice = other.m_renderDevice;
     m_surface = other.m_surface;
     m_texture = other.m_texture;
     m_rect = other.m_rect;
     m_mouseInside = other.m_mouseInside;
+    m_contextMenuRef.reset();   // CR20261211005：弱绑定不随赋值共享，保持空
     m_eventQueueInstance = other.m_eventQueueInstance;
 
     for(const auto& child : other.m_children){
@@ -287,8 +314,11 @@ void ControlImpl::drawBackground(const SRect *pDrawRect){
                 bgColor = m_bgColor.getNormal();
                 break;
         }
-        if (m_cornerRadius > 0.0f) {
-            getRenderDevice()->drawRoundRect(drawRect, m_cornerRadius, bgColor, SColor(0,0,0,0), 0.0f);
+        // CR20261216001：圆角按复合缩放 min 口径（scale=1 与原值一致）
+        const float minS = std::min(getScaleXX(), getScaleYY());
+        const float radiusPx = m_cornerRadius * minS;
+        if (radiusPx > 0.0f) {
+            getRenderDevice()->drawRoundRect(drawRect, radiusPx, bgColor, SColor(0,0,0,0), 0.0f);
         } else {
             getRenderDevice()->setDrawColor(bgColor);
             getRenderDevice()->fillRect(drawRect);
@@ -388,7 +418,7 @@ void ControlImpl::resolveBoxShadowSpec(ShadowRenderer::ShadowSpec& spec) const {
     spec.offsetY = getEffectiveBoxShadowFloat(idx, 2);
     spec.blur = getEffectiveBoxShadowFloat(idx, 3);
     spec.spread = getEffectiveBoxShadowFloat(idx, 4);
-    // 与既有 drawRoundRect 半径口径一致（设备像素）。
+    // CR20261216001：保持逻辑值，由 ShadowRenderer 内部按复合缩放 min 口径统一换算。
     spec.cornerRadius = m_cornerRadius;
 }
 
@@ -430,8 +460,15 @@ void ControlImpl::drawBorder(const SRect *pDrawRect){
                 borderColor = m_borderColor.getNormal();
                 break;
         }
-        if (m_cornerRadius > 0.0f) {
-            getRenderDevice()->drawRoundRect(drawRect, m_cornerRadius, SColor(0,0,0,0), borderColor, 1.0f);
+        // CR20261216001：圆角与边框线宽按复合缩放 min 口径；scale=1 保持原路径/原视觉；
+        // radius==0 方形边框在 minS>1 时走 drawRoundRect(radius=0, lineWidth>1) 的 ringBand 描边。
+        const float minS = std::min(getScaleXX(), getScaleYY());
+        const float radiusPx = m_cornerRadius * minS;
+        const float borderPx = std::max(1.0f, minS);
+        if (radiusPx > 0.0f) {
+            getRenderDevice()->drawRoundRect(drawRect, radiusPx, SColor(0,0,0,0), borderColor, borderPx);
+        } else if (borderPx > 1.0f) {
+            getRenderDevice()->drawRoundRect(drawRect, 0.0f, SColor(0,0,0,0), borderColor, borderPx);
         } else {
             getRenderDevice()->setDrawColor(borderColor);
             getRenderDevice()->drawRect(drawRect);
@@ -440,10 +477,24 @@ void ControlImpl::drawBorder(const SRect *pDrawRect){
 }
 
 void ControlImpl::resized(SRect newRect){
+    if (m_isComponentRoot) {
+        SRect r = m_componentExternalRect;
+        r.width = newRect.width;
+        r.height = newRect.height;
+        if (!componentRectEqual(r, m_componentExternalRect)) applyComponentExternalRect(r);
+        return;
+    }
     m_rect.width = newRect.width;
     m_rect.height = newRect.height;
 }
 void ControlImpl::moved(SRect newRect){
+    if (m_isComponentRoot) {
+        SRect r = m_componentExternalRect;
+        r.left = newRect.left;
+        r.top = newRect.top;
+        if (!componentRectEqual(r, m_componentExternalRect)) applyComponentExternalRect(r);
+        return;
+    }
     m_rect.left = newRect.left;
     m_rect.top = newRect.top;
 }
@@ -462,14 +513,15 @@ bool ControlImpl::isContextMenuHit(float x, float y) {
 
 // CR20261110003：右键 context-menu 统一尝试。返回 true 表示已打开/已显示并消费。
 bool ControlImpl::tryOpenContextMenu(const shared_ptr<Event>& event) {
-    if (!m_contextMenu || !event) return false;
+    auto menu = getContextMenu();
+    if (!menu || !event) return false;
     if (event->m_type != EventType::MouseDown || event->mouseButton.button != MouseButton::Right)
         return false;
     if (!getVisible() || !getEnable()) return false;
     float mx = event->mouseButton.x, my = event->mouseButton.y;
     if (!isContextMenuHit(mx, my)) return false;
-    if (m_contextMenu->isPopupVisible()) return true;   // 已显示：消费但不重复 show/close
-    m_contextMenu->show(mx, my);
+    if (menu->isPopupVisible()) return true;   // 已显示：消费但不重复 show/close
+    menu->show(mx, my);
     return true;
 }
 
@@ -501,10 +553,30 @@ bool ControlImpl::tryDispatchContextMenuToChild(const shared_ptr<Event>& event) 
 }
 
 // P0-114/CR004：逆序派发子控件；MouseDown 消费时记录 captured；Up/Move 优先派发 captured。
-bool ControlImpl::dispatchToChild(shared_ptr<Event> event, Control** consumedChild) {
+// CR20261223001：onlyChild 非空时定向派发该子控件（TabControl 槽命中确定性优先）。
+bool ControlImpl::dispatchToChild(shared_ptr<Event> event, Control** consumedChild, Control* onlyChild) {
     if (consumedChild) *consumedChild = nullptr;
     if (!event) return false;
     if (!getVisible() || !getEnable()) return false;
+
+    // CR20261223001：定向派发（仍维护捕获/抬起清理，避免与其它槽重复派发）
+    if (onlyChild) {
+        const EventType oet = event->m_type;
+        const bool oDown = (oet == EventType::MouseDown || oet == EventType::FingerDown);
+        const bool oUp   = (oet == EventType::MouseUp || oet == EventType::FingerUp);
+        if (oDown) clearMouseCapture(true);
+        if (!onlyChild->getVisible() || !onlyChild->getEnable()) {
+            if (oUp) clearMouseCapture(false);
+            return false;
+        }
+        bool consumed = onlyChild->handleEvent(event);
+        if (consumed) {
+            if (oDown) m_capturedChild = onlyChild;
+            if (consumedChild) *consumedChild = onlyChild;
+        }
+        if (oUp) clearMouseCapture(false);
+        return consumed;
+    }
 
     // CR20261110003：右键先尝试子控件菜单（覆盖直接调用 dispatchToChild 的派生控件）
     if (event->m_type == EventType::MouseDown && event->mouseButton.button == MouseButton::Right) {
@@ -694,8 +766,11 @@ void ControlImpl::setParent(Control *parent){
         m_context = parent->getContext();
     }
     inheritRenderer();
-    m_xxScale = (parent==nullptr?m_xScale:m_xScale*parent->getScaleXX());
-    m_yyScale = (parent==nullptr?m_yScale:m_yScale*parent->getScaleYY());
+    const float parentXX = parent ? parent->getScaleXX() : 1.0f;
+    const float parentYY = parent ? parent->getScaleYY() : 1.0f;
+    // CR20261216001：统一刷新自身（含组件根 derived）与整棵子树复合缩放；
+    // 解析期由 DeferRecreate 守卫避免字体重建，运行期 detach/reattach 按新父链重算。
+    refreshScaleWith(parentXX, parentYY);
 }
 
 Control* ControlImpl::getParent(void){
@@ -709,23 +784,39 @@ float ControlImpl::getScaleYY(void){
     return m_yyScale;
 }
 void ControlImpl::setScaleX(float xScale){
+    if (m_xScale == xScale) return;
     m_xScale = xScale;
-    for (auto& child : m_children){
-        updateChildScale(child.get()); // 直接更新复合缩放，不触发 setParent 的开销和脏标记问题
-    }
+    const float parentXX = m_parent ? m_parent->getScaleXX() : 1.0f;
+    const float parentYY = m_parent ? m_parent->getScaleYY() : 1.0f;
+    refreshScaleWith(parentXX, parentYY);
 }
 void ControlImpl::setScaleY(float yScale){
+    if (m_yScale == yScale) return;
     m_yScale = yScale;
-    for (auto& child : m_children){
-        updateChildScale(child.get()); // 直接更新复合缩放，不触发 setParent 的开销和脏标记问题
-    }
+    const float parentXX = m_parent ? m_parent->getScaleXX() : 1.0f;
+    const float parentYY = m_parent ? m_parent->getScaleYY() : 1.0f;
+    refreshScaleWith(parentXX, parentYY);
+}
+void ControlImpl::setScale(float xScale, float yScale){
+    if (m_xScale == xScale && m_yScale == yScale) return;
+    m_xScale = xScale;
+    m_yScale = yScale;
+    const float parentXX = m_parent ? m_parent->getScaleXX() : 1.0f;
+    const float parentYY = m_parent ? m_parent->getScaleYY() : 1.0f;
+    refreshScaleWith(parentXX, parentYY);
 }
 
 // 父链缩放变更后的子树复合缩放刷新：刷新自身快照 → 递归树内子树。
 // 非树成员子控件（如 Button 的状态 Actor）由各自覆写收口。
 void ControlImpl::refreshScaleWith(float parentXX, float parentYY){
-    m_xxScale = m_xScale * parentXX;
-    m_yyScale = m_yScale * parentYY;
+    const float derivedX = m_isComponentRoot ? m_componentDerivedScaleX : 1.0f;
+    const float derivedY = m_isComponentRoot ? m_componentDerivedScaleY : 1.0f;
+    const float newXX = m_xScale * derivedX * parentXX;
+    const float newYY = m_yScale * derivedY * parentYY;
+    // P1-3：自身复合缩放未变化则子树亦无变化，跳过整棵递归（等值/仅位置更新零开销）
+    if (m_xxScale == newXX && m_yyScale == newYY) return;
+    m_xxScale = newXX;
+    m_yyScale = newYY;
     for (auto& child : m_children){
         child->refreshScaleWith(m_xxScale, m_yyScale);
     }
@@ -734,12 +825,77 @@ void ControlImpl::refreshScaleWith(float parentXX, float parentYY){
 // 注：override 时建议在最前面加 if (m_rect == rect) return;
 // 以防止不必要的 recreate() cascade（参见 CheckBox::setRect, Label::setRect）
 void ControlImpl::setRect(SRect rect){
+    if (m_isComponentRoot) {
+        // CR20261216001：组件根 put 外部 R，先于任何 m_rect==rect 早退处理；本地设计 w/h 保持 D
+        if (componentRectEqual(m_componentExternalRect, rect)) return;
+        applyComponentExternalRect(rect);
+        return;
+    }
     if (m_rect == rect) return;
     m_rect = rect;
 }
 
 SRect ControlImpl::getRect(void){
+    if (m_isComponentRoot) return m_componentExternalRect;
     return m_rect;
+}
+
+void ControlImpl::markAsComponentRoot(float designW, float designH) {
+    if (!std::isfinite(designW) || !std::isfinite(designH) || designW <= 0.0f || designH <= 0.0f)
+        return;
+    m_isComponentRoot = true;
+    m_componentDesignW = designW;
+    m_componentDesignH = designH;
+    m_rect.width = designW;
+    m_rect.height = designH;
+    m_componentDerivedScaleX = 1.0f;
+    m_componentDerivedScaleY = 1.0f;
+    SRect external = m_rect;
+    external.width = designW;
+    external.height = designH;
+    external.widthIsPct = false;
+    external.heightIsPct = false;
+    external.widthPct = 0.0f;
+    external.heightPct = 0.0f;
+    applyComponentExternalRect(external);
+    const float parentXX = m_parent ? m_parent->getScaleXX() : 1.0f;
+    const float parentYY = m_parent ? m_parent->getScaleYY() : 1.0f;
+    refreshScaleWith(parentXX, parentYY);
+}
+
+void ControlImpl::applyComponentExternalRect(const SRect& rect) {
+    if (!m_isComponentRoot) return;
+    const float oldDerivedX = m_componentDerivedScaleX;
+    const float oldDerivedY = m_componentDerivedScaleY;
+    m_componentExternalRect = rect;
+    // 本地设计坐标系：左上跟随外部位置，w/h 保持设计 D
+    m_rect.left = rect.left;
+    m_rect.top = rect.top;
+    m_rect.width = m_componentDesignW;
+    m_rect.height = m_componentDesignH;
+    float dx = 1.0f, dy = 1.0f;
+    if (std::isfinite(rect.width) && rect.width > 0.0f)
+        dx = rect.width / m_componentDesignW;
+    if (std::isfinite(rect.height) && rect.height > 0.0f)
+        dy = rect.height / m_componentDesignH;
+    m_componentDerivedScaleX = dx;
+    m_componentDerivedScaleY = dy;
+    if (oldDerivedX != dx || oldDerivedY != dy) {
+        const float parentXX = m_parent ? m_parent->getScaleXX() : 1.0f;
+        const float parentYY = m_parent ? m_parent->getScaleYY() : 1.0f;
+        refreshScaleWith(parentXX, parentYY);
+    }
+}
+
+float ControlImpl::getRectScaleXX(void) {
+    if (!m_isComponentRoot) return getScaleXX();
+    const float d = m_componentDerivedScaleX > 0.0f ? m_componentDerivedScaleX : 1.0f;
+    return getScaleXX() / d;
+}
+float ControlImpl::getRectScaleYY(void) {
+    if (!m_isComponentRoot) return getScaleYY();
+    const float d = m_componentDerivedScaleY > 0.0f ? m_componentDerivedScaleY : 1.0f;
+    return getScaleYY() / d;
 }
 void ControlImpl::setMargin(Margin margin){
     m_margin = margin;
@@ -757,7 +913,7 @@ void ControlImpl::setContentPadding(Margin padding) {
 }
 
 SRect ControlImpl::getContentRect(void) {
-    SRect r = getRect();
+    SRect r = m_rect;   // CR20261216001：本地设计矩形（组件根为 D；普通控件同 getRect）
     float w = r.width - m_contentPadding.left - m_contentPadding.right;
     float h = r.height - m_contentPadding.top - m_contentPadding.bottom;
     if (w < 0.0f) w = 0.0f;
@@ -781,8 +937,8 @@ SRect ControlImpl::getMarginedRect(void) {
     SRect marginRect = {
         margin.left + m_contentPadding.left,
         margin.top + m_contentPadding.top,
-        getRect().width - margin.left - margin.right - m_contentPadding.left - m_contentPadding.right,
-        getRect().height - margin.top - margin.bottom - m_contentPadding.top - m_contentPadding.bottom
+        m_rect.width - margin.left - margin.right - m_contentPadding.left - m_contentPadding.right,
+        m_rect.height - margin.top - margin.bottom - m_contentPadding.top - m_contentPadding.bottom
     };
     return marginRect.normalize();
 }
@@ -812,6 +968,20 @@ bool ControlImpl::getEnable(void){
 }
 void ControlImpl::setContextMenu(shared_ptr<class ContextMenu> menu) {
     m_contextMenu = menu;
+    m_contextMenuRef.reset();
+}
+void ControlImpl::setContextMenuRef(const weak_ptr<class ContextMenu>& menu) {
+    m_contextMenu.reset();
+    m_contextMenuRef = menu;
+}
+void ControlImpl::clearContextMenuBinding() {
+    m_contextMenu.reset();
+    m_contextMenuRef.reset();
+}
+shared_ptr<ContextMenu> ControlImpl::getContextMenu() const {
+    shared_ptr<ContextMenu> menu = m_contextMenu ? m_contextMenu : m_contextMenuRef.lock();
+    if (!menu || !menu->isBindingValid()) return nullptr;
+    return menu;
 }
 
 shared_ptr<Control> ControlImpl::getThis(void){
@@ -1094,7 +1264,11 @@ ControlImpl::~ControlImpl() {
 }
 
 void ControlImpl::setFocused(bool focused, bool byKeyboard) {
-    if (m_focused == focused) return;
+    if (m_focused == focused) {
+        // CR20261223002：已聚焦再次设置时刷新来源标记（不重复触发 onFocusGained）
+        if (focused) m_focusByKeyboard = byKeyboard;
+        return;
+    }
     m_focused = focused;
     m_focusByKeyboard = byKeyboard && focused;
     if (focused) {
@@ -1144,7 +1318,7 @@ void ControlImpl::onFocusScopeActivated() {
 }
 
 void ControlImpl::drawFocusRing() {
-    if (!m_focused || !m_showFocusRing) return;
+    if (!m_focused || !m_showFocusRing || !m_enable || !m_visible) return;
     if (!m_focusRingAlwaysVisible && !m_focusByKeyboard) return;
     if (!m_frameDrawRectValid) return;
 
@@ -1360,10 +1534,10 @@ int ControlImpl::setEnumProperty(const char* prop, const char* value) {
 
 int ControlImpl::setPtrProperty(const char* prop, void* value) {
     if (prop && strcmp(prop, PropertyNames::kPropContextMenu) == 0) {
-        if (!value) { m_contextMenu.reset(); return 1; }
+        if (!value) { clearContextMenuBinding(); return 1; }
         auto* cm = dynamic_cast<ContextMenu*>(reinterpret_cast<Control*>(value));
         if (cm) {
-            m_contextMenu = std::dynamic_pointer_cast<ContextMenu>(cm->getThis());
+            setContextMenu(std::dynamic_pointer_cast<ContextMenu>(cm->getThis()));
             return 1;
         }
         return 0;
@@ -1550,6 +1724,10 @@ int ControlImpl::getStringProperty(const char* prop, const char*& out) {
         case ControlType::Image:         out = PropertyNames::kControlTypeImage; return 1;
         case ControlType::Animation:     out = PropertyNames::kControlTypeAnimation; return 1;
         case ControlType::HandleControl: out = PropertyNames::kControlTypeHandleControl; return 1;
+        case ControlType::Shape:         out = PropertyNames::kControlTypeShape; return 1;
+        case ControlType::ListView:      out = PropertyNames::kControlTypeListView; return 1;
+        case ControlType::StatusBar:     out = PropertyNames::kControlTypeStatusBar; return 1;
+        case ControlType::TabControl:    out = PropertyNames::kControlTypeTabControl; return 1;
         default: return 0;
         }
     }
@@ -1588,6 +1766,8 @@ void TopControl::eventLoopEntry(void){
     shared_ptr<Event> eventInQueue = m_eventQueueInstance->popEventFromQueue();
     while(eventInQueue != nullptr){
         evCount++;
+        // CR20261223002：事件级、分发期派生焦点来源（指针按下隐藏旧环；键盘白名单标记键盘来源；结束即清）
+        FocusManager::EventDispatchScope sourceScope(m_context, *eventInQueue);
         if (m_context && m_context->tooltip)
             m_context->tooltip->onEvent(*eventInQueue);
         if (eventInQueue->m_type == EventType::DropFile) {
