@@ -67,7 +67,7 @@
 <p>跑 <code>build_test.bat all sdl3</code> 全量回归；报告问题时附：后端、构建配置、最小复现代码、测试输出（exit 码）。可对照 <code>test/</code> 中同控件用例的写法。</p>
 
 <h2>Q13: 布局文件里的控件找不到？</h2>
-<p>检查 <code>type</code> 是否为 kebab 小写且已支持（label/button/edit-box/check-box/combo-box/numeric-up-down/progress-bar/scroll-bar/color-picker/text-area/panel/menu-bar/win-frame/splitter）；<code>rect</code> 是否提供；加载返回是否 0（失败）。</p>
+<p>检查 <code>type</code> 是否为 kebab 小写且已支持（label/button/edit-box/check-box/combo-box/numeric-up-down/progress-bar/scroll-bar/color-picker/text-area/code-editor/panel/menu-bar/win-frame/splitter）；<code>rect</code> 是否提供；加载返回是否 0（失败）。</p>
 
 <h2>Q14: 想用键盘操作界面？</h2>
 <p>EditBox/TextArea/Slider/Button/CheckBox 默认可聚焦：Tab 切换、Enter/Space 激活（Button 触发 click，CheckBox 循环三态）、方向键调节 Slider/NumericUpDown。Ctrl+Tab 在多窗口间切换焦点作用域。</p>

@@ -149,7 +149,7 @@ enum class ControlType {
     ProgressBar, Slider, ScrollBar, Panel, WinFrame, ColorPicker,
     Splitter, TreeView, NumericUpDown, Popup, ConfirmPopup, Dialog,
     MenuItem, MenuPanel, MenuBar, Image, Animation, HandleControl, Shape,
-    ListView, StatusBar, TabControl
+    ListView, StatusBar, TabControl, CodeEditor
 };
 
 class Control{

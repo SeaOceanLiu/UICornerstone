@@ -157,6 +157,9 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(CreateStatusBar);
     RESOLVE(CreateContextMenu);
     RESOLVE(CreateTabControl);
+    RESOLVE(CreateCodeEditor);
+    RESOLVE(CodeEditorLoadStyleDefs);
+    RESOLVE(CodeEditorSetStyleSpans);
     RESOLVE(StatusBarAddItem);
     RESOLVE(StatusBarSetItemText);
     RESOLVE(StatusBarSetItemTextColor);

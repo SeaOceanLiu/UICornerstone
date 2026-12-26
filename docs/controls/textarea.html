@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.24 TextArea - UICornerstone v1.3.0 用户手册</title>
+<title>4.25 TextArea - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/textarea.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.24 TextArea（多行文本输入）</h1>
+<h1>4.25 TextArea（多行文本输入）</h1>
 
 <p>TextArea 是多行文本输入控件：按 \n 分行 + 自动换行（word wrap）、垂直 / 水平内置滚动条、光标与选区、剪贴板（Ctrl+C/V/X）。继承链：<code>TextArea → EditBox → ControlImpl → Control</code>（继承 EditBox 全部文本能力）。</p>
 
@@ -29,7 +29,7 @@
   <figcaption>TextArea placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（<code>#RRGGBB8C</code>）；多行 placeholder 按 <code>\n</code> 分行。</figcaption>
 </figure>
 
-<h2>4.24.1 控件的创建</h2>
+<h2>4.25.1 控件的创建</h2>
 
 <pre><code>// C++
 TextArea(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -50,7 +50,7 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
   "events": { "onTextChanged": "onNotesChanged" } }</code></pre>
 
 
-<h2>4.24.2 控件的属性</h2>
+<h2>4.25.2 控件的属性</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -58,20 +58,20 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 <tr><td><code>scroll-x</code></td><td><code>kScrollX</code></td><td>Int</td><td>0</td><td>滚动位置</td></tr>
 <tr><td><code>scroll-y</code></td><td><code>kScrollY</code></td><td>Int</td><td>0</td><td>滚动位置</td></tr>
 <tr><td><code>scrollbar-thickness</code></td><td><code>kScrollbarThickness</code></td><td>Float</td><td>16</td><td>滚动条粗细</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>多行占位符：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap（超宽裁剪）；颜色规则见 4.24.2.1 / <a href="editbox.html">4.9 EditBox</a></td></tr>
-<tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
-<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
-<tr><td><code>font</code></td><td><code>kFont</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
-<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
-<tr><td><code>align</code></td><td><code>kAlign</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.24 EditBox</a></td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>多行占位符：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap（超宽裁剪）；颜色规则见 4.25.2.1 / <a href="editbox.html">4.10 EditBox</a></td></tr>
+<tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
+<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
+<tr><td><code>font</code></td><td><code>kFont</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
+<tr><td><code>align</code></td><td><code>kAlign</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
 <tr><td><code>word-wrap</code></td><td><code>kWordWrap</code></td><td>Bool</td><td>—</td><td>自动换行</td></tr>
 <tr><td><code>auto-scroll</code></td><td><code>kAutoScroll</code></td><td>Bool</td><td>false</td><td>false=编辑式光标跟随（缺省）；true=日志式恒滚到底。false 下 <code>setText</code> 整体替换不自动滚动，需显式 <code>scrollToBottom()</code> 或设 true</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
-<h3>4.24.2.1 placeholder 颜色与多行规则（CR20261215003）</h3>
-<p><strong>颜色</strong>：与 EditBox 共用同一规则——placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段。默认正文色 <code>#DBDBDBFF</code>（未定制或按值等于默认色）回落默认灰 <code>#808080FF</code>；显式正文色保留 RGB 且 alpha 按字节域 55% 整数舍入 <code>(alphaByte*55+50)/100</code>（不透明 → alpha 140 / <code>0x8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受保护，详见 <a href="editbox.html">4.9.2.1 EditBox placeholder 颜色规则</a>。</p>
+<h3>4.25.2.1 placeholder 颜色与多行规则（CR20261215003）</h3>
+<p><strong>颜色</strong>：与 EditBox 共用同一规则——placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段。默认正文色 <code>#DBDBDBFF</code>（未定制或按值等于默认色）回落默认灰 <code>#808080FF</code>；显式正文色保留 RGB 且 alpha 按字节域 55% 整数舍入 <code>(alphaByte*55+50)/100</code>（不透明 → alpha 140 / <code>0x8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受保护，详见 <a href="editbox.html">4.10.2.1 EditBox placeholder 颜色规则</a>。</p>
 <p><strong>多行绘制</strong>：</p>
 <ul>
 <li>仅当真实文本为空（<code>text</code> 为空串，非 <code>m_lines</code> 空行判断）且 <code>placeholder</code> 非空时绘制；真实文本非空（含空白/换行）时不绘制；焦点状态不影响 placeholder 显示，光标仍可叠加显示在 placeholder 上。</li>
@@ -82,7 +82,7 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 </ul>
 
 
-<h2>4.24.3 控件的回调</h2>
+<h2>4.25.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -91,7 +91,7 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 </table>
 
 
-<h2>4.24.4 JSON 语法</h2>
+<h2>4.25.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "text-area",
@@ -106,7 +106,7 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 }</code></pre>
 
 
-<h2>4.24.5 C++ Binding 样例</h2>
+<h2>4.25.5 C++ Binding 样例</h2>
 
 <pre><code>Control ta = ui->CreateTextArea(20, 432, 200, 80);
 ta.SetString(PropertyNames::kText, "Hello from TextArea!\nEdit me.");
@@ -128,7 +128,7 @@ BENCH->addControl(ta2);</code></pre>
 <div class="note">滚动条内置于控件底部 / 右侧，内容超出时自动显示。</div>
 
 
-<h2>4.24.6 C ABI 调用样例</h2>
+<h2>4.25.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 20, 20, 300, 200, 1.0f, 1.0f);
 
@@ -139,7 +139,7 @@ UICornerstone_SetBool(g_inst, ta, "word-wrap", 1);
 static void onTextChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) { }
 UICornerstone_SetCallback(g_inst, ta, "text-changed", onTextChanged, NULL);</code></pre>
 <details class="methods">
-<summary>4.24.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.25.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -164,8 +164,8 @@ UICornerstone_SetCallback(g_inst, ta, "text-changed", onTextChanged, NULL);</cod
 
 
 <div class="chapter-nav">
-  <a href="tabcontrol.html">← 4.23 TabControl（选项卡）</a>
-  <a href="treeview.html">下一节：4.25 TreeView →</a>
+  <a href="tabcontrol.html">← 4.24 TabControl（选项卡）</a>
+  <a href="treeview.html">下一节：4.26 TreeView →</a>
 </div>
 
 </div>

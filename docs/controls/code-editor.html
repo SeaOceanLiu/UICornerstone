@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.5 CodeEditor - UICornerstone v1.3.0 用户手册</title>
+<link rel="stylesheet" href="../css/style.css">
+<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/code-editor.html"></script>
+</head>
+<body>
+<div id="sidebar"></div>
+<div id="content">
+
+<h1>4.5 CodeEditor（代码编辑器）</h1>
+
+<p>CodeEditor 是独立的代码编辑控件（JSON <code>type:"code-editor"</code>，C ABI <code>UICornerstone_CreateCodeEditor</code>），面向只读代码查看与轻量编辑：支持按 UTF-8 字节区间着色的 token 样式、可加载命名样式定义（适配不同语言/主题）、行号 gutter、当前行高亮、固定不换行、完整只读与多行输入/选区/剪贴板/IME 提交。继承链：<code>CodeEditor → TextArea → EditBox → ControlImpl → Control</code>，复用多行文本输入、选区、纯文本剪贴板、焦点、字体/缩放与滚动条能力。</p>
+
+<div class="note">首批范围不含撤销/重做、Tab/Shift+Tab 插入缩进（保持焦点遍历）、自动缩进、括号匹配与查找替换；引擎不做 C/C++ 词法分析或内置语言 token 配色表，由宿主/设计器计算 token 区间并加载样式定义或提交 span。TextArea 的 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code> 不属于 CodeEditor 的声明式属性；固定不换行、无 placeholder、光标跟随为编辑式。引擎不自动切换亮/暗主题，亮色主题由宿主显式设置配色或主题规则。</div>
+
+<figure>
+  <img src="../assets/controls/code-editor-overview.png" alt="CodeEditor 暗色默认外观：行号 gutter、当前行高亮、可加载样式定义着色（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>默认暗色外观（背景 <code>#171B22</code>、文字 <code>#DCE5F2</code>）、行号 gutter、聚焦时的当前行高亮与加载样式定义后的 token 前景色。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/code-editor-light.png" alt="CodeEditor 亮色配色对比：显式设置背景、文字、gutter 与当前行颜色（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>亮色配色由属性显式覆盖：<code>colors.background/border/text</code>、<code>gutter-*</code>、<code>current-line-background</code>、<code>selection-background</code> 与另一份样式定义；引擎不自动判断亮暗。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/code-editor-gutter.png" alt="CodeEditor gutter 属性对比：左侧 show-line-numbers=true 自动宽度，右侧 show-line-numbers=false（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>gutter 属性变化：左为默认自动宽度（<code>show-line-numbers=true</code>，行号位数增加时自适应并随缩放换算）；右为 <code>show-line-numbers=false</code>（不绘制 gutter/行号/边线，文本从 margin 起）。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/code-editor-states.png" alt="CodeEditor 状态对比：左侧聚焦当前行高亮，右侧关闭当前行并显示选区背景（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>状态与选择：当前行高亮仅在控件聚焦且可见、<code>current-line-highlight=true</code> 时绘制；选区背景 <code>selection-background</code> 覆盖当前行与 token 背景，且两者都不覆盖 gutter。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/code-editor-scale.png" alt="CodeEditor 缩放对比：1x 与 2x 复合缩放下的字号、行高、gutter 与样式（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>复合缩放：字号按量化像素字号重建，行高、gutter 宽度/内边距/边框、光标与滚动条按同一缩放换算；样式定义/span 保持，字体就绪后缓存失效重算。</figcaption>
+</figure>
+
+<h2>4.5.1 控件的创建</h2>
+
+<pre><code>// C++ 核心库（直接构造）
+auto* editor = new CodeEditor(parent, SRect(28, 78, 664, 236), 1.0f, 1.0f);
+// 常用：setText / loadStyleDefs / setStyleSpans / setReadOnly / setShowLineNumbers
+
+// C ABI
+UIControlHandle ce = UICornerstone_CreateCodeEditor(g_inst, 28, 78, 664, 236, 1.0f, 1.0f);
+UICornerstone_SetString(g_inst, ce, "text", "int main() { return 0; }");
+
+// JSON
+{ "type": "code-editor", "id": "editor",
+  "rect": { "x": 28, "y": 78, "w": 664, "h": 236 },
+  "text": "int main() { return 0; }",
+  "read-only": true,
+  "show-line-numbers": true,
+  "current-line-highlight": true,
+  "line-height": 22 }</code></pre>
+
+<h2>4.5.2 控件的属性</h2>
+
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>type</code></td><td>—</td><td>String</td><td><code>"code-editor"</code></td><td>控件类型；<code>GetControlType</code> 返回 <code>"code-editor"</code></td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td><code>""</code></td><td>文本内容；<code>setText</code> 不清空已加载样式定义，但清空旧样式 span、置光标到文末、不触发 <code>text-changed</code>；主题重应用（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes）不回放文本内容、不清空已提交 span/选区/光标/滚动</td></tr>
+<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读：禁全部交互编辑入口（TextInput/回车/退格/Del/粘贴/剪切/IME 提交），保留选择/复制/滚动/光标/焦点；程序化 <code>setText</code> 仍允许</td></tr>
+<tr><td><code>show-line-numbers</code></td><td><code>kShowLineNumbers</code></td><td>Bool</td><td>true</td><td>行号 gutter 开关；false 时 gutter 宽度为 0，不绘制背景/行号/边线，文本从 margin 起</td></tr>
+<tr><td><code>gutter-width</code></td><td><code>kGutterWidth</code></td><td>Float</td><td>0</td><td>0=自动；&gt;0 显式固定 gutter 总宽（逻辑 px）</td></tr>
+<tr><td><code>gutter-min-width</code></td><td><code>kGutterMinWidth</code></td><td>Float</td><td>48</td><td>自动宽度的最小逻辑宽度</td></tr>
+<tr><td><code>gutter-padding</code></td><td><code>kGutterPadding</code></td><td>Float</td><td>8</td><td>行号左右内边距（逻辑 px）</td></tr>
+<tr><td><code>gutter-border-width</code></td><td><code>kGutterBorderWidth</code></td><td>Float</td><td>1</td><td>gutter 右边线宽度（逻辑 px）；0 不画边线</td></tr>
+<tr><td><code>gutter-background</code></td><td><code>kGutterBackground</code></td><td>Color</td><td><code>#1B1F27FF</code></td><td>gutter 背景色</td></tr>
+<tr><td><code>gutter-text-color</code></td><td><code>kGutterTextColor</code></td><td>Color</td><td><code>#9AA7B8FF</code></td><td>行号文字色（右对齐、1-based）</td></tr>
+<tr><td><code>gutter-border-color</code></td><td><code>kGutterBorderColor</code></td><td>Color</td><td><code>#3C4655FF</code></td><td>gutter 右边线色</td></tr>
+<tr><td><code>current-line-highlight</code></td><td><code>kCurrentLineHighlight</code></td><td>Bool</td><td>true</td><td>当前行高亮开关；仅控件聚焦且可见时绘制，失焦/隐藏不绘制</td></tr>
+<tr><td><code>current-line-background</code></td><td><code>kCurrentLineBackground</code></td><td>Color</td><td><code>#212B3AFF</code></td><td>当前行背景（弱于选区；不覆盖 gutter）</td></tr>
+<tr><td><code>selection-background</code></td><td><code>kSelectionBackground</code></td><td>Color</td><td><code>#2A4A7AFF</code></td><td>选区背景（强于当前行、覆盖当前行；仅文本区、不覆盖 gutter；多行选区逐可视行裁剪）</td></tr>
+<tr><td><code>font</code></td><td><code>kFont</code></td><td>FontSpec</td><td><code>maplemono-nf-cn-regular</code></td><td>默认等宽字体；主题 <code>code-editor</code> 类别缺省回退等宽字体/16</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int / Float 别名</td><td>16</td><td>字号；<code>font.size</code> 兼容</td></tr>
+<tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>自动（初始约 20）</td><td>显式设置后固定；设计器集成可显式设 22 保持现有观感</td></tr>
+<tr><td><code>scrollbar-thickness</code></td><td><code>kJsonScrollBarThickness</code></td><td>Float</td><td>继承默认</td><td>滚动条粗细（gutter 不随水平滚动；水平滚动条位于文本视口底部）</td></tr>
+<tr><td><code>colors</code></td><td><code>colors-input</code></td><td>Object</td><td>背景 <code>#171B22</code>/文字 <code>#DCE5F2</code>/边框 <code>#3C4655</code></td><td>四态背景/文字/边框可覆盖默认暗色（normal/hover/pressed/disabled）</td></tr>
+<tr><td><code>scroll-x</code> / <code>scroll-y</code></td><td><code>kScrollX</code> / <code>kScrollY</code></td><td>Int</td><td>0</td><td>运行时滚动位置（逻辑 px）</td></tr>
+</table>
+<p class="note">声明式 <code>code-editor</code> 不包含 <code>placeholder</code>、<code>word-wrap</code>、<code>auto-scroll</code>、<code>alignment</code> 等 TextArea 键；schema 为 <code>additionalProperties:false</code>，这些键会校验失败。gutter 数值属性要求 &gt;= 0。枚举/常量对应见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+
+<h3>4.5.2.1 样式定义与样式区间 API</h3>
+
+<p>引擎不内置任何语言 token 表；宿主（如设计器）按当前语言/主题提供样式定义 JSON，并提交按 UTF-8 字节区间 <code>[start, end)</code> 的 span。样式定义与 span 是运行时 API，不进入布局 schema / part-types / part JSON。</p>
+
+<pre><code>// 样式定义 JSON（v1，仅 foreground；上限 1024 样式、1 MiB JSON）
+{
+  "version": 1,
+  "name": "cpp-dark",
+  "styles": {
+    "keyword": { "foreground": "#569CD6" },
+    "comment": { "foreground": "#6A9955" },
+    "string":  { "foreground": "#CE9178" }
+  }
+}</code></pre>
+
+<ul>
+<li><strong>校验/原子性</strong>：顶层仅允许 <code>version</code>(必须整数 1)、<code>name</code>(可选 string)、<code>styles</code>(必须 object，空对象清空定义)。样式名长度 1..64，仅 ASCII <code>[A-Za-z0-9_.-]</code>；每项仅允许 <code>foreground</code>（<code>#RRGGBB</code> 或 <code>#RRGGBBAA</code>）。非法 JSON/未知字段/超限/非法颜色返回 0，旧定义原子保留。</li>
+<li><strong>重载</strong>：成功 <code>CodeEditorLoadStyleDefs</code> 原子替换定义表，<b>不清空已有 span</b>，下次重绘按新定义解析（同一 span 集可换语言/主题配色）；被移除的名字回退到该 span 保存的 <code>foreground</code>。不触发 <code>text-changed</code>，不改变文本/选区/光标/滚动/IME/焦点。</li>
+<li><strong>span 结构</strong>：<code>start/end</code> 为 UTF-8 字节偏移（<code>uint32_t</code>）；<code>styleName</code> 非空引用已加载定义并同时保存 <code>foreground</code> 作为回退色；<code>styleName</code> 为空/NULL 时直接使用 <code>foreground</code>（<code>alpha==0</code> 透明/跳过绘制，不回退基础文字色）。</li>
+<li><strong>规范化</strong>：输入可无序/重叠，后输入 span 覆盖先输入；输出排序、非重叠、相邻同色/同名可合并。越界 clamp 到 <code>[0, text.size()]</code>，空/倒置 span 丢弃；起始/结束落在 UTF-8 多字节码点中间时向外扩展到码点边界，无效 UTF-8 字节按单字节处理。上限 200,000 span；非法参数/超限/未知 <code>styleName</code> 整次返回 0 且旧 span 原子保留。<code>count==0</code>（<code>spans</code> 可为 NULL）清空全部 span 返回 1。</li>
+<li><strong>文本变更</strong>：任何交互编辑（TextInput/回车/退格/Del/粘贴/剪切/IME 提交）以及程序化 <code>setText</code> 均清空全部 span（O(1)）但保留已加载样式定义表；宿主在 <code>text-changed</code> 回调内同步重提整份 span 安全（不递归触发 <code>text-changed</code>）。</li>
+<li><strong>主题重应用</strong>：<code>text</code>（<code>kTextContent</code>）属于内容状态，不进入主题显式覆盖；<code>ApplyTheme</code> / <code>RefreshResponsiveTheme</code> / 窗口 resize / <code>SetThemeVariant</code> / <code>classes</code> 变更 / <code>ClearThemeOverrides</code> 不会回放文本内容，不清空已提交 span，也不触发 <code>text-changed</code>；用户编辑后主题重应用保留当前文本。主题未改变字体/字号等布局属性时，文本/选区/光标/滚动/焦点保持；若主题改变字体/字号等则按既有契约刷新。主题改变基础文字色/背景/gutter 等视觉属性仍正常生效；<code>colors.text</code> / <code>SetColor("text")</code> 仍作为显式文字色受保护。程序化 <code>setText</code> 仍按上述契约清 span。</li>
+</ul>
+
+<pre><code>// C++ 核心库
+editor-&gt;loadStyleDefs(jsonText);
+CodeEditorStyleInput spans[] = {
+    { 0, 3, "keyword", SColor(255, 255, 255, 255) },
+    { 4, 9, nullptr,   SColor(0xCE, 0x91, 0x78, 255) }
+};
+editor-&gt;setStyleSpans(spans, 2);            // 1=成功 0=原子失败
+editor-&gt;setStyleSpans(nullptr, 0);          // 清空 span
+
+// C ABI（include/UICornerstoneAPI.h）
+UICodeEditorStyleSpan cspans[2] = {
+    { 0, 3, "keyword", { 255, 255, 255, 255 } },
+    { 4, 9, NULL,      { 0xCE, 0x91, 0x78, 255 } }
+};
+UICornerstone_CodeEditorLoadStyleDefs(g_inst, ce, jsonText);
+UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, cspans, 2);
+UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, NULL, 0);   // 清空 span</code></pre>
+
+<h3>4.5.2.2 绘制顺序、命中与性能</h3>
+
+<ul>
+<li><strong>绘制顺序</strong>：控件背景/阴影 → 当前行高亮（仅聚焦且可见）→ 选区背景 → token 文本 run → 光标 → gutter 背景/行号/边线 → 滚动条 → 边框/焦点环。当前行与选区裁剪到文本视口，不覆盖 gutter；gutter 固定左侧不随文本横向滚动。文本视口为 <code>textLeft = margin.left + gutterWidth</code>，右侧/底部分别避开垂直/水平滚动条。</li>
+<li><strong>命中</strong>：点击/拖动 gutter 不产生文本选区、不移动光标，但点击控件仍聚焦；滚轮在 gutter 或文本区均纵向滚动（无滚动余量时透传）。文本内命中按逻辑行高与 UTF-8 字节边界换算，拖动选择起于文本区并按文本区 clamp。</li>
+<li><strong>性能结构</strong>：行索引分块存储行长度/前缀偏移，单行编辑仅更新受影响行；行宽懒缓存仅测量脏行/首次可见行，横向滚动条最大宽度基于已测量行懒扩展（未测量行不预测量，新可见行测量后更新范围/滑块）；样式 span 有序二分仅访问可视行相交 span；绘制仅遍历可视行与视口内 run（长行 ASCII 可视段切片，跳过视口外 run）。首载 <code>setText</code> 仅一次 O(bytes) 行索引扫描，不预测量行宽。</li>
+<li><strong>性能参考/缓存</strong>：覆盖 2MB / 约 2 万行 / 单行 8KB / 约 20 万原始 token（合并后数万 span）样本；确定性计数通过测试钩子断言（整/增量行索引、行宽测量、span 规范化/二分、可视行/span、文本复制、后端文本对象创建/销毁/条目数）。SDL3 等后端若基准未达帧预算时启用可视行/run 级后端文本对象缓存（<code>TextRenderer::createText/drawText(void*)</code> 持久对象，LRU 上限，编辑/样式/字体/缩放/隐藏/销毁失效；默认策略由基准决定，C++ 测试可通过 <code>setBackendTextCacheEnabledForTest</code> 强制开/关）。M4 Release 参考基准下默认开启（关闭路径 p95/滚动均值偶超预算，开启路径达标）。</li>
+<li><strong>程序化选区/光标快速路径（CR20261225001）</strong>：<code>setSelection</code>/<code>selectAll</code>/<code>clearSelection</code>、C ABI/Binding <code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code> 与 <code>Ctrl+A</code> 在 CodeEditor 上不执行 <code>EditBox::updateTextOffset</code> 的整篇文本排版测量（CodeEditor 自管行索引/视口/滚动，不读取基类文本偏移）；大文件（16 万字节 / 2,500+ 行）按验收门禁完成：Release 单次最大值 ≤100ms（通常毫秒级），Debug 单次最大值 ≤500ms。选区/光标变化不修改文本、样式 span、滚动或焦点，不重建行索引、不触发 <code>text-changed</code>，程序化选区也不自动滚动；只读状态下 <code>Ctrl+A</code> 仍允许全选（只读仅禁编辑/输入，不触发 <code>text-changed</code>）。仅运行时继承入口（C++ <code>setPasswordMode</code>/<code>setAlignmentMode</code>/<code>setPlaceholder</code>；C ABI <code>SetBool("password-mode")</code>/<code>SetEnum("align")</code>/<code>SetString("placeholder")</code>）在 CodeEditor 上不触发文本偏移测量，须与声明式 schema 区分：<code>code-editor</code> 声明式 schema 仍不包含这些键，strict 仍拒绝。</li>
+<li><strong>边界</strong>：引擎不设低于设计器 2MB 上限的硬拒绝；超大文本仍安全不越界，但性能目标仅覆盖上述样本范围。字体/字号/缩放切换遵循延迟加载与不可见脏缓存策略，恢复可见且字体就绪后完整刷新宽度缓存/gutter/滚动条。</li>
+</ul>
+
+<h2>4.5.3 控件的回调</h2>
+
+<table>
+<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>text-changed</code></td><td><code>kEventTextChanged</code></td><td>用户交互编辑（TextInput/IME 提交/回车/退格/Del/粘贴/剪切）后恰触发一次；<code>setText</code> 与样式定义/span 更新不触发</td><td>String（全文）</td></tr>
+</table>
+
+<h2>4.5.4 JSON 语法</h2>
+
+<pre><code>{
+  "type": "code-editor",
+  "id": "codeEditor",
+  "rect": { "x": 28, "y": 78, "w": 664, "h": 236 },
+  "text": "#include &lt;vector&gt;\nint main() { return 0; }",
+  "read-only": true,
+  "show-line-numbers": true,
+  "current-line-highlight": true,
+  "gutter-width": 0,
+  "gutter-min-width": 48,
+  "gutter-padding": 8,
+  "gutter-border-width": 1,
+  "gutter-background": "#1B1F27",
+  "gutter-text-color": "#9AA7B8",
+  "gutter-border-color": "#3C4655",
+  "current-line-background": "#212B3A",
+  "selection-background": "#2A4A7A",
+  "line-height": 22,
+  "scrollbar-thickness": 10,
+  "font-size": 16,
+  "colors": { "background": "#171B22", "border": "#3C4655", "text": "#DCE5F2" },
+  "events": { "onTextChanged": "onCodeChanged" }
+}</code></pre>
+
+<h2>4.5.5 C++ Binding 样例</h2>
+
+<pre><code>#include "UICornerstone.h"
+Control ce = ui-&gt;CreateCodeEditor(28, 78, 664, 236);
+ce.SetString(PropertyNames::kTextContent, "int main() { return 0; }");
+ce.SetBool(PropertyNames::kReadOnly, true);
+
+ui-&gt;CodeEditorLoadStyleDefs(ce, R"JSON({
+  "version": 1, "name": "cpp-dark",
+  "styles": { "keyword": { "foreground": "#569CD6" } }
+})JSON");
+
+// CodeEditorStyleSpan：{start, end, styleName, foreground}；空 vector 清空 span
+std::vector&lt;CodeEditorStyleSpan&gt; spans = {
+    { 0, 3, "keyword", { 220, 229, 242, 255 } }
+};
+ui-&gt;CodeEditorSetStyleSpans(ce, spans);
+ui-&gt;CodeEditorSetStyleSpans(ce, {});   // 清空 span
+
+ce.SetCallback(PropertyNames::kEventTextChanged, [](const Event&amp; e) {
+    // 仅文本交互变化触发；此处可重新计算 token 并调用 CodeEditorSetStyleSpans
+    (void)e;
+});</code></pre>
+
+<h2>4.5.6 C ABI 调用样例</h2>
+
+<pre><code>UIControlHandle ce = UICornerstone_CreateCodeEditor(g_inst, 28, 78, 664, 236, 1.0f, 1.0f);
+
+UICornerstone_SetString(g_inst, ce, "text", "int main() {\n    return 0;\n}");
+UICornerstone_SetBool(g_inst, ce, "read-only", 1);
+UICornerstone_SetBool(g_inst, ce, "show-line-numbers", 1);
+UICornerstone_SetFloat(g_inst, ce, "line-height", 22.0f);
+UICornerstone_SetColor(g_inst, ce, "selection-background", (UIColor){0x2A, 0x4A, 0x7A, 0xFF});
+
+// 程序化选区/光标（快速路径，不触发整篇文本测量；不自动滚动、不改文本/span/焦点）：
+UICornerstone_EditBoxSetSelection(g_inst, ce, 4, 4);   // 光标定位/选区
+UICornerstone_EditBoxSelectAll(g_inst, ce);            // 全选（只读状态亦允许）
+
+const char* defs = R"({"version":1,"styles":{"keyword":{"foreground":"#569CD6"}}})";
+UICornerstone_CodeEditorLoadStyleDefs(g_inst, ce, defs);
+
+UICodeEditorStyleSpan spans[] = {
+    { 0, 3, "keyword", { 0xDC, 0xE5, 0xF2, 0xFF } }
+};
+UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, spans, 1);
+
+// 主题/响应式重应用不会回放 text、不会清空已提交 span/选区/光标（CR20261224002）：
+UICornerstone_RefreshResponsiveTheme(g_inst, 1200.0f, 800.0f);
+
+// 文本变化回调内同步重提 span 安全（不触发递归 text-changed）：
+static void onTextChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) {
+    (void)ev; (void)ud;
+    // 重新计算 token 并调用 UICornerstone_CodeEditorSetStyleSpans(g_inst, ctl, ...);
+}
+UICornerstone_SetCallback(g_inst, ce, "text-changed", onTextChanged, NULL);</code></pre>
+
+<details class="methods">
+<summary>4.5.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+
+<div class="note">本节为核心引擎 C++ 类 <code>CodeEditor</code> 及其继承自 <code>EditBox</code>/<code>TextArea</code> 的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）、「控件的回调」事件名（SetCallback）以及 C ABI/Binding 的 <code>EditBox*</code> 选区/光标封装等价操作。运行时继承入口（<code>setPasswordMode</code>/<code>setAlignmentMode</code>/<code>setPlaceholder</code>）不属于 <code>code-editor</code> 声明式 schema；schema 仍不含这些键且 strict 拒绝。</div>
+<table>
+<tr><th>方法</th><th>参数/说明</th></tr>
+<tr><td><code>CodeEditor(parent, rect, xScale, yScale)</code></td><td>构造（默认等宽 MapleMono 16、暗色默认配色、行高自动）</td></tr>
+<tr><td><code>setText(string)</code></td><td>程序化替换全文：光标置文末、清选区、清空 span（保留样式定义表）、重建行索引、不触发 <code>text-changed</code></td></tr>
+<tr><td><code>setSelection(start, end)</code> / <code>selectAll()</code> / <code>clearSelection()</code> / <code>hasSelection()</code> / <code>getSelectedText()</code> / <code>getCursorPosition()</code></td><td>运行时继承自 <code>EditBox</code> 的选区/光标 API：选区写入/查询为快速路径（不触发整篇文本测量、不自动滚动、不改文本/span/焦点、不触发 <code>text-changed</code>）；<code>setSelection</code>/<code>selectAll</code>/<code>clearSelection</code>/<code>hasSelection</code>/<code>getCursorPosition</code> 对应 C ABI/Binding <code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code>/<code>EditBoxHasSelection</code>/<code>EditBoxGetCursorPosition</code>；<code>getSelectedText</code> 仅 C++（无 C ABI/Binding getter）。<code>Ctrl+A</code> 复用 <code>selectAll()</code>，只读状态下仍允许全选（只读禁编辑）</td></tr>
+<tr><td><code>setPasswordMode(bool)</code> / <code>isPasswordMode()</code> / <code>setAlignmentMode(AlignmentMode)</code> / <code>getAlignmentMode()</code> / <code>setPlaceholder(string)</code> / <code>getPlaceholder()</code></td><td>运行时继承自 <code>EditBox</code> 的辅助属性入口（C ABI 键 <code>password-mode</code>/<code>align</code>/<code>placeholder</code>）；在 CodeEditor 上仅更新对应字段，不触发 <code>EditBox</code> 整篇文本偏移测量。仅运行时继承入口，<code>code-editor</code> 声明式 schema 不包含这些键（strict 仍拒绝）</td></tr>
+<tr><td><code>insertText(string)</code> / <code>deleteSelectedText()</code> / <code>paste()</code></td><td>程序化编辑（清空 span + 触发一次 <code>text-changed</code>）；交互入口受 <code>read-only</code> 拦截</td></tr>
+<tr><td><code>loadStyleDefs(string)</code></td><td>加载/原子替换样式定义 JSON；1 成功 / 0 错误（旧定义保留）</td></tr>
+<tr><td><code>setStyleSpans(spans, count)</code> / <code>setStyleSpans(vector)</code></td><td>规范化替换 span；count=0 清空；1 成功 / 0 原子失败</td></tr>
+<tr><td><code>setShowLineNumbers(bool)</code> / <code>isShowLineNumbers()</code></td><td>gutter 行号开关</td></tr>
+<tr><td><code>setGutterWidth(float)</code> / <code>setGutterMinWidth(float)</code> / <code>setGutterPadding(float)</code> / <code>setGutterBorderWidth(float)</code></td><td>gutter 几何（逻辑 px，&gt;=0）</td></tr>
+<tr><td><code>setGutterBackground(SColor)</code> / <code>setGutterTextColor(SColor)</code> / <code>setGutterBorderColor(SColor)</code></td><td>gutter 配色</td></tr>
+<tr><td><code>setCurrentLineHighlight(bool)</code> / <code>setCurrentLineBackground(SColor)</code> / <code>setSelectionBackground(SColor)</code></td><td>当前行与选区配色/开关</td></tr>
+<tr><td><code>setScrollY(int)</code> / <code>getScrollY()</code>、<code>setScrollX(int)</code> / <code>getScrollX()</code></td><td>垂直/水平滚动（逻辑 px，水平滚动条最大宽度基于已测量行懒扩展）</td></tr>
+<tr><td><code>getCursorLayoutLine(byteIndex, &amp;col)</code></td><td>O(log L) 行/列查询（行索引分块前缀）</td></tr>
+<tr><td><code>getPerfCountersForTest()</code> / <code>resetPerfCountersForTest()</code></td><td>确定性计数（layoutRebuildCount / lineIndexIncrementalCount / lineIndexTouchedLines / measuredLineWidthCount / styleNormalizeCount / styleSortCount / styleSpanStored / styleDefLoadCount / visibleLineDrawCount / visibleStyleSpanVisited / styleLookupBinaryCount / textChangedEventCount / textCopyCount / gutterWidthUpdateCount / backendTextCreateCount / backendTextDestroyCount / backendTextCacheEntries）</td></tr>
+<tr><td><code>setBackendTextCacheEnabledForTest(bool)</code> / <code>getBackendTextCacheEnabledForTest()</code></td><td>仅 C++ 测试开关：强制开/关可视行/run 级后端文本对象缓存同一路径，不进入 C ABI/schema/Binding</td></tr>
+<tr><td><code>create()</code> / <code>update()</code> / <code>draw()</code> / <code>handleEvent(Event)</code></td><td>生命周期/帧更新/绘制/事件（鼠标定位与选区、gutter 命中、滚轮、键盘导航/编辑、IME TextInput 提交、只读拦截、焦点）</td></tr>
+</table>
+
+</details>
+
+<div class="note">完整设计、性能预算与验收记录见仓库 <code>design/CR20261224001_CodeEditor_Design.md</code> 与 <code>design/CR20261225001_CodeEditor_Selection_TextMeasure_Design.md</code>；样式定义/span 契约与默认值已由设计器评审确认（v1.3）。</div>
+
+<div class="chapter-nav">
+  <a href="checkbox.html">← 4.4 CheckBox</a>
+  <a href="colorpicker.html">下一节：4.6 ColorPicker →</a>
+</div>
+
+</div>
+</body>
+</html>

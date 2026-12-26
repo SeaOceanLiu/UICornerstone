@@ -49,7 +49,7 @@
 <tr><td><code>margin</code></td><td><code>{"left","top","right","bottom"}</code></td></tr>
 <tr><td><code>rect</code></td><td><code>{"x","y","w","h"}</code>；支持百分比字符串（<code>"50%"</code>）</td></tr>
 <tr><td><code>scale</code></td><td><code>{"x":1.0,"y":1.0}</code> 本地缩放</td></tr>
-<tr><td><code>type</code></td><td>控件类型（kebab 小写）：<code>label</code> / <code>button</code> / <code>image</code> / <code>animation</code> / <code>edit-box</code> / <code>check-box</code> / <code>combo-box</code> / <code>context-menu</code>（控件级 context-menu 键）/ <code>list-view</code> / <code>numeric-up-down</code> / <code>progress-bar</code> / <code>scroll-bar</code> / <code>shape</code> / <code>status-bar</code> / <code>tab-control</code> / <code>color-picker</code> / <code>text-area</code> / <code>panel</code> / <code>menu-bar</code> / <code>win-frame</code> / <code>splitter</code> / <code>tree-view</code></td></tr>
+<tr><td><code>type</code></td><td>控件类型（kebab 小写）：<code>label</code> / <code>button</code> / <code>image</code> / <code>animation</code> / <code>edit-box</code> / <code>check-box</code> / <code>combo-box</code> / <code>context-menu</code>（控件级 context-menu 键）/ <code>list-view</code> / <code>numeric-up-down</code> / <code>progress-bar</code> / <code>scroll-bar</code> / <code>shape</code> / <code>status-bar</code> / <code>tab-control</code> / <code>color-picker</code> / <code>text-area</code> / <code>code-editor</code> / <code>panel</code> / <code>menu-bar</code> / <code>win-frame</code> / <code>splitter</code> / <code>tree-view</code></td></tr>
 <tr><td><code>visible</code> / <code>enabled</code></td><td>可见 / 启用</td></tr>
 </table>
 
@@ -216,7 +216,7 @@ parser.parseLayoutFile("layouts/main.json");</code></pre>
   }
 }</code></pre>
 
-<p>支持类别（category）：<code>button / label / editbox / textarea / checkbox / progressbar / panel / scrollbar / menubar / colorpicker / numericupdown / splitter / treeview / popup / confirmpopup / dialog</code>；字体未定义时回退 <code>default</code>，再回退内置默认（HarmonyOS Sans SC Regular 16）。公共颜色路径为 <code>colors.&lt;类别&gt;.bg / .border / .text / .textShadow</code>（状态对象 <code>{normal,hover,pressed,disabled}</code> 子集）；CheckBox 专有色键为 <code>colors.checkbox.check</code> / <code>colors.checkbox.cross</code> / <code>colors.checkbox.indeterminate</code> / <code>colors.checkbox.boxBorder</code>，ProgressBar 为 <code>colors.progressbar.progress</code> / <code>colors.progressbar.track</code>。</p>
+<p>支持类别（category）：<code>button / label / editbox / textarea / code-editor / checkbox / progressbar / panel / scrollbar / menubar / colorpicker / numericupdown / splitter / treeview / popup / confirmpopup / dialog</code>；字体未定义时回退 <code>default</code>，再回退内置默认（HarmonyOS Sans SC Regular 16；<code>code-editor</code> 缺省回退等宽 MapleMono 16，亮暗不自动切换）。公共颜色路径为 <code>colors.&lt;类别&gt;.bg / .border / .text / .textShadow</code>（状态对象 <code>{normal,hover,pressed,disabled}</code> 子集）；CheckBox 专有色键为 <code>colors.checkbox.check</code> / <code>colors.checkbox.cross</code> / <code>colors.checkbox.indeterminate</code> / <code>colors.checkbox.boxBorder</code>，ProgressBar 为 <code>colors.progressbar.progress</code> / <code>colors.progressbar.track</code>。</p>
 
 <h2>3.4.6 热加载</h2>
 

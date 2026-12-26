@@ -98,6 +98,15 @@ public:
     void recordExplicitNumber(Control* ctl, const char* prop, double value);
     void recordExplicitString(Control* ctl, const char* prop, const std::string& value);
     void recordExplicitBool(Control* ctl, const char* prop, bool value);   // CR20261203005 补丁
+    // CR20261224002：仅 C++ 内部测试辅助（内部头，不进入 release/include，不导出 C ABI/Binding）
+    void injectExplicitForTest(Control* ctl, const char* prop, const json& value) {
+        if (ctl && prop) m_explicit[ctl][prop] = value;
+    }
+    bool hasExplicitForTest(Control* ctl, const char* prop) const {
+        if (!ctl || !prop) return false;
+        auto it = m_explicit.find(ctl);
+        return it != m_explicit.end() && it->second.contains(prop);
+    }
     void clearOverrides(Control* ctl);
 
     void markResponsiveDirty() { m_responsiveDirty = true; }

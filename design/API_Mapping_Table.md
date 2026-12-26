@@ -148,7 +148,7 @@
 | setPasswordChar | password-char | password-char | SetInt("password-char") | SetInt("password-char") | ✅ | 属性 |
 | setFont/fontSize/alignment | font/size/alignment | font/font-size/align | SetEnum/SetInt/SetEnum | 同 | ✅ |  |
 | setMargin | margin | margin-left/top/right/bottom | SetFloat("margin-*") | SetFloat("margin-*") | ✅ | 属性 |
-| selectAll/setSelection/… | — | — | EditBoxSelectAll/EditBoxSetSelection/… | EditBoxSetSelection等 | 🔧专用CABI | CABI/Binding |
+| selectAll/setSelection/… | — | — | EditBoxSelectAll/EditBoxSetSelection/… | EditBoxSetSelection等 | 🔧专用CABI | CABI/Binding（CR20261225001：CodeEditor 快速路径，无新 API） |
 | copy/cut/paste | — | — | EditBoxCopy/EditBoxCut/EditBoxPaste | 同 | 🔧专用CABI | CABI/Binding |
 | getCursorPosition | — | — | — | — | ⛔查询 |  |
 | setOnTextChanged | onTextChanged | text-changed | SetCallback | SetCallback | ✅ |  |
@@ -301,6 +301,22 @@
 | setColor | line+… | line/line-hover/line-drag | SetColor | SetColor | ✅ |  |
 | setOnSplitterMoved | onSplitterMoved | moved | SetCallback | SetCallback | ✅ |  |
 
+## 19A. CodeEditor（CR20261224001）
+
+| 功能 | C++ 核心 API | C ABI | C++ Binding | JSON/属性键 |
+|---|---|---|---|---|
+| 创建 | `CodeEditor(parent, rect, sx, sy)` | `UICornerstone_CreateCodeEditor(inst, x, y, w, h, sx, sy)` | `ui->CreateCodeEditor(x, y, w, h, sx, sy)` | `type:"code-editor"` |
+| 类型 | `ControlType::CodeEditor` / `control-type` | `UICornerstone_GetControlType` → `"code-editor"` | `Control::GetType()` | `kControlTypeCodeEditor` |
+| 文本/只读 | `setText` / `setReadOnly` / `insertText` / `deleteSelectedText` / `paste` | 通用 `SetString("text")` / `SetBool("read-only")` / `EditBoxSetSelection` | `SetString` / `SetBool` | `text` / `read-only` |
+| 程序化选区/光标 | 运行时继承 `setSelection`/`selectAll`/`clearSelection`/`hasSelection`/`getSelectedText`/`getCursorPosition`（CR20261225001：快速路径，不触发整篇文本测量） | `UICornerstone_EditBoxSetSelection`/`EditBoxSelectAll`/`EditBoxClearSelection`/`EditBoxHasSelection`/`EditBoxGetCursorPosition` | `ui->EditBoxSetSelection`/`EditBoxSelectAll`/`EditBoxClearSelection`/`EditBoxHasSelection`/`EditBoxGetCursorPosition`（`getSelectedText` 仅 C++） | 运行时继承（无新键；不自动滚动） |
+| 行号 gutter | `setShowLineNumbers` / `setGutterWidth` / `setGutterMinWidth` / `setGutterPadding` / `setGutterBorderWidth` / `setGutterBackground` / `setGutterTextColor` / `setGutterBorderColor` | 通用 `SetBool`/`SetFloat`/`SetColor` | 同名 `Control::Set*` | `show-line-numbers`/`gutter-*` |
+| 当前行/选区 | `setCurrentLineHighlight` / `setCurrentLineBackground` / `setSelectionBackground` | 通用 `SetBool`/`SetColor` | 同名 `Control::Set*` | `current-line-highlight`/`current-line-background`/`selection-background` |
+| 样式定义 | `loadStyleDefs(json)` | `UICornerstone_CodeEditorLoadStyleDefs(inst, ctl, json)` | `ui->CodeEditorLoadStyleDefs(ctl, json)` | 运行时 API（不进 schema/part JSON） |
+| 样式 span | `setStyleSpans(spans, count)` | `UICornerstone_CodeEditorSetStyleSpans(inst, ctl, spans, count)`（`UICodeEditorStyleSpan`） | `ui->CodeEditorSetStyleSpans(ctl, vector<CodeEditorStyleSpan>)` | 运行时 API |
+| 性能/测试钩子 | `getPerfCountersForTest` / `resetPerfCountersForTest` / `setBackendTextCacheEnabledForTest` | 无（仅 C++ 测试） | 无 | — |
+| 主题 | 类别 `code-editor`（默认等宽/16，颜色/数值/布尔键经通用属性通道） | — | — | CSS 类型选择器 `code-editor` |
+| 测试 | `test_cr_code_editor`（3 后端 Debug/Release 161/161）；`test_cr_code_editor_large_selection`（3 后端 Debug/Release 74/74；Release≤100ms/Debug≤500ms） | 正负例/旧 DLL 缺符号探针 | `test_release_binding_probe`（49/49；选区封装仅成功路径） | validator 正/负例 |
+
 ## 19. TextArea
 
 | 内部API | JSON | 属性 | CABI | Binding | 缺口 | 补 |
@@ -448,7 +464,9 @@
 
 ---
 
-# 缺口汇总(需补 CABI / C++Binding)
+# 缺口汇总
+
+- CR20261224001（CodeEditor）：首批能力已按设计 v1.3 实现全部映射（C++/C ABI/Binding/属性/主题/part-types/schema/文档/截图/测试）；无阻塞缺口。后续（撤销重做/Tab 缩进/自动缩进/括号匹配/查找替换/背景粗斜体样式）按设计§2.2 非目标后置另立 CR。(需补 CABI / C++Binding)
 
 | 优先级 | 能力 | 归属 | 建议 |
 |---|---|---|---|

@@ -17,6 +17,7 @@
 #include "Button.h"
 #include "EditBox.h"
 #include "TextArea.h"
+#include "CodeEditor.h"
 #include "CheckBox.h"
 #include "ProgressBar.h"
 #include "Slider.h"
@@ -130,6 +131,7 @@ private:
     shared_ptr<EditBox>     parseEditBox(const json& j, Control* parent);
     shared_ptr<ComboBox>    parseComboBox(const json& j, Control* parent);
     shared_ptr<TextArea>    parseTextArea(const json& j, Control* parent);
+    shared_ptr<CodeEditor>  parseCodeEditor(const json& j, Control* parent);
     shared_ptr<CheckBox>    parseCheckBox(const json& j, Control* parent);
     shared_ptr<ProgressBar> parseProgressBar(const json& j, Control* parent);
     shared_ptr<Slider>      parseSlider(const json& j, Control* parent);

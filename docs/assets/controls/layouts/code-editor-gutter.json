@@ -1,0 +1,464 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "colors": {
+        "background": {
+          "normal": "#10141C"
+        }
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "shotTitle",
+          "rect": {
+            "x": 28,
+            "y": 14,
+            "w": 660,
+            "h": 32
+          },
+          "caption": "4.25 CodeEditor · gutter",
+          "font": {
+            "size": 22
+          },
+          "colors": {
+            "text": {
+              "normal": "#F5F8FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "shotSub",
+          "rect": {
+            "x": 28,
+            "y": 46,
+            "w": 660,
+            "h": 20
+          },
+          "caption": "show-line-numbers / gutter-width / gutter colors",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "lblG1",
+          "rect": {
+            "x": 28,
+            "y": 74,
+            "w": 320,
+            "h": 20
+          },
+          "caption": "show-line-numbers: true (auto gutter)",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceG1",
+          "rect": {
+            "x": 28,
+            "y": 98,
+            "w": 324,
+            "h": 216
+          },
+          "text": "int line_1 = 1; // auto gutter digits\nint line_2 = 2; // auto gutter digits\nint line_3 = 3; // auto gutter digits\nint line_4 = 4; // auto gutter digits\nint line_5 = 5; // auto gutter digits\nint line_6 = 6; // auto gutter digits\nint line_7 = 7; // auto gutter digits\nint line_8 = 8; // auto gutter digits\nint line_9 = 9; // auto gutter digits\nint line_10 = 10; // auto gutter digits\nint line_11 = 11; // auto gutter digits\nint line_12 = 12; // auto gutter digits",
+          "line-height": 22,
+          "show-line-numbers": true,
+          "current-line-highlight": true,
+          "gutter-min-width": 48,
+          "gutter-padding": 8,
+          "gutter-border-width": 1,
+          "scrollbar-thickness": 10,
+          "font-size": 16,
+          "colors": {
+            "background": "#171B22",
+            "border": "#3C4655",
+            "text": "#DCE5F2"
+          },
+          "gutter-background": "#1B1F27",
+          "gutter-text-color": "#9AA7B8",
+          "gutter-border-color": "#3C4655",
+          "current-line-background": "#212B3A",
+          "selection-background": "#2A4A7A"
+        },
+        {
+          "type": "label",
+          "id": "lblG2",
+          "rect": {
+            "x": 368,
+            "y": 74,
+            "w": 320,
+            "h": 20
+          },
+          "caption": "show-line-numbers: false",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceG2",
+          "rect": {
+            "x": 368,
+            "y": 98,
+            "w": 324,
+            "h": 216
+          },
+          "text": "int value = 7;\nreturn value;",
+          "line-height": 22,
+          "show-line-numbers": false,
+          "current-line-highlight": true,
+          "gutter-min-width": 48,
+          "gutter-padding": 8,
+          "gutter-border-width": 1,
+          "scrollbar-thickness": 10,
+          "font-size": 16,
+          "colors": {
+            "background": "#171B22",
+            "border": "#3C4655",
+            "text": "#DCE5F2"
+          },
+          "gutter-background": "#1B1F27",
+          "gutter-text-color": "#9AA7B8",
+          "gutter-border-color": "#3C4655",
+          "current-line-background": "#212B3A",
+          "selection-background": "#2A4A7A",
+          "gutter-width": 72
+        }
+      ]
+    }
+  ],
+  "_codeEditorDefs": [
+    {
+      "id": "ceG1",
+      "json": {
+        "version": 1,
+        "name": "cpp-dark",
+        "styles": {
+          "keyword": {
+            "foreground": "#569CD6"
+          },
+          "type": {
+            "foreground": "#4EC9B0"
+          },
+          "comment": {
+            "foreground": "#6A9955"
+          },
+          "string": {
+            "foreground": "#CE9178"
+          },
+          "number": {
+            "foreground": "#B5CEA8"
+          },
+          "preproc": {
+            "foreground": "#C586C0"
+          }
+        }
+      }
+    },
+    {
+      "id": "ceG2",
+      "json": {
+        "version": 1,
+        "name": "cpp-dark",
+        "styles": {
+          "keyword": {
+            "foreground": "#569CD6"
+          },
+          "type": {
+            "foreground": "#4EC9B0"
+          },
+          "comment": {
+            "foreground": "#6A9955"
+          },
+          "string": {
+            "foreground": "#CE9178"
+          },
+          "number": {
+            "foreground": "#B5CEA8"
+          },
+          "preproc": {
+            "foreground": "#C586C0"
+          }
+        }
+      }
+    }
+  ],
+  "_codeEditorSpans": [
+    {
+      "id": "ceG1",
+      "spans": [
+        {
+          "start": 0,
+          "end": 3,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 13,
+          "end": 14,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 16,
+          "end": 37,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 38,
+          "end": 41,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 51,
+          "end": 52,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 54,
+          "end": 75,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 76,
+          "end": 79,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 89,
+          "end": 90,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 92,
+          "end": 113,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 114,
+          "end": 117,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 127,
+          "end": 128,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 130,
+          "end": 151,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 152,
+          "end": 155,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 165,
+          "end": 166,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 168,
+          "end": 189,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 190,
+          "end": 193,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 203,
+          "end": 204,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 206,
+          "end": 227,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 228,
+          "end": 231,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 241,
+          "end": 242,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 244,
+          "end": 265,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 266,
+          "end": 269,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 279,
+          "end": 280,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 282,
+          "end": 303,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 304,
+          "end": 307,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 317,
+          "end": 318,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 320,
+          "end": 341,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 342,
+          "end": 345,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 356,
+          "end": 358,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 360,
+          "end": 381,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 382,
+          "end": 385,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 396,
+          "end": 398,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 400,
+          "end": 421,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 422,
+          "end": 425,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 436,
+          "end": 438,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 440,
+          "end": 461,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        }
+      ]
+    },
+    {
+      "id": "ceG2",
+      "spans": [
+        {
+          "start": 0,
+          "end": 3,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 12,
+          "end": 13,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 15,
+          "end": 21,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        }
+      ]
+    }
+  ],
+  "_clicks": [
+    {
+      "x": 161,
+      "y": 135
+    }
+  ]
+}

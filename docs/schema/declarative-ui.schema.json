@@ -415,6 +415,100 @@
       "x-color": true,
       "description": "#RRGGBB[AA] 字符串 或 {r,g,b,a} 整数对象"
     },
+    "code-editor": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "code-editor"
+        },
+        "text": {
+          "type": "string",
+          "x-default": ""
+        },
+        "read-only": {
+          "type": "boolean",
+          "x-default": "false",
+          "description": "只读：禁全部交互编辑入口（程序化 setText 仍允许）"
+        },
+        "show-line-numbers": {
+          "type": "boolean",
+          "x-default": "true"
+        },
+        "current-line-highlight": {
+          "type": "boolean",
+          "x-default": "true"
+        },
+        "gutter-width": {
+          "type": "number",
+          "minimum": 0,
+          "x-default": "0"
+        },
+        "gutter-min-width": {
+          "type": "number",
+          "minimum": 0,
+          "x-default": "48"
+        },
+        "gutter-padding": {
+          "type": "number",
+          "minimum": 0,
+          "x-default": "8"
+        },
+        "gutter-border-width": {
+          "type": "number",
+          "minimum": 0,
+          "x-default": "1"
+        },
+        "gutter-background": {
+          "$ref": "#/$defs/color",
+          "x-default": "#1B1F27FF"
+        },
+        "gutter-text-color": {
+          "$ref": "#/$defs/color",
+          "x-default": "#9AA7B8FF"
+        },
+        "gutter-border-color": {
+          "$ref": "#/$defs/color",
+          "x-default": "#3C4655FF"
+        },
+        "current-line-background": {
+          "$ref": "#/$defs/color",
+          "x-default": "#212B3AFF"
+        },
+        "selection-background": {
+          "$ref": "#/$defs/color",
+          "x-default": "#2A4A7AFF"
+        },
+        "line-height": {
+          "type": "integer"
+        },
+        "scrollbar-thickness": {
+          "type": "number"
+        },
+        "font": {
+          "$ref": "#/$defs/font-spec"
+        },
+        "font-size": {
+          "type": "integer",
+          "description": "字号；font.size 的便捷形式"
+        },
+        "colors": {
+          "$ref": "#/$defs/colors-input"
+        },
+        "border-visible": {
+          "type": "boolean",
+          "x-default": "true"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
     "color-picker": {
       "type": "object",
       "allOf": [
@@ -764,6 +858,9 @@
         },
         {
           "$ref": "#/$defs/check-box"
+        },
+        {
+          "$ref": "#/$defs/code-editor"
         },
         {
           "$ref": "#/$defs/color-picker"

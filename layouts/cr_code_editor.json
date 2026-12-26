@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "type": "code-editor",
+      "id": "crCodeEdLayout",
+      "rect": { "x": 20, "y": 20, "w": 620, "h": 300 },
+      "text": "int main() {\n    return 0;\n}",
+      "read-only": true,
+      "show-line-numbers": true,
+      "current-line-highlight": true,
+      "gutter-width": 0,
+      "gutter-min-width": 48,
+      "gutter-padding": 8,
+      "gutter-border-width": 1,
+      "gutter-background": "#1B1F27",
+      "gutter-text-color": "#9AA7B8",
+      "gutter-border-color": "#3C4655",
+      "current-line-background": "#212B3A",
+      "selection-background": "#2A4A7A",
+      "line-height": 22,
+      "scrollbar-thickness": 10,
+      "font-size": 16,
+      "border-visible": true,
+      "colors": {
+        "background": "#171B22",
+        "border": "#3C4655",
+        "text": "#DCE5F2"
+      }
+    }
+  ]
+}

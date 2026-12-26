@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.9 EditBox - UICornerstone v1.3.0 用户手册</title>
+<title>4.10 EditBox - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/editbox.html"></script>
 </head>
@@ -13,9 +13,9 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.9 EditBox（单行输入框）</h1>
+<h1>4.10 EditBox（单行输入框）</h1>
 
-<p>EditBox 是单行文本输入控件：支持光标、选区、剪贴板（Ctrl+C/X/V）、密码模式、占位符与焦点管理。多行输入请用 <a href="textarea.html">TextArea</a>（4.9）。继承链：<code>EditBox → ControlImpl → Control</code>。</p>
+<p>EditBox 是单行文本输入控件：支持光标、选区、剪贴板（Ctrl+C/X/V）、密码模式、占位符与焦点管理。多行输入请用 <a href="textarea.html">TextArea</a>（4.10）。继承链：<code>EditBox → ControlImpl → Control</code>。</p>
 
 <div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建；不可见时延后重建，变为可见的当帧自动补重建。</div>
 
@@ -29,7 +29,7 @@
   <figcaption>placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；TextArea 支持多行 placeholder；NumericUpDown 清空文本时同样生效。</figcaption>
 </figure>
 
-<h2>4.9.1 控件的创建</h2>
+<h2>4.10.1 控件的创建</h2>
 
 <pre><code>// C++
 EditBox(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -46,7 +46,7 @@ UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0
   "colors": { "background": { "normal": "#404040FF" }, "border": { "normal": "#606060FF" } } }</code></pre>
 
 
-<h2>4.9.2 控件的属性</h2>
+<h2>4.10.2 控件的属性</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -55,14 +55,14 @@ UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>字号</td></tr>
 <tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>Bool</td><td>false</td><td>密码模式开关</td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读（P0-83）：禁编辑/插入，保留选择/复制/滚动/光标/焦点（TextArea 继承生效）</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.9.2.1）</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.10.2.1）</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>文本内容</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 <p>通用：<code>background / border / text</code>（StateColor）、<code>visible / enabled / transparent / border-visible</code>。</p>
 
-<h3>4.9.2.1 placeholder 颜色规则（CR20261215003）</h3>
+<h3>4.10.2.1 placeholder 颜色规则（CR20261215003）</h3>
 <p>placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段；颜色在每次 draw 时实时读取，修改 <code>colors.text</code> 或清空/输入文本后立即生效（无需 recreate）。</p>
 <ul>
 <li><strong>默认灰</strong>：正文色未定制（默认正文色 <code>#DBDBDBFF</code>）时，placeholder 保持默认灰 <code>#808080FF</code>。</li>
@@ -75,7 +75,7 @@ UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0
 <p class="note">已知折中：首版不引入内部显式标志或独立 <code>placeholder-color</code> 字段，显式设为默认正文色时按值回落默认灰。</p>
 
 
-<h2>4.9.3 控件的回调</h2>
+<h2>4.10.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -84,7 +84,7 @@ UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0
 </table>
 
 
-<h2>4.9.4 JSON 语法</h2>
+<h2>4.10.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "edit-box", "id": "nameEdit",
@@ -97,7 +97,7 @@ UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0
 }</code></pre>
 
 
-<h2>4.9.5 C++ Binding 样例</h2>
+<h2>4.10.5 C++ Binding 样例</h2>
 
 <pre><code>auto edit = ui->CreateEditBox(20, 193, 240, 95);
 edit.SetString(PropertyNames::kPlaceholder, "Type here...");
@@ -110,7 +110,7 @@ edit.SetCallback(PropertyNames::kEventEnter, [](const Event&) {
 });</code></pre>
 
 
-<h2>4.9.6 C ABI 调用样例</h2>
+<h2>4.10.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle box = UICornerstone_CreateEditBox(g_inst, 20, 20, 200, 30, 1.0f, 1.0f);
 
@@ -124,7 +124,7 @@ static void onTextChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) 
 }
 UICornerstone_SetCallback(g_inst, box, "text-changed", onTextChanged, NULL);</code></pre>
 <details class="methods">
-<summary>4.9.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.10.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -148,8 +148,8 @@ UICornerstone_SetCallback(g_inst, box, "text-changed", onTextChanged, NULL);</co
 
 
 <div class="chapter-nav">
-  <a href="dialog.html">← 4.8 Dialog / Popup</a>
-  <a href="handlecontrol.html">下一节：4.10 HandleControl →</a>
+  <a href="dialog.html">← 4.9 Dialog / Popup</a>
+  <a href="handlecontrol.html">下一节：4.11 HandleControl →</a>
 </div>
 
 </div>

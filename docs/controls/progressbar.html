@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.17 ProgressBar - UICornerstone v1.3.0 用户手册</title>
+<title>4.18 ProgressBar - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/progressbar.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.17 ProgressBar（进度条）</h1>
+<h1>4.18 ProgressBar（进度条）</h1>
 
 <p>ProgressBar 显示进度：水平 / 垂直方向、平滑动画（setValue 后的补间）、可选文本（None / Percent / Custom 三种模式，内部 Label）。继承链：<code>ProgressBar → ControlImpl → Control</code>。</p>
 
@@ -24,7 +24,7 @@
   <figcaption>30% 与 75% 两种进度，分别展示进度色、背景和自定义文本。</figcaption>
 </figure>
 
-<h2>4.17.1 控件的创建</h2>
+<h2>4.18.1 控件的创建</h2>
 
 <pre><code>// C++
 ProgressBar(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -42,7 +42,7 @@ UIControlHandle bar = UICornerstone_CreateProgressBar(g_inst, 280, 193, 240, 95,
   "colors": { "progress": "#4080C0FF", "background": "#303030FF" } }</code></pre>
 
 
-<h2>4.17.2 控件的属性</h2>
+<h2>4.18.2 控件的属性</h2>
 <p class="note"><b>CR20261130003 文字阴影</b>：<code>shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code>（0~64）由宿主持久化并转发内部 Label；懒建/重建（文本模式切换、显示切换、recreate）后恢复。主题规则使用 type 选择器（如 <code>progress-bar</code>，无点号）。</p>
 
 <table>
@@ -57,14 +57,15 @@ UIControlHandle bar = UICornerstone_CreateProgressBar(g_inst, 280, 193, 240, 95,
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0.0 / 100.0</td><td>范围</td></tr>
 <tr><td><code>range-max</code></td><td><code>kRangeMax</code></td><td>Float</td><td>0.0 / 100.0</td><td>范围</td></tr>
 <tr><td><code>style</code></td><td><code>kProgressBarStyle</code></td><td>Enum</td><td><code>kOrientHorizontal</code></td><td><code>kOrientHorizontal</code> / <code>kOrientVertical</code></td></tr>
-<tr><td><code>text</code></td><td><code>kText</code></td><td>Color</td><td>RGB(255,255,255)</td><td>文本颜色</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>文本内容直达（设置时自动切换 <code>text-mode=custom</code>）；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
+<tr><td><code>text</code></td><td><code>kText</code></td><td>Color</td><td>RGB(255,255,255)</td><td>文本颜色（颜色推荐 <code>colors.text</code>；与内容键 <code>kTextContent</code> 同名双通道）</td></tr>
 <tr><td><code>text-mode</code></td><td><code>kTextMode</code></td><td>Enum</td><td><code>percent</code></td><td><code>none</code> / <code>percent</code> / <code>custom</code></td></tr>
 <tr><td><code>value</code></td><td><code>kValue</code></td><td>Float</td><td>0.0</td><td>当前值</td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 
-<h2>4.17.3 控件的回调</h2>
+<h2>4.18.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -72,7 +73,7 @@ UIControlHandle bar = UICornerstone_CreateProgressBar(g_inst, 280, 193, 240, 95,
 </table>
 
 
-<h2>4.17.4 JSON 语法</h2>
+<h2>4.18.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "progress-bar", "id": "loadProgress",
@@ -85,7 +86,7 @@ UIControlHandle bar = UICornerstone_CreateProgressBar(g_inst, 280, 193, 240, 95,
 }</code></pre>
 
 
-<h2>4.17.5 C++ Binding 样例</h2>
+<h2>4.18.5 C++ Binding 样例</h2>
 
 <pre><code>auto bar = ui->CreateProgressBar(280, 193, 240, 95);
 bar.SetFloat(PropertyNames::kValue, 65.0f);
@@ -109,7 +110,7 @@ auto p3 = ProgressBarBuilder(nullptr, SRect(50, 190, 300, 30))
 BENCH->addControl(p3);</code></pre>
 
 
-<h2>4.17.6 C ABI 调用样例</h2>
+<h2>4.18.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle bar = UICornerstone_CreateProgressBar(g_inst, 20, 20, 300, 20, 1.0f, 1.0f);
 
@@ -120,7 +121,7 @@ UICornerstone_SetEnum(g_inst, bar, "text-mode", "percent");  // custom / percent
 static void onProgress(UIControlHandle ctl, const UIEventData* ev, void* ud) { }
 UICornerstone_SetCallback(g_inst, bar, "value-changed", onProgress, NULL);</code></pre>
 <details class="methods">
-<summary>4.17.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.18.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -144,8 +145,8 @@ UICornerstone_SetCallback(g_inst, bar, "value-changed", onProgress, NULL);</code
 
 
 <div class="chapter-nav">
-  <a href="panel.html">← 4.16 Panel</a>
-  <a href="scrollbar.html">下一节：4.18 ScrollBar →</a>
+  <a href="panel.html">← 4.17 Panel</a>
+  <a href="scrollbar.html">下一节：4.19 ScrollBar →</a>
 </div>
 
 </div>

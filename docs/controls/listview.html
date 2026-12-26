@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.12 ListView（列表） - UICornerstone v1.3.0 用户手册</title>
+<title>4.13 ListView（列表） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/listview.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.12 ListView（列表）</h1>
+<h1>4.13 ListView（列表）</h1>
 
 <p>ListView 提供多列详情视图（Report）与单列模式（List，ListBox 替代）：列头/排序/网格线/选中高亮/hover/行列图标/滚动。继承链：<code>ListView → ControlImpl → Control</code>。设计文档见 <code>design/ListView_Design.md</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>上方为多列 Report 模式（含列头/选中行），下方为单列 List 模式。</figcaption>
 </figure>
 
-<h2>4.12.1 控件的创建</h2>
+<h2>4.13.1 控件的创建</h2>
 
 <pre><code>// C++
 auto lv = ListViewBuilder(nullptr, SRect(30, 60, 420, 240))
@@ -40,7 +40,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
   "rows": [ {"id": "f1", "cells": ["main.cpp", "2.1 KB"]} ],
   "events": { "onSelectionChanged": "onSel" } }</code></pre>
 
-<h2>4.12.2 控件的属性</h2>
+<h2>4.13.2 控件的属性</h2>
 
 <table>
 <tr><th>属性/字段</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -67,7 +67,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 <tr><td><code>sort-column</code> / <code>sort-ascending</code></td><td><code>kSortColumn</code> / <code>kSortAscending</code></td><td>Int/Bool</td><td>-1 / true</td><td>初始排序状态</td></tr>
 </table>
 
-<h2>4.12.3 控件的回调 / 事件</h2>
+<h2>4.13.3 控件的回调 / 事件</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -75,7 +75,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 <tr><td><code>onItemClick</code></td><td><code>kEventItemClick</code>（<code>"item-click"</code>）</td><td>数据区行点击</td><td>grid{row, col}</td></tr>
 <tr><td><code>onColumnSort</code></td><td><code>kEventColumnSort</code>（<code>"column-sort"</code>）</td><td>列头排序点击（可排序列）</td><td>grid{row=列索引, col=升序 1 / 降序 0}</td></tr>
 </table>
-<h2>4.12.4 leadingControl</h2><p>列头图标（<code>setColumnLeadingControl</code>）、行首图标（<code>setRowLeadingControl</code>）、单元格控件（<code>setCellLeadingControl</code>）——任意控件，自动挂树定位。</p>
+<h2>4.13.4 leadingControl</h2><p>列头图标（<code>setColumnLeadingControl</code>）、行首图标（<code>setRowLeadingControl</code>）、单元格控件（<code>setCellLeadingControl</code>）——任意控件，自动挂树定位。</p>
 <p class="note">列 <code>leadingControl</code> 位于表头左侧图标区（<code>columnX + kTextLeftPad</code>，槽宽 = <code>header-height - 8</code>），不是独立列；列标题文本会为它让位。截图中第一列左上角的“C”就是该列的表头前置槽。</p>
 
 
@@ -83,7 +83,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 
 
 
-<h2>4.12.4.1 item（行级）属性（item-id 定位模式）</h2>
+<h2>4.13.4.1 item（行级）属性（item-id 定位模式）</h2>
 <p>先 <code>SetString("item-id", 行id)</code> 定位目标行，随后 set/get 作用于该行；样式优先级 <b>cell（CellStyle）&gt; item（行）&gt; 控件级</b>。</p>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>说明</th></tr>
@@ -92,7 +92,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 <tr><td><code>item-border-visible</code> / <code>item-disabled</code></td><td><code>kItemBorderVisible</code> / <code>kItemDisabled</code></td><td>Bool</td><td>行边框可见 / 行禁用（disabled 态可达）</td></tr>
 </table>
 
-<h2>4.12.5 JSON 语法</h2>
+<h2>4.13.5 JSON 语法</h2>
 
 <pre><code>{
   "type": "list-view", "id": "lv", "rect": { "x": 30, "y": 60, "w": 420, "h": 240 },
@@ -111,14 +111,14 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 }</code></pre>
 <p><code>cellControls[].layout</code>：缺省 <code>leading</code>（图标槽，控件按行高定位并只偏移该单元格文本）；<code>fill</code> 让控件填满单元格（适合按钮/编辑框，不偏移单元格文本）。新增于 CR20261121001 联调补充。</p>
 
-<h2>4.12.6 C++ Binding 样例</h2>
+<h2>4.13.6 C++ Binding 样例</h2>
 
 <pre><code>auto lv = ui->CreateListView(30, 60, 420, 240);
 lv.SetEnum(PropertyNames::kMode, "multi");
 lv.SetFloat(PropertyNames::kRowHeight, 28);
 lv.SetCallback(PropertyNames::kEventSelectionChanged, onSel);</code></pre>
 
-<h2>4.12.7 C ABI 调用样例</h2>
+<h2>4.13.7 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle lv = UICornerstone_CreateListView(g_inst, 30, 60, 420, 240, 1.0f, 1.0f);
 UICornerstone_ListViewAddColumn(g_inst, lv, u8"名称", 180, 1);
@@ -129,7 +129,7 @@ UICornerstone_SetInt(g_inst, lv, "selected-index", 0);</code></pre>
 
 
 <details class="methods">
-<summary>4.12.8 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.13.8 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -152,7 +152,7 @@ UICornerstone_SetInt(g_inst, lv, "selected-index", 0);</code></pre>
 
 
 
-<h2>4.12.8 单元格就地编辑（P0-111 / CR20261101001）</h2>
+<h2>4.13.8 单元格就地编辑（P0-111 / CR20261101001）</h2>
 <table>
 <tr><th>属性键</th><th>类型</th><th>默认</th><th>说明</th></tr>
 <tr><td><code>cell-editing</code></td><td>Bool</td><td>false</td><td>开启双击单元格就地编辑</td></tr>
@@ -188,7 +188,7 @@ lv.SetCallback(PropertyNames::kEventCellEdited, [](const Event& e) {
 ui->ListViewBeginEditCell(lv, 0, 0);
 ui->ListViewGetEditingCell(lv, row, col, readOnly);</code></pre>
 
-<h2>4.12.9 设计态列宽手势 API（P0-113 / CR20261101003）</h2>
+<h2>4.13.9 设计态列宽手势 API（P0-113 / CR20261101003）</h2>
 <table>
 <tr><th>API</th><th>说明</th></tr>
 <tr><td><code>ListViewHitTestColumnDivider(lv, x, y)</code></td><td>multi 表头分隔线命中（**8px** 半宽，与运行时同判定）；返回列索引/-1；纯查询不改光标；最后一列支持可见右边界命中</td></tr>
@@ -205,7 +205,7 @@ if (col >= 0) {
 }
 ui->ListViewSetColumnResizeCursor(lv, false);      /* 离开/结束恢复默认 */</code></pre>
 
-<h2>4.12.10 单元格控件（cell control，P0-114 / CR20261101004）</h2>
+<h2>4.13.10 单元格控件（cell control，P0-114 / CR20261101004）</h2>
 <table>
 <tr><th>API</th><th>说明</th></tr>
 <tr><td><code>ListViewSetCellControl(lv, row, col, ctl, layout)</code></td><td>放入单元格控件（引擎接管所有权）；layout=<code>UI_LIST_CELL_LAYOUT_FILL</code>（默认，内容区 2/1px 内缩）或 <code>LEADING</code>（既有图标槽）</td></tr>
@@ -220,13 +220,13 @@ ui->RemoveChild(ui->Root(), panel);   // Set 仅接受无父控件；先摘除�
 ui->ListViewSetCellControl(lv, 0, 0, panel, UI_LIST_CELL_LAYOUT_FILL);
 ui->ListViewClearCellControl(lv, 0, 0);</code></pre>
 
-<h2>4.12.11 行/列前置槽（CR20261121001）</h2>
+<h2>4.13.11 行/列前置槽（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/listview-slot.png" alt="ListView 列头槽、行前置槽与单元格控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。</p>
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
-  <a href="label.html">← 4.11 Label</a>
-  <a href="luotiani.html">下一节：4.13 LuotiAni（动画） →</a>
+  <a href="label.html">← 4.12 Label</a>
+  <a href="luotiani.html">下一节：4.14 LuotiAni（动画） →</a>
 </div>
 
 </div>

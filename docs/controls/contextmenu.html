@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.7 ContextMenu（右键菜单） - UICornerstone v1.3.0 用户手册</title>
+<title>4.8 ContextMenu（右键菜单） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/contextmenu.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.7 ContextMenu（右键菜单）</h1>
+<h1>4.8 ContextMenu（右键菜单）</h1>
 
 <p>ContextMenu 右键上下文菜单：Popup 浮层 + MenuPanel（子菜单/分隔线/图标/快捷键全支持），Esc / 外部点击 / 点项自动关闭。继承链：<code>ContextMenu → Popup → Panel</code>。设计文档见 <code>design/ContextMenu_Design.md</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>显示菜单项、快捷键和分隔线。</figcaption>
 </figure>
 
-<h2>4.7.1 控件的创建</h2>
+<h2>4.8.1 控件的创建</h2>
 
 <pre><code>// C++
 auto menu = ContextMenuBuilder(1, 1).addItem(u8"复制", cb).addSeparator()
@@ -38,12 +38,12 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 { "type": "label", "rect": [10, 10, 120, 24],
   "context-menu": { "items": [ {"caption": "Open", "shortcut": "Ctrl+O"} ] } }</code></pre>
 
-<h2>4.7.2 控件的属性</h2>
+<h2>4.8.2 控件的属性</h2>
 
-<p>ContextMenu 为行为型浮层：<b>声明式独立类型</b> <code>type:"context-menu"</code>（两态 <code>colors</code>/<code>border-visible</code> + <code>close-on-esc</code>/<code>close-on-click-outside</code>，挂父保持隐藏，由 <code>ContextMenuShow</code> 弹出）；也可作为<b>控件级绑定</b>经 <code>context-menu</code> 键声明。菜单项内容/样式由 MenuPanel/MenuItem 体系承载，经 <code>items[]</code> 声明（<code>caption / shortcut / type / icon</code>，见 4.7.4）。</p>
+<p>ContextMenu 为行为型浮层：<b>声明式独立类型</b> <code>type:"context-menu"</code>（两态 <code>colors</code>/<code>border-visible</code> + <code>close-on-esc</code>/<code>close-on-click-outside</code>，挂父保持隐藏，由 <code>ContextMenuShow</code> 弹出）；也可作为<b>控件级绑定</b>经 <code>context-menu</code> 键声明。菜单项内容/样式由 MenuPanel/MenuItem 体系承载，经 <code>items[]</code> 声明（<code>caption / shortcut / type / icon</code>，见 4.8.4）。</p>
 <p class="note"><b>CR20261211001 生命周期</b>：LayoutParser 创建的独立 ContextMenu 与 Popup 族统一由布局池保活；<code>ContextMenuClose</code> 后句柄仍有效，可再次 <code>ContextMenuShow</code>。内部 MenuPanel/MenuItem 随 ContextMenu 销毁；C ABI 独立 MenuPanel/MenuItem 仍由 menuPool 保留到实例销毁。控件 <code>context-menu</code> 属性创建的内嵌菜单仍由宿主控件持有，不进入全局池；reload/DestroyControl 会递归执行非回调 detach + unregisterBoundary。</p>
 
-<h2>4.7.3 控件的回调 / 事件</h2>
+<h2>4.8.3 控件的回调 / 事件</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -52,7 +52,7 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 
 <div class="note">菜单视觉由 MenuPanel 全权负责（圆角边框+阴影），ContextMenu 外层 Popup 不绘制自身背景/边框/矩形阴影；弹出位置自动视口钳制；点击子菜单区域不误判为外部点击。CR20261112001：MenuPanel/MenuBar 支持通用 <code>box-shadow</code> 与预烘焙柔光缓存；<b>通用 <code>box-shadow</code> 与 legacy <code>shadow-radius</code> 互斥</b>——声明任意 <code>box-shadow</code> 字段后完全走通用阴影，不再叠加/回退 legacy；<b>MenuItem 不单独支持 box-shadow</b>（逐项阴影不在 V1 范围），设置后静默保留但不绘制。CR20261116002：ContextMenu 外层 Popup 的 <code>box-shadow</code>（含 hover/pressed/disabled 状态键）也不绘制，设置时一次性诊断；菜单视觉的普通阴影请配置 MenuPanel/MenuBar。</div>
 
-<h2>4.7.3.1 外框尺寸与位置（CR20261112002 / CR20261113001）</h2>
+<h2>4.8.3.1 外框尺寸与位置（CR20261112002 / CR20261113001）</h2>
 <p>ContextMenu 内部维护不变量：<b>items 非空时，外框宽高 = MenuPanel 内容尺寸</b>。增删 item、separator、字体/行高/缩放变化后自动同步，<b>只改 w/h，x/y 永远保持</b>；不触发 show/焦点/watcher。</p>
 <ul>
   <li><b>位置语义</b>：显式 <code>rect</code> / <code>SetRect</code> / C ABI <code>UICornerstone_SetRect</code> 后为 <b>Absolute</b>，设计态 <code>visible=1</code> 不再被视口居中覆盖；无显式位置（仅 C++ 直接构造或 JSON 未写 rect）保留 Popup 旧默认 Centered，重复 open/resize 仍重新居中。</li>
@@ -71,7 +71,7 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 
 
 
-<h2>4.7.4 JSON 语法</h2>
+<h2>4.8.4 JSON 语法</h2>
 
 <p>独立声明（P0-45；CR20261109003 起支持 <code>items</code> 与 <code>events.onClick</code>）：</p>
 <pre><code>{
@@ -112,7 +112,7 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 </table>
 <p class="note"><b>CR20261109003 V1</b>：独立 <code>context-menu</code> 的 items 支持 caption/shortcut/separator/onClick；CR20261121001 起补 <code>leadingControl</code>/<code>leadingGap</code>（复用 MenuItem 槽，与 MenuBar 一致）。嵌套 <code>items</code> 按叶子项降级并输出单次 warning，逐项 icon/样式仍不纳入。控件点击后的 action 先执行、再自动关闭菜单。</p>
 
-<h2>4.7.4.1 前置槽控件（CR20261121001）</h2>
+<h2>4.8.4.1 前置槽控件（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/contextmenu-slot.png" alt="ContextMenu 菜单项前置槽控件（CheckBox / Label，实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p>MenuBar 菜单项、控件级 <code>context-menu</code> 与独立 <code>type:"context-menu"</code> 共用 <code>MenuItem</code> 前置槽：<code>leadingControl</code> 接受任意递归控件 JSON，<code>leadingGap</code> 控制槽与文本间距。槽点击只派发子控件，不触发菜单项 onClick、不关闭菜单。</p>
 
@@ -122,7 +122,7 @@ UICornerstone_MenuItemSetLeadingGap(g_inst, item, 10.0f);
 // 通用属性：SetPtr/GetPtr("item-leading-control")、SetFloat/GetFloat("item-leading-gap")</code></pre>
 <p>借用语义：条目句柄在 MenuPanel 存活期有效；调用方保证槽控件生命周期。替换/NULL 解除会摘树并清 focus/capture，挂载后自动重算面板尺寸。MenuBar 与控件级 <code>context-menu</code> 沿用既有 MenuPanel 路径。</p>
 
-<h2>4.7.4.2 独立 ContextMenu 目标绑定（CR20261211005）</h2>
+<h2>4.8.4.2 独立 ContextMenu 目标绑定（CR20261211005）</h2>
 <p>标准布局中任意控件的 JSON 可用 <code>"context-menu-id": "&lt;独立菜单控件 id&gt;"</code> 绑定一个独立的 <code>type:"context-menu"</code> 控件；引擎在全部控件（含 <code>dialogs</code>/组件展开）创建完成后统一延迟绑定，目标与菜单的创建顺序无关。</p>
 <pre><code>{
   "controls": [
@@ -143,14 +143,14 @@ UICornerstone_MenuItemSetLeadingGap(g_inst, item, 10.0f);
   <li><b>画布根 / 设计器迁移</b>：画布 bench 根无控件 JSON 节点，继续使用 <code>SetPtr("context-menu", menuHandle)</code> 及设计器 metadata 兼容路径；<code>context-menu-id</code> 是 JSON-only 键，无新增运行时属性键、C ABI 或 Binding 函数。</li>
 </ul>
 
-<h2>4.7.5 C++ Binding 样例</h2>
+<h2>4.8.5 C++ Binding 样例</h2>
 
 <pre><code>auto menu = ui->CreateContextMenu(0, 0, 10, 10);
 ui->ContextMenuAddItem(menu, u8"复制", "Ctrl+C");
 ui->ContextMenuAddSeparator(menu);
 lbl->SetPtr(PropertyNames::kPropContextMenu, menu->Handle());  // 右键绑定</code></pre>
 
-<h2>4.7.6 C ABI 调用样例</h2>
+<h2>4.8.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle m = UICornerstone_CreateContextMenu(g_inst, 0, 0, 10, 10, 1.0f, 1.0f);
 UICornerstone_ContextMenuAddItem(g_inst, m, u8"复制", "Ctrl+C");
@@ -164,7 +164,7 @@ UICornerstone_SetPtr(g_inst, lbl, "context-menu", m);   // 右键绑定</code></
 
 
 <details class="methods">
-<summary>4.7.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.8.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -186,8 +186,8 @@ UICornerstone_SetPtr(g_inst, lbl, "context-menu", m);   // 右键绑定</code></
 
 
 <div class="chapter-nav">
-  <a href="combobox.html">← 4.6 ComboBox</a>
-  <a href="dialog.html">下一节：4.8 Dialog / Popup →</a>
+  <a href="combobox.html">← 4.7 ComboBox</a>
+  <a href="dialog.html">下一节：4.9 Dialog / Popup →</a>
 </div>
 
 </div>

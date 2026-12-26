@@ -80,6 +80,9 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>CreateAnimation(jsoncPath, x, y, w, h, xScale, yScale)</code></td><td>Animation</td></tr>
 <tr><td><code>CreateButton(text, x, y, w, h, xScale, yScale)</code></td><td>Button</td></tr>
 <tr><td><code>CreateCheckBox(text, x, y, w, h, xScale, yScale)</code></td><td>CheckBox</td></tr>
+<tr><td><code>CreateCodeEditor(x, y, w, h, xScale, yScale)</code></td><td>CodeEditor（CR20261224001；旧 DLL 缺 <code>fnCreateCodeEditor</code> 返回无效 Control）</td></tr>
+<tr><td><code>CodeEditorLoadStyleDefs(ctl, json)</code></td><td>CR20261224001：加载/原子替换可加载样式定义 JSON（旧 DLL 缺符号返回 false；非法 JSON/参数返回 false 且保留旧定义）</td></tr>
+<tr><td><code>CodeEditorSetStyleSpans(ctl, spans)</code></td><td>CR20261224001：替换 <code>std::vector&lt;CodeEditorStyleSpan&gt;</code>（<code>{start,end,styleName,foreground}</code>；空 vector 清空；未知 styleName/非法返回 false 原子保留旧 span；旧 DLL 缺符号返回 false）</td></tr>
 <tr><td><code>CreateColorPicker(x, y, w, h, color, xScale, yScale)</code></td><td>ColorPicker（<code>color</code> 可 GetColor/GetString 读回）</td></tr>
 <tr><td><code>CreateComboBox(x, y, w, h, xScale, yScale)</code></td><td>ComboBox</td></tr>
 <tr><td><code>CreateContextMenu(x, y, w, h, xScale, yScale)</code></td><td>ContextMenu（项经实例方法 <code>ContextMenuAddItem</code>，绑定经 <code>SetPtr("context-menu")</code>）</td></tr>
@@ -189,14 +192,15 @@ item 级属性（<code>item-id</code> / <code>item-leading-gap</code> /
 
 <table>
 <tr><th>方法</th><th>说明</th></tr>
-<tr><td><code>EditBoxSelectAll(ctl)</code></td><td>全选</td></tr>
-<tr><td><code>EditBoxSetSelection(ctl, start, end)</code></td><td>设置选区</td></tr>
-<tr><td><code>EditBoxClearSelection(ctl)</code></td><td>清除选区</td></tr>
-<tr><td><code>EditBoxHasSelection(ctl)</code></td><td>查询是否有选区</td></tr>
-<tr><td><code>EditBoxGetCursorPosition(ctl)</code></td><td>获取光标位置</td></tr>
+<tr><td><code>EditBoxSelectAll(ctl)</code></td><td>全选；对 <code>code-editor</code> 为快速路径（不触发整篇文本测量、不自动滚动、不改文本/span/焦点）</td></tr>
+<tr><td><code>EditBoxSetSelection(ctl, start, end)</code></td><td>设置选区；对 <code>code-editor</code> 为快速路径（不触发整篇文本测量、不自动滚动、不改文本/span/焦点）</td></tr>
+<tr><td><code>EditBoxClearSelection(ctl)</code></td><td>清除选区；对 <code>code-editor</code> 为快速路径（保留光标，不触发整篇文本测量）</td></tr>
+<tr><td><code>EditBoxHasSelection(ctl)</code></td><td>查询是否有选区（只读查询，无文本测量）</td></tr>
+<tr><td><code>EditBoxGetCursorPosition(ctl)</code></td><td>获取光标位置（只读查询，无文本测量）</td></tr>
 <tr><td><code>EditBoxCopy(ctl)</code> / <code>EditBoxCut(ctl)</code> / <code>EditBoxPaste(ctl)</code></td><td>剪贴板操作</td></tr>
 <tr><td><code>EditBoxDeleteSelectedText(ctl)</code></td><td>删除选中文本</td></tr>
 </table>
+<p class="note">对 <code>code-editor</code> 控件，<code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code> 为快速路径（不执行 <code>EditBox</code> 整篇文本测量、不自动滚动、不修改文本/样式 span/焦点、不触发 <code>text-changed</code>，只读下 <code>Ctrl+A</code> 仍允许全选）；<code>EditBoxHasSelection</code>/<code>EditBoxGetCursorPosition</code> 为只读查询。对 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 保持既有选区/滚动行为；这些封装仅验证当前构建/交付 DLL 成功路径。</p>
 
 <h3>11.5.3 容器子控件挂载（P0-50）</h3>
 <table>
@@ -243,7 +247,16 @@ item 级属性（<code>item-id</code> / <code>item-leading-gap</code> /
 
 <h3>11.5.8 新控件专用操作（实例方法，与 C ABI 同名）</h3>
 
-<pre><code>// ListView：行/列
+<pre><code>// CodeEditor：样式定义与 span（CR20261224001）
+Control ce = ui->CreateCodeEditor(28, 78, 664, 236);
+ce.SetString(PropertyNames::kTextContent, "int main() { return 0; }");
+ce.SetBool(PropertyNames::kReadOnly, true);
+ui->CodeEditorLoadStyleDefs(ce, R"({"version":1,"styles":{"keyword":{"foreground":"#569CD6"}}})");
+std::vector<CodeEditorStyleSpan> ceSpans = { { 0, 3, "keyword", { 220, 229, 242, 255 } } };
+ui->CodeEditorSetStyleSpans(ce, ceSpans);
+ui->CodeEditorSetStyleSpans(ce, {});   // 清空 span
+
+// ListView：行/列
 auto lv = ui->CreateListView(30, 60, 420, 240);
 ui->ListViewAddColumn(lv, u8"名称", 180, true);
 std::vector&lt;std::string&gt; cells = { u8"main.cpp", u8"2.1 KB" };

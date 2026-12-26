@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.20 Slider - UICornerstone v1.3.0 用户手册</title>
+<title>4.21 Slider - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/slider.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.20 Slider（滑块）</h1>
+<h1>4.21 Slider（滑块）</h1>
 
 <p>Slider 是拖拽取值控件：水平 / 垂直方向、反向模式、步长吸附（松手 Snap-on-Release）、刻度标记、可选数值标签（内部 Label，支持自定义格式）。继承链：<code>Slider → ControlImpl → Control</code>。</p>
 
@@ -29,7 +29,7 @@
   <figcaption>CR20261209002：<code>thumb-shape=square</code>（默认）与 <code>circle</code>，水平/垂直外观；圆形取短边保持正圆。</figcaption>
 </figure>
 
-<h2>4.20.1 控件的创建</h2>
+<h2>4.21.1 控件的创建</h2>
 
 <pre><code>// C++
 Slider(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -50,7 +50,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
   "events": { "onValueChanged": "onColorChange" } }</code></pre>
 
 
-<h2>4.20.2 控件的属性</h2>
+<h2>4.21.2 控件的属性</h2>
 <p class="note"><b>CR20261130003 文字阴影</b>：<code>shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code>（0~64）由宿主持久化并转发内部 Label；懒建/重建（文本模式切换、显示切换、recreate）后恢复。主题规则使用 type 选择器（如 <code>progress-bar</code>，无点号）。</p>
 
 <table>
@@ -84,7 +84,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
 <p class="note"><strong>圆形滑块（CR20261209002）</strong>：<code>thumb-shape=circle</code> 时按 thumb 短边直径绘制正圆；非等比缩放仍保持正圆，命中测试继续使用 thumb 矩形包围盒。Slider 没有独立的 <code>thumb-pressed</code> 颜色，按压沿用 <code>thumb-hover</code>。默认 <code>square</code> 与旧工程像素一致。</p>
 
 
-<h2>4.20.3 控件的回调</h2>
+<h2>4.21.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -92,7 +92,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
 </table>
 
 
-<h2>4.20.4 JSON 语法</h2>
+<h2>4.21.4 JSON 语法</h2>
 
 <pre><code>{
   "id": "rSlider",
@@ -113,7 +113,7 @@ UIControlHandle slider = UICornerstone_CreateSlider(g_inst, 29, 224, 257, 20, 0,
 }</code></pre>
 
 
-<h2>4.20.5 C++ Binding 样例</h2>
+<h2>4.21.5 C++ Binding 样例</h2>
 
 <pre><code>Control slider = ui->CreateSlider(20, 20, 300, 30, 0, 100, 50);
 slider.SetFloat(PropertyNames::kValue, 50.0f);
@@ -135,7 +135,7 @@ auto s1 = SliderBuilder(nullptr, SRect(HX, 40, 250, 20))
 BENCH->addControl(s1);</code></pre>
 
 
-<h2>4.20.6 C ABI 调用样例</h2>
+<h2>4.21.6 C ABI 调用样例</h2>
 
 <pre><code>// 创建即带 min / max / 当前值
 UIControlHandle sl = UICornerstone_CreateSlider(g_inst, 20, 20, 260, 20, 0, 100, 50, 1.0f, 1.0f);
@@ -150,7 +150,7 @@ static void onSlide(UIControlHandle ctl, const UIEventData* ev, void* ud) {
 }
 UICornerstone_SetCallback(g_inst, sl, "value-changed", onSlide, NULL);</code></pre>
 <details class="methods">
-<summary>4.20.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.21.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -175,8 +175,8 @@ UICornerstone_SetCallback(g_inst, sl, "value-changed", onSlide, NULL);</code></p
 
 
 <div class="chapter-nav">
-  <a href="shape.html">← 4.19 Shape（形状）</a>
-  <a href="splitter.html">下一节：4.21 Splitter →</a>
+  <a href="shape.html">← 4.20 Shape（形状）</a>
+  <a href="splitter.html">下一节：4.22 Splitter →</a>
 </div>
 
 </div>

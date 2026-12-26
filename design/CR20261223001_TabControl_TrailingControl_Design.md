@@ -2,8 +2,8 @@
 
 > 历史键/口径说明（CR20261223003）：本文的旧键 `tab-indicator-color` 已硬改名 `tab-scrollbar-thumb-color`（旧键废弃、无别名）；滚动条外侧边/常驻显示口径已由 CR20261223003 更新为页签条内缘悬浮默认隐藏，选中指示条已取消；其余尾部槽/ensure-visible/交互规则继续有效。
 
-> 状态：**已实施（2026-12-23 设计 v1.1 经设计器复核通过后引擎实施/自检完成；待设计器联调验收；引擎项 closed / 设计器项 open）**
-> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261223001（设计器 open / 引擎 closed（等待引擎交付后替换宿主覆盖按钮并联动验收））
+> 状态：**已实施（2026-12-23 设计 v1.1 经设计器复核通过后引擎实施/自检完成；设计器 2026-12-23 联调 closed、2026-12-24 复验通过；引擎项 closed / 设计器项 closed）**
+> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261223001（设计器 closed / 引擎 closed）
 > 引擎镜像：`requirements/UICornerstone_配合修改清单_2026-12.md` → CR20261223001（引擎分析记录）
 > 类型：requirement（TabControl 页签槽与多页签溢出访问能力缺口）
 > 关联：`design/CR20261121001_Declarative_Slot_Controls_Design.md`（leadingControl 槽体系）、CR20261126002（Tab/Status 槽运行期 interactive）、CR20261127004（页签标题截断 Tooltip）、`docs/controls/tabcontrol.html`

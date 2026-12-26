@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.26 WinFrame - UICornerstone v1.3.0 用户手册</title>
+<title>4.27 WinFrame - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/winframe.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.26 WinFrame（可拖拽缩放的窗口容器）</h1>
+<h1>4.27 WinFrame（可拖拽缩放的窗口容器）</h1>
 
 <p>WinFrame 是应用内「窗口」容器：标题栏拖拽移动、边缘八方向缩放、焦点作用域边界（Ctrl+Tab 切换）、点击置顶、关闭按钮。继承链：<code>WinFrame → Panel → ControlImpl → Control</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>可拖动/缩放的窗口容器，展示标题栏、关闭按钮和内容区。</figcaption>
 </figure>
 
-<h2>4.26.1 控件的创建</h2>
+<h2>4.27.1 控件的创建</h2>
 
 <pre><code>// C++
 WinFrame(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -48,7 +48,7 @@ auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
   "children": [ { "type": "label", "caption": "Form submitted successfully!" } ] }</code></pre>
 
 
-<h2>4.26.2 控件的属性</h2>
+<h2>4.27.2 控件的属性</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -74,7 +74,7 @@ auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 
-<h2>4.26.3 控件的回调</h2>
+<h2>4.27.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -82,7 +82,7 @@ auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
 </table>
 
 
-<h2>4.26.4 JSON 语法</h2>
+<h2>4.27.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "win-frame", "id": "resultWinFrame",
@@ -97,7 +97,7 @@ auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
 }</code></pre>
 
 
-<h2>4.26.5 C++ Binding 样例</h2>
+<h2>4.27.5 C++ Binding 样例</h2>
 
 <pre><code>auto wf = ui->CreateWinFrame("Resizable WinFrame", 100, 100, 400, 300);
 wf.SetString(PropertyNames::kTitle, "My Window");
@@ -114,7 +114,7 @@ ui->AddChild(client, lbl);</code></pre>
 <div class="note">常量：<code>MIN_WIDTH=100</code>、<code>MIN_HEIGHT=60</code>（缩放钳制）；行为：标题栏拖拽、4px 边缘八方向缩放、边缘双箭头光标、show/点击置顶、焦点作用域边界。</div>
 
 
-<h2>4.26.6 C ABI 调用样例</h2>
+<h2>4.27.6 C ABI 调用样例</h2>
 
 <pre><code>// 窗口框架：可容纳子控件（如仪表盘弹窗）
 UIControlHandle wf = UICornerstone_CreateWinFrame(g_inst, "Settings", 100, 100, 360, 240, 1.0f, 1.0f);
@@ -126,7 +126,7 @@ UICornerstone_SetBool(g_inst, wf, "close-on-esc", 1);
 static void onClose(UIControlHandle ctl, const UIEventData* ev, void* ud) { }
 UICornerstone_SetCallback(g_inst, wf, "close", onClose, NULL);</code></pre>
 <details class="methods">
-<summary>4.26.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.27.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -151,7 +151,7 @@ UICornerstone_SetCallback(g_inst, wf, "close", onClose, NULL);</code></pre>
 
 
 <div class="chapter-nav">
-  <a href="treeview.html">← 4.25 TreeView</a>
+  <a href="treeview.html">← 4.26 TreeView</a>
   <a href="../advanced.html">下一章：5 进阶主题 →</a>
 </div>
 

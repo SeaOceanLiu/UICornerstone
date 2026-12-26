@@ -441,6 +441,10 @@ UI_FACTORY(CreatePanel,
 UI_FACTORY(CreateTextArea,
     (float x, float y, float w, float h, float xScale, float yScale),
     x, y, w, h, xScale, yScale)
+Control UICornerstone::CreateCodeEditor(float x, float y, float w, float h, float xScale, float yScale) {
+    if (!m_impl || !m_impl->instance || !Dyn::API().fnCreateCodeEditor) return Control();
+    return MakeControl(Dyn::API().fnCreateCodeEditor(m_impl->instance, x, y, w, h, xScale, yScale));
+}
 UI_FACTORY(CreateWinFrame,
     (const std::string& title, float x, float y, float w, float h, float xScale, float yScale),
     title.c_str(), x, y, w, h, xScale, yScale)
@@ -633,6 +637,28 @@ bool UICornerstone::TabSetTabTrailingControl(Control& tab, int index, Control& c
 bool UICornerstone::TabSetTabTrailingInteractive(Control& tab, int index, bool interactive) {
     if (!m_impl || !m_impl->instance || !tab.Handle() || !Dyn::API().fnTabSetTabTrailingInteractive) return false;
     return Dyn::API().fnTabSetTabTrailingInteractive(m_impl->instance, tab.Handle(), index, interactive ? 1 : 0) != 0;
+}
+
+// ── CodeEditor 样式定义/区间（CR20261224001） ──
+bool UICornerstone::CodeEditorLoadStyleDefs(Control& ctl, const std::string& json) {
+    if (!m_impl || !m_impl->instance || !ctl.Handle() || !Dyn::API().fnCodeEditorLoadStyleDefs) return false;
+    return Dyn::API().fnCodeEditorLoadStyleDefs(m_impl->instance, ctl.Handle(), json.c_str()) != 0;
+}
+
+bool UICornerstone::CodeEditorSetStyleSpans(Control& ctl, const std::vector<CodeEditorStyleSpan>& spans) {
+    if (!m_impl || !m_impl->instance || !ctl.Handle() || !Dyn::API().fnCodeEditorSetStyleSpans) return false;
+    std::vector<UICodeEditorStyleSpan> raw;
+    raw.reserve(spans.size());
+    for (const auto& span : spans) {
+        UICodeEditorStyleSpan item{};
+        item.start = span.start;
+        item.end = span.end;
+        item.styleName = span.styleName.empty() ? nullptr : span.styleName.c_str();
+        item.foreground = span.foreground;
+        raw.push_back(item);
+    }
+    return Dyn::API().fnCodeEditorSetStyleSpans(m_impl->instance, ctl.Handle(),
+        raw.empty() ? nullptr : raw.data(), static_cast<int>(raw.size())) != 0;
 }
 
 // ── Shape 专用（点集与坐标映射） ──

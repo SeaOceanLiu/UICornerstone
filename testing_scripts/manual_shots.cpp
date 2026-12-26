@@ -33,7 +33,11 @@ int main(int argc, char** argv) {
     json hovers = doc.value("_hover", json::array());
     json mouseMoves = doc.value("_mouseMove", json::array());
     json texts = doc.value("_texts", json::array());
+    json ceDefs = doc.value("_codeEditorDefs", json::array());
+    json ceSpans = doc.value("_codeEditorSpans", json::array());
+    json ceSelects = doc.value("_codeEditorSelect", json::array());
     doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks"); doc.erase("_hover"); doc.erase("_mouseMove"); doc.erase("_texts");
+    doc.erase("_codeEditorDefs"); doc.erase("_codeEditorSpans"); doc.erase("_codeEditorSelect");
     int w = atoi(argv[3]), h = atoi(argv[4]);
 #ifndef UICORNERSTONE_BACKEND_NAME
 #define UICORNERSTONE_BACKEND_NAME "sdl3"
@@ -51,6 +55,61 @@ int main(int argc, char** argv) {
         if (!t.is_object()) continue;
         UIControlHandle c = UICornerstone_FindControl(g, t.value("id", "").c_str());
         if (c) UICornerstone_SetString(g, c, "text", t.value("text", "").c_str());
+    }
+    // CR20261224001：CodeEditor 可加载样式定义/span/选区探针元数据
+    for (const auto& d : ceDefs) {
+        if (!d.is_object()) continue;
+        UIControlHandle c = UICornerstone_FindControl(g, d.value("id", "").c_str());
+        if (!c) continue;
+        std::string payload;
+        if (d.contains("json")) {
+            if (d["json"].is_string()) payload = d["json"].get<std::string>();
+            else payload = d["json"].dump();
+        } else {
+            json def = d;
+            def.erase("id");
+            payload = def.dump();
+        }
+        if (!payload.empty()) UICornerstone_CodeEditorLoadStyleDefs(g, c, payload.c_str());
+    }
+    auto parseCeColor = [](const json& v, UIColor& out) {
+        out = {255, 255, 255, 255};
+        if (!v.is_string()) return;
+        std::string h = v.get<std::string>();
+        if (!h.empty() && h[0] == '#') h = h.substr(1);
+        auto hv = [](char ch) -> int {
+            if (ch >= '0' && ch <= '9') return ch - '0';
+            if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+            if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+            return -1;
+        };
+        if (h.size() != 6 && h.size() != 8) return;
+        int r = (hv(h[0]) << 4) | hv(h[1]);
+        int gg = (hv(h[2]) << 4) | hv(h[3]);
+        int b = (hv(h[4]) << 4) | hv(h[5]);
+        int a = h.size() == 8 ? ((hv(h[6]) << 4) | hv(h[7])) : 255;
+        out = {(uint8_t)r, (uint8_t)gg, (uint8_t)b, (uint8_t)a};
+    };
+    for (const auto& entry : ceSpans) {
+        if (!entry.is_object() || !entry.contains("spans") || !entry["spans"].is_array()) continue;
+        UIControlHandle c = UICornerstone_FindControl(g, entry.value("id", "").c_str());
+        if (!c) continue;
+        const auto& arr = entry["spans"];
+        std::vector<std::string> names;
+        names.reserve(arr.size());
+        for (const auto& sp : arr) names.push_back(sp.value("styleName", ""));
+        std::vector<UICodeEditorStyleSpan> raw;
+        raw.reserve(arr.size());
+        for (size_t i = 0; i < arr.size(); ++i) {
+            const auto& sp = arr[i];
+            UICodeEditorStyleSpan cs{};
+            cs.start = sp.value("start", 0u);
+            cs.end = sp.value("end", 0u);
+            cs.styleName = names[i].empty() ? nullptr : names[i].c_str();
+            parseCeColor(sp.value("foreground", json("#FFFFFFFF")), cs.foreground);
+            raw.push_back(cs);
+        }
+        UICornerstone_CodeEditorSetStyleSpans(g, c, raw.empty() ? nullptr : raw.data(), (int)raw.size());
     }
     for (const auto& s : states) {
         if (!s.is_object()) continue;
@@ -107,6 +166,11 @@ int main(int argc, char** argv) {
         *reinterpret_cast<float*>(move.data + 4) = m.value("y", 0.0f);
         UICornerstone_PushUIEvent(g, &move);
         UICornerstone_ProcessEvents(g);
+    }
+    for (const auto& sel : ceSelects) {
+        if (!sel.is_object()) continue;
+        UIControlHandle c = UICornerstone_FindControl(g, sel.value("id", "").c_str());
+        if (c) UICornerstone_EditBoxSetSelection(g, c, sel.value("start", 0), sel.value("end", 0));
     }
     // CR20261127004：可选 hover 注入（Debug），用于 Tooltip 截图
     for (const auto& h : hovers) {

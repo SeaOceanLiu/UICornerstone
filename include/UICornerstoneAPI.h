@@ -74,6 +74,16 @@ typedef struct {
     UIColor disabled;
 } UIStateColor;
 
+/* CR20261224001：code-editor 样式区间（UTF-8 字节偏移 [start,end)）。
+ * styleName 非空=引用已加载命名样式；空/NULL=直接使用 foreground。
+ * foreground 也作为命名样式定义缺失/移除时的回退色（始终保存有效颜色）。 */
+typedef struct {
+    uint32_t start;
+    uint32_t end;
+    const char* styleName;
+    UIColor foreground;
+} UICodeEditorStyleSpan;
+
 /* ============ 事件类型 ============ */
 typedef enum {
     UI_EVENT_NONE = 0,
@@ -451,6 +461,16 @@ UICORNERSTONE_API UIControlHandle UICornerstone_CreatePanel(UIInstance instance,
     float x, float y, float w, float h, float xScale, float yScale);
 UICORNERSTONE_API UIControlHandle UICornerstone_CreateTextArea(UIInstance instance,
     float x, float y, float w, float h, float xScale, float yScale);
+/* ============ CodeEditor 代码编辑器（CR20261224001） ============ */
+UICORNERSTONE_API UIControlHandle UICornerstone_CreateCodeEditor(UIInstance instance,
+    float x, float y, float w, float h, float xScale, float yScale);
+// 加载/原子替换可加载样式定义 JSON（v1：{version:1,name,styles:{name:{foreground:"#RRGGBB[AA]"}}}）；
+// 1=成功 0=参数/句柄/类型/JSON/上限错误（旧定义保留）；不清空现有 span、不触发 text-changed。
+UICORNERSTONE_API int UICornerstone_CodeEditorLoadStyleDefs(UIInstance instance,
+    UIControlHandle ctl, const char* json);
+// 替换样式区间（count==0 且 spans 可为 NULL => 清空全部 span）；1=成功 0=错误（旧 span 原子保留）。
+UICORNERSTONE_API int UICornerstone_CodeEditorSetStyleSpans(UIInstance instance,
+    UIControlHandle ctl, const UICodeEditorStyleSpan* spans, int count);
 UICORNERSTONE_API UIControlHandle UICornerstone_CreateWinFrame(UIInstance instance,
     const char* title, float x, float y, float w, float h, float xScale, float yScale);
 /* ============ Menu 三件套（MenuBar / MenuPanel / MenuItem） ============ */

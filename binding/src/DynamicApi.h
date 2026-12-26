@@ -121,6 +121,9 @@ struct Api {
     UIControlHandle (*fnCreateStatusBar)(UIInstance, float, float, float, float, float, float) = nullptr;
     UIControlHandle (*fnCreateContextMenu)(UIInstance, float, float, float, float, float, float) = nullptr;
     UIControlHandle (*fnCreateTabControl)(UIInstance, float, float, float, float, float, float) = nullptr;
+    UIControlHandle (*fnCreateCodeEditor)(UIInstance, float, float, float, float, float, float) = nullptr;
+    int (*fnCodeEditorLoadStyleDefs)(UIInstance, UIControlHandle, const char*) = nullptr;
+    int (*fnCodeEditorSetStyleSpans)(UIInstance, UIControlHandle, const UICodeEditorStyleSpan*, int) = nullptr;
     int (*fnStatusBarAddItem)(UIInstance, UIControlHandle, const char*, const char*, int) = nullptr;
     int (*fnStatusBarSetItemText)(UIInstance, UIControlHandle, const char*, const char*) = nullptr;
     int (*fnStatusBarSetItemTextColor)(UIInstance, UIControlHandle, const char*, UIColor, const char*) = nullptr;      // P0-55

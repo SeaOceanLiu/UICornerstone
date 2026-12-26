@@ -151,6 +151,8 @@ set(UI_TEST_EXECUTABLES
     test_cr_contextmenu_first_open
     test_cr_context_menu_id
     test_cr_textarea_cursor_newline
+    test_cr_code_editor
+    test_cr_code_editor_large_selection
     test_cr_winframe_title_create
     test_cr_winframe_close_bg
     test_cr_winframe_title_style
@@ -160,6 +162,7 @@ set(UI_TEST_EXECUTABLES
     test_cr_focus_ring_source
     test_cr_destroy_id
     test_cr_theme_bool
+    test_cr_theme_explicit_text
     test_release_binding_probe
     test_window_visibility
     test_slider
@@ -297,6 +300,41 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../testing_scripts/manual_shots.cpp")
         add_custom_command(TARGET manual_shots POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
                 "${ASSETS_DIR}" $<TARGET_FILE_DIR:manual_shots>/assets)
+    endif()
+endif()
+
+# ============================================================
+# CodeEditor 性能基准（CR20261224001；Release 参考，不进入回归脚本）
+# ============================================================
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../testing_scripts/code_editor_bench.cpp")
+    add_executable(code_editor_bench ${CMAKE_CURRENT_SOURCE_DIR}/../testing_scripts/code_editor_bench.cpp)
+    target_include_directories(code_editor_bench PRIVATE ${TEST_INCLUDES} ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(code_editor_bench PRIVATE ${TEST_LIBS})
+    if(MSVC)
+        target_compile_options(code_editor_bench PRIVATE /utf-8)
+    endif()
+    target_compile_definitions(code_editor_bench PRIVATE
+        UICORNERSTONE_BACKEND_NAME="${_BACKEND_LOWER}")
+    if(WIN32)
+        foreach(dll ${TEST_DLLS})
+            add_custom_command(TARGET code_editor_bench POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${dll}" $<TARGET_FILE_DIR:code_editor_bench>)
+        endforeach()
+        if(UICORNERSTONE_BUILD_DLL)
+            add_custom_command(TARGET code_editor_bench POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE_DIR:UICornerstone_dll>/UICornerstone.dll"
+                    "$<TARGET_FILE_DIR:code_editor_bench>")
+            add_custom_command(TARGET code_editor_bench POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE_DIR:UIBackend_${_BACKEND_LOWER}>/UIBackend_${_BACKEND_LOWER}.dll"
+                    "$<TARGET_FILE_DIR:code_editor_bench>")
+            add_dependencies(code_editor_bench UICornerstone_dll UIBackend_${_BACKEND_LOWER})
+        endif()
+        add_custom_command(TARGET code_editor_bench POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${ASSETS_DIR}" $<TARGET_FILE_DIR:code_editor_bench>/assets)
     endif()
 endif()
 

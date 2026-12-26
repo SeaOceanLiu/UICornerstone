@@ -13,6 +13,7 @@
 #include "StatusBar.h"
 #include "ContextMenu.h"
 #include "TabControl.h"
+#include "CodeEditor.h"
 #include "Actor.h"
 #include "Menu.h"
 #include "Slider.h"
@@ -420,6 +421,8 @@ shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, i
         result = parseComboBox(j, parent);
     } else if (type == PropertyNames::kControlTypeTextArea) {
         result = parseTextArea(j, parent);
+    } else if (type == PropertyNames::kControlTypeCodeEditor) {
+        result = parseCodeEditor(j, parent);
     } else if (type == PropertyNames::kControlTypeCheckBox) {
         result = parseCheckBox(j, parent);
     } else if (type == PropertyNames::kControlTypeProgressBar) {
@@ -2421,6 +2424,95 @@ shared_ptr<TextArea> LayoutParser::parseTextArea(const json& j, Control* parent)
 
     textArea->create();
     return textArea;
+}
+
+// ==================== CodeEditor（CR20261224001） ====================
+
+shared_ptr<CodeEditor> LayoutParser::parseCodeEditor(const json& j, Control* parent) {
+    pushJsonPath(PropertyNames::kJsonRect);
+    SRect rect = parseRect(j[PropertyNames::kJsonRect]);
+    popJsonPath();
+
+    float xScale = 1.0f, yScale = 1.0f;
+    if (j.contains(PropertyNames::kJsonScale) && j[PropertyNames::kJsonScale].is_object()) {
+        xScale = j[PropertyNames::kJsonScale].value(PropertyNames::kJsonX, 1.0f);
+        yScale = j[PropertyNames::kJsonScale].value(PropertyNames::kJsonY, 1.0f);
+    }
+
+    auto editor = make_shared<CodeEditor>(parent, rect, xScale, yScale);
+    adoptContext(editor);
+
+    m_theme.applyCommonColors(editor, PropertyNames::kThemeCatCodeEditor);
+    editor->setFont(m_theme.getFontName(PropertyNames::kThemeCatCodeEditor));
+    editor->setFontSize(m_theme.getFontSize(PropertyNames::kThemeCatCodeEditor));
+    parseCommonProperties(editor, j);
+
+    if (j.contains(PropertyNames::kReadOnly) && j[PropertyNames::kReadOnly].is_boolean()) {
+        editor->setReadOnly(j[PropertyNames::kReadOnly].get<bool>());
+    }
+
+    if (j.contains(PropertyNames::kText) && j[PropertyNames::kText].is_string()) {
+        editor->setText(j[PropertyNames::kText].get<string>());
+    }
+
+    if (j.contains(PropertyNames::kLineHeight) && j[PropertyNames::kLineHeight].is_number()) {
+        const double lh = j[PropertyNames::kLineHeight].get<double>();
+        if (lh >= 1.0 && lh <= 100000.0) editor->setLineHeight(static_cast<int>(std::lround(lh)));
+    }
+
+    if (j.contains(PropertyNames::kJsonScrollBarThickness) && j[PropertyNames::kJsonScrollBarThickness].is_number()) {
+        editor->setScrollBarThickness(j[PropertyNames::kJsonScrollBarThickness].get<float>());
+    }
+
+    if (j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object()) {
+        pushJsonPath(PropertyNames::kFont);
+        const json& font = j[PropertyNames::kFont];
+        if (font.contains(PropertyNames::kJsonName) && font[PropertyNames::kJsonName].is_string()) {
+            editor->setFont(parseFontName(font[PropertyNames::kJsonName].get<string>()));
+        }
+        if (font.contains(PropertyNames::kJsonSize) && font[PropertyNames::kJsonSize].is_number()) {
+            editor->setFontSize(font[PropertyNames::kJsonSize].get<int>());
+        }
+        popJsonPath();
+    }
+
+    if (j.contains(PropertyNames::kShowLineNumbers) && j[PropertyNames::kShowLineNumbers].is_boolean()) {
+        editor->setBoolProperty(PropertyNames::kShowLineNumbers, j[PropertyNames::kShowLineNumbers].get<bool>() ? 1 : 0);
+    }
+    if (j.contains(PropertyNames::kCurrentLineHighlight) && j[PropertyNames::kCurrentLineHighlight].is_boolean()) {
+        editor->setBoolProperty(PropertyNames::kCurrentLineHighlight, j[PropertyNames::kCurrentLineHighlight].get<bool>() ? 1 : 0);
+    }
+
+    const char* gutterNumericKeys[] = {
+        PropertyNames::kGutterWidth, PropertyNames::kGutterMinWidth,
+        PropertyNames::kGutterPadding, PropertyNames::kGutterBorderWidth
+    };
+    for (const char* key : gutterNumericKeys) {
+        if (j.contains(key) && j[key].is_number()) {
+            editor->setFloatProperty(key, j[key].get<float>());
+        }
+    }
+
+    const char* colorKeys[] = {
+        PropertyNames::kGutterBackground, PropertyNames::kGutterTextColor,
+        PropertyNames::kGutterBorderColor, PropertyNames::kCurrentLineBackground,
+        PropertyNames::kSelectionBackground
+    };
+    for (const char* key : colorKeys) {
+        if (j.contains(key) && (j[key].is_string() || j[key].is_object())) {
+            editor->setColorProperty(key, parseSingleColor(j[key]));
+        }
+    }
+
+    parseEvents(editor, j);
+    parseBindings(editor, j);
+
+    if (j.contains(PropertyNames::kId) && j[PropertyNames::kId].is_string()) {
+        m_controlsById[j[PropertyNames::kId].get<string>()] = editor;
+    }
+
+    editor->create();
+    return editor;
 }
 
 // ==================== CheckBox ====================
@@ -4654,7 +4746,7 @@ void LayoutParser::parseComponents(const json& j) {
         PropertyNames::kControlTypeWinFrame, PropertyNames::kControlTypeMenuBar,
         PropertyNames::kControlTypeColorPicker, PropertyNames::kControlTypeSlider, PropertyNames::kControlTypePopup,
         PropertyNames::kControlTypeConfirmPopup, PropertyNames::kControlTypeDialog,
-        PropertyNames::kControlTypeTreeView
+        PropertyNames::kControlTypeTreeView, PropertyNames::kControlTypeCodeEditor
     };
 
     for (auto it = comps.begin(); it != comps.end(); ++it) {

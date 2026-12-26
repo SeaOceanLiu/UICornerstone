@@ -67,7 +67,7 @@ protected:
     int getCursorFromPosition(float x);
     float getCursorX(int cursorPos);
     std::string getUtf8Substr(const std::string& str, int start, int length) const;
-    void updateTextOffset();
+    virtual void updateTextOffset();   // CR20261225001：允许派生控件跳过基类整篇文本测量
     void ensureTextOffset();
     SColor resolvePlaceholderColor() const;   // CR20261215003：无副作用，仅读取 m_textColor
     virtual void insertText(const std::string& text);
@@ -88,7 +88,7 @@ public:
     void onMouseEnter(float x, float y) override;
     void onMouseLeave(float x, float y) override;
 
-    void setText(const std::string& text);
+    virtual void setText(const std::string& text);
     std::string getText() const;
     int getCursorPosition() const { return m_cursorPosition; }
     void setPlaceholder(const std::string& placeholder);
@@ -112,8 +112,8 @@ public:
     virtual void paste();
     virtual void deleteSelectedText();
 
-    void setFont(FontName fontName);
-    void setFontSize(int size);
+    virtual void setFont(FontName fontName);
+    virtual void setFontSize(int size);
     Font* getFont() const { return m_font.get(); }
     int getLoadedFontPixelSizeForTest() const { return m_loadedFontPixelSize; }
     int getFontLoadCountForTest() const { return m_fontLoadCount; }

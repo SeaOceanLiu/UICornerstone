@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.11 Label - UICornerstone v1.3.0 用户手册</title>
+<title>4.12 Label - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/label.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.11 Label（文本标签）</h1>
+<h1>4.12 Label（文本标签）</h1>
 
 <p>Label 是文本显示控件：支持单行 / 多行（\n）、9 种对齐、阴影、自动扩展、行高与行距调节，可设为可点击（clickable）。继承链：<code>Label → ControlImpl → Control</code>。</p>
 
@@ -24,7 +24,7 @@
   <figcaption>默认 16px 文本；修改后为 28px、琥珀色并带文字阴影。</figcaption>
 </figure>
 
-<h2>4.11.1 控件的创建</h2>
+<h2>4.12.1 控件的创建</h2>
 
 <pre><code>// C++
 Label(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -51,7 +51,7 @@ UIControlHandle label = UICornerstone_CreateLabel(g_inst, "Hello", 24.0f, 20, 20
 </figure>
 
 
-<h2>4.11.2 控件的属性</h2>
+<h2>4.12.2 控件的属性</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -78,7 +78,7 @@ UIControlHandle label = UICornerstone_CreateLabel(g_inst, "Hello", 24.0f, 20, 20
 <p>通用：<code>text / text-shadow</code>（StateColor，可带 .hover/.pressed/.disabled）、<code>visible / enabled / transparent / border-visible</code>。</p>
 
 
-<h2>4.11.3 控件的回调</h2>
+<h2>4.12.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -88,7 +88,7 @@ UIControlHandle label = UICornerstone_CreateLabel(g_inst, "Hello", 24.0f, 20, 20
 <p class="note">JSON 键 <code>events.onPropertyChanged</code>（常量 <code>kEventKeyPropertyChanged</code>）：绑定 Label 属性变化处理器（经 <code>RegisterAction</code> 注册；CheckBox 内部 caption Label 亦经此回调自动刷新布局）。</p>
 
 
-<h2>4.11.4 JSON 语法</h2>
+<h2>4.12.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "label", "id": "titleLabel",
@@ -101,7 +101,7 @@ UIControlHandle label = UICornerstone_CreateLabel(g_inst, "Hello", 24.0f, 20, 20
 }</code></pre>
 
 
-<h2>4.11.5 C++ Binding 样例</h2>
+<h2>4.12.5 C++ Binding 样例</h2>
 
 <pre><code>auto label = ui->CreateLabel("Hello", 24.0f, 20, 20, 240, 40);
 label.SetString(PropertyNames::kCaption, "Clicked 0");
@@ -119,7 +119,7 @@ auto l = LabelBuilder(nullptr, SRect(450, 450, 200, 90), 2.0f, 2.0f)
 BENCH->addControl(l);</code></pre>
 
 
-<h2>4.11.6 C ABI 调用样例</h2>
+<h2>4.12.6 C ABI 调用样例</h2>
 
 <pre><code>// fontSize 为创建参数
 UIControlHandle lbl = UICornerstone_CreateLabel(g_inst, "Title", 18, 20, 20, 200, 30, 1.0f, 1.0f);
@@ -136,7 +136,7 @@ UICornerstone_SetEnum(g_inst, lbl, "font", "maplemono-nf-cn-regular");  // 内�
 UICornerstone_SetString(g_inst, lbl, "font-file", "fonts/MyCustom.ttf"); // 任意路径（相对 resourceRoot，可带 provider:）
 UICornerstone_SetString(g_inst, lbl, "font-resource", "maple-font");     // 内存注册的资源 ID</code></pre>
 <details class="methods">
-<summary>4.11.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.12.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -164,8 +164,8 @@ UICornerstone_SetString(g_inst, lbl, "font-resource", "maple-font");     // 内�
 
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
-  <a href="handlecontrol.html">← 4.10 HandleControl</a>
-  <a href="listview.html">下一节：4.12 ListView（列表） →</a>
+  <a href="handlecontrol.html">← 4.11 HandleControl</a>
+  <a href="listview.html">下一节：4.13 ListView（列表） →</a>
 </div>
 
 </div>

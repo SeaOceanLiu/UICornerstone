@@ -1,7 +1,7 @@
 ﻿# CR20261223003 设计：TabControl 去选中指示条、内缘悬浮滚动条与 `tab-scrollbar-thumb-color` 硬改名
 
-> 状态：**已实施（2026-12-23 设计 v1.0 经设计器复核通过后引擎实施/自检与发布同步完成；待设计器联调验收；引擎项 closed / 设计器项 open）**
-> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261223003（设计器 open / 引擎 closed）
+> 状态：**已实施（2026-12-23 设计 v1.0 经设计器复核通过后引擎实施/自检与发布同步完成；设计器 2026-12-23 联调 closed；引擎项 closed / 设计器项 closed）**
+> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261223003（设计器 closed / 引擎 closed）
 > 引擎镜像：`requirements/UICornerstone_配合修改清单_2026-12.md` → CR20261223003（引擎分析记录）
 > 类型：requirement（TabControl 选中视觉、悬浮滚动条几何/显隐、颜色键硬改名）
 > 关联：`design/CR20261223001_TabControl_TrailingControl_Design.md`（本 CR 在其溢出滚动/尾部槽实现基础上调整选中绘制、滚动条位置/显隐与颜色键；CR23001 其余规则保持不变）、`design/P089_090_091_Design.md`、`design/P092_TabJsonColors_Design.md`、`docs/controls/tabcontrol.html`

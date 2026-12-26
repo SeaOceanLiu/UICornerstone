@@ -1728,6 +1728,7 @@ int ControlImpl::getStringProperty(const char* prop, const char*& out) {
         case ControlType::ListView:      out = PropertyNames::kControlTypeListView; return 1;
         case ControlType::StatusBar:     out = PropertyNames::kControlTypeStatusBar; return 1;
         case ControlType::TabControl:    out = PropertyNames::kControlTypeTabControl; return 1;
+        case ControlType::CodeEditor:    out = PropertyNames::kControlTypeCodeEditor; return 1;
         default: return 0;
         }
     }

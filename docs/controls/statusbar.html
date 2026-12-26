@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.22 StatusBar（状态栏） - UICornerstone v1.3.0 用户手册</title>
+<title>4.23 StatusBar（状态栏） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/statusbar.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.22 StatusBar（状态栏）</h1>
+<h1>4.23 StatusBar（状态栏）</h1>
 
 <p>VSCode 风格底部状态栏：左右对齐的「段」，每段可显示文本/图标（任意控件），可点击（回调或弹出 MenuPanel 菜单）。继承链：<code>StatusBar → ControlImpl → Control</code>。设计文档见 <code>design/StatusBar_Design.md</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>状态栏位于窗口底部：左侧文件信息，右侧编码与行列位置。</figcaption>
 </figure>
 
-<h2>4.22.1 控件的创建</h2>
+<h2>4.23.1 控件的创建</h2>
 
 <pre><code>// C++
 auto bar = StatusBarBuilder(nullptr, SRect(0, 876, 1400, 24))
@@ -38,7 +38,7 @@ UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
   "items": [ {"id": "branch", "text": "main"},
              {"id": "enc", "text": "UTF-8", "align": "right"} ] }</code></pre>
 
-<h2>4.22.2 控件的属性</h2>
+<h2>4.23.2 控件的属性</h2>
 <p class="note"><b>CR20261126002 槽交互标志</b>：已挂载 leadingControl 后可用运行期 ABI 设置 <code>interactive</code>：<code>1</code>=声明式抑制（不切换页签/不触发段点击），<code>0</code>=legacy；替换槽后复位 legacy。Tab 用索引、Status 用段 id（首匹配）；换序后按新索引重设。</p>
 
 <table>
@@ -47,7 +47,7 @@ UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
 <tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>rect 高</td><td>段高</td></tr>
 </table>
 
-<h2>4.22.3 控件的回调 / 事件</h2>
+<h2>4.23.3 控件的回调 / 事件</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -62,7 +62,7 @@ UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
 
 
 
-<h2>4.22.4 JSON 语法</h2>
+<h2>4.23.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "status-bar", "id": "sb", "rect": { "x": 0, "y": 876, "w": 1400, "h": 24 },
@@ -95,13 +95,13 @@ UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
 
 <p class="note"><b>CR20261109002</b>：无 <code>menu</code> 的段点击时，JSON action（已注册 handler）与 C ABI <code>status-item-click</code> 可同时触发；有 <code>menu</code> 的段只打开菜单，不执行 action、不触发 <code>status-item-click</code>。</p>
 
-<h2>4.22.5 C++ Binding 样例</h2>
+<h2>4.23.5 C++ Binding 样例</h2>
 
 <pre><code>auto bar = ui->CreateStatusBar(0, 876, 1400, 24);
 ui->StatusBarSetItemText(bar, "branch", "main");   // 段级文本
 bar.SetInt(PropertyNames::kFontSize, 13);          // 控件级字号</code></pre>
 
-<h2>4.22.6 C ABI 调用样例</h2>
+<h2>4.23.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle bar = UICornerstone_CreateStatusBar(g_inst, 0, 876, 1400, 24, 1.0f, 1.0f);
 UICornerstone_StatusBarAddItem(g_inst, bar, "branch", u8"main", 0);
@@ -112,7 +112,7 @@ UICornerstone_SetInt(g_inst, bar, "font-size", 13);    // int 通道</code></pre
 
 
 <details class="methods">
-<summary>4.22.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.23.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -133,13 +133,13 @@ UICornerstone_SetInt(g_inst, bar, "font-size", 13);    // int 通道</code></pre
 
 
 
-<h2>4.22.7 段槽控件（CR20261121001）</h2>
+<h2>4.23.7 段槽控件（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/statusbar-slot.png" alt="StatusBar 段前置槽控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p><code>items[]</code> 支持 <code>leadingControl</code>：挂树后可交互；声明式槽命中抑制段 onClick/菜单。旧 <code>icon</code>（legacy）不抑制；schema 已补 <code>icon</code> 声明。</p>
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
-  <a href="splitter.html">← 4.21 Splitter</a>
-  <a href="tabcontrol.html">下一节：4.23 TabControl（选项卡） →</a>
+  <a href="splitter.html">← 4.22 Splitter</a>
+  <a href="tabcontrol.html">下一节：4.24 TabControl（选项卡） →</a>
 </div>
 
 </div>

@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.10 HandleControl - UICornerstone v1.3.0 用户手册</title>
+<title>4.11 HandleControl - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/handlecontrol.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.10 HandleControl（变换手柄）</h1>
+<h1>4.11 HandleControl（变换手柄）</h1>
 
 <p>HandleControl 是编辑器类控件的选择框：附着于一个目标控件，提供<strong>8 个缩放手柄（NW/N/NE/E/SE/S/SW/W）+ 中心移动手柄 + 虚线选择框</strong>，拖拽实时修改目标的 <code>setRect()</code>。非拖拽时事件穿透给目标；目标被销毁时自动隐藏。继承链：<code>HandleControl → ControlImpl → Control</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>目标控件被虚线选择框和八个缩放手柄包围。</figcaption>
 </figure>
 
-<h2>4.10.1 控件的创建</h2>
+<h2>4.11.1 控件的创建</h2>
 
 <pre><code>// C++（无参构造，需随后 setTarget）
 HandleControl handle;
@@ -39,22 +39,22 @@ UIControlHandle h = UICornerstone_CreateHandleControl(g_inst, targetHandle, 80, 
 
 <p class="note"><b>CR20261216001 组件实例/缩放目标</b>：目标为组件实例根时，手柄框跟随目标视觉矩形 <code>getDrawRect()</code>（<code>R × t</code>）而非仅外部 <code>R</code>，拖动/缩放换算使用 <code>getRectScaleXX/YY()</code> 回写外部 <code>R</code> 并联动派生缩放；手柄自身占位由目标视觉矩形逆映射到父局部坐标。角手柄等比/Shift 自由比例/边手柄单轴由设计器交互层实现，引擎 HandleControl 保持矩形几何语义。</p>
 
-<h2>4.10.2 控件的属性</h2>
+<h2>4.11.2 控件的属性</h2>
 
-<p>HandleControl 为行为型辅助控件，<b>无独立属性系统键</b>；手柄尺寸/颜色/显隐均为 C++ 成员 API 直接访问（<code>setHandleSize</code> / <code>setMinSize</code> / <code>setHandleColor</code> / <code>setHandleVisible</code> 等），成员字段见 4.10.5 样例。</p>
+<p>HandleControl 为行为型辅助控件，<b>无独立属性系统键</b>；手柄尺寸/颜色/显隐均为 C++ 成员 API 直接访问（<code>setHandleSize</code> / <code>setMinSize</code> / <code>setHandleColor</code> / <code>setHandleVisible</code> 等），成员字段见 4.11.5 样例。</p>
 
 
-<h2>4.10.3 控件的回调</h2>
+<h2>4.11.3 控件的回调</h2>
 
 <p>无专有回调（拖拽结果直接反映在目标控件的位置/尺寸上）。</p>
 
 
-<h2>4.10.4 JSON 语法</h2>
+<h2>4.11.4 JSON 语法</h2>
 
 <p>不支持（无 <code>"handle-control"</code> 类型分支）。</p>
 
 
-<h2>4.10.5 C++ Binding / 核心库样例</h2>
+<h2>4.11.5 C++ Binding / 核心库样例</h2>
 
 <table>
 <tr><th>成员字段</th><th>类型</th><th>默认值</th><th>说明（C++ 成员 API）</th></tr>
@@ -80,7 +80,7 @@ auto target = ui->CreateButton("目标按钮", 80, 60, 200, 80);
 auto handle = ui->CreateHandleControl(target, 80, 60, 200, 80);</code></pre>
 
 
-<h2>4.10.6 C ABI 调用样例</h2>
+<h2>4.11.6 C ABI 调用样例</h2>
 
 <pre><code>// 句柄控件包裹目标控件（拖动/缩放），目标经构造参数传入
 UIControlHandle target = UICornerstone_CreateButton(g_inst, "Drag me", 40, 40, 120, 40, 1.0f, 1.0f);
@@ -89,7 +89,7 @@ UIControlHandle hc = UICornerstone_CreateHandleControl(g_inst, target, 20, 20, 1
 // 无专有属性与事件；跟随通用操作
 UICornerstone_SetRect(g_inst, hc, 20, 20, 200, 100);</code></pre>
 <details class="methods">
-<summary>4.10.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.11.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -113,8 +113,8 @@ UICornerstone_SetRect(g_inst, hc, 20, 20, 200, 100);</code></pre>
 
 
 <div class="chapter-nav">
-  <a href="editbox.html">← 4.9 EditBox</a>
-  <a href="label.html">下一节：4.11 Label →</a>
+  <a href="editbox.html">← 4.10 EditBox</a>
+  <a href="label.html">下一节：4.12 Label →</a>
 </div>
 
 </div>

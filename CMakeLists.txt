@@ -54,6 +54,7 @@ set(CORE_SOURCES
     src/Button.cpp
     src/CallbackAdapters.cpp
     src/CheckBox.cpp
+    src/CodeEditor.cpp
     src/ColorPicker.cpp
     src/ComboBox.cpp
     src/ConstDef.cpp

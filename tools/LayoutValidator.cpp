@@ -448,6 +448,20 @@ static void validateRuleValue(const json& v, const json& rawRule, const json& de
             return;
         }
     }
+    if (v.is_number()) {
+        if (rule.contains("minimum") && rule["minimum"].is_number() &&
+            v.get<double>() < rule["minimum"].get<double>()) {
+            addIssue(issues, Level::Error, ptr,
+                     "数值小于 minimum " + std::to_string(rule["minimum"].get<double>()));
+            return;
+        }
+        if (rule.contains("maximum") && rule["maximum"].is_number() &&
+            v.get<double>() > rule["maximum"].get<double>()) {
+            addIssue(issues, Level::Error, ptr,
+                     "数值大于 maximum " + std::to_string(rule["maximum"].get<double>()));
+            return;
+        }
+    }
     if (rule.contains("enum") && rule["enum"].is_array() && v.is_string()) {
         bool ok = false;
         for (const auto& e : rule["enum"])
@@ -976,6 +990,20 @@ static void validateControl(const json& ctrl, const json& defs, const Keys& keys
             if (!typeMatches(v, t)) {
                 addIssue(issues, Level::Error, kPtr,
                          "期望 " + t + ", 实际 " + typeName(v));
+                continue;
+            }
+        }
+        if (v.is_number()) {
+            if (rule.contains("minimum") && rule["minimum"].is_number() &&
+                v.get<double>() < rule["minimum"].get<double>()) {
+                addIssue(issues, Level::Error, kPtr,
+                         "数值小于 minimum " + std::to_string(rule["minimum"].get<double>()));
+                continue;
+            }
+            if (rule.contains("maximum") && rule["maximum"].is_number() &&
+                v.get<double>() > rule["maximum"].get<double>()) {
+                addIssue(issues, Level::Error, kPtr,
+                         "数值大于 maximum " + std::to_string(rule["maximum"].get<double>()));
                 continue;
             }
         }

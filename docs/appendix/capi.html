@@ -86,6 +86,7 @@
 <tr><td><code>UICornerstone_CreateAnimation(inst, jsoncPath, x, y, w, h, xScale, yScale)</code></td><td>LuotiAni</td></tr>
 <tr><td><code>UICornerstone_CreateButton(inst, text, x, y, w, h, xScale, yScale)</code></td><td>Button</td></tr>
 <tr><td><code>UICornerstone_CreateCheckBox(inst, text, x, y, w, h, xScale, yScale)</code></td><td>CheckBox</td></tr>
+<tr><td><code>UICornerstone_CreateCodeEditor(inst, x, y, w, h, xScale, yScale)</code></td><td>CodeEditor（CR20261224001；样式定义/span 经 <code>CodeEditorLoadStyleDefs</code>/<code>CodeEditorSetStyleSpans</code>）</td></tr>
 <tr><td><code>UICornerstone_CreateColorPicker(inst, x, y, w, h, color, xScale, yScale)</code></td><td>ColorPicker（<code>color</code> 可 GetColor/GetString 读回）</td></tr>
 <tr><td><code>UICornerstone_CreateComboBox(inst, x, y, w, h, xScale, yScale)</code></td><td>ComboBox</td></tr>
 <tr><td><code>UICornerstone_CreateContextMenu(inst, x, y, w, h, xScale, yScale)</code></td><td>ContextMenu（右键菜单；项经 ContextMenuAddItem，绑定经 SetPtr("context-menu")）</td></tr>
@@ -121,6 +122,8 @@
 
 <table>
 <tr><th>函数</th><th>作用</th></tr>
+<tr><td><code>CodeEditorLoadStyleDefs(inst, ctl, json)</code></td><td>CR20261224001：加载/原子替换可加载样式定义 JSON（v1 仅 <code>foreground</code>；≤1024 样式、≤1MiB；非法/未知字段/超限返回 0 保留旧定义；重载不清空已有 span；不触发 <code>text-changed</code>）</td></tr>
+<tr><td><code>CodeEditorSetStyleSpans(inst, ctl, spans, count)</code></td><td>CR20261224001：替换 UTF-8 字节区间 span（<code>UICodeEditorStyleSpan{start,end,styleName,foreground}</code>；可无序/重叠，后输入覆盖；UTF-8 码点边界扩展/clamp；≤200000；未知 styleName/非法参数原子失败返回 0；<code>count=0</code> 清空 span；不触发 <code>text-changed</code>）。文本变更/<code>setText</code> 自动清空 span、保留定义表</td></tr>
 <tr><td><code>ListViewAddRow / ListViewInsertRow / ListViewRemoveRow / ListViewSetRowCells / ListViewSetCellText / ListViewGetCellText / ListViewAddColumn / ListViewInsertColumn / ListViewRemoveColumn / ListViewSetColumnWidth / ListViewSetColumnIcon / ListViewSetRowLeadingControl / ListViewSetCellLeadingControl / ListViewSetCellStyle / ListViewSetColumnSorter / ListViewSetColumnHeaderStyle / ListViewSetColumnValues / ListViewSetCellShadow / ListViewSetColumnHeaderBackground / ListViewSetColumnHeaderShadow / ListViewSetCellTextColor / ListViewSetCellFontName / ListViewSetColumnHeaderFontName / ListViewSetCellHoverBackgroundColor</code></td><td>ListView 数据/列/样式/排序/单元格阴影/文字色/字体名/显式悬停背景/表头样式专用（P0-26/P0-56/P0-62①/P0-63②③/P0-64③）</td></tr>
 <tr><td><code>ListViewBeginEditCell / ListViewCommitEdit / ListViewCancelEdit / ListViewIsEditing / ListViewGetEditingCell</code></td><td>P0-111 单元格就地编辑（GetEditingCell 输出 row/col/readOnly；失败返回 0）</td></tr>
 <tr><td><code>ListViewHitTestColumnDivider / ListViewBeginColumnResize / ListViewUpdateColumnResize / ListViewEndColumnResize / ListViewCancelColumnResize / ListViewSetColumnResizeCursor</code></td><td>P0-113 设计态列宽手势（8px 命中/最后一列可见边界；Update 返回当前宽度，无会话 -1；光标 API active=0 仅当前 owner 恢复默认，非 owner no-op）</td></tr>
@@ -216,16 +219,17 @@ UICornerstone_SetFloat( inst, tree, "indent-width", 20.0f);</code></pre>
 
 <table>
 <tr><th>函数</th><th>说明</th></tr>
-<tr><td><code>UICornerstone_EditBoxSelectAll(inst, ctl)</code></td><td>全选</td></tr>
-<tr><td><code>UICornerstone_EditBoxSetSelection(inst, ctl, start, end)</code></td><td>设置选区</td></tr>
-<tr><td><code>UICornerstone_EditBoxClearSelection(inst, ctl)</code></td><td>清除选区</td></tr>
-<tr><td><code>UICornerstone_EditBoxHasSelection(inst, ctl)</code></td><td>查询是否有选区</td></tr>
-<tr><td><code>UICornerstone_EditBoxGetCursorPosition(inst, ctl)</code></td><td>获取光标位置</td></tr>
+<tr><td><code>UICornerstone_EditBoxSelectAll(inst, ctl)</code></td><td>全选；对 <code>code-editor</code> 为快速路径（不触发整篇文本测量、不自动滚动、不改文本/span/焦点）</td></tr>
+<tr><td><code>UICornerstone_EditBoxSetSelection(inst, ctl, start, end)</code></td><td>设置选区；对 <code>code-editor</code> 为快速路径（不触发整篇文本测量、不自动滚动、不改文本/span/焦点）</td></tr>
+<tr><td><code>UICornerstone_EditBoxClearSelection(inst, ctl)</code></td><td>清除选区；对 <code>code-editor</code> 为快速路径（保留光标，不触发整篇文本测量）</td></tr>
+<tr><td><code>UICornerstone_EditBoxHasSelection(inst, ctl)</code></td><td>查询是否有选区（只读查询，无文本测量）</td></tr>
+<tr><td><code>UICornerstone_EditBoxGetCursorPosition(inst, ctl)</code></td><td>获取光标位置（只读查询，无文本测量）</td></tr>
 <tr><td><code>UICornerstone_EditBoxCopy(inst, ctl)</code></td><td>复制</td></tr>
 <tr><td><code>UICornerstone_EditBoxCut(inst, ctl)</code></td><td>剪切</td></tr>
 <tr><td><code>UICornerstone_EditBoxPaste(inst, ctl)</code></td><td>粘贴</td></tr>
 <tr><td><code>UICornerstone_EditBoxDeleteSelectedText(inst, ctl)</code></td><td>删除选中文本</td></tr>
 </table>
+<p class="note">对 <code>code-editor</code> 控件，<code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code> 为快速路径（不执行 <code>EditBox</code> 整篇文本测量、不自动滚动、不修改文本/样式 span/焦点、不触发 <code>text-changed</code>，只读下 <code>Ctrl+A</code> 仍允许全选）；<code>EditBoxHasSelection</code>/<code>EditBoxGetCursorPosition</code> 为只读查询。对 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 保持既有选区/滚动行为。</p>
 
 <h2 id="combobox-ops">8.4.3 ComboBox 选项操作</h2>
 

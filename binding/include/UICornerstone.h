@@ -30,6 +30,14 @@ namespace UIWindowFlags {
 class Control;
 class Event;
 
+// CR20261224001：CodeEditor 样式区间（C++ Binding；styleName 为空 = 直接 foreground）
+struct CodeEditorStyleSpan {
+    uint32_t start = 0;
+    uint32_t end = 0;
+    std::string styleName;
+    UIColor foreground{0, 0, 0, 255};
+};
+
 namespace UICornerstone {
 
 // 内部实现（pimpl）。定义见 src/Impl.h。
@@ -189,6 +197,7 @@ public:
     //   要求 child 当前父 == parent（防误摘）；返回 true 成功 / false 非法或关系不匹配。
     bool    RemoveChild(Control& parent, Control& child);
     Control CreateTextArea(float x, float y, float w, float h, float xScale = 1.0f, float yScale = 1.0f);
+    Control CreateCodeEditor(float x, float y, float w, float h, float xScale = 1.0f, float yScale = 1.0f);
     Control CreateWinFrame(const std::string& title, float x, float y, float w, float h, float xScale = 1.0f, float yScale = 1.0f);
     Control CreateComboBox(float x, float y, float w, float h, float xScale = 1.0f, float yScale = 1.0f);
     Control CreateColorPicker(float x, float y, float w, float h, const std::string& color, float xScale = 1.0f, float yScale = 1.0f);
@@ -264,6 +273,9 @@ public:
     bool TabSetTabLeadingInteractive(Control& tab, int index, bool interactive);   // CR20261126002
     bool TabSetTabTrailingControl(Control& tab, int index, Control& ctl);          // CR20261223001
     bool TabSetTabTrailingInteractive(Control& tab, int index, bool interactive);  // CR20261223001
+    // ── CodeEditor 样式定义/区间（CR20261224001） ──
+    bool CodeEditorLoadStyleDefs(Control& ctl, const std::string& json);
+    bool CodeEditorSetStyleSpans(Control& ctl, const std::vector<CodeEditorStyleSpan>& spans);
     void ShapeSetPoints(Control& sh, const std::vector<std::pair<float, float>>& pts); // 本地像素
     std::pair<float, float> ShapeMapToDrawPoint(Control& sh, float lx, float ly);      // 本地 → 全局
     // 多图元（组合图形）：与 C ABI 一一对应（覆盖层：选中框/控点/对齐线，动态改点集）

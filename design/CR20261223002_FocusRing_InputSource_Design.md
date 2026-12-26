@@ -1,7 +1,7 @@
 ﻿# CR20261223002 设计：焦点环按输入来源显示（指针按下隐藏、仅键盘导航显示）
 
-> 状态：**已实施（2026-12-23 设计 v1.1 经设计器复核通过后引擎实施/自检完成；待设计器联调验收；引擎项 closed / 设计器项 open）**
-> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261223002（设计器 open / 引擎 closed（实施交付，待联调验收））
+> 状态：**已实施（2026-12-23 设计 v1.1 经设计器复核通过后引擎实施/自检完成；设计器 2026-12-23 联调 closed；引擎项 closed / 设计器项 closed）**
+> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261223002（设计器 closed / 引擎 closed）
 > 引擎镜像：`requirements/UICornerstone_配合修改清单_2026-12.md` → CR20261223002（引擎分析记录）
 > 类型：requirement（焦点环可见性/输入来源一致性）
 > 关联：`design/FocusSystem_Design.md`、`design/ControlBase_Design.md`、`design/EventSystem_Design.md`；独立于 CR20261223001（TabControl trailingControl）

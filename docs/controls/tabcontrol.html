@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.23 TabControl（选项卡） - UICornerstone v1.3.0 用户手册</title>
+<title>4.24 TabControl（选项卡） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/tabcontrol.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.23 TabControl（选项卡）</h1>
+<h1>4.24 TabControl（选项卡）</h1>
 
 <p>TabControl 多页签控件：页签条四方向（上/下/左/右），页面为任意控件子树。两层焦点作用域：Tab 在页内控件循环，Ctrl+Tab 在「页签条 ↔ 页内」间切换。继承链：<code>TabControl → ControlImpl → Control</code>。设计文档见 <code>design/TabControl_Design.md</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>顶部页签、选中背景与 Settings 页内容（选中态由 tab-selected-background + selected-text 区分，无选中指示条）。</figcaption>
 </figure>
 
-<h2>4.23.1 控件的创建</h2>
+<h2>4.24.1 控件的创建</h2>
 
 <pre><code>// C++
 auto tc = TabControlBuilder(nullptr, SRect(120, 80, 560, 240))
@@ -37,7 +37,7 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
   "tabs": [ {"title": "主页", "page": {"type": "panel"}} ],
   "events": { "onTabChange": "onTab" } }</code></pre>
 
-<h2>4.23.2 控件的属性</h2>
+<h2>4.24.2 控件的属性</h2>
 <p class="note"><b>CR20261126002 槽交互标志</b>：已挂载 leadingControl 后可用运行期 ABI 设置 <code>interactive</code>：<code>1</code>=声明式抑制（不切换页签/不触发段点击），<code>0</code>=legacy；替换槽后复位 legacy。Tab 用索引、Status 用段 id（首匹配）；换序后按新索引重设。</p>
 <p class="note"><b>CR20261223001 / CR20261223003 尾部槽与悬浮溢出滚动</b>：<code>tabs[].trailingControl</code> 对称 <code>leadingControl</code>（布局顺序 <code>leading → title → trailing</code>，槽宽高=字号×1.4 并垂直居中）；页签总宽/总高超出页签条时保持自然尺寸，在页签条内缘显示 5 逻辑 px 悬浮滚动条：Top 在下缘、Bottom 在上缘、Left 在右缘、Right 在左缘（贴内容区一侧，不占布局，与标题/槽留约 3 逻辑 px 间隙），默认隐藏，悬停整个页签条 / 页签条内滚轮 / 拖动滑块时显示；轨道复用 <code>tab-hover-background</code>、滑块为 <code>tab-scrollbar-thumb-color</code>；隐藏只跳过绘制，命中带宽仍为 5 逻辑 px 且优先级不变。选中态由 <code>tab-selected-background</code> + <code>selected-text</code> 区分，不再绘制选中指示条。滚动条支持拖动滑块、点击轨道按一页视口翻页、页签条滚轮 48 逻辑 px/格（scrollY 优先）；溢出时滚轮消费且不切页/不置 pressed/不改焦点；当前页在点击/键盘/程序化/增删/改标题/重排/resize/字号/槽变化后自动确保完整可见，手动滚动可暂时滚出当前页。槽与标题绘制/命中裁剪到页签条视口；<code>TabGetItemRect</code> 返回应用滚动后的当前视觉局部矩形（可部分/全部超出视口）。</p>
 
@@ -59,21 +59,21 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 </table>
 <p class="note"><b>CR20261223003 配色梯度与主题</b>：去掉选中指示条后，选中态由 <code>tab-selected-background</code> + <code>selected-text</code> 表达，选中页签同时 hover 时保持选中态优先。引擎内置暗色默认：常态 <code>#25252A</code> → 悬停 <code>#2F3038</code> → 选中 <code>#3D4050</code>（亮度递增、选中最高），normal/hover/selected 三态像素必须明确不同；亮色参考（由主题/宿主显式配置，引擎不自动切换亮暗）：常态 <code>#E8ECF2</code>、悬停 <code>#D6DDE7</code>（略暗）、选中 <code>#1677FF</code> 强调蓝 + 白字 <code>#FFFFFF</code>。原选中指示条色键已全链硬删除：新键 <code>tab-scrollbar-thumb-color</code> 取代，schema 严格校验对旧键报未知属性，C ABI/属性 API 对旧键返回 0；不保留别名/运行时兼容，旧 <code>.csd</code> 由设计器一次性脚本清理。</p>
 
-<h2>4.23.3 控件的回调 / 事件</h2>
+<h2>4.24.3 控件的回调 / 事件</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
 <tr><td><code>onTabChange</code></td><td><code>kEventTabChanged</code>（<code>"tab-changed"</code>）</td><td>页签切换（setCurrentIndex / 点击 / 键盘）</td><td>intVal = 新页索引</td></tr>
 </table>
 
-<h2>4.23.4 键盘导航</h2><p>页签条获焦：<code>←/→</code>（或竖排 <code>↑/↓</code>）循环切换、<code>Home/End</code> 首尾；<code>Tab</code> 层内循环（页内控件间 / 页签条+外部）；<code>Ctrl+Tab</code> 层切换（页内 ↔ 页签条）。</p>
+<h2>4.24.4 键盘导航</h2><p>页签条获焦：<code>←/→</code>（或竖排 <code>↑/↓</code>）循环切换、<code>Home/End</code> 首尾；<code>Tab</code> 层内循环（页内控件间 / 页签条+外部）；<code>Ctrl+Tab</code> 层切换（页内 ↔ 页签条）。</p>
 
 
 
 
 
 
-<h2>4.23.5 JSON 语法</h2>
+<h2>4.24.5 JSON 语法</h2>
 
 <pre><code>{
   "type": "tab-control", "id": "tabs", "rect": { "x": 120, "y": 80, "w": 560, "h": 240 },
@@ -95,7 +95,7 @@ UICornerstone_TabAddPage(g_inst, tc, u8"主页");
 <tr><td><code>tabs[].trailingControl</code></td><td>控件 JSON</td><td>CR20261223001：页签尾部槽控件（递归解析，挂树可交互；声明式默认 interactive=1；非法非对象跳过并 warning）</td></tr>
 </table>
 
-<h2>4.23.6 C++ Binding 样例</h2>
+<h2>4.24.6 C++ Binding 样例</h2>
 
 <pre><code>auto tc = ui->CreateTabControl(120, 80, 560, 240);
 tc.SetEnum(PropertyNames::kTabPosition, PropertyNames::kTabPositionTop);
@@ -105,7 +105,7 @@ auto closeBtn = ui->CreateButton(0, 0, 0, 18, 18, "x");
 bool ok = ui->TabSetTabTrailingControl(tc, 0, closeBtn);          // 旧 DLL 缺符号安全返回 false
 ui->TabSetTabTrailingInteractive(tc, 0, true);                    // true=命中抑制切页；false=legacy</code></pre>
 
-<h2>4.23.7 C ABI 调用样例</h2>
+<h2>4.24.7 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle tc = UICornerstone_CreateTabControl(g_inst, 120, 80, 560, 240, 1.0f, 1.0f);
 int idx = UICornerstone_TabAddPage(g_inst, tc, u8"主页");
@@ -119,7 +119,7 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 
 
 <details class="methods">
-<summary>4.23.8 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.24.8 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -143,14 +143,14 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 
 
 
-<h2>4.23.8 页签槽控件（CR20261121001 / CR20261223001）</h2>
+<h2>4.24.8 页签槽控件（CR20261121001 / CR20261223001）</h2>
 <p style="text-align:center"><img src="../assets/controls/tabcontrol-slot.png" alt="TabControl 页签 leadingControl / trailingControl 槽控件（实际引擎渲染，无选中指示条）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p><code>tabs[]</code> 支持 <code>leadingControl</code> 与 <code>trailingControl</code>：挂树后可交互（任意事件/焦点/键盘），布局固定为 <code>leading → title → trailing</code>，两侧槽都为页签预留 <code>字号×1.4 + 4</code> 逻辑 px；槽宽高 = <code>字号×1.4</code> 并垂直居中（缩放由 <code>slotOwnScale</code> 计入一次）。声明式槽命中会抑制页签切换（即使子控件 MouseDown 返回 false）；旧 <code>icon</code>（legacy）命中不抑制，点击图标仍切换页签。CABI 运行时槽为 legacy 语义：事件照常派发但不抑制宿主行为（用 <code>TabSetTabTrailingInteractive</code> 置 1 可切换为声明式抑制）。同一事件最多派发一个槽，leading 优先于 trailing；完全滚出视口的槽不绘制也不命中，部分可见槽仅视口内部分可命中。</p>
 <p style="text-align:center"><img src="../assets/controls/tabcontrol-trailing.png" alt="TabControl leadingControl 与 trailingControl 尾部关闭按钮（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p class="note"><b>旧 DLL/旧布局兼容</b>：旧 DLL 缺 <code>UICornerstone_TabSetTabTrailingControl/Interactive</code> 符号时，C++ Binding 方法安全返回 <code>false</code>（调用方可保留覆盖层降级）；旧 <code>LayoutParser</code> 忽略未知的 <code>tabs[].trailingControl</code> 键，其余 title/page/leadingControl 正常加载。同一控件跨槽复用由调用方负责，C ABI 仅校验句柄属于同实例且有效。</p>
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；标题可用宽在缩放后屏幕坐标扣除 trailing 槽预留，浮动候选裁剪到页签条视口；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 
-<h2>4.23.9 页签溢出悬浮滚动条（CR20261223001 / CR20261223003）</h2>
+<h2>4.24.9 页签溢出悬浮滚动条（CR20261223001 / CR20261223003）</h2>
 <p style="text-align:center"><img src="../assets/controls/tabcontrol-overflow.png" alt="TabControl 顶部页签条悬停时显示内缘悬浮滚动条（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p style="text-align:center"><img src="../assets/controls/tabcontrol-overflow-left.png" alt="TabControl 左侧竖向页签条悬停时显示内缘悬浮滚动条（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p>页签保持自然宽度/高度，不缩放、不加省略号、不设固定最大宽度；无溢出时不显示滚动条、布局与命中保持原样。总尺寸超出页签条时：</p>
@@ -162,7 +162,7 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 </ul>
 <p class="note"><b>缩放与颜色键</b>：滚动条矩形保持逻辑坐标，缩放时屏幕厚度随宿主随缩放渲染（如 2× 为 10 屏幕 px），但命中带始终为 5 逻辑 px，不随缩放扩大到 10~12 px；轨道复用 <code>tab-hover-background</code>，滑块使用 <code>tab-scrollbar-thumb-color</code>（CR20261223003 硬改名；不新增其它颜色键）。槽预留按槽自身 scale 计算（仅乘一次），标题 Tooltip 可用宽在缩放后屏幕坐标扣除 trailing 预留。</p>
 
-<h2>4.23.10 配色梯度与明暗主题（CR20261223003）</h2>
+<h2>4.24.10 配色梯度与明暗主题（CR20261223003）</h2>
 <p style="text-align:center"><img src="../assets/controls/tabcontrol-colors-dark.png" alt="TabControl 暗色默认配色：常态、选中、悬停（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p style="text-align:center"><img src="../assets/controls/tabcontrol-colors-light.png" alt="TabControl 亮色参考配色：常态、选中、悬停（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <table>
@@ -175,8 +175,8 @@ UICornerstone_SetEnum(g_inst, tc, "position", "top");</code></pre>
 <p class="note"><b>梯度约束</b>：暗色常态最暗、悬停略亮于常态、选中亮度最高且带冷蓝灰偏移；亮色常态浅灰、悬停略暗于常态、选中用强强调蓝 + 白字保证权重最高。normal/hover/selected 三者必须像素明确不同；若悬停比选中更亮，选中必须通过更强色相/高亮文字保持明显区分，绝不能让悬停未选中比选中更像选中。选中页签同时被悬停时保持选中背景与选中文字，不被悬停覆盖。引擎默认始终为暗色梯度，不自动判断/切换亮暗主题；亮色由主题 CSS、<code>workspaceTabs</code> 等宿主显式配置。</p>
 
 <div class="chapter-nav">
-  <a href="statusbar.html">← 4.22 StatusBar（状态栏）</a>
-  <a href="textarea.html">下一节：4.24 TextArea →</a>
+  <a href="statusbar.html">← 4.23 StatusBar（状态栏）</a>
+  <a href="textarea.html">下一节：4.25 TextArea →</a>
 </div>
 
 </div>

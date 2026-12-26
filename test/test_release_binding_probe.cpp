@@ -171,6 +171,72 @@ int main(int argc, char* argv[]) {
     CHECK(ui->TabSetTabTrailingControl(tab, 0, tabSlot),
           "release binding restored trailing symbols return true");
 
+    // CR20261224001：CodeEditor Binding 封装 + 旧 DLL 缺符号安全
+    Control ce = ui->CreateCodeEditor(20.0f, 260.0f, 260.0f, 100.0f);
+    CHECK(ce.IsValid() && ce.GetType() == "code-editor", "release binding CreateCodeEditor/GetType");
+    CHECK(ui->CodeEditorLoadStyleDefs(ce, R"({"version":1,"styles":{"keyword":{"foreground":"#569CD6"}}})"),
+          "release binding CodeEditorLoadStyleDefs valid");
+    CHECK(!ui->CodeEditorLoadStyleDefs(ce, "{bad"), "release binding CodeEditorLoadStyleDefs invalid false");
+    CodeEditorStyleSpan span;
+    span.start = 0; span.end = 3; span.styleName = "keyword";
+    span.foreground = {255, 255, 255, 255};
+    std::vector<CodeEditorStyleSpan> spans{span};
+    CHECK(ui->CodeEditorSetStyleSpans(ce, spans), "release binding CodeEditorSetStyleSpans valid");
+    CodeEditorStyleSpan badSpan;
+    badSpan.start = 0; badSpan.end = 2; badSpan.styleName = "missing";
+    CHECK(!ui->CodeEditorSetStyleSpans(ce, std::vector<CodeEditorStyleSpan>{badSpan}),
+          "release binding CodeEditorSetStyleSpans unknown style false");
+    CHECK(ui->CodeEditorSetStyleSpans(ce, std::vector<CodeEditorStyleSpan>{}),
+          "release binding CodeEditorSetStyleSpans empty clears");
+    auto savedCreateCe = api.fnCreateCodeEditor;
+    auto savedLoadDefs = api.fnCodeEditorLoadStyleDefs;
+    auto savedSetSpans = api.fnCodeEditorSetStyleSpans;
+    CHECK(savedCreateCe && savedLoadDefs && savedSetSpans,
+          "DynamicApi resolves CodeEditor symbols");
+    api.fnCreateCodeEditor = nullptr;
+    api.fnCodeEditorLoadStyleDefs = nullptr;
+    api.fnCodeEditorSetStyleSpans = nullptr;
+    Control ceMissing = ui->CreateCodeEditor(0.0f, 0.0f, 10.0f, 10.0f);
+    CHECK(!ceMissing.IsValid() && !ui->CodeEditorLoadStyleDefs(ce, "{}") &&
+          !ui->CodeEditorSetStyleSpans(ce, spans),
+          "release binding old DLL missing CodeEditor symbols safe false/invalid");
+    api.fnCreateCodeEditor = savedCreateCe;
+    api.fnCodeEditorLoadStyleDefs = savedLoadDefs;
+    api.fnCodeEditorSetStyleSpans = savedSetSpans;
+    CHECK(ui->CodeEditorLoadStyleDefs(ce, R"({"version":1,"styles":{}})") && ce.IsValid(),
+          "release binding restored CodeEditor symbols work");
+
+    // CR20261224002：SetString(kTextContent) 不覆盖显式文字色，主题重应用不回放文本
+    ce.SetColor(PropertyNames::kText, UIColor{255, 0, 0, 255});
+    ce.SetString(PropertyNames::kTextContent, "binding content");
+    CHECK(ui->ApplyTheme(R"({"styles":[{"selector":"code-editor","declarations":{"text-color":"#0000FF"}}]})"),
+          "release binding CR20261224002 ApplyTheme");
+    UIColor ceText = ce.GetColor(PropertyNames::kText);
+    CHECK(ceText.r == 255 && ceText.g == 0 && ceText.b == 0,
+          "release binding SetString(text) does not overwrite explicit text color");
+    CHECK(ce.GetString(PropertyNames::kTextContent) == "binding content",
+          "release binding content survives ApplyTheme");
+    CHECK(ui->RefreshResponsiveTheme(1200.0f, 800.0f), "release binding CR20261224002 RefreshResponsiveTheme");
+    ceText = ce.GetColor(PropertyNames::kText);
+    CHECK(ceText.r == 255 && ceText.g == 0 && ceText.b == 0 &&
+          ce.GetString(PropertyNames::kTextContent) == "binding content",
+          "release binding explicit text color/content survive RefreshResponsiveTheme");
+
+    // CR20261225001：当前构建/交付 DLL 上 CodeEditor 选区/光标 Binding 封装成功路径
+    ce.SetString(PropertyNames::kTextContent, "0123456789");
+    ui->EditBoxClearSelection(ce);
+    CHECK(!ui->EditBoxHasSelection(ce) && ui->EditBoxGetCursorPosition(ce) == 10,
+          "release binding CodeEditor clearSelection keeps cursor at end/no selection");
+    ui->EditBoxSetSelection(ce, 2, 6);
+    CHECK(ui->EditBoxHasSelection(ce) && ui->EditBoxGetCursorPosition(ce) == 6,
+          "release binding CodeEditor setSelection updates selection/cursor");
+    ui->EditBoxSelectAll(ce);
+    CHECK(ui->EditBoxHasSelection(ce) && ui->EditBoxGetCursorPosition(ce) == 10,
+          "release binding CodeEditor selectAll selects all/cursor end");
+    ui->EditBoxClearSelection(ce);
+    CHECK(!ui->EditBoxHasSelection(ce) && ui->EditBoxGetCursorPosition(ce) == 10,
+          "release binding CodeEditor clearSelection clears selection/keeps cursor");
+
     // 旧 DLL 缺符号场景：函数指针为空 → Set no-op / Get 返回 0
     api.fnSetControlScale = nullptr;
     api.fnGetControlScale = nullptr;

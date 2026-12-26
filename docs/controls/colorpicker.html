@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.5 ColorPicker - UICornerstone v1.3.0 用户手册</title>
+<title>4.6 ColorPicker - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/colorpicker.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.5 ColorPicker（颜色选择器）</h1>
+<h1>4.6 ColorPicker（颜色选择器）</h1>
 
 <p>ColorPicker 是弹窗式取色器：闭合态显示色块 + Hex 文本，点击展开弹窗（预设色网格 + RGB 滑块 + Hex 输入），确定或按 Enter 提交颜色。Hex 输入框支持 <code>#RRGGBB</code> / <code>#RRGGBBAA</code>，按 <strong>Enter</strong> 或点击弹窗「确定」后生效（便于粘贴完整值）。继承链：<code>ColorPicker → Panel → ControlImpl → Control</code>。</p>
 
@@ -33,7 +33,7 @@
 </figure>
 
 <p class="note"><b>CR20261127002</b>：颜色选择器的 Dialog 空白区吸收鼠标/触摸事件，不再下传画布；子控件（预设/滑块/hex/确定/取消）与 outside-click/Esc 关闭语义不变。底层 hover 可能保留，已文档化。</p>
-<h2>4.5.1 控件的创建</h2>
+<h2>4.6.1 控件的创建</h2>
 
 <pre><code>// C++
 ColorPicker(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -52,7 +52,7 @@ UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 240, 498, 96, 24, "
   "events": { "onColorChanged": "onColorChanged" } }</code></pre>
 
 
-<h2>4.5.2 控件的属性</h2>
+<h2>4.6.2 控件的属性</h2>
 <p class="note"><b>CR20261130001 颜色读回</b>：<code>color</code> 支持 <code>GetColor</code> / <code>GetString</code> 读回（8 位大写 <code>#RRGGBBAA</code>）；<code>SetString("color", hex)</code> 接受 1..8 位（6 位补 FF、alpha 保留），程序化写入不触发 <code>color-changed</code>（仅用户确认取色触发）；非法 hex 返回 0 且不修改颜色。读回为“当前显示色”（含未确认的滑块调整），已提交信号以 <code>color-changed</code> 为准。</p>
 <p class="note"><b>CR20261130003 文字阴影</b>：<code>shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code>（0~64）由宿主持久化并转发关闭态 Label，<code>recreateClosedState</code> 后恢复；主题规则使用 type 选择器 <code>color-picker</code>。</p>
 
@@ -71,7 +71,7 @@ UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 240, 498, 96, 24, "
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 
-<h2>4.5.3 控件的回调</h2>
+<h2>4.6.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -82,7 +82,7 @@ UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 240, 498, 96, 24, "
 <div class="note">表达式模式（P0-110）：<code>allow-expression=true</code> 时文本域可输入任意表达式（如 <code>{{bgColor}}</code>）；按「确定」或回车确认时提交（回车等价确定并关闭弹窗）——提交合法 hex 视为用户取色（清空表达式并应用颜色），提交非空表达式仅发 <code>expression-changed</code>、<code>color</code> 只作回退色且不发 <code>color-changed</code>；编辑过程中的输入不写状态，取消 / ESC / 点击外部一律丢弃未提交输入并恢复已提交表达式。</div>
 
 
-<h2>4.5.4 JSON 语法</h2>
+<h2>4.6.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "color-picker",
@@ -101,7 +101,7 @@ UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 240, 498, 96, 24, "
 }</code></pre>
 
 
-<h2>4.5.5 C++ Binding 样例</h2>
+<h2>4.6.5 C++ Binding 样例</h2>
 
 <pre><code>// Binding 工厂
 Control cp = ui->CreateColorPicker(240, 498, 96, 24, "#FF6600");
@@ -121,7 +121,7 @@ auto cp2 = ColorPickerBuilder(nullptr, SRect(X1, 30, 96, 24))
 BENCH->addControl(cp2);</code></pre>
 
 
-<h2>4.5.6 C ABI 调用样例</h2>
+<h2>4.6.6 C ABI 调用样例</h2>
 
 <pre><code>// 初始颜色以 "#RRGGBB" 字符串传入
 UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 20, 20, 120, 28, "#4A90D9", 1.0f, 1.0f);
@@ -134,7 +134,7 @@ static void onColorChanged(UIControlHandle ctl, const UIEventData* ev, void* ud)
 }
 UICornerstone_SetCallback(g_inst, cp, "color-changed", onColorChanged, NULL);</code></pre>
 <details class="methods">
-<summary>4.5.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.6.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -157,8 +157,8 @@ UICornerstone_SetCallback(g_inst, cp, "color-changed", onColorChanged, NULL);</c
 
 
 <div class="chapter-nav">
-  <a href="checkbox.html">← 4.4 CheckBox</a>
-  <a href="combobox.html">下一节：4.6 ComboBox →</a>
+  <a href="code-editor.html">← 4.5 CodeEditor</a>
+  <a href="combobox.html">下一节：4.7 ComboBox →</a>
 </div>
 
 </div>

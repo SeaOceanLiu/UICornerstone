@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.21 Splitter - UICornerstone v1.3.0 用户手册</title>
+<title>4.22 Splitter - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/splitter.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.21 Splitter（分割条）</h1>
+<h1>4.22 Splitter（分割条）</h1>
 
 <p>Splitter 是可拖拽的分割条：关联两侧 sibling 控件，拖拽时实时调整两侧尺寸，支持最小尺寸约束与分割比例。继承链：<code>Splitter → ControlImpl → Control</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>垂直 Splitter 连接 First/Second 面板，可拖动调整比例。</figcaption>
 </figure>
 
-<h2>4.21.1 控件的创建</h2>
+<h2>4.22.1 控件的创建</h2>
 
 <pre><code>// C++
 Splitter(Control* parent, const SRect& rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -45,7 +45,7 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 <div class="note">JSON 中 <code>orientation: "vertical"</code> → 垂直分割（左右分栏），其余为水平；rect 可省略，由 first/second 控件边界自动推导。<strong>Splitter 节点必须排在关联面板之后</strong>。</div>
 
 
-<h2>4.21.2 控件的属性</h2>
+<h2>4.22.2 控件的属性</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -70,7 +70,7 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
 
-<h2>4.21.3 控件的回调</h2>
+<h2>4.22.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -79,7 +79,7 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 </table>
 
 
-<h2>4.21.4 JSON 语法</h2>
+<h2>4.22.4 JSON 语法</h2>
 
 <pre><code>{
   "id": "mySplitter",
@@ -96,7 +96,7 @@ UIControlHandle sp = UICornerstone_CreateSplitter(g_inst, 244, 60, 6, 200, 1 /*o
 }</code></pre>
 
 
-<h2>4.21.5 C++ Binding 样例</h2>
+<h2>4.22.5 C++ Binding 样例</h2>
 
 <pre><code>auto splitter = ui->CreateSplitter(244, 60, 6, 200, 1 /*orientation*/);
 splitter.SetFloat(PropertyNames::kRatio, 0.4f);
@@ -107,7 +107,7 @@ splitter.SetCallback(PropertyNames::kEventMoved, [](const Event& e) {
 // 关联控件经 "first-linked" / "second-linked" 属性或 AddChild 顺序管理</code></pre>
 
 
-<h2>4.21.6 C ABI 调用样例</h2>
+<h2>4.22.6 C ABI 调用样例</h2>
 
 <pre><code>// orientation: 0=垂直分割, 1=水平分割；first/second 为被分割控件
 UIControlHandle left  = UICornerstone_CreatePanel(g_inst, 20, 20, 200, 300, 1.0f, 1.0f);
@@ -125,7 +125,7 @@ static void onMoved(UIControlHandle ctl, const UIEventData* ev, void* ud) {
 ", r);
 }
 UICornerstone_SetCallback(g_inst, sp, "moved", onMoved, NULL);</code></pre>
-<h2>4.21.7 linked 组边界与布局参与（CR20261205001）</h2>
+<h2>4.22.7 linked 组边界与布局参与（CR20261205001）</h2>
 <p>无布局/手动 linked 时，组边界取 first/second 的 union，且不超过 parent：</p>
 <pre><code>groupEdge = min(parentEdge, max(firstEdge, secondEdge))
 origin    = clamp(first.axisStart, 0, groupEdge - thickness)
@@ -143,7 +143,7 @@ span      = max(0, groupEdge - origin - thickness)
 "second-linked": "panelSecond"   // panelSecond.right = 1000（parent 1280）</code></pre>
 <p>跨轴-only anchor：竖条用 <code>stretch-y</code>（Y/height 固定），横条用 <code>stretch-x</code>（X/width 固定）；三成员需同 anchor 且跨轴 offset 一致，否则进入 <code>priority</code>。</p>
 
-<h2>4.21.8 布局引擎模式（v1.1.1 增强）</h2>
+<h2>4.22.8 布局引擎模式（v1.1.1 增强）</h2>
 
 <p>Splitter 放在 <strong>布局引擎容器</strong>（panel + v-flow / h-flow）的 children 中即自动进入<strong>引擎模式</strong>：成为引擎的一等元素，不再需要 <code>firstPanel/secondPanel</code> 关联——两侧面板就是它的前后邻居，任意数量 Splitter 按链式累计布局（三分栏、四栏、嵌套弹性面板内再放两条水平 Splitter 均支持）。</p>
 
@@ -174,7 +174,7 @@ span      = max(0, groupEdge - origin - thickness)
 <br>光标 owner：引擎使用全局光标 owner 仲裁；其他控件/ListView 的隐藏、失焦、MouseLeave 不会清除 Splitter 当前 EW/NS resize 光标，仅当前 owner 恢复默认。</div>
 
 <details class="methods">
-<summary>4.21.9 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.22.9 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -198,8 +198,8 @@ span      = max(0, groupEdge - origin - thickness)
 
 
 <div class="chapter-nav">
-  <a href="slider.html">← 4.20 Slider</a>
-  <a href="statusbar.html">下一节：4.22 StatusBar（状态栏） →</a>
+  <a href="slider.html">← 4.21 Slider</a>
+  <a href="statusbar.html">下一节：4.23 StatusBar（状态栏） →</a>
 </div>
 
 </div>

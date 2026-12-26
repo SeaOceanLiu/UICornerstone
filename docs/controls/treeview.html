@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.25 TreeView - UICornerstone v1.3.0 用户手册</title>
+<title>4.26 TreeView - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/treeview.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.25 TreeView（树形视图）</h1>
+<h1>4.26 TreeView（树形视图）</h1>
 
 <p>TreeView 是层级数据展示控件：节点（TreeNode）支持展开/折叠、选中、滚动（垂直 + 水平）、键盘环行导航与选中项滚动定位。
 继承链：<code>TreeView → ControlImpl → Control</code>。字号随复合缩放重建；行高独立不随字号（见 <a href="../advanced/canvas-scale.html">5.6.6</a>）。</p>
@@ -23,7 +23,7 @@
   <figcaption>展开的 Project → src/docs 节点，展示缩进、箭头和子项。</figcaption>
 </figure>
 
-<h2>4.25.1 控件的创建</h2>
+<h2>4.26.1 控件的创建</h2>
 
 <pre><code>// C++
 TreeView(Control* parent, const SRect& rect, float xScale = 1.0f, float yScale = 1.0f);
@@ -47,7 +47,7 @@ UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.
 <div class="note">字体（v1.1.1）：<code>font</code>（对象 <code>{name,size,style}</code>）/ <code>font-size</code> 为通用键；未声明时沿父控件链继承最近显式字体（如父 Panel 设 <code>font:{size:20}</code> 则树默认 20）。</div>
 
 
-<h2>4.25.2 控件的属性</h2>
+<h2>4.26.2 控件的属性</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -72,7 +72,7 @@ UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
-<h3>4.25.2.1 item 级属性（C ABI，item-id 定位模式）</h3>
+<h3>4.26.2.1 item 级属性（C ABI，item-id 定位模式）</h3>
 
 <p>TreeNode 不是 Control，item 级属性经 TreeView 按 <code>item-id</code> 定位目标节点后再读写
 （先 <code>SetString("item-id", id)</code>，随后 set/get 作用于该节点）：</p>
@@ -102,7 +102,7 @@ UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.
 </table>
 
 
-<h2>4.25.3 控件的回调</h2>
+<h2>4.26.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -118,7 +118,7 @@ UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.
 （负载 <code>UIEventData.data.intVal</code> 为新状态）。</p>
 
 
-<h2>4.25.4 JSON 语法</h2>
+<h2>4.26.4 JSON 语法</h2>
 
 <pre><code>{
   "id": "tree",
@@ -136,7 +136,7 @@ UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.
               "onCollapse": "onTreeCollapse" }
 }</code></pre>
 
-<h3>4.25.4.25 item 增强（行前置控件容器 + 逐 Item 字体）</h3>
+<h3>4.26.4.25 item 增强（行前置控件容器 + 逐 Item 字体）</h3>
 
 <pre><code>"items": [
   { "id": "cb1", "label": "带勾选框的行",
@@ -159,7 +159,7 @@ check-box / image）。rect 由 TreeView 自适应（高 = 行内文字高度，
 </ul>
 
 
-<h2>4.25.5 C++ Binding 样例</h2>
+<h2>4.26.5 C++ Binding 样例</h2>
 
 <pre><code>Control tree = ui-&gt;CreateTreeView(20, 20, 240, 300);
 tree.SetString(PropertyNames::kItems,
@@ -170,7 +170,7 @@ tree.SetCallback(PropertyNames::kEventSelect, [](const Event&amp; e) {
 });</code></pre>
 
 
-<h2>4.25.6 C ABI 调用样例</h2>
+<h2>4.26.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.0f, 1.0f);
 
@@ -205,7 +205,7 @@ UICornerstone_SetBool(  g_inst, lc, "checked", 1);                   // 反向�
 void* cb = UICornerstone_FindControl(g_inst, "cb_n2");</code></pre>
 
 <details class="methods">
-<summary>4.25.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.26.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -221,7 +221,7 @@ void* cb = UICornerstone_FindControl(g_inst, "cb_n2");</code></pre>
 <tr><td><code>setItems(vector&lt;shared_ptr&lt;TreeNode&gt;&gt;) / getItems()</code></td><td>整树替换 / 根节点列表（<code>makeNode(id, label, expanded, children)</code> / <code>cloneNode</code> 辅助）</td></tr>
 <tr><td><code>setNodeLabel(id, label) / setNodeUserData(id, void*) / findNodeById(id)</code></td><td>节点编辑 / 查找</td></tr>
 <tr><td><code>setOnSelect / setOnSelectData / setOnExpand / setOnCollapse / setOnClearNode</code></td><td>回调注册（SelectData 携带节点 userData）</td></tr>
-<tr><td><code>TreeNode::leadingControl / leadingGap / fontName / fontSize</code></td><td>行前置控件容器（shared_ptr&lt;Control&gt;，行绘制时自适应 rect）+ 容器与文本间隔 + 逐 Item 字体（C++ 集成直接赋值；C ABI 走 <code>item-*</code> 属性，见 4.25.2.1）</td></tr>
+<tr><td><code>TreeNode::leadingControl / leadingGap / fontName / fontSize</code></td><td>行前置控件容器（shared_ptr&lt;Control&gt;，行绘制时自适应 rect）+ 容器与文本间隔 + 逐 Item 字体（C++ 集成直接赋值；C ABI 走 <code>item-*</code> 属性，见 4.26.2.1）</td></tr>
 </table>
 
 </details>
@@ -229,7 +229,7 @@ void* cb = UICornerstone_FindControl(g_inst, "cb_n2");</code></pre>
 
 
 
-<h2>4.25.7 节点标签就地编辑（P0-112 / CR20261101002）</h2>
+<h2>4.26.7 节点标签就地编辑（P0-112 / CR20261101002）</h2>
 <table>
 <tr><th>属性键</th><th>类型</th><th>默认</th><th>说明</th></tr>
 <tr><td><code>label-editing</code></td><td>Bool</td><td>false</td><td>开启双击节点标签就地编辑</td></tr>
@@ -261,7 +261,7 @@ tv.SetCallback(PropertyNames::kEventNodeEdited, [](const Event& e) {
 ui->TreeViewBeginEditNode(tv, "leaf1");
 ui->TreeViewGetEditingId(tv, id, &readOnly);</code></pre>
 
-<h2>4.25.8 行内编辑器与逐节点行高（CR20261117002）</h2>
+<h2>4.26.8 行内编辑器与逐节点行高（CR20261117002）</h2>
 <figure>
   <img src="../assets/controls/treeview-inline-editor.png" alt="TreeView 行内编辑器：跨层级编辑列对齐、TextArea 行使用逐节点行高" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>行内编辑器跨层级对齐；TextArea 行使用逐节点行高（70）。</figcaption>
@@ -281,7 +281,7 @@ float x,y,w,h; UICornerstone_TreeViewGetNodeRect(g_inst, tv, "field", &amp;x,&am
 <li>逐节点行高参与绘制、命中、滚动与 <code>ensureSelectedVisible</code>。</li>
 <li>属性别名：<code>item-editor-control/width/gap/align</code>、<code>item-row-height</code>、<code>label-width</code>（运行时键，不进入声明式持久化）。</li>
 </ul>
-<h2>4.25.9 声明式编辑器槽（CR20261121001）</h2>
+<h2>4.26.9 声明式编辑器槽（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/treeview-slot.png" alt="TreeView 声明式编辑器槽与行前置槽（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
 <p><code>items[]</code> 新增 <code>editorControl</code>（对象，递归控件）、<code>editorWidth</code>/<code>editorGap</code>（number）、<code>editorAlign</code>（align9）、<code>rowHeight</code>（number，0=继承）。编辑器由树拥有并在 <code>setItems</code> 后挂树；CABI <code>item-editor-control</code> 仍为借用语义。</p>
 <pre><code>{ "id": "n1", "label": "Node", "rowHeight": 30,
@@ -289,7 +289,7 @@ float x,y,w,h; UICornerstone_TreeViewGetNodeRect(g_inst, tv, "field", &amp;x,&am
   "editorControl": { "type": "edit-box", "textContent": "value" },
   "leadingControl": { "type": "check-box" } }</code></pre>
 
-<h2>4.25.10 节点标签换行（CR20261127005 / CR20261128002）</h2>
+<h2>4.26.10 节点标签换行（CR20261127005 / CR20261128002）</h2>
 <figure>
   <img src="../assets/controls/treeview-label-wrap-spacing.png" alt="label-wrap 间距：单行保持 26px，多行 pad-y=1/line-gap=2（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>单行保持原行高；多行使用 pad-y=1、line-gap=2 的紧凑间距（实际引擎渲染）。</figcaption>
@@ -314,8 +314,8 @@ bool wrap = tv.GetBool(PropertyNames::kLabelWrap);</code></pre>
 <li>标签不贡献横向内容宽；列/编辑器超宽时仍可横向滚动。列宽/字体/缩放/leading/content-padding 变化会重算行高。</li>
 </ul>
 <div class="chapter-nav">
-  <a href="textarea.html">← 4.24 TextArea</a>
-  <a href="winframe.html">下一节：4.26 WinFrame →</a>
+  <a href="textarea.html">← 4.25 TextArea</a>
+  <a href="winframe.html">下一节：4.27 WinFrame →</a>
 </div>
 
 </div>

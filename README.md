@@ -11,7 +11,7 @@
 - **四层后端抽象**：RenderDevice（绘制原语）、Texture（纹理）、TextRenderer（文本）、InputBackend（输入）——换后端零业务代码改动。
 - **声明式 UI**：JSON 布局文件描述控件树、布局引擎（流式/锚点/网格）、事件绑定与主题样式，支持热加载。
 - **CSS-like 主题**：`theme.styles/variables/variants/classes` + `media/containerQueries` 响应式条件；支持通用 `content-padding`、圆角、盒阴影（含 hover/pressed/disabled 状态规格与 `:hover`/`:pressed`/`:disabled` 状态选择器）、组件主题角色；旧 `colors/fonts` 主题保持兼容。
-- **26 种声明式控件**：Label、Button、Image/Actor、Animation、EditBox、ComboBox、TextArea、CheckBox、ProgressBar、Slider、ScrollBar、Panel、WinFrame、ColorPicker、Popup、ConfirmPopup、Dialog、MenuBar、NumericUpDown、Splitter、TreeView、ContextMenu、ListView（含单列 ListBox）、StatusBar、TabControl、Shape（图元+组合）；另有 HandleControl 手柄覆盖层。
+- **27 种声明式控件**：Label、Button、Image/Actor、Animation、EditBox、ComboBox、TextArea、CodeEditor（代码编辑器：可加载样式定义/span、行号 gutter、当前行高亮、只读与性能缓存，CR20261224001）、CheckBox、ProgressBar、Slider、ScrollBar、Panel、WinFrame、ColorPicker、Popup、ConfirmPopup、Dialog、MenuBar、NumericUpDown、Splitter、TreeView、ContextMenu、ListView（含单列 ListBox）、StatusBar、TabControl、Shape（图元+组合）；另有 HandleControl 手柄覆盖层。
 - **WinFrame 内嵌部件**：`title-label` / `close-button` 声明式样式（字体/颜色/对齐/阴影），支持 create/recreate 回放与 `colors.close-button` 兼容别名（CR20261203005）。
 - **Dialog/ConfirmPopup 按钮样式**：`confirm-button` / `cancel-button` 支持 text/rect/visible/colors/font/font-size/border-visible，open/recreateButtons 后保持 part rect；ConfirmPopup 仅 confirm（CR20261211002）。
 - **组件实例 parts**：组件定义通过 `parts` 暴露直接子控件，实例按 part 名覆盖样式/声明属性；按实例根注册回放，多实例隔离（CR20261211003）。
@@ -188,6 +188,9 @@ sample_cpp_multiinstance.exe auto=4            # 无人值守冒烟（auto=<秒>
 | test_button | 按钮动画（LuotiAni 关键帧动画）测试 |
 | test_checkbox | 复选框（三态）测试 |
 | test_colorpicker | 颜色选择器测试 |
+| test_cr_code_editor | CR20261224001：CodeEditor 独立 code-editor 全链（样式定义/span、gutter/当前行/选区、只读/IME、确定性性能计数/后端文本对象缓存、C ABI/part-types；三后端 161/161） |
+| test_cr_code_editor_large_selection | CR20261225001：CodeEditor 大文本程序化选区/光标/Ctrl+A/继承属性入口快速路径（161,097B / 2,524 行固定样本；C ABI/C++/只读 Ctrl+A；三后端 Debug/Release 74/74；Release 每项最大值 ≤100ms、Debug ≤500ms 硬门禁；其它 EditBox 派生控件默认路径回归与像素断言） |
+| test_cr_theme_explicit_text | CR20261224002：主题显式覆盖排除 `text` 内容（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes/ClearThemeOverrides 保留 CodeEditor 文本/span/选区/光标/滚动；布局颜色形内容不误采；显式文字色保护；EditBox/TextArea/ComboBox/ProgressBar 不回退；父主题继承；三后端 Debug/Release 107/107） |
 | test_dialog | Dialog/Popup 弹窗测试 |
 | test_cr_dialog_button_order | CR20261210001：Dialog button-order、显式 rect、confirm-visible 运行期布局 |
 | test_editbox | 输入框测试（placeholder / 密码模式 / 禁用 / 2x 缩放 / TextArea 多行滚动与清除） |
@@ -230,7 +233,10 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 
 所有测试均支持 `auto=<秒>` 无人值守参数（任意顺序）。近期新增的回归包括：
 
+- `test_cr_code_editor`：CodeEditor 独立 `code-editor` 类型全链、暗/亮默认与属性覆盖像素（gutter/当前行/选区/样式定义着色/隐藏行号/缩放）、可加载样式定义 JSON（v1 1MiB/1024 样式/原子失败/重载保留 span/空 styles 清空）、span 规范化（有序快路径、乱序重叠后写覆盖、UTF-8 码点边界扩展、未知 styleName 原子失败、count=0 清空、文本变更/setText 清空 span 保留定义）、只读全入口与 IME/TextInput、EditBox Del 只读修复回归、2MB/20000 行/50000 span 确定性计数硬门禁、后端文本对象缓存强制开关（预热门禁/编辑/隐藏/关闭清理）、C ABI 正负例、LayoutParser 与 part-types 注册、场景缩放 2x 像素、margin gutter 视口裁剪（CR20261224001，三后端 Debug/Release 161/161）；
+- `test_cr_code_editor_large_selection`：CR20261225001 CodeEditor 程序化选区/光标与 Ctrl+A 跳过 EditBox 整篇文本测量：固定合成 161,097 字节 / 2,524 行样本（首屏 >200 字节长行、水平滚动条 range>0），C ABI/C++ `setSelection`（0/中间/末尾）、`SelectAll`/`ClearSelection`、`handleEvent` Ctrl+A（可编辑/只读）、只读 TextInput 拒绝、C++/C ABI 运行时继承入口 `password-mode`/`align`/`placeholder`（恢复前后中间态断言与全状态校验）、小型文本直接 C++ 调用与选区/当前行像素（计时外）、`EditBox`/`InlineEditBox`/`TextArea`/`ComboBox`/`NumericUpDown` 默认路径回归；三后端 Debug/Release **74/74**，每项冷调用+3 次重复最大值 Release ≤100ms、Debug ≤500ms 硬门禁；完整基准报告 `design/test-reports/CR20261225001_SelectionPerf.md`；
 - `test_cr_theme`：CSS-like/响应式主题；
+- `test_cr_theme_explicit_text`：CR20261224002 主题显式覆盖排除 `text` 内容：CodeEditor/EditBox/TextArea/ComboBox/ProgressBar `SetString("text")` 不进入主题显式表，`ApplyTheme`/`RefreshResponsiveTheme`/resize/`SetThemeVariant`/`classes`/`ClearThemeOverrides` 不回放文本、不清 CodeEditor span、保留选区/光标/滚动、不触发 `text-changed`；布局顶层 `text` 颜色形内容不误采为显式文字色；`SetColor/SetStateColor("text")` 显式色不被内容写入覆盖；`content-padding`/`font` 等非文本显式字符串仍受保护；`inheritPass` 父主题 `text-color` 继承恢复；内部测试辅助验证记录门/回放防御；`CodeEditor::setText` 程序化契约回归（三后端 Debug/Release 107/107；`test_release_binding_probe` 增补绑定场景）；
 - `test_cr_menu_item_events`、`test_cr_statusbar_runtime`、`test_cr_contextmenu_dispatch`：MenuBar/StatusBar/ContextMenu item action 与全控件右键派发；
 - `test_cr_contextmenu_position`：ContextMenu 显式位置保持（CR20261113001，三后端 44/44）；
 - `test_cr_context_menu_id`：标准加载 `context-menu-id` 延迟绑定（顺序无关、多目标、缺失/重复/非法 warning 去重、显式 ID 优先/共存、ContextMenu 自引用、销毁/reload 解绑、组件局部/全局/跨模板边界、SetPtr 覆盖/清空/T12；107/107）；
@@ -260,7 +266,7 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_treeview_label_wrap`：TreeView label-wrap / label-wrap-max-lines、行高/编辑器/resize（CR20261127005+28002，三后端 39/39）；
 - `test_cr_splitter_handle_drag`：Splitter 手柄模式多次拖动 1:1、缩放/边界/应用 SetRect（CR20261127006，三后端 12/12）；
 - `test_cr_splitter_group_boundary`：Splitter 组边界（右侧/下侧留白、external second 采样、退化/重叠）、linked-layout-mode 三模式、stretch-x/stretch-y（CR20261205001，三后端 47/47）；
-- `test_release_binding_probe`：使用 `release/binding/include` 编译引用 4 个新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001，23/23）；发布前运行 `testing_scripts/check_release_headers.py`；
+- `test_release_binding_probe`：使用 `release/binding/include` 编译引用新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001）、CodeEditor 样式/主题/选区封装（CR20261224001/24002/25001；选区封装仅验证当前构建/交付 DLL 成功路径，不新增旧 DLL 缺符号断言；Debug/Release **49/49**）；发布前运行 `testing_scripts/check_release_headers.py`；
 - `test_editbox_offset`：EditBox 首帧 placeholder/padding 偏移；
 - `test_window_visibility`：窗口 Hidden/Visible、AlwaysOnTop/Foreground、NoShadow/Utility。
 
@@ -334,7 +340,7 @@ UICornerstone/
 | [LuotiAni_DevGuide.md](design/LuotiAni_DevGuide.md) | LuotiAni 开发手册（原理/上手/JSON 参考/语义陷阱） |
 | [Dialog_Design.md](design/Dialog_Design.md) | Dialog/Popup 弹窗设计 |
 | [ComboBox_Design.md](design/ComboBox_Design.md) | ComboBox 下拉框设计 |
-| Button_Design.md / Label_Design.md / ... | 各控件详细设计（CheckBox / EditBox / TextArea / ScrollBar / ProgressBar / WinFrame / Menu / Slider / ColorPicker / HandleControl / Splitter / TreeView / NumericUpDown） |
+| Button_Design.md / Label_Design.md / ... | 各控件详细设计（CheckBox / EditBox / TextArea / CodeEditor / ScrollBar / ProgressBar / WinFrame / Menu / Slider / ColorPicker / HandleControl / Splitter / TreeView / NumericUpDown） |
 
 ## 许可证
 

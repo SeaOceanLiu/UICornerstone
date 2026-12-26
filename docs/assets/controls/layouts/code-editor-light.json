@@ -1,0 +1,208 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "colors": {
+        "background": {
+          "normal": "#10141C"
+        }
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "shotTitle",
+          "rect": {
+            "x": 28,
+            "y": 14,
+            "w": 660,
+            "h": 32
+          },
+          "caption": "4.25 CodeEditor · light colors",
+          "font": {
+            "size": 22
+          },
+          "colors": {
+            "text": {
+              "normal": "#F5F8FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "shotSub",
+          "rect": {
+            "x": 28,
+            "y": 46,
+            "w": 660,
+            "h": 20
+          },
+          "caption": "Explicit light colors: background/text/gutter/current-line/selection",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceLight",
+          "rect": {
+            "x": 28,
+            "y": 78,
+            "w": 664,
+            "h": 236
+          },
+          "text": "#include <vector>\n// syntax highlight via loaded style definitions\nint main(int argc, char** argv) {\n    std::string msg = \"Hello, CodeEditor\";\n    int count = 42;\n    return 0;\n}",
+          "line-height": 22,
+          "show-line-numbers": true,
+          "current-line-highlight": true,
+          "gutter-min-width": 48,
+          "gutter-padding": 8,
+          "gutter-border-width": 1,
+          "scrollbar-thickness": 10,
+          "font-size": 16,
+          "colors": {
+            "background": "#FFFFFF",
+            "border": "#D0D7DE",
+            "text": "#1F2328"
+          },
+          "gutter-background": "#F3F4F6",
+          "gutter-text-color": "#6E7781",
+          "gutter-border-color": "#D0D7DE",
+          "current-line-background": "#F6F8FA",
+          "selection-background": "#B6D7FF"
+        }
+      ]
+    }
+  ],
+  "_codeEditorDefs": [
+    {
+      "id": "ceLight",
+      "json": {
+        "version": 1,
+        "name": "cpp-light",
+        "styles": {
+          "keyword": {
+            "foreground": "#0000FF"
+          },
+          "type": {
+            "foreground": "#267F99"
+          },
+          "comment": {
+            "foreground": "#008000"
+          },
+          "string": {
+            "foreground": "#A31515"
+          },
+          "number": {
+            "foreground": "#098658"
+          },
+          "preproc": {
+            "foreground": "#AF00DB"
+          }
+        }
+      }
+    }
+  ],
+  "_codeEditorSpans": [
+    {
+      "id": "ceLight",
+      "spans": [
+        {
+          "start": 0,
+          "end": 8,
+          "styleName": "preproc",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 9,
+          "end": 17,
+          "styleName": "type",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 18,
+          "end": 66,
+          "styleName": "comment",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 67,
+          "end": 70,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 76,
+          "end": 79,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 86,
+          "end": 90,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 105,
+          "end": 108,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 110,
+          "end": 116,
+          "styleName": "type",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 123,
+          "end": 142,
+          "styleName": "string",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 148,
+          "end": 151,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 160,
+          "end": 162,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 168,
+          "end": 174,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 175,
+          "end": 176,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        }
+      ]
+    }
+  ],
+  "_clicks": [
+    {
+      "x": 161,
+      "y": 137
+    }
+  ]
+}

@@ -43,6 +43,13 @@ static FontName parseFontName(const string& name) {
         {"Muyao_Softbrush",             FontName::Muyao_Softbrush},
         {"Asul_Bold",                   FontName::Asul_Bold},
         {"Quando_Regular",              FontName::Quando_Regular},
+        // CR20261224001：code-editor 主题字体类别兼容 JSON kebab 字体名
+        {"harmonyos-sans-sc-regular",   FontName::HarmonyOS_Sans_SC_Regular},
+        {"harmonyos-sans-sc-thin",      FontName::HarmonyOS_Sans_SC_Thin},
+        {"maplemono-nf-cn-regular",     FontName::MapleMono_NF_CN_Regular},
+        {"muyao-softbrush",             FontName::Muyao_Softbrush},
+        {"asul-bold",                   FontName::Asul_Bold},
+        {"quando-regular",              FontName::Quando_Regular},
     };
     auto it = nameMap.find(name);
     if (it != nameMap.end()) return it->second;
@@ -106,6 +113,7 @@ FontName Theme::getFontName(const string& category) const {
     string path = PropertyNames::kThemeFontsPrefix + category + PropertyNames::kThemeNameSuffix;
     const json* j = navigate(m_data, path);
     if (j && j->is_string()) return parseFontName(j->get<string>());
+    if (category == PropertyNames::kThemeCatCodeEditor) return FontName::MapleMono_NF_CN_Regular;
     if (category != PropertyNames::kThemeCategoryDefault) return getFontName(PropertyNames::kThemeCategoryDefault);
     return FontName::HarmonyOS_Sans_SC_Regular;
 }
@@ -114,6 +122,7 @@ int Theme::getFontSize(const string& category) const {
     string path = PropertyNames::kThemeFontsPrefix + category + PropertyNames::kThemeSizeSuffix;
     const json* j = navigate(m_data, path);
     if (j && j->is_number()) return j->get<int>();
+    if (category == PropertyNames::kThemeCatCodeEditor) return 16;
     if (category != PropertyNames::kThemeCategoryDefault) return getFontSize(PropertyNames::kThemeCategoryDefault);
     return 16;
 }

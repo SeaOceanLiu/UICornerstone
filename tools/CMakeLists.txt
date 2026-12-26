@@ -84,7 +84,11 @@ set(BAD_LAYOUTS
     bad_nested_depth.json
     bad_context_menu_id_type.json
     bad_tab_trailing_control_type.json
-    bad_tab_indicator_legacy_key.json)
+    bad_tab_indicator_legacy_key.json
+    bad_code_editor_word_wrap.json
+    bad_code_editor_negative_gutter.json
+    bad_code_editor_placeholder.json
+    bad_code_editor_bad_color.json)
 foreach(bad ${BAD_LAYOUTS})
     add_test(NAME "negative_${bad}"
         COMMAND validate_layout --strict

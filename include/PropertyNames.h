@@ -112,6 +112,18 @@ PROP_CONSTEXPR const char* kConfirmVisible      = "confirm-visible";
 PROP_CONSTEXPR const char* kReadOnly            = "read-only";
 PROP_CONSTEXPR const char* kChecked             = "checked";
 PROP_CONSTEXPR const char* kHorizontal          = "horizontal";
+// CR20261224001：CodeEditor 属性键
+PROP_CONSTEXPR const char* kShowLineNumbers      = "show-line-numbers";
+PROP_CONSTEXPR const char* kGutterWidth          = "gutter-width";
+PROP_CONSTEXPR const char* kGutterMinWidth       = "gutter-min-width";
+PROP_CONSTEXPR const char* kGutterPadding        = "gutter-padding";
+PROP_CONSTEXPR const char* kGutterBorderWidth    = "gutter-border-width";
+PROP_CONSTEXPR const char* kGutterBackground     = "gutter-background";
+PROP_CONSTEXPR const char* kGutterTextColor      = "gutter-text-color";
+PROP_CONSTEXPR const char* kGutterBorderColor    = "gutter-border-color";
+PROP_CONSTEXPR const char* kCurrentLineHighlight = "current-line-highlight";
+PROP_CONSTEXPR const char* kCurrentLineBackground = "current-line-background";
+PROP_CONSTEXPR const char* kSelectionBackground  = "selection-background";
 
 // TreeView 树操作
 PROP_CONSTEXPR const char* kExpandAll           = "expand-all";
@@ -773,6 +785,7 @@ PROP_CONSTEXPR const char* kControlTypeShape = "shape";
 PROP_CONSTEXPR const char* kControlTypeListView = "list-view";
 PROP_CONSTEXPR const char* kControlTypeStatusBar = "status-bar";
 PROP_CONSTEXPR const char* kControlTypeTabControl = "tab-control";
+PROP_CONSTEXPR const char* kControlTypeCodeEditor = "code-editor";
 PROP_CONSTEXPR const char* kControlTypeHandleControl = "handle-control";   // 仅 C ABI GetControlType 返回（JSON 无此类型）
 PROP_CONSTEXPR const char* kControlTypeMenuItem = "menu-item";              // 同上（menu-bar 内部项）
 PROP_CONSTEXPR const char* kControlTypeMenuPanel = "menu-panel";            // 同上（menu-bar 内部面板）
@@ -902,6 +915,7 @@ PROP_CONSTEXPR const char* kThemeCatPanel          = "panel";
 PROP_CONSTEXPR const char* kThemeCatColorPicker    = "colorpicker";
 PROP_CONSTEXPR const char* kThemeCatMenuBar        = "menubar";
 PROP_CONSTEXPR const char* kThemeCatTextArea       = "textarea";
+PROP_CONSTEXPR const char* kThemeCatCodeEditor     = "code-editor";
 PROP_CONSTEXPR const char* kThemeCatProgressBar    = "progressbar";
 PROP_CONSTEXPR const char* kThemeCatNumericUpDown  = "numericupdown";
 PROP_CONSTEXPR const char* kThemeCatSplitter       = "splitter";

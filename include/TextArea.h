@@ -9,7 +9,7 @@
 
 class TextArea: public EditBox {
     friend class TextAreaBuilder;
-private:
+protected:
     std::vector<std::string> m_lines;
     std::vector<int> m_lineStartPositions;
     std::vector<int> m_linePixelWidths;
@@ -29,25 +29,25 @@ private:
     bool m_scaleLayoutDirty = false;
     int m_lineRebuildCount = 0;
 
-private:
-    void rebuildLines();
+protected:
+    virtual void rebuildLines();
     void flushScaleLayout();
     void refreshLineHeightFromFont();
-    void updateVScrollBar();
-    void updateHScrollBar();
-    void ensureCursorHorizontalVisible();
-    void ensureCursorVisible();
-    int getVisibleLines();
-    int getTotalLines() const { return static_cast<int>(m_lines.size()); }
-    int getMaxLinePixelWidth();
-    float getCharWidth(const std::string& text, int byteIndex);
-    int getLinePixelWidth(const std::string& line);
-    int getByteIndexFromPixelX(const std::string& text, float pixelX);
+    virtual void updateVScrollBar();
+    virtual void updateHScrollBar();
+    virtual void ensureCursorHorizontalVisible();
+    virtual void ensureCursorVisible();
+    virtual int getVisibleLines();
+    virtual int getTotalLines() const { return static_cast<int>(m_lines.size()); }
+    virtual int getMaxLinePixelWidth();
+    virtual float getCharWidth(const std::string& text, int byteIndex);
+    virtual int getLinePixelWidth(const std::string& line);
+    virtual int getByteIndexFromPixelX(const std::string& text, float pixelX);
 
 public:
     TextArea(Control *parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
     // CR20261203002：按字节位置计算光标布局行（公开只读；draw/滚动共用）
-    int getCursorLayoutLine(int cursorByteIndex, int* byteIndexInLine = nullptr) const;
+    virtual int getCursorLayoutLine(int cursorByteIndex, int* byteIndexInLine = nullptr) const;
     void update(void) override;
     void draw(void) override;
     bool handleEvent(shared_ptr<Event> event) override;
@@ -56,14 +56,14 @@ public:
     int getLineRebuildCountForTest() const { return m_lineRebuildCount; }
     bool isScaleLayoutDirtyForTest() const { return m_scaleLayoutDirty; }
 
-    void setText(const std::string& text);
+    void setText(const std::string& text) override;
     void insertTextAtCursor(const std::string& text);
     void insertText(const std::string& text) override;
     void deleteSelectedText() override;
 
-    void setScrollY(int y);
+    virtual void setScrollY(int y);
     int getScrollY() const { return m_scrollY; }
-    void setScrollX(int x);
+    virtual void setScrollX(int x);
     int getScrollX() const { return m_scrollX; }
     void scrollToBottom();
     void setWordWrap(bool enable);

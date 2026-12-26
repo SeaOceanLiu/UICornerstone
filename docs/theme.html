@@ -304,6 +304,7 @@ UICornerstone_SetThemeVariant(instance, "default");  // 清空变体</code></pre
 <ul>
 <li>旧 <code>fonts/colors</code> 主题无需修改即可继续使用；新字段为增量能力。</li>
 <li>显式 JSON/公开 <code>Set*</code> 始终优先；内部状态同步不登记为显式覆盖；<code>ClearThemeOverrides</code> 恢复主题值。</li>
+<li><code>text</code> 内容（<code>SetString("text")</code> / <code>kTextContent</code>）属于控件运行状态，不进入主题显式覆盖：<code>ApplyTheme</code> / <code>RefreshResponsiveTheme</code> / 窗口 resize / 变体 / <code>classes</code> 变更等重应用不会回放或覆盖当前文本，也不清空 CodeEditor 已提交样式 span/选区/光标；<code>colors.text</code> / <code>SetColor("text")</code> 仍作为显式文字色受保护；<code>ClearThemeOverrides</code> 语义不变（清除该控件全部显式覆盖并重算）。</li>
 <li>颜色规则只写状态通道；<code>:selected</code> 当前近似 pressed。</li>
 <li>不支持后代/属性选择器、<code>!important</code>、<code>opacity</code>；出现时会诊断并忽略，不崩溃、不影响同规则其它声明。</li>
 <li>主题变更不会重建控件树，不丢焦点/滚动位置；布局矩形变化仍需布局引擎或控件自身重排。</li>

@@ -680,6 +680,92 @@
       "doc": "TextArea leaf target; direct child"
     },
     {
+      "schema": "code-editor",
+      "controlType": "CodeEditor",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "text",
+          "type": "string"
+        },
+        {
+          "path": "read-only",
+          "type": "boolean"
+        },
+        {
+          "path": "show-line-numbers",
+          "type": "boolean"
+        },
+        {
+          "path": "current-line-highlight",
+          "type": "boolean"
+        },
+        {
+          "path": "gutter-width",
+          "type": "number"
+        },
+        {
+          "path": "gutter-min-width",
+          "type": "number"
+        },
+        {
+          "path": "gutter-padding",
+          "type": "number"
+        },
+        {
+          "path": "gutter-border-width",
+          "type": "number"
+        },
+        {
+          "path": "gutter-background",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "gutter-text-color",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "gutter-border-color",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "current-line-background",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "selection-background",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "line-height",
+          "type": "integer"
+        },
+        {
+          "path": "scrollbar-thickness",
+          "type": "number"
+        },
+        {
+          "path": "colors",
+          "typeRef": "#/$defs/colors-input"
+        },
+        {
+          "path": "font",
+          "typeRef": "#/$defs/font-spec"
+        },
+        {
+          "path": "font-size",
+          "type": "integer"
+        },
+        {
+          "path": "border-visible",
+          "type": "boolean"
+        }
+      ],
+      "doc": "CodeEditor leaf target; direct child (runtime style defs/spans not in static part JSON)"
+    },
+    {
       "schema": "progress-bar",
       "controlType": "ProgressBar",
       "root": false,

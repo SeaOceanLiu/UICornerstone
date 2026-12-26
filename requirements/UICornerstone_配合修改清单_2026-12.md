@@ -2159,10 +2159,10 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 
 ### CR状态
 
-#### 设计器：open（等待引擎交付后替换宿主覆盖关闭按钮并联动验收）
-#### 引擎：closed（2026-12-23 引擎实施/自检完成，待设计器联调验收）
+#### 设计器：closed（2026-12-23 引擎交付检视通过（无阻塞项）+ 原生 trailingControl/溢出滚动联调通过：auto=2 Debug/Release 1274/0、auto=4/5/6 66/0/19/0/47/0、auto=1/3 通过、main_layout strict PASS、构建零警告；2026-12-24 检视跟进复验通过）
+#### 引擎：closed（2026-12-23 引擎实施/自检完成；2026-12-24 检视跟进修复并复验；设计器联调 closed，双方 closed）
 
-- 引擎分析/设计/实施记录：`design/CR20261223001_TabControl_TrailingControl_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检完成；设计器项 open / 引擎项 closed）。
+- 引擎分析/设计/实施记录：`design/CR20261223001_TabControl_TrailingControl_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检完成；当时设计器项 open / 引擎项 closed，现设计器/引擎双方 closed）。
 
 - 代码检视跟进（2026-12-24）：设计器代码检视通过（无阻塞项）；处理非阻塞观察并回归：TabControl 任意左键 MouseUp 入口统一 `applyPressState(false)`（修复页签 MouseDown 后在 5px 滚动条带/拖动/控件外提前返回路径残留 Pressed），带内 MouseUp 清 `m_hoveredTab=-1`；`setTabLeadingControl/setTabTrailingControl` 同槽重设保留 legacy 复位但跳过重复 `addControl/setContext/create`；`FocusManager::notifyControlFocused` 保留 `byKeyboard` 兼容形参并注明来源由 `setFocused/setFocusByKeyboard` 写入。新增 `test_cr_tab_style_scrollbar` Pressed 复位断言（band 内/控件外）：SDL3/SFML/raylib Debug **87/87**；`test_cr_tab_trailing` 三后端 **112/112**；`test_cr_slot_controls` **79/79**；`test_cr_focus_ring_source` **75/75**；全量 SDL3 Debug 回归 **117 OK / 0 FAILED**（日志 `Temp/regression_review_fix_20261224.log`）；Release 三后端核心 DLL 重编并同步 release/submodule（新 `UICornerstone.dll 58d1c5f2`），`test_release_binding_probe` Debug/Release 31/31，`check_release_headers.py --submodule-root` PASS（788 常量）。 引擎项保持 closed。
 
@@ -2210,10 +2210,10 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 
 ### CR状态
 
-#### 设计器：open
-#### 引擎：closed（2026-12-23 引擎实施/自检完成，待设计器联调验收）
+#### 设计器：closed（2026-12-23 引擎交付代码检视通过（无阻塞项）+ 默认按输入来源显示焦点环联调/回归通过：引擎专项 75/75、auto=2 Debug/Release 1274/0、auto=4/5/6 66/0/19/0/47/0、构建零警告）
+#### 引擎：closed（2026-12-23 引擎实施/自检完成；设计器联调 closed，双方 closed）
 
-- 引擎分析/设计/实施记录：`design/CR20261223002_FocusRing_InputSource_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检完成；设计器项 open / 引擎项 closed）。
+- 引擎分析/设计/实施记录：`design/CR20261223002_FocusRing_InputSource_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检完成；当时设计器项 open / 引擎项 closed，现设计器/引擎双方 closed）。
 
 - 代码检视跟进（2026-12-24）：`notifyControlFocused` 兼容形参注释清理；同批修复 TabControl 左键抬起 Pressed 残留并回归（`test_cr_focus_ring_source` 75/75）；Release 核心 DLL 新哈希 `58d1c5f2` 已同步 submodule；引擎项保持 closed。
 
@@ -2262,9 +2262,329 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 
 ### CR状态
 
-#### 设计器：open（设计 v1.0 评审通过（无阻塞项）；待用户/引擎确认实施后按新色阶/悬浮条/新键联调）
-#### 引擎：closed（2026-12-23 引擎实施/自检与发布同步完成，待设计器联调验收）
+#### 设计器：closed（2026-12-23 引擎交付检视通过（无阻塞项）+ 设计器新键/主题三态/一次性旧 .csd 清理联调通过：auto=2 Debug/Release 1277/0、auto=4/5/6 66/0/19/0/47/0、auto=1/3 通过、strict PASS、构建零警告）
+#### 引擎：closed（2026-12-23 引擎实施/自检与发布同步完成；设计器联调 closed，双方 closed）
 
-- 引擎分析/设计/实施记录：`design/CR20261223003_TabControl_SelectedStyle_OverlayScrollbar_Rename_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检/发布同步完成；设计器项 open / 引擎项 closed）。
+- 引擎分析/设计/实施记录：`design/CR20261223003_TabControl_SelectedStyle_OverlayScrollbar_Rename_Design.md`（2026-12-23 v1.1 设计器复核通过后实施/自检/发布同步完成；当时设计器项 open / 引擎项 closed，现设计器/引擎双方 closed）。
 
 - 代码检视跟进（2026-12-24）：设计器代码检视通过（无阻塞项）；处理非阻塞观察并回归：TabControl 任意左键 MouseUp 入口统一 `applyPressState(false)`（修复页签 MouseDown 后在 5px 滚动条带/拖动/控件外提前返回路径残留 Pressed），带内 MouseUp 清 `m_hoveredTab=-1`；`setTabLeadingControl/setTabTrailingControl` 同槽重设保留 legacy 复位但跳过重复 `addControl/setContext/create`；`FocusManager::notifyControlFocused` 保留 `byKeyboard` 兼容形参并注明来源由 `setFocused/setFocusByKeyboard` 写入。新增 `test_cr_tab_style_scrollbar` Pressed 复位断言（band 内/控件外）：SDL3/SFML/raylib Debug **87/87**；`test_cr_tab_trailing` 三后端 **112/112**；`test_cr_slot_controls` **79/79**；`test_cr_focus_ring_source` **75/75**；全量 SDL3 Debug 回归 **117 OK / 0 FAILED**（日志 `Temp/regression_review_fix_20261224.log`）；Release 三后端核心 DLL 重编并同步 release/submodule（新 `UICornerstone.dll 58d1c5f2`），`test_release_binding_probe` Debug/Release 31/31，`check_release_headers.py --submodule-root` PASS（788 常量）。 引擎项保持 closed；设计文档/文档自检同步（`TabControl_Design.md` v4.1、历史示意标注、submodule docs README 同步）。
+
+## CR20261224001 阶段 3 `code-editor` 专项（独立代码编辑器控件/高亮样式/行号/可加载样式定义）
+
+### 现状
+
+- 设计 21 阶段 1/2 已完成工程模式、源码分离与多文件纯文本编辑；阶段 3 需要 C/C++ 语法高亮、行号 gutter/当前行等代码编辑能力，现有 `TextArea` 仅单色文本/无 token 样式/无 gutter，且全量 `rebuildLines()` 行缓存/无增量性能。
+- 设计器请求：`Temp/21_阶段3_code-editor_引擎CR需求与设计评审请求.md`（2026-12-21）；引擎评审意见：`design/21_阶段3_code-editor_引擎CR需求与设计评审意见.md`（通过无阻塞项）；设计器确认回复：`Temp/21_阶段3_code-editor_设计器评审回复.md`（2026-12-24，§5 七项确认）。
+- 用户补充（2026-12-24）：建议 `code-editor` 做成可加载样式定义，便于适配不同编程语言。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-24 引擎设计 v1.0 初稿（待设计器与用户评审；未实施）
+
+- 设计文档：`design/CR20261224001_CodeEditor_Design.md` v1.0（2026-12-24 初稿，待设计器与用户评审；未实施）。建议 CR 编号 `CR20261224001`（设计器月度清单登记待同步）。
+- 方案：新增独立控件类型 `code-editor`（`ControlType::CodeEditor`），对外独立 schema/属性/语义，内部优先受控继承 `CodeEditor : public TextArea` 复用多行输入/选区/剪贴板/IME/滚动/字体/缩放（TextArea 仅增加受保护 virtual 钩子，默认行为零变化；若侵入过大退为抽取 `TextEditBase` 平级复用）；支持按字节区间前景色 token 样式、行号 gutter/当前行高亮/固定不换行、`show-line-numbers` 默认 true、当前行仅聚焦且可见显示、暗色默认配色（背景 `#171B22`/文字 `#DCE5F2`/边框 `#3C4655`；gutter `#1B1F27`/`#9AA7B8`/边线 `#3C4655`；当前行 `#212B3A`；选区 `#2A4A7A`）；**可加载命名样式定义 JSON（v1 foreground，最多 1024/1MiB，按名引用/重载换语言或主题）+ 直接 RGBA span fallback**；文本变更/`setText` 清空 span 且样式不触发 `text-changed`、不改选区/光标/滚动/IME/焦点；只读全入口（顺带修复 `EditBox` Del 分支漏检 `m_readOnly`）；`code-editor` 作为 part-types 叶目标（静态字段，不包含运行期 span/样式定义）；全链 ControlType/PropertyNames/ControlBase control-type/Theme 选择器/LayoutParser/schema/validator/C ABI `CreateCodeEditor`/`CodeEditorLoadStyleDefs`/`CodeEditorSetStyleSpans`/Binding/DynamicApi 旧 DLL 降级/release/文档/截图。
+- 性能：2MB/约2万行/8KB单行/20万原始 token（合并后数万 span）样本；行长度+Fenwick/宽度缓存/有序 span 二分/可视区绘制；确定性计数（layoutRebuildCount/measuredLineWidthCount/visibleStyleLookupCount/styleNormalizeCount/styleDefLoadCount）+ 参考机日志；不设低于 2MB 的引擎硬上限。
+- 范围边界：首批不含撤销重做、Tab 缩进、自动缩进、括号匹配/自动闭合、查找替换、背景/粗斜体样式、IME 候选窗/preedit、引擎内置语言词法/配色表、BOM/CRLF 规范化（设计器缓冲层）。
+- 待评审确认 §9 六项（属性名/默认值、selection-background、可加载样式定义 JSON/span 契约、样式文本变更策略、part-types 字段、性能计数口径、C ABI 命名/struct）。
+- 验证：本 CR 仅输出设计稿，未修改源码/schema/测试/release/submodule；未提交/推送。
+
+#### 2026-12-24 引擎设计 v1.1 性能评估增补（待设计器与用户评审；未实施）
+
+- 设计文档 `design/CR20261224001_CodeEditor_Design.md` 升 v1.1：新增/扩充 §6.1 性能评估（主样本 2MB/约2万行/8KB单行/约20万原始 token 合并数万 span + 200KB基线/8KB长行/UTF-8样本；确定性生成器与 `testing_scripts/code_editor_bench.cpp` Release 基准、环境/统计口径/报告 `design/test-reports/CR20261224001_CodeEditor_Perf.md`；`test_cr_code_editor` 确定性计数硬门禁 `layoutRebuildCount/lineIndexTouchedLines/measuredLineWidthCount/styleNormalizeCount/styleSortCount/styleSpanStored/styleDefLoadCount/visibleLineDrawCount/visibleStyleSpanVisited/styleLookupBinaryCount/textCopyCount/textChangedEventCount`；Release 参考验收目标：setText ≤50ms、单行编辑 ≤5ms、SetStyleSpans 5万有序 ≤16.7ms、LoadStyleDefs 1MiB/1024 ≤50ms、draw ≤16.7ms、scroll avg ≤16.7ms、8KB横向滚动 ≤16.7ms、缩放2x≤33.3ms、辅助内存 ≤12MiB、现有 TextArea 同环境基线对照；超目标优化/复测/评审后更新预算）；§9 第5项同步要求确认性能验收口径。
+- 本增补不改变 CR 状态（设计器/引擎 open，设计待评审），未修改源码/schema/release，未提交/推送。
+
+#### 2026-12-24 引擎设计 v1.2 性能缓存预案补充（待评审；未实施）
+
+- 设计文档 `design/CR20261224001_CodeEditor_Design.md` 升 v1.2：新增 §6.1.6「后端文本对象缓存预案（性能不达标时启用）」——若参考机 Release 基准未达 §6.1.4 目标（绘制/滚动/长行/2×缩放帧时间，且排除布局/测量/样式扫描原因）或文本对象创建占主导，则启用**可视行/run 级 `TextRenderer::createText` 持久对象缓存**（绘制经 `drawText(void*)` 控制复用，避免 SDL3 每帧 `TTF_CreateText/Destroy`；key 含 font/量化字号/文本/样式切分版本；编辑/样式/字体/字号/缩放/主题字体/销毁失效、不可见 LRU 回收、上限具名常量、不得整文件/整屏 Texture 缓存）；新增确定性计数 `backendTextCreateCount/backendTextDestroyCount/backendTextCacheEntries` 验收（预热后静态 60 帧创建 0、可视区滚入按需、编辑/样式/字体/缩放失效未影响行不重建、隐藏/销毁匹配清理），三后端像素/功能/内存复测。§8 风险表、§9 第5项同步。
+- 本增补不改变 CR 状态（设计器/引擎 open，待评审），未修改源码/schema/release，未提交/推送。
+
+#### 2026-12-24 设计器评审通过（无阻塞项）与设计 v1.3 非阻塞澄清（待实施）
+
+- 设计器评审：`Temp/CR20261224001_设计器评审意见.md` **通过（无阻塞项）**，同意按 v1.2 架构进入实现；§9 六项确认（属性名/默认值与 `selection-background #2A4A7A`、gutter 0/48/8/1、默认等宽字体 maplemono-nf-cn-regular/16/行高 auto 初始约20、设计器集成显式 `line-height=22`、可加载样式定义 v1 JSON 与命名/RGBA 双模式、文本变更清空 span/未知 styleName 原子失败、part-types 叶目标字段不含 margin/alignment、性能评估与 §6.1.6 缓存预案、C ABI `UICornerstone_CreateCodeEditor`/`CodeEditorLoadStyleDefs`/`CodeEditorSetStyleSpans`/`UICodeEditorStyleSpan` 无独立 Clear）；设计 21 升 v1.12、design/05 升 v3.190。
+- 引擎设计升 v1.3：合入六项非阻塞澄清（命名 span 始终保存/回退 foreground、styleName 空直接 foreground/alpha=0 透明；selection-background 修正为强于当前行/覆盖当前行且不覆盖 gutter；§6.1.6 去掉 ≥20% 豁免并增加 C++ 测试强制开关；textCopyCount 仅计引擎内部整文本复制与懒行宽横向滚动最大宽度语义/测试；统一 `UICornerstone_` 前缀与运行时样式定义不进布局 schema/part-types；默认行高 auto/初始约20 与设计器显式22/亮暗主题不自动切换）；§9 追加评审确认闭合记录。
+- 状态：设计器 open（设计评审通过，待引擎实施后联调）；引擎 open（设计 v1.3 通过评审，待实施）；未修改源码/schema/测试/release，未提交/推送。
+
+
+#### 2026-12-24 引擎实施/自检/基准/发布同步（设计 v1.4；待设计器联调）
+
+- 实施（方案 A 受控继承 `CodeEditor : TextArea` + protected virtual 钩子，`EditBox` Del 只读修复与 setText/setFont/setFontSize 虚拟化）：新增 `include/CodeEditor.h`、`src/CodeEditor.cpp`；分块行索引+块内宽度缓存、懒行宽/gutter 宽度刷新、有序/乱序 span 规范化（后写覆盖/UTF-8 码点扩展/clamp/合并）、可加载样式定义 v1 JSON（1MiB/1024/仅 foreground/原子失败/重载保留 span）、暗色默认与全部属性键分发、只读全入口/IME/剪贴板/焦点/缩放/主题 `code-editor` 类别等宽回退与显式值主题保护、可视区绘制（当前行仅聚焦可见、选区覆盖当前行不覆盖 gutter、gutter 固定/右对齐行号/边线、长行 ASCII 可视段切片）、后端文本对象缓存（可视行/run `TextRenderer::createText` LRU 512 + 确定性计数 + C++ 测试开关，默认开）。
+- 全链：ControlType/PropertyNames/ControlBase/Theme/ThemeStyle/LayoutParser（parseCodeEditor）/schema `$defs/code-editor`/part-types `code-editor` 叶目标/`tools/validate_layout.cpp` 已知类型/`tools/LayoutValidator.cpp` 补 minimum/maximum；C ABI `CreateCodeEditor`/`CodeEditorLoadStyleDefs`/`CodeEditorSetStyleSpans`/`UICodeEditorStyleSpan`；Binding `CreateCodeEditor`/`CodeEditorLoadStyleDefs`/`CodeEditorSetStyleSpans`/`CodeEditorStyleSpan`；DynamicApi 3 函数与旧 DLL 缺符号安全；文档 `docs/controls/code-editor.html`、appendix、README、API_Mapping_Table、docs/assets/controls README + `manual_shots` `_codeEditorDefs/_codeEditorSpans/_codeEditorSelect` + 5 张可复现截图。
+- 验证：`test_cr_code_editor` 三后端 Debug/Release **159/159**（SDL3/SFML/raylib）；validator ctest **73/73**（4 个 code-editor 负例：word-wrap/负 gutter/placeholder/非法颜色）+ `layouts/cr_code_editor.json` 正例 strict PASS；`test_release_binding_probe` Debug/Release 通过；全量 SDL3 Debug 回归 118 项 0 FAILED（117 既有 + code-editor）；Release 三后端 DLL/Release validator 构建并同步 `release/`（含 docs/binding/tools/schema/头；最终 `UICornerstone.dll` SHA256 `13e89a730f07f3953276d0fab58b04e061cff798d70cda528902abd61387fa5b`），`check_release_headers.py --submodule-root` PASS（801 常量），release/submodule 同步保留 `.git`/`LICENSE`/`README.md`。
+
+#### 2026-12-24 设计器代码检视通过（无阻塞项）与非阻塞项返修
+
+- 设计器检视意见 `Temp/CR20261224001_引擎代码检视意见.md`：**通过（无阻塞项）**，确认设计 v1.4 与实现/交付一致，可启动阶段 3 联调；核对 release/submodule 287 文件一致、DLL/schema/PropertyNames 哈希、独立复跑 159/159、全量 118 OK、validator 73/73、binding probe 40/40、Release strict 正负例与性能报告。
+- 非阻塞观察处理：`CodeEditor::ceDrawGutter` 背景/边线由 `drawRect.height` 改为裁剪到文本视口 `[textTopPx, textBottomPx]`（`viewHeightPx`，不含上下 margin/横向滚动条）；新增 margin=6px 像素测试（顶部 margin 显示编辑区背景、视口内 gutter 背景）；重新生成 5 张手册截图。
+- 返修验证：`test_cr_code_editor` 三后端 Debug/Release **161/161**（SDL3/SFML/raylib）；release/submodule 287 发布文件逐一哈希一致；`check_release_headers.py --submodule-root` PASS（801 常量）；`release/UICornerstone.dll` SHA256 `cb79b6020e2eef74bb0b3fa1e657a999f9f0e683d0fb0ec1f954db5e5752d22c`；设计升 v1.5。引擎项保持 closed，设计器项 open（待联调）。
+- 性能基准（Release 参考机 `design/test-reports/CR20261224001_CodeEditor_Perf.md`，2MiB/20k 行/8KB 长行/50k span，最终运行）：setText 中位 2.48ms/p95 3.00ms（touched=20000, measuredWidth=0, copy=1）；单行输入 0.06/0.18ms、退格 0.38/1.39ms（layoutRebuild=0, touched=1）；有序 50k span 2.64/3.45ms（sort=0）；乱序重叠 23.56/28.16ms（sort=1）；LoadStyleDefs 近 1MiB/1024 15.92/23.26ms；默认缓存开：绘制中位 10.08ms/p95 13.32ms（visibleLines=32/帧, visited=90/帧, creates=0, entries=218）、滚动 avg 11.25/p95 14.69ms（layoutRebuild=0, measuredWidth=98=新进入可视行数）、8KB 长行 2.83/9.60ms（measuredWidth=0）、缩放 1.5x/2x 10.72/16.93（p95 边界抖动，median/avg 达标）与 11.01/14.29ms；缓存关对照绘制 8.52/12.48ms、滚动 avg 14.93/p95 20.00ms（多轮偶超 avg）；内存增量 6.16MiB（结构估算≈3.8MiB）；多轮基准显示默认开路径 p95/avg 更稳定，缓存默认开启（测试开关可强制关），两路径功能/计数/三后端像素通过；基线 TextArea 全量 rebuildLines 13.93ms（未含其 updateHScrollBar 逐行全量测量）。
+- 文档/设计同步：`design/CR20261224001_CodeEditor_Design.md` 升 v1.4（§10 实施/测试/基准记录）；`design/guidelines/history.md` 追加；README 测试清单/控件事项更新；未提交/推送（用户未指示）。设计器集成/联调项仍 open；引擎项 closed。
+
+#### 2026-12-25 设计器阶段 3 联调闭环与最终复核（§7 通过，CR 双方 closed）
+
+- 设计器阶段 3 联调闭环（设计器项 closed）：新增 `Designer/CodeSyntax` 词法高亮 + 可加载 `cpp-dark` 样式定义 v1；原生 `CreateCodeEditor`、`CodeEditorLoadStyleDefs`/`CodeEditorSetStyleSpans`、`code-editor` 暗色主题选择器接入；`auto=2` Debug/Release **1286/0**、`auto=1/3` 通过、`auto=4/5/6` 66/0、19/0、47/0，`main_layout.json --strict` PASS、构建零警告；设计 21 v1.13、design/05 v3.191；详见 `Temp/CR20261224001_设计器联调报告.md`。
+- 设计器最终复核 `Temp/CR20261224001_引擎代码检视意见.md` §7：C4804 已清除（`spec->propertyMap` 布尔直判，重编无警告）；设计器独立复跑最新 SDL3 Debug/Release `test_cr_code_editor` 均 **161/0**；返修后全量 SDL3 Debug 回归 **118 条 ok / 0 FAILED**（含 `ok test_cr_code_editor.exe (pass=161 rc=0)`）；交付 `UICornerstone.dll` `cb79b6020e2eef74bb0b3fa1e657a999f9f0e683d0fb0ec1f954db5e5752d22c` 在 release/submodule/设计器 build Debug+Release 一致，287 发布文件零差异，`check_release_headers.py --submodule-root` PASS（801）；§6 两项非阻塞备注全部关闭，复核通过（无阻塞项）。
+- CR20261224001：设计器项 closed、引擎项 closed；满足归档门禁。设计器侧镜像清单另增 `CR20261224002`（resize/主题重应用回放显式 `text-content` 清空 CodeEditor span；设计器临时规避 closed，引擎项 open），见下节。
+
+#### 2026-12-26 测试/性能报告归档整理（设计 v1.11）
+
+- 新增 `design/test-reports/` 子目录（含 README 清单/命名与归档约定），将本 CR 性能基准报告从 Temp 迁入 `design/test-reports/CR20261224001_CodeEditor_Perf.md`（并同步迁入 CR20261225001 报告）；报告数据不变，补归档位置/结论段、澄清基准工具原始输出 Temp/正式归档路径；README/设计/requirements/history 引用同步更新（原 Temp 报告路径引用清零）；无源码/测试/发布/用户手册/schema/PropertyNames 改动；未提交/推送，待后续随批次归档提交。
+- 报告内容/数值与设计 §10.3、原记录一致；引擎项保持 closed，当时设计文档为 v1.11；现行设计为 v1.12（见下）。
+
+#### 2026-12-26 CR 状态同步（设计 v1.12）
+
+- 设计文档升 v1.12：新增 §10.10 记录 CR20261225001 设计器 2026-12-26 联调闭环（集成 DLL `23b9588f…`、移除临时规避、auto=2 1367/0、双方 closed），状态/CR 行/§10.8 引用同步更新；约束行由“设计稿尚未实施”改为已实施并双方 closed，与现行状态一致。
+- 引擎镜像 40 条 2026-12 CR 设计器项/引擎项均 closed（同步 CR20261223001/23002/23003 与 CR20261224002 设计器最新状态）；引擎状态版本更新为设计 v1.12；无源码/测试/发布/用户手册/报告数据改动，未提交/推送。
+
+### CR状态
+
+#### 设计器：closed（2026-12-24 阶段 3 联调闭环 auto=2 1286/0、auto=1/3 通过、auto=4/5/6 66/0/19/0/47/0、main_layout strict PASS；2026-12-25 检视返修/收尾复核 §6/§7 通过，非阻塞备注全部关闭）
+#### 引擎：closed（设计 v1.12；2026-12-24 实施/自检/性能基准/发布同步/检视返修，2026-12-25 v1.7 闭环/全量 118 OK；2026-12-26 报告归档整理与 CR 状态同步使设计累计至 v1.12；引擎项 closed）
+
+## CR20261224002 resize/主题重应用回放显式 text-content 导致 CodeEditor 样式 span 丢失
+
+### 现状（同步自设计器 2026-12-24 月度清单镜像；设计器只读来源）
+
+- 阶段 3 联调后复现：调整主窗口大小后语法着色变单色，切换 Tab 后恢复；根因：`UICornerstone_SetString` 将 `text-content` 记录入 `ThemeRuntime::m_explicit[ctl]`，resize 触发响应式主题重应用 `replayExplicit` 回放 `text-content` → `CodeEditor::setText(value)` 无条件清空 `m_styleSpans`，且旧文本回放可能覆盖用户键盘编辑后的文本。
+- 设计器临时规避（closed）：记录程序文本后的显式脏标记，resize/主题重载前 `PrepareThemeReapply` 按需 `ClearThemeOverrides`；`CodeEditor::Tick` 恢复关闭按钮无边框；像素探针/auto=2 1290/0 等验证通过。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-24 阶段 3 联调发现（设计器规避完成/引擎待修复）
+
+- 建议引擎修复：主题显式属性采集/回放不应把 `text-content` 当作可主题覆盖/回放属性（`UICornerstone_SetString` 对 `text-content` 不记录或 `replayExplicit` 跳过文本属性）；`CodeEditor::setText` 同值可避免清空 span，但不得掩盖旧值回放。
+- 请补回归：加载主题后窗口 resize、`RefreshResponsiveTheme`/`ApplyTheme`、响应式媒体切换不改变 code-editor 当前文本/选区/光标、不清空样式 span；键盘编辑后主题重应用文本不回退；C++/三后端/绑定探针覆盖；同步设计 §4.2/§4.3/§6 与发布说明。
+- 设计器规避验证：`Temp/codeeditor_probe` 主题重应用/真实窗口 resize 像素捕获保留高亮；`auto=2` 增加响应式主题刷新前清理断言与 JSON 编辑器主题刷新断言；详见 `Temp/CR20261224002_resize着色修复与JSON语法着色报告.md`。
+- 状态：设计器项 closed（临时规避联调通过）；引擎项 open（待按协作流程分析/设计评审后修复交付）。
+
+#### 2026-12-25 引擎设计 v1.0 初稿（待设计器与用户评审；未实施）
+
+- 设计文档：`design/CR20261224002_ThemeExplicit_TextContent_Design.md` v1.0（2026-12-25 初稿，待评审；未实施）。
+- 根因分析：`kText`（文字色）与 `kTextContent`（文本内容）共用属性串 `"text"`；`UICornerstone_SetString` 把文本内容记入 `ThemeRuntime::m_explicit[ctl]["text"]`；resize/`SetViewport`/`RefreshResponsiveTheme`/`ApplyTheme`/variant/classes 触发 `applyThemeAllRoots` → `replayExplicit`，内容串按非颜色字符串回放 `setStringProperty("text", old)` → `CodeEditor::setText` 清空 `m_styleSpans`、重置光标/选区并可能把用户编辑文本回退旧值；同键也会覆盖 `SetColor("text")` 显式文字色；`captureExplicitFromJson` 顶层 `text` 颜色直扫还会把形似颜色的内容误采为文字色；EditBox/TextArea/ComboBox/ProgressBar 同源受影响。
+- 方案（方案 A，推荐）：`ThemeRuntime::recordExplicitString` 集中排除 `PropertyNames::kTextContent`（覆盖 C ABI/Binding/EmbeddedConfig 等全部来源，`recordExplicitColor` 不受影响）；`captureExplicitFromJson` 移除顶层 `"text"` 颜色直扫（保留 `colors.text` 扫描）；`replayExplicit` 对 `"text"` 仅当可解析为颜色时按文字色回放、非颜色内容直接跳过（防御性）；`CodeEditor::setText`/控件/布局解析器/公开 API/schema/ABI 不改。主题重应用后保持当前文本、CodeEditor span/选区/光标/滚动/焦点、不触发 `text-changed`、不重建行索引/不清后端文本缓存；显式文字色及 `content-padding`/`font`/`font-style` 等显式覆盖保持。
+- 测试/文档计划：新增 `test/test_cr_theme_explicit_text`（CodeEditor/resize/ApplyTheme/RefreshResponsiveTheme/媒体切换/用户编辑不回退/布局颜色形内容碰撞/显式文字色保护/EditBox/TextArea/ComboBox/ProgressBar/非文本显式覆盖/防御性注入/`setText` 契约/C ABI-Binding 探针；三后端 Debug/Release + 全量回归），扩展 `test_release_binding_probe`；更新 `docs/controls/code-editor.html`、`docs/theme.html`、`docs/appendix/properties.html` 及 CR20261224001 设计交叉引用；无视觉变化不新增/重拍截图。
+- 待评审确认：①范围仅 `kTextContent` 不扩展到 caption/placeholder/items 等；②replay 颜色/内容防御；③保持 `CodeEditor::setText` 程序化清 span 契约（不做同值保留捷径）；④设计器交付后移除/缩窄临时规避并复验；⑤文档范围。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（引擎设计 v1.0 待设计器与用户评审）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计器评审通过（无阻塞项）与设计 v1.1 非阻塞澄清（待用户确认；未实施）
+
+- 设计器只读评审 `Temp/CR20261224002_设计器评审意见.md`：**通过（无阻塞项）**，确认 v1.0 根因准确（`kText`/`kTextContent` 共用 `"text"`、`UICornerstone_SetString`→`recordExplicitString` 记录内容、`captureExplicitFromJson` 顶层 `text` 误采、`replayExplicit` 回放触发 `setText` 清 span/重置状态/回退用户编辑，CodeEditor/EditBox/TextArea/ComboBox/ProgressBar 同源）、方案 A 合理且最小；确认 5 项待确认事项：①仅治理 `kTextContent`；②`replayExplicit` 颜色/内容防御；③保持 `CodeEditor::setText` 程序化清 span 契约；④引擎交付后设计器移除/缩窄正文 `text-content` 清理路径并复验，但保留 `CodeEditor::Tick` 关闭按钮恢复（不属本 CR）；⑤同步 `code-editor.html`/`theme.html`/`appendix/properties.html` 及 CR20261224001 设计交叉引用，无视觉变化不重拍截图。
+- 设计非阻塞建议吸收（设计升 v1.1）：`recordExplicitString` 使用精确 `strcmp(prop, PropertyNames::kTextContent)==0` 并加注释；`captureExplicitFromJson` 的 `direct[]`/`directProp[]` 删除 `text` 时保持等长对齐；T8 补 `recordExplicitString("text", "#FF0000")` 被拦截断言、注入辅助仅 C++ 内部可见；T1/T2 计数断言限定文本回放不变量（不把正常视觉缓存刷新误判为回归）；实施后按 AGENTS.md 启动独立代码检视会话覆盖源码/测试/schema/构建脚本/发布产物/设计文档/用户手册页面/截图/导航与索引。
+- 状态：设计器项 closed；引擎项 open（设计 v1.1 设计器评审通过，待用户确认与独立文档检视闭环；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 独立文档检视第一轮通过（无阻塞项）与设计 v1.2 澄清（待复审/用户确认；未实施）
+
+- 按 AGENTS.md 独立文档检视规则启动独立只读文档检视会话，检视 `design/CR20261224002_ThemeExplicit_TextContent_Design.md` v1.1、requirements 镜像、相关源码；结论 **通过（无阻塞项）**（核心根因、方案 A、行为矩阵、风险和文档/测试计划成立，可作为待用户确认评审稿）。
+- 5 项非阻塞建议已全部吸收至设计 v1.2：①明确 T8 通过内部头 `include/ThemeStyle.h` 最小 C++ 测试辅助（`injectExplicitForTest`/`hasExplicitForTest` 或测试友元，不进入 release/include、不导出 C ABI/Binding）注入/查询显式表，并记录形似颜色历史遗留项的残余歧义；②T6 各控件先改变状态（EditBox/TextArea 光标选区、ComboBox TextInput 编辑、ProgressBar 切 `text-mode=percent`/改 `custom-text`）确保修复前会失败、修复后通过；③T1/T2 补 `ClearThemeOverrides`/`SetThemeVariant`/`classes` 触发源，补 `inheritPass`（`ThemeStyle.cpp:769-795`）因内容项误阻断父主题 `text-color` 继承的后果与 T11，缓存/行索引断言限定主题未改字体/字号且不误判正常视觉刷新；④文档计划补 `docs/controls/progressbar.html` 的 `text` 内容行/通道说明、`docs/appendix/properties.html` 5 处核对、其余 4 处补注；schema ProgressBar `text.description` 既有矛盾因设计器确认不改 schema 而登记后续清理项（如同意仅改 description 可随实施并重跑 strict）；⑤精确化 `TextArea` 仅覆写 `setText`（经 EditBox::setStringProperty 虚派发）/ComboBox/ProgressBar 覆写 `setStringProperty`、源码行号、状态行、设计器规避措辞与缓存限定。
+- 状态：设计器项 closed；引擎项 open（设计 v1.2 已吸收第一轮独立文档检视建议，待新一轮独立复审与用户确认；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 独立文档检视第二轮不通过（1 项阻塞）与设计 v1.3 修正（待复审/用户确认；未实施）
+
+- 按 AGENTS.md 规则启动新的独立只读文档检视会话复审 v1.2，结论 **不通过（1 项阻塞）**：§7 文档计划 `docs/appendix/properties.html` 的 5 处 `kTextContent` 行号/控件归属写错（实际为 CodeEditor `:135`、ComboBox `:188`、EditBox `:231`、ProgressBar `:365`、TextArea `:492`；无 Dialog/ConfirmPopup 行），其余第一轮 5 项建议落实情况及 v1.2 状态/范围基本成立。
+- 已修正至设计 v1.3：§5.7/§7 行号与控件归属纠正，明确 ProgressBar `:365` 已有同名通道说明、其余 4 处（CodeEditor/ComboBox/EditBox/TextArea）补齐注记；同步吸收 5 项非阻塞建议：状态措辞明确设计器评审对象为 v1.0、后续仅吸收非阻塞澄清无需再次评审；源码行号范围统一（`UICornerstone_SetString 4237-4251`、`captureExplicitFromJson 818-915`）；CR20261224001 交叉引用精确为 §10 修复记录 + §11 修订行；行为矩阵 `ClearThemeOverrides` 补“主题未改变字体/字号等布局属性时”前提；内部测试辅助措辞明确“随核心库编译、仅供测试调用、不进入 release/include、不导出公开 C ABI/Binding 符号”。
+- 状态：设计器项 closed；引擎项 open（设计 v1.3 已修正第二轮独立文档检视阻塞项与非阻塞建议，待新一轮独立复审与用户确认；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 独立文档检视第三轮不通过（requirements 镜像结构阻塞）与设计 v1.4 修正（待复审/用户确认；未实施）
+
+- 新的独立只读文档检视会话复审 v1.3，结论 **不通过（1 项阻塞）**：主设计文档 v1.3 技术内容、上轮阻塞修正、5 项非阻塞建议及状态均成立；唯一阻塞为 requirements 镜像 CR20261224002 在 v1.3 同步时误将第二轮修订记录插到第一个 `### CR状态`/`#### 设计器：closed` 之后，造成 CR状态区子标题错位、`### CR状态` 与 `#### 设计器：closed` 重复。
+- 已修复：删除重复的第一处 `### CR状态` 与重复的 `#### 设计器：closed`，将第二轮修订记录移回 `### CR状态` 之前，保留唯一的最终 CR状态区（设计器 closed / 引擎 open）；设计文档升 v1.4，按非阻塞建议将 §7 `docs/theme.html` 章节名精确为“5.8.12 兼容、诊断与限制”（`docs/theme.html:303`）；§8.3 补第三轮记录。
+- 状态：设计器项 closed；引擎项 open（设计 v1.4，待新一轮独立文档检视复审与用户确认；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 独立文档检视第四轮通过（无阻塞项）与设计 v1.5 摘要同步（待复审/用户确认；未实施）
+
+- 新的独立只读文档检视会话复审 v1.4，结论 **通过（无阻塞项）**：requirements 镜像 CR20261224002 结构唯一/顺序正确（六条修订记录 → 唯一 `### CR状态` → 设计器 closed/引擎 open），主设计文档 v1.4 与 requirements/history 一致，源码事实与前几轮修正均未回退；无范围蔓延/越界改动。
+- 2 项非阻塞建议已同步至设计 v1.5：①§8.2 末段摘要补第三轮 v1.3→v1.4 阻塞修复及第四轮通过状态（不再停留在“第二轮后待复审”）；②requirements 第一轮记录中将 `docs/appendix/properties.html`“5 处补注”措辞改为“5 处核对、其余 4 处补注”，与设计 §5.7/§7（ProgressBar `:365` 已有说明、其余 4 处补齐）对齐；§8.3/修订表补第四轮记录。
+- 状态：设计器项 closed；引擎项 open（设计 v1.5 仅摘要/措辞同步，待新一轮独立复审与用户确认；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 独立文档检视第五轮通过（无阻塞项）与设计 v1.6 闭环（待用户确认实施；未实施）
+
+- 新的独立只读文档检视会话复审 v1.5，结论 **通过（无阻塞项）**：v1.5 两项同步（§8.2 摘要补全、requirements 第一轮“5 处核对、其余 4 处补注”措辞）到位；requirements CR20261224002 区段结构唯一（7 条修订记录 → 唯一 `### CR状态` → 设计器 closed / 引擎 open），主文档/requirements/history 一致，源码事实与前轮修正无回退，修复尚未实施、状态正确；2 项非阻塞措辞观察不影响结论。
+- 设计文档 v1.6 仅补第五轮检视闭环记录与状态（待用户确认实施），§8.3/修订表同步；独立文档检视五轮闭环完成。
+- 状态：设计器项 closed；引擎项 open（设计 v1.6，独立文档检视五轮通过，待用户确认实施；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计器增量复核 v1.6 通过（无阻塞项）与设计 v1.7 记录（待用户确认实施；未实施）
+
+- 设计器只读复核设计稿 v1.6 及五轮独立文档检视闭环记录，结论 **增量复核通过（无阻塞项）**：v1.1–v1.5 仅吸收设计器非阻塞建议与独立文档检视意见，方案 A 核心未变（`recordExplicitString` 排除 `kTextContent`、`captureExplicitFromJson` 移除顶层 `text` 直扫且 `direct[]`/`directProp[]` 等长对齐、`replayExplicit` 对非颜色 `text` 跳过）；不改公开 C ABI/Binding/PropertyNames/schema 与 `CodeEditor::setText` 契约。
+- 文档/镜像核实：确认 engine requirements CR20261224002 区段 `### CR状态`/`#### 设计器：closed`/`#### 引擎：open` 各仅 1 处、结构唯一；`design/guidelines/history.md` 与设计稿 v1.6 一致；`docs/appendix/properties.html` 5 处行号与 `docs/controls/progressbar.html` 既有描述矛盾已核实；schema ProgressBar `text` 描述不一致按 v1.6 登记为后续清理项、本 CR 不改 schema；截至 v1.6 未改源码/测试/schema/release，`release/UICornerstone.dll` 仍为 `cb79b602…` 且与子模块一致。
+- 设计器侧对 v1.6 无异议，可按方案 A 进入实施（仍待用户确认）；设计文档升 v1.7 仅补 §8.4 增量复核记录；记录已追加设计器 `Temp/CR20261224002_设计器评审意见.md` §6 与设计器镜像清单（引擎只读）。
+- 状态：设计器项 closed；引擎项 open（设计 v1.7，设计器增量复核通过，独立文档检视五轮通过，待用户确认实施；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 引擎实施/自检/发布同步（设计 v1.8；待独立代码检视）
+
+- 实施：`src/ThemeStyle.cpp` `recordExplicitString` 精确排除 `kTextContent`；`captureExplicitFromJson` `direct[]`/`directProp[]` 同步移除顶层 `text` 并保持等长对齐（保留 `colors.text`）；`replayExplicit` 对 `"text"` 仅颜色串回放、非颜色内容跳过；`include/ThemeStyle.h` 增加仅内部 C++ 测试辅助 `injectExplicitForTest`/`hasExplicitForTest`（不进入 release/include、不导出公开 ABI）。公开 C ABI/Binding/PropertyNames/schema/`CodeEditor::setText` 契约不变。
+- 验证：新增 `test/test_cr_theme_explicit_text.cpp` 覆盖 T1–T11，三后端 SDL3/SFML/raylib × Debug/Release **107/107**；`test_release_binding_probe` 增补场景 Debug/Release **45/45**；`test_cr_code_editor` 161/161、`test_cr_theme`、`test_cr_theme_bool` 通过；`build/tools` ctest **73/73**；`release/tools/validate_layout.exe` strict 正例 PASS、负例 `bad_code_editor_word_wrap.json` FAIL。
+- 发布：`make_release.bat` 三后端 Release DLL 重建；`release/UICornerstone.dll` SHA256 `53e68bd0532b509efac210310e14e570d30f651e9a197fb484e3d8b6efc11048`；`release/` → `subModules/UICornerstone/` `/MIR` 同步（保留 `.git`/`LICENSE`/`README.md`），287 发布文件逐一 SHA256 零差异；`check_release_headers.py --submodule-root` PASS（801 常量）；`release/docs/` 与 `docs/` 181 文件一致。
+- 文档：`docs/controls/code-editor.html`、`docs/theme.html`、`docs/appendix/properties.html`（5 处行注记）、`docs/controls/progressbar.html`（补 `text` 内容行/通道说明与颜色行改写）、`docs/appendix/declarative-syntax.html`、`README.md`、`design/CR20261224001_CodeEditor_Design.md` v1.8；无视觉变化未重拍截图；schema ProgressBar `text.description` 矛盾登记后续清理、本 CR 不改 schema。
+- 全量回归：SDL3 Debug `bash testing_scripts/run_regression.sh` **119 OK / 0 FAILED**（日志 `Temp/regression_cr24002.log`，含 `test_cr_theme_explicit_text pass=107`）。
+- 状态：设计器项 closed（临时规避）；引擎项 open（实施/专项/发布同步/全量回归完成，待独立代码检视收尾）；未提交/推送。
+
+#### 2026-12-25 独立代码检视第一轮通过（无阻塞项）与设计 v1.9 建议处理（待第二轮独立复检）
+
+- 按 AGENTS.md 规则启动独立只读代码检视会话，检视源码、测试、schema/构建脚本、发布产物、设计文档与用户手册：**通过（无阻塞项）**；确认方案 A 正确最小、`recordExplicitString`/`captureExplicitFromJson`/`replayExplicit` 实现正确、内部测试辅助未进入 release/include/no ABI 泄漏、T4/T6/T11 修复前失败性成立、三后端/发布/镜像/回归证据一致、状态正确。
+- 非阻塞建议处理（设计升 v1.9，§10.3）：①`docs/controls/code-editor.html` Binding 示例与 `docs/appendix/binding.html` 将 `kText` 改 `kTextContent`；②CodeEditor C ABI 示例补 `onTextChanged` 空实现自包含；③`docs/controls/code-editor.html` 的 `ClearThemeOverrides` 补“主题未改变字体/字号等布局属性时；若改变则按既有契约刷新”；④T7 设计描述对齐实际（`content-padding`/`font`；`font-style` 分支仅 Label 保持既有逻辑）；⑤设计状态/历史措辞更新；⑥同步 release/docs 与 submodule；基线遗留（其余布局 shotTitle 旧编号、textarea/properties 既有交叉引用、submodule 同步日志为空）登记后续清理/并用独立 diff 佐证。
+- 按规则修改后启动新的独立代码检视会话复检，直至无问题；复检结论待同步；引擎项保持 open；未提交/推送。
+
+#### 2026-12-25 独立代码检视第二轮通过（无阻塞项）与 CR 收尾（设计 v1.10）
+
+- 新的独立只读代码检视会话复检 v1.9：**通过（无阻塞项）**。确认上一轮 7 项非阻塞建议落实核对全部通过（手册 `kTextContent`/C ABI 示例自包含/`ClearThemeOverrides` 限定/T7 描述对齐/状态历史/docs-release-submodule 同步/版本记录一致）；源码/测试未回退；release DLL SHA256 `53e68bd0532b509efac210310e14e570d30f651e9a197fb484e3d8b6efc11048` 与 submodule 一致；release 287 文件零差异、docs 181 文件一致、headers PASS 801；回归证据 119 OK/0 FAILED；HEAD 仍 `50f559c`、暂存区空、未提交/推送。
+- 收尾：修正本镜像 v1.8 实施记录标题为“设计 v1.8；待独立代码检视”（去掉过期“待全量回归”表述）；基线遗留 `docs/controls/textarea.html:112` 示例 `kText`→`kTextContent` 与布局 `shotTitle` 旧编号/既有交叉引用登记为后续文档清理项（非本 CR 范围）；空同步日志由独立 diff/哈希佐证。
+- 最终状态：设计器项 closed（临时规避，待设计器使用新 DLL 复验并移除/缩窄规避）；引擎项 closed（方案 A 实施、测试/发布/全量回归/独立代码检视两轮闭环完成）；未提交/推送。
+
+#### 2026-12-25 设计器最终复验通过（无阻塞项）与 CR 闭环完成（设计 v1.11）
+
+- 设计器引擎代码/文档检视**通过（无阻塞项）**（`Temp/CR20261224002_引擎代码检视意见.md`）：核对 `ThemeStyle.cpp` 三处修改与内部测试辅助（不进发布头/不导出公开符号）；独立复跑三后端 Debug/Release `test_cr_theme_explicit_text` 107/107、binding probe 45/45、code_editor 161/161；全量回归 119 OK/0 FAILED、tools ctest 73/73、strict 正/负例符合预期；新 `UICornerstone.dll 53e68bd0…` 在 release/submodule 一致（287 文件）、docs 三处 181 文件一致、headers PASS（801）、schema/PropertyNames 未改；手册页面已更新、截图无变化。
+- 设计器侧完成联调并移除临时规避：新 DLL 同步 submodule 与 `build/sdl3/{Debug,Release}`；删除 `PrepareForThemeReapply`/`PrepareThemeReapply`、`m_themeExplicitDirty`/`m_bodyThemeExplicitDirty` 及 App/probe/auto=2 中对应清理调用；保留初始化 `ClearThemeOverrides` 与 `CodeEditor::Tick` 关闭按钮无边框恢复。复验：Debug/Release 构建零警告；`codeeditor_probe` 初始高亮/主题重应用/真实 `SetWindowSize`/二次 resize/关闭按钮恢复全部 PASS（fail=0）；`auto=2` Debug/Release **1290/0**；`auto=1/3/4/5/6` Debug/Release 全部通过（DROP-OK、REPORT-OK、66/0、19/0、47/0）；`codesyntax_probe` 57/0；`main_layout.json --strict` PASS；设计器文档（设计21 v1.15、design05 v3.193、control-testing §29.8、history #700、报告与月度清单）同步。
+- 设计器独立只读检视会话复核**通过（无阻塞项）**；残余非阻塞观察：`docs/10-events.html` Tooltip 回调旧纯文本截图待补、设计器根 `release/` 未重建（仅同步子模块与 build）、引擎基线清理项（schema ProgressBar text.description、`textarea.html` 旧 kText 示例）与子模块 dirty 状态；均登记后续处理，不影响本 CR 验收。
+- 最终状态：设计器项 closed（最终复验通过、临时规避已移除）；引擎项 closed（设计 v1.11）；CR20261224002 双方 closed 闭环完成/满足归档门禁；未提交/推送。
+
+### CR状态
+
+#### 设计器：closed（2026-12-24 临时规避；2026-12-25 引擎修复交付 DLL `53e68bd0…` 检视通过后移除正文 `text-content` 清理规避（保留 `CodeEditor::Tick` 关闭按钮恢复与初始化 `ClearThemeOverrides`），无清理下 `Temp/codeeditor_probe`/auto=2 Debug/Release **1290/0**/auto=1/3/4/5/6 通过、词法探针 57/0、strict PASS）
+#### 引擎：closed（设计 v1.11：实施/测试/发布同步/全量回归/独立代码检视两轮通过；设计器最终复验通过并移除临时规避、probe/auto=2 Debug+Release 1290/0 等全部通过；双方 closed 闭环完成）
+
+## CR20261225001 CodeEditor 程序化设置光标/选区触发整篇文本测量阻塞大文件打开
+
+### 现状
+
+- 设计器打开 `layouts/main_layout.json`（161,097 字节 / 2,524 行）时挂死；最小探针定位于 `CodeEditor::OpenFile` 内的 `EditBoxSetSelection(m_edit, cur, cur)`（binding `EditBoxSetSelection` → `UICornerstone_EditBoxSetSelection` → `EditBox::setSelection`）。
+- 根因（引擎只读定位）：`EditBox::setSelection` 调用 `updateTextOffset()` → `getTextWidth(getDisplayText())` → `TextRenderer::measureText(Font*, const std::string&)` → `TTF_CreateText` + `TTF_GetTextSize` 对整篇文本同步排版。文本含换行时耗时近似随 `字节数 × 行数` 超线性增长：探针 `Temp/open_probe` 实测单行 16KiB 约 15–40ms，带换行 16KiB 约 1.1–3.5s，64KiB >5s 超时；161KB/2524 行会阻塞数分钟，表现为界面无响应。
+- `CodeEditor` 自身使用独立行索引/滚动/绘制（`CodeEditor::draw` 不使用 `m_textOffsetX/Y`），但 `EditBox::setSelection` 仍执行 `EditBox` 的整篇文本测量；`EditBox::selectAll` 同源。设计器打开文件、切换页签、外部重载、`SetText`、回滚与 `RevealSymbol` 等所有程序化光标定位路径都会触发。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-25 设计器发现并提交（设计器临时规避）
+
+- 建议/要求：
+  1. `CodeEditor` 不执行无用的 `EditBox::updateTextOffset()` 全篇测量：可将 `EditBox::updateTextOffset`（及必要的调用链）改为 virtual 并在 `CodeEditor` 中空实现/轻量实现，或为 `CodeEditor` 提供专用光标/选区 API（直接写 `m_cursorPosition`/`m_selectionStart`/`m_selectionEnd` 并同步可视区），保证 `UICornerstone_EditBoxSetSelection`/`SelectAll`/`ClearSelection` 对 `CodeEditor` 毫秒级完成；保持 `EditBox`/`TextArea` 既有行为与公开 ABI 兼容。
+  2. 同时检查 `CodeEditor` 继承路径中其它会触发 `updateTextOffset()` 的入口（`setSelection`/`selectAll`/`setPasswordMode` 等），确保大文本下无阻塞。
+  3. 回归测试：C++ 测试/绑定探针构造 160KB 左右、2500+ 行多行 `CodeEditor` 文本，分别设置光标到 0/中间/末尾、选区与全选、切换文本，断言耗时在可接受范围（例如单次 <100ms，实测参考）且光标/选区值正确；SDL3 至少覆盖，建议三后端与 Release；同步设计/schema 如有接口变化。
+- 设计器临时规避（未修改引擎）：
+  - 新增 `CodeEditor::CanRestoreEditorCursor` 估算测量代价（`bytes × lines ≤ 400000` 才调用 `EditBoxSetSelection`）；超出预算的大文件跳过会阻塞的程序化选区调用，进入延迟光标保护：暂锁编辑控件只读、记录目标光标/引擎光标并在状态行提示；用户点击编辑区或按方向键移动光标后 `Tick` 检测焦点/光标变化，恢复只读属性与精确光标同步；正常小文件行为不变。
+  - `auto=2` 增加大 JSON（2524 行）打开/状态/关闭回归断言。
+- 验收：引擎修复交付后，设计器移除/收窄延迟光标保护，大文件打开/切换页签/恢复光标与普通文件一致且无卡顿；保持现有 `CodeEditor` 高亮/编辑/选区/滚动行为；设计器侧回归 `auto=2`/`auto=3`/`strict`/Debug+Release 零警告通过。**补充验收（2026-12-25 独立检视）**：`Ctrl+A → CodeEditor::handleEvent → selectAll()` 路径不受 readOnly 保护，必须在同一引擎 CR 中修复并加入上述回归；修复前设计器侧无法拦截引擎内部键盘全选，已在用户手册 `docs/05` §6.5 / `appendix-g`、报告与设计 21 明确标注大文件 `Ctrl+A` 残留限制。
+- 状态：设计器项 closed（临时规避与最终 Debug/Release 验证通过，Ctrl+A 残留限制已文档化）；引擎项 open（本镜像只读，待引擎实施交付）。
+
+#### 2026-12-25 独立代码检视补充（B1 Ctrl+A/selectAll 残留）与最终验证
+
+- 独立代码检视发现阻塞项 B1：引擎 `CodeEditor::handleEvent` 的 `Ctrl+A` 分支直接调用 `selectAll()`（不检查 readOnly），`EditBox::selectAll` 同源调用 `updateTextOffset` → 整篇 `TTF_GetTextSize` 测量；延迟保护期间或恢复后按 `Ctrl+A` 仍可触发同源卡顿。设计器不改引擎、无法拦截引擎内部键盘派发，已将 `Ctrl+A`/`selectAll` 纳入本 CR 验收（见修订记录第 1 条与整改验收），并在 `docs/05-project-files.html` §6.5/`docs/appendix-g-status.html`、设计 21 v1.17、control-testing §29.8、报告 `Temp/代码编辑工作区视觉验收3项修复报告.md` 标注已知限制与规避提示（等待引擎修复后移除/收窄）。
+- 最终验证（最终二进制/发布包）：Debug `Temp/final_auto2_debug.log` **1364/0**、Release 发布包 `Temp/final_release_pkg_auto2_designer.log` **1364/0**；最终 Debug/Release `auto=1/3/4/5/6` 复跑通过（`Temp/final_quick_debug_auto*.log` / `Temp/final_quick_release_designer.log`，`OPTIONS-OK`/`DROP-OK`/`MENU-STATE-OK`、`REPORT-OK`、66/0、19/0、47/0）；构建零警告（`Temp/final_build_debug.log` / `Temp/final_build_release.log`）；`release/CornerstoneDesigner.exe` 与 Release 构建产物 SHA-256 均为 `9920ccfaf80c74bf5cdf5990327bfd45d7aa2634e062df5c06b1f6bc21e75ef5`；`release/docs` 与 `docs` 零差异（文档限制说明同步后复核）；`validate_layout --strict` 主布局/发布包 PASS、`codeeditor_probe` fail=0、`codesyntax_probe` 57/0、发布包临时夹具已清理。
+- 其他独立检视非阻塞建议记录：新增断言可补空目录/折叠再展开/节点深度上限与延迟恢复点击解锁自动回归（当前已由静态逻辑核对与手工探针验证，留待后续补强）；单行大文本预算/目录枚举失败重试/`RollbackActiveEditor` 延迟态保护为微小边界，暂不影响本轮验收；旧导出内部注释仅保留历史/自动化接口说明。
+
+#### 2026-12-25 引擎设计 v1.0 初稿（待设计器与用户评审；未实施）
+
+- 设计文档：`design/CR20261225001_CodeEditor_Selection_TextMeasure_Design.md` v1.0（待评审；未实施）。
+- 分析：复现/源码核实 `EditBox::setSelection/selectAll`（含 `CodeEditor::handleEvent` Ctrl+A 只读路径）→ 非虚 `updateTextOffset`（`src/EditBox.cpp:253-299`）→ `getTextWidth(getDisplayText())` → `TextRenderer::measureText(Font*, 整篇文本)`；SDL_ttf 多行耗时近似 `bytes × lines`，161KB/2,524 行阻塞数分钟。全仓审计 `CodeEditor` 不读取 `m_textOffsetX/Y/m_offset*`（生产代码仅 `EditBox` 使用：`updateTextOffset` 写入 `m_textOffsetX/Y/m_offset*`，`getCursorFromPosition`/`getCursorX`/`EditBox::draw` 读取；`test/test_editbox_offset.cpp` 直接读取 `m_textOffsetY`；`CodeEditor` 不读取）；继承入口还包括 `setPasswordMode/setAlignmentMode/setPlaceholder`。
+- 方案 A（推荐）：将 `EditBox::updateTextOffset` 虚化（`include/EditBox.h:70`），`CodeEditor` 声明并空实现覆写（`void CodeEditor::updateTextOffset() {}`，注明自管视口/滚动且不读写 EditBox 文本偏移）；不改 `EditBox` 默认实现/选区/属性方法，不新增 C ABI/Binding/PropertyNames/schema，不改 `CodeEditor::handleEvent` Ctrl+A（仍全选，含只读；仅消除整篇测量）；保持不自动 ensure-scroll 及既有选区/滚动/span/focus/IME 语义。
+- 回归/验收计划：新增 `test/test_cr_code_editor_large_selection`（161,097B/2,524 行确定性样本；C ABI SetSelection 到 0/中间/末尾、SelectAll/ClearSelection、C++ `handleEvent` Ctrl+A 正常/只读、继承属性入口；计时 Release ≤100ms、Debug ≤500ms 测试门禁并输出实测；其它 EditBox 派生控件默认路径功能回归）三后端 Debug/Release；`test_release_binding_probe` 增补选区封装；既有 `test_cr_code_editor` 161/161、`test_cr_theme_explicit_text` 107/107 与全量回归、tools ctest/strict/发布同步；更新 `docs/controls/code-editor.html`、`docs/appendix/{capi,binding}.html`、README 及 CR20261224001 设计 v1.9；无视觉变化/不重拍截图/不改 schema。
+- 待评审确认：方案 A 范围、不自动 scroll、大样本耗时口径、只读 Ctrl+A 允许全选、文档范围。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（引擎设计 v1.0 待设计器与用户评审）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计 v1.1 独立文档检视第一轮阻塞项修正（待复审/用户评审；未实施）
+
+- 独立文档检视会话检视 v1.0：**不通过（3 阻塞）**，已全部修正：
+  1. B1：`test_release_binding_probe` 仅验证当前 Release DLL 上 Binding 选区/光标封装成功路径与值正确；`binding/src/UICornerstone.cpp:911-929`（v1.2 更正，含末尾 `}`）既有 EditBox 选区封装无缺符号空指针守卫，本 CR 不改 Binding 源码/不新增其缺符号断言（保留其它符号缺符号检查）；
+  2. B2：T4/T6 明确先 `setVisible(true)`、启用并 `setFocused(true)`，再发送 Ctrl+A/TextInput；只读 TextInput 验证已聚焦分支；T2 改用 `UICornerstone_EditBoxGetCursorPosition/EditBoxHasSelection`，选中内容仅由 C++ `getSelectedText()` 校验（无 C ABI getter）；
+  3. B3：修正源码事实——生产代码中 `m_textOffsetX/Y/m_offset*` 仅在 `EditBox` 定义/使用（`updateTextOffset` 写入，`getCursorFromPosition`/`getCursorX`/`EditBox::draw` 读取；`test/test_editbox_offset.cpp` 直接读取 `m_textOffsetY`），`CodeEditor` 不读取；`clearSelection` 本身不调用 `updateTextOffset`，§1 不再将其列入阻塞路径。
+- 非阻塞建议吸收：§3.1 交叉引用改为 §6；§5 测试入口引用 §6 T2–T7；`include/CodeEditor.h` 明确放 protected 声明区；统一性能硬门禁（每操作冷调用及 3 次重复最大值：Release ≤100ms、Debug ≤500ms；计时窗口仅被测调用）；样本明确固定合成 161,097B/2,524 行、不实时读取设计器当前 `main_layout.json`；三后端×Debug/Release 均完整执行 T1–T8；T5 采用异值前置+161KB 阈值代理（无独立计数器），T7 功能回归；文档计划精确到 4.5.2.2/4.5.7/4.5.6 及 capi/binding 含查询函数；CR20261224001 交叉引用改为 §3.1/§3.4/§6.2/§10/§11（不写 §4.2）；无新增页面/导航索引无需变更；§8.1 措辞修正；requirements 英文 updated 改中文。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.1 待设计器与用户评审复审）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计 v1.2 独立文档检视第二轮阻塞项修正（待复审/用户评审；未实施）
+
+- 独立文档检视会话复审 v1.1：**不通过（2 阻塞）**，已全部修正：
+  1. T4/T6 源码字段更正为 `m_enable && m_visible && m_focused`，前置明确 `setVisible(true)`/`setEnable(true)`/`setFocused(true)`；T5 改 `AlignmentMode::AM_CENTER` 并保存/恢复 `AlignmentMode prev = getAlignmentMode()`（默认 `AM_MID_LEFT`，确保 `prev != AM_CENTER`），明确仅 `setAlignmentMode` 有同值 early-return，`setPasswordMode`/`setPlaceholder` 无；T5 补 C ABI 运行时继承入口 `SetBool("password-mode")`/`SetEnum("align", …)`/`SetString("placeholder")`（`align` 非 `alignment`；v1.2 原文误写不存在的 `kAlignLowerMidCenter`，v1.3 已更正为 `PropertyNames::kAlignLowerCenter` 并明确恢复用 `alignmentModeToString(prev)`/`kAlignLowerMidLeft`）。
+  2. §7 手册计划精确化：仅运行时继承入口（C++ `setPasswordMode`/`setAlignmentMode`/`setPlaceholder`；C ABI `password-mode`/`align`/`placeholder`）在 CodeEditor 上不走文本偏移测量；`code-editor` 声明式 schema 仍不包含这些键（`placeholder`/`alignment` 等 strict 拒绝），保持既有声明式限制说明不变；4.5.7 引导语含继承方法并补 `getCursorPosition`。
+- 同步吸收非阻塞建议：Binding 既有无守卫选区封装完整区间 `binding/src/UICornerstone.cpp:911-929`，probe 清单补 `EditBoxHasSelection`，口径改为当前构建/交付 DLL（使用 `release/binding/include` 运行 Debug/Release probe）；样本含 >200 字符长行，T2/T3/T4 先提交 1 个 span 并确认非零 scrollX/Y 快照（T6 `setText` 后 `resetPerfCountersForTest`）；T1 明确 `create()`+帧循环至字体就绪后断言再计时；派生类回归列表补 `InlineEditBox`。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.2 待设计器与用户评审复审）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计 v1.3 独立文档检视第三轮阻塞项修正（待复审/用户评审；未实施）
+
+- 独立文档检视会话复审 v1.2：**不通过（2 阻塞）**，已全部修正：
+  1. T5 C ABI 对齐值常量更正为实际存在的 `PropertyNames::kAlignLowerCenter`（对应 `AlignmentMode::AM_CENTER`），恢复锚点明确为 C++ `setAlignmentMode(prev)` / C ABI `SetEnum("align", alignmentModeToString(prev))`（默认 `PropertyNames::kAlignLowerMidLeft`）；T5 断言改为文本/选区/光标/滚动/焦点“均保持不变”。
+  2. §9 v1.2 修订行移除对 T6 的基线误列，改为“T2/T3/T4 非零 scrollX/Y（长行）与 span=1 基线；T6 `setText` 后 `resetPerfCountersForTest`”，与 T6 正文及本镜像记录一致。
+- 同步吸收：§7 明确 `setSelection/selectAll/clearSelection/hasSelection/getCursorPosition` 五个运行时继承方法对应 5 个 C ABI/Binding 函数，`getSelectedText` 仅 C++（无 C ABI/Binding getter）；requirements v1.1 记录 Binding 无守卫区间标注 v1.2 更正为 `911-929`（含末尾 `}`）；T5 C 常量名在 requirements 同步更正。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.3 待设计器与用户评审复审）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计 v1.4 独立文档检视第四轮通过（无阻塞项）与非阻塞澄清（待复检/用户评审；未实施）
+
+- 全新独立只读文档检视会话复审 v1.3：**通过（无阻塞项）**。核实 T5 常量 `PropertyNames::kAlignLowerCenter`/恢复路径/`AlignmentMode::AM_CENTER` 正确；v1.2 修订行 T6 误列已清除；§7 五个 C ABI/Binding 对应关系与 `getSelectedText` 仅 C++ 正确；requirements 唯一 `### CR状态`（设计器 closed / 引擎 open v1.3 待评审、未实施）、history v1.0–v1.3 连续一致；源码未实施（`EditBox.h:70` 非虚、无新增测试/覆写等）。
+- 4 项非阻塞建议已吸收至设计 v1.4：①§2.2 注明构造期基类 ctor `src/EditBox.cpp:62` 单次空文本调用不可覆写且不影响方案；②§6.2 T8 表述改为“完整执行 T1–T7 断言及 T8 计时输出/报告”；③T5 补 C ABI `SetBool/SetEnum/SetString` 返回 1 及恢复后 `getAlignmentMode()==prev`/`getPlaceholder().empty()` 断言；④本镜像 v1.2 历史行明确“原文误写不存在的 `kAlignLowerMidCenter`，v1.3 更正为 `PropertyNames::kAlignLowerCenter`”；设计新增 §10 独立文档检视记录；待第五轮独立复检确认。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.4 待复检与设计器/用户评审）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-25 设计 v1.5 独立文档检视第五轮通过（无阻塞项）与提交评审（待设计器与用户评审；未实施）
+
+- 全新独立只读文档检视会话复审 v1.4：**通过（无阻塞项）**。核实 v1.4 四项非阻塞落实准确（§2.2 构造期 ctor `:62` 备注、T8“T1–T7 断言及 T8 计时输出/报告”、T5 C ABI setter 返回/恢复断言、requirements v1.2 历史常量措辞明确）；T5 `PropertyNames::kAlignLowerCenter`/`alignmentModeToString(prev)`/`AM_CENTER`、绑定区间 911-929、源码事实/行号、§7 schema 口径均无误；requirements CR20261225001 区段唯一 `### CR状态`（设计器 closed / 引擎 open，未实施）、history/设计 §10 一致；源码确认未实施。
+- 2 项非阻塞措辞建议（§10 第二轮摘要“T1–T6”范围表述、T5“各项执行后”可改“各项恢复后”）不影响结论，记录待后续文档整理；设计文档 v1.5 仅补第五轮闭环记录与状态，独立文档检视五轮闭环完成，可提交设计器与用户评审。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.5 可提交设计器与用户评审；未实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-26 设计 v1.6 设计器评审通过、用户确认实施与提醒吸收（实施中）
+
+- 设计器评审（2026-12-25）：**通过（无阻塞项）**，评审意见 `D:/GitSpace/CornerstoneDesigner/Temp/CR20261225001_设计器评审意见.md`；核实根因/调用链与源码一致、方案 A 可覆盖包括 Ctrl+A 在内的全部继承入口、`CodeEditor::handleEvent` Ctrl+A 不检查只读且只读 TextInput 返回 false、`password-mode`/`align`/`placeholder` 运行时继承入口可达、测试与文档落点可行、兼容性（C++ vtable 同批重编译；C ABI/Binding/PropertyNames/schema/release 可见头不变）；§8.2 五项确认全部通过。用户 2026-12-26 指示按评审意见刷新设计后启动实施。
+- v1.6 吸收 6 项非阻塞实施/测试提醒：
+  1. T5 恢复前增加中间态断言（C++/C ABI 两路：`isPasswordMode()==true`、`getAlignmentMode()==AlignmentMode::AM_CENTER`、`getPlaceholder()=="large"`；C ABI setter 返回 1），恢复后断言 false/prev/空；T5 措辞改“各项恢复后”，设计 §10 第二轮摘要范围修正为“T4/T6 守卫字段和前置条件及 T5 AlignmentMode/C ABI 入口”。
+  2. T2 将 >200 字符长行置于首屏可视范围（或先绘制/测量），确认水平滚动条可见且 range>0 后再设置并断言 `scrollX>0`/`scrollY>0` 记录快照，避免 `setScrollX` 被夹取为 0；T3/T4 同步该前置。
+  3. T4 结束显式恢复 `setReadOnly(false)` 并重建选区/滚动/焦点基线再进入 T5/T6；`setFocused(true)` 同步置位并投递 ON_FOCUS 事件，测试不依赖帧循环消费事件队列。
+  4. T6 像素断言使用固定选区/当前行颜色与固定可视行，沿用 `pixelAt`/`countColorInRect`（先 `flush` 再读回），不依赖三后端抗锯齿/字体差异，且置于计时窗口外。
+  5. T2/T3/T4/T8 计时窗口与 161KB 文本/选区内容全量比对、测试向量准备分离；T8 报告打印样本构造参数、字体就绪状态与每项明细。
+  6. 手册“大文件”说明同时给出 Release ≤100ms/Debug ≤500ms 门禁口径（Debug 不绝对化为毫秒级）；`code-editor.html` 4.5.7 明确 `setPasswordMode`/`setAlignmentMode`/`setPlaceholder` 及 C ABI 键仅运行时继承入口，`code-editor` 声明式 schema 仍不含这些键且 strict 拒绝。
+- 设计 v1.6 状态：设计器 closed（临时规避）/ 引擎 open（设计 v1.6 实施中；待实施/测试/文档/发布/独立代码检视闭环）；源码尚未修改，未提交/推送。
+
+#### 2026-12-26 设计 v1.6 独立文档检视通过（无阻塞项，可进入实施）
+
+- 全新独立只读文档检视会话复核 v1.6：**通过（无阻塞项）**。核实 6 项设计器评审提醒落实准确：T5 恢复前中间态断言与恢复后断言/措辞/§10 第二轮摘要；T2/T3/T4 长行测量与水平滚动条可见且 range>0 前置；T4→T5→T6 状态隔离与 ON_FOCUS 不依赖消费；T6 固定颜色/可视行、flush 后 `pixelAt`/`countColorInRect` 且计时外；计时与 161KB 内容/向量/焦点/打印分离及 T8 样本/字体/明细；手册 Release≤100ms/Debug≤500ms 口径与运行时继承入口/声明式 schema 区分。源码确认未实施；requirements 唯一 `### CR状态`（设计器 closed / 引擎 open 实施中）、history 一致。
+- 4 项非阻塞建议记录待落实/说明（不影响通过结论）：①顶部状态行日期消歧（设计器评审 2026-12-25、用户确认/刷新 2026-12-26）；②滚动条以 `getVisible()` 与 `getMaxValue() > getMinValue()` 验证并选不超过 `floor(getMaxValue())` 的非零 `scrollX`；③§10 第五轮措辞补充“已于 v1.6 落实”；④`setFocused(true)` 仅在未聚焦→聚焦转换时投递 ON_FOCUS，T3 补 C ABI `SelectAll/ClearSelection` 返回 1 断言。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.6 独立文档检视通过，进入实施）；未修改源码/测试/schema/release，未提交/推送。
+
+#### 2026-12-26 引擎实施、测试与发布同步（设计 v1.7；待独立代码检视）
+
+- 方案 A 实施：`include/EditBox.h` 将 `updateTextOffset()` 虚化；`include/CodeEditor.h` protected 区声明 `void updateTextOffset() override;`；`src/CodeEditor.cpp` 空实现；未改 `EditBox` 默认实现/选区/属性方法体、`CodeEditor::handleEvent` Ctrl+A 分支、C ABI/Binding/PropertyNames/schema/release 可见头/截图。
+- 新增 `test/test_cr_code_editor_large_selection.cpp`（T1–T8；固定 161,097B / 2,524 行 / 首行 240B > 200）：三后端 Debug/Release 均 **74/74**；每项冷调用+3 次重复最大值门禁 Release ≤100ms / Debug ≤500ms（实测最坏 Release SDL3 0.0036ms / SFML 0.0041ms / raylib 0.0149ms，Debug 0.0114 / 0.0205 / 0.0039ms）；基准报告 `design/test-reports/CR20261225001_SelectionPerf.md`。
+- `test_release_binding_probe` 增补选区/光标成功路径（不改 Binding、不新增旧 DLL 缺符号断言）：Debug/Release **49/49**（含实际 release DLL 验证 49/49）；既有 `test_cr_code_editor` 161/161、`test_cr_theme_explicit_text` 107/107；全量 SDL3 Debug 回归 **120 OK / 0 FAILED**（`Temp/regression_cr25001.log`）；`build/tools` ctest **73/73**；release validator strict 正例 PASS、负例正确 FAIL。
+- 发布：`make_release.bat` 重建三后端 Release DLL+tools；`release/UICornerstone.dll` SHA256 `23b9588f47b31fd38472427cd814f370198315ff90b0a5e6676e5a9b4c316efd`（backends `7a9eb8f2…`/`77b0475d…`/`89047767…`；validator `339bc284…`；schema `9fef1329…`；PropertyNames `b0174e89…`）；`release/` → 设计器 `subModules/UICornerstone/` /MIR 同步（保留 `.git`/`LICENSE`/`README.md`），**287 活跃文件 SHA256 零差异**、docs 181 文件一致；`check_release_headers.py --submodule-root` **PASS（801 常量）**。
+- 文档：`docs/controls/code-editor.html`（4.5.2.2/4.5.6/4.5.7）、`docs/appendix/{capi,binding}.html`、`README.md`、`design/API_Mapping_Table.md`、`design/CR20261224001_CodeEditor_Design.md` v1.9、设计 v1.7 与本镜像/history 同步；无视觉/截图/schema/PropertyNames 变更。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（实施与发布同步完成；待独立代码检视闭环；未提交/推送）。
+
+#### 2026-12-26 独立代码检视第一轮（文档阻塞修正，待复检）
+
+- 全新独立只读代码检视会话检视源码/测试/文档/发布/同步：**不通过（1 项文档阻塞；源码、测试、发布物、设计与同步本身无阻塞）**。
+- 阻塞项：实施后 `src/CodeEditor.cpp:478-481` 新增 5 行 `updateTextOffset()` 空覆写导致后续入口下移 5 行，设计 v1.7 §1/§2.2 第 8/18/20/43/48 行仍引用实施前行号（draw 1718→1723、setText 478-491→483-496、Ctrl+A 1952-1954→1957-1959、覆写入口列表整体 +5）；关联 CR20261224001 设计版本仍写 v1.8（实际 v1.9）；T4“只读下连续 clear→Ctrl+A 重复 2 次”与测试实际冷调用+3 次重复共 4 次不符。
+- 修正（设计 v1.8）：刷新全部当前行号并在 §2.2/相关行标注修复前旧行号与实施后行号口径（空覆写 :478-481，原 :478 起下移 5 行）；关联设计改 v1.9；T4 改为“冷调用+3 次重复共 4 次”；§9 增 v1.8 修订行、§11.3 记录检视结果；实施/测试/发布/同步未变。
+- 非阻塞观察：基准报告版本头改为“按 v1.6 方案实施、现行设计 v1.8”；删除 SFML/raylib 构建目录误跑硬编码 sdl3 probe 的无效失败日志（权威 SDL3 Debug/Release/实际 release DLL 均 49/49）；其余（T8 记录总数断言、schema 显式负例、CR20261224002 历史行号、既有 tools/Testing 临时文件）登记后续，不阻塞。
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.8 待新一轮独立代码检视复核；未提交/推送）。
+
+#### 2026-12-26 独立代码检视第二轮（旧行号标注阻塞修正，待复检）
+
+- 全新独立只读代码检视会话复核 v1.8：**不通过（1 项文档阻塞；源码、测试、发布、同步无阻塞）**。上轮关联版本 v1.9、当前行号和 T4 重复次数修正已确认；阻塞项：设计 §1 第 20 行“修复前旧行号 1950-1954”与当前 `1957-1959` 不匹配——`case KeyCode::A: selectAll(); return true;` 三行对应旧行号应为 **1952-1954**（`:478-481` 插入 5 行整体下移；`1950-1954` 对应当前 `1955-1959` 含 if/switch/case），与本镜像同名记录“1950-1954→1957-1959”同源有误；已同步更正为“1952-1954→1957-1959”，与设计 §2.2 表一致。
+- 非阻塞建议：§9 v1.8 修订行中括号列出的为当前行号，已明确“当前行号（…）并标注修复前旧行号”。其余非阻塞观察（T8 记录总数断言、schema 显式负例、CR20261224002 历史行号、既有 tools/Testing 临时文件、CodeEditor 设计约束历史措辞）保持登记后续，不阻塞。
+- 修正（设计 v1.9）：设计第 20 行旧行号改 1952-1954；§9 增 v1.9 修订行；§11.3 增第二轮记录；本镜像记录更正并登记；Perf 报告版本头同步；
+- 状态：设计器项 closed（临时规避）/ 引擎项 open（设计 v1.9 待第三轮独立代码检视复核；实施/测试/发布/同步未变；未提交/推送）。
+
+#### 2026-12-26 独立代码检视第三轮通过（无阻塞项）与引擎项 closed
+
+- 全新独立只读代码检视会话复核设计 v1.9：**通过（无阻塞项）**。确认第二轮阻塞已完全修正（§1 第 20 行旧行号 1952-1954 与当前 1957-1959、§2.2 表、5 行位移及真实源码一致；requirements 记录同步正确），关联设计 v1.9、T4 4 次迭代、文档结构/修订链完整，无新事实/逻辑/状态矛盾；源码/测试/发布/同步未被本轮文档修改误动（release DLL `23b9588f…`、287 文件零差异、docs 181 一致、权威日志 49/49、三后端 74/74、回归 120 OK/0 FAILED 不变）。
+- 非阻塞建议：CR20261224001 §10.8 交叉引用从旧设计 v1.7 更新为现行 v1.10（已同步）；§2.2 注补充版本一致性说明（已同步）；T8 记录总数断言/schema 显式负例/CR24002 历史行号/tools/Testing 临时文件保持后续登记，不阻塞。
+- 收尾：设计升至 v1.10 记录第三轮通过并同步 §11.3/§9；CR20261224001 设计升 v1.10 更新 §10.8 引用/状态与修订行；history 同步；引擎项置 **closed**；设计器项保持 closed（临时规避），设计器接入新 DLL 后移除/收窄临时规避并复验（设计器侧执行）。未修改源码/测试/发布/用户手册，未提交/推送。
+
+#### 2026-12-26 测试报告归档整理（设计 v1.11）
+
+- 按用户要求新增 `design/test-reports/` 子目录（含 `README.md` 清单/命名与归档约定），用于存放正式测试、性能与基准报告；原始日志仍留存 `Temp/`、不入库。
+- 清查 Temp：正式测试/性能报告遗漏归档项为本 CR `CR20261225001_SelectionPerf.md` 与历史 `CR20261224001_CodeEditor_Perf.md`，已迁入 `design/test-reports/` 并分别更新报告内归档位置/版本头（CR25001 报告版本头当时为现行设计 v1.11，后续同步为 v1.12）。
+- 同步更新设计 `CR20261224001_CodeEditor_Design.md`（v1.11 §10.9/修订行）、本 CR 设计（v1.11 §11.4/修订行）、`requirements` 本记录、`design/guidelines/history.md`、`README.md` 中的全部报告路径引用；未改源码/测试/发布产物/用户手册/schema/PropertyNames，未提交/推送，待后续统一归档提交。
+- 状态：设计器项 closed（临时规避）/ 引擎项 closed（设计 v1.11）；报告归档待随批次提交。
+
+#### 2026-12-26 设计器联调闭环与 CR 状态同步
+
+- 设计器清单更新 CR20261225001 设计器项为 closed（2026-12-26 联调闭环）：集成引擎 DLL `23b9588f…`、移除延迟光标保护与手册 Ctrl+A 残留限制；大文件可编辑打开/RevealSymbol/切页签/全选清选；auto=2 Debug/Release/发布包均 **1367/0**、auto=1/3/4/5/6 通过、codeeditor_probe/codesyntax_probe/strict PASS、exe SHA256 `6db0b30f…`、docs/release 干净。
+- 引擎镜像同步设计器最新「设计器」状态：CR20261223001/23002/23003 由 open 同步为 closed（2026-12-23 联调通过），CR20261224002 设计器项同步为最终复验/移除临时规避状态；同时将对应引擎项更新为联调闭环/双方 closed 口径；核对引擎清单全部 40 条 2026-12 CR 设计器项/引擎项均为 closed，与设计器清单设计器侧一致。
+- 同步将 CR20261225001 基准报告版本头更新为现行设计 v1.12（数据未变）。
+- 无源码/测试/发布数据/用户手册改动，报告仅同步版本头（数据未变）；未提交/推送。
+
+### CR状态
+
+#### 设计器：closed（2026-12-26 联调闭环：集成引擎 DLL `23b9588f…`，移除延迟光标保护与手册 `Ctrl+A` 限制；大文件可编辑打开/RevealSymbol/切页签/全选清选；auto=2 Debug/Release/发布包均 **1367/0**、auto=1/3/4/5/6 通过、codeeditor_probe/codesyntax_probe/strict PASS、exe SHA256 `6db0b30f…`、docs/release 干净）
+
+#### 引擎：closed（2026-12-26 设计 v1.12：测试/性能报告已归档至 design/test-reports/；独立代码检视三轮闭环通过（无阻塞项）；方案 A 实施、三后端 Debug/Release 74/74、binding probe 49/49、全量回归 120 OK/0 FAILED、Release 发布同步完成；设计器已于 2026-12-26 集成 DLL `23b9588f…` 联调闭环并移除临时规避，双方 closed）

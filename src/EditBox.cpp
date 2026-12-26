@@ -545,6 +545,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
             }
             return true;
         } else if (key.keycode == KeyCode::Del) {
+            if (m_readOnly) return true;   // CR20261224001：只读禁止 Del（补齐 P0-83 漏检）
             if (hasSelection()) {
                 deleteSelectedText();
             } else if (m_cursorPosition < (int)m_text.length()) {

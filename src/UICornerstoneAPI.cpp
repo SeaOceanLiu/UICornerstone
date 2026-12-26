@@ -14,6 +14,7 @@
 #include "ProgressBar.h"
 #include "Panel.h"
 #include "TextArea.h"
+#include "CodeEditor.h"
 #include "Slider.h"
 #include "ColorPicker.h"
 #include "ComboBox.h"
@@ -2232,6 +2233,54 @@ UIControlHandle UICornerstone_CreateTextArea(UIInstance instance,
     return reinterpret_cast<UIControlHandle>(static_cast<Control*>(ctl.get()));
 }
 
+// ── CodeEditor C API（CR20261224001） ──
+UIControlHandle UICornerstone_CreateCodeEditor(UIInstance instance,
+    float x, float y, float w, float h, float xScale, float yScale)
+{
+    if (!instance || !instance->initialized) return nullptr;
+    auto ctl = std::make_shared<CodeEditor>(instance->bench, SRect(x, y, w, h), xScale, yScale);
+    instance->bench->addControl(ctl);
+    ctl->create();
+    ctl->setVisible(true);
+    return reinterpret_cast<UIControlHandle>(static_cast<Control*>(ctl.get()));
+}
+
+static CodeEditor* codeEditorOfNoAssert(UIInstance instance, UIControlHandle handle) {
+    if (!instance || !handle) return nullptr;
+    Control* ctl = static_cast<Control*>(handle);
+    if (!instance->ownsControl(ctl)) return nullptr;
+    return dynamic_cast<CodeEditor*>(ctl);
+}
+
+int UICornerstone_CodeEditorLoadStyleDefs(UIInstance instance, UIControlHandle ctl, const char* json) {
+    CodeEditor* editor = codeEditorOfNoAssert(instance, ctl);
+    if (!editor || !json) return 0;
+    return editor->loadStyleDefs(std::string(json));
+}
+
+int UICornerstone_CodeEditorSetStyleSpans(UIInstance instance, UIControlHandle ctl,
+    const UICodeEditorStyleSpan* spans, int count) {
+    if (!instance || !ctl || count < 0) return 0;
+    if (count > 0 && !spans) return 0;
+    CodeEditor* editor = codeEditorOfNoAssert(instance, ctl);
+    if (!editor) return 0;
+    if (count == 0) return editor->setStyleSpans(nullptr, 0);
+    std::vector<CodeEditorStyleInput> input;
+    input.reserve(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        CodeEditorStyleInput item;
+        item.start = spans[i].start;
+        item.end = spans[i].end;
+        item.styleName = spans[i].styleName;
+        item.foreground = SColor(static_cast<int>(spans[i].foreground.r),
+                                 static_cast<int>(spans[i].foreground.g),
+                                 static_cast<int>(spans[i].foreground.b),
+                                 static_cast<int>(spans[i].foreground.a));
+        input.push_back(item);
+    }
+    return editor->setStyleSpans(input.data(), count);
+}
+
 UIControlHandle UICornerstone_CreateWinFrame(UIInstance instance,
     const char* title, float x, float y, float w, float h,
     float xScale, float yScale)
@@ -4272,6 +4321,7 @@ int UICornerstone_GetControlType(UIInstance instance, UIControlHandle ctl, char*
         case ControlType::ListView:      type = PropertyNames::kControlTypeListView; break;
         case ControlType::StatusBar:     type = PropertyNames::kControlTypeStatusBar; break;
         case ControlType::TabControl:    type = PropertyNames::kControlTypeTabControl; break;
+        case ControlType::CodeEditor:    type = PropertyNames::kControlTypeCodeEditor; break;
         case ControlType::HandleControl: type = PropertyNames::kControlTypeHandleControl; break;
         default:                         break;
     }

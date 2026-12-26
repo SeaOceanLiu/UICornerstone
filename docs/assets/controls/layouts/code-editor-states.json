@@ -1,0 +1,308 @@
+{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "colors": {
+        "background": {
+          "normal": "#10141C"
+        }
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "shotTitle",
+          "rect": {
+            "x": 28,
+            "y": 14,
+            "w": 660,
+            "h": 32
+          },
+          "caption": "4.25 CodeEditor · focus & selection",
+          "font": {
+            "size": 22
+          },
+          "colors": {
+            "text": {
+              "normal": "#F5F8FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "shotSub",
+          "rect": {
+            "x": 28,
+            "y": 46,
+            "w": 660,
+            "h": 20
+          },
+          "caption": "Focused current-line highlight vs selection background overriding current line",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "lblS1",
+          "rect": {
+            "x": 28,
+            "y": 74,
+            "w": 320,
+            "h": 20
+          },
+          "caption": "focused · current-line-highlight: true",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceS1",
+          "rect": {
+            "x": 28,
+            "y": 98,
+            "w": 324,
+            "h": 216
+          },
+          "text": "int main() {\n    std::string msg = \"select me\";\n    return 0;\n}",
+          "line-height": 22,
+          "show-line-numbers": true,
+          "current-line-highlight": true,
+          "gutter-min-width": 48,
+          "gutter-padding": 8,
+          "gutter-border-width": 1,
+          "scrollbar-thickness": 10,
+          "font-size": 16,
+          "colors": {
+            "background": "#171B22",
+            "border": "#3C4655",
+            "text": "#DCE5F2"
+          },
+          "gutter-background": "#1B1F27",
+          "gutter-text-color": "#9AA7B8",
+          "gutter-border-color": "#3C4655",
+          "current-line-background": "#212B3A",
+          "selection-background": "#2A4A7A"
+        },
+        {
+          "type": "label",
+          "id": "lblS2",
+          "rect": {
+            "x": 368,
+            "y": 74,
+            "w": 320,
+            "h": 20
+          },
+          "caption": "current-line-highlight: false · selection",
+          "font": {
+            "size": 12
+          },
+          "colors": {
+            "text": {
+              "normal": "#94A3B8"
+            }
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceS2",
+          "rect": {
+            "x": 368,
+            "y": 98,
+            "w": 324,
+            "h": 216
+          },
+          "text": "int main() {\n    std::string msg = \"select me\";\n    return 0;\n}",
+          "line-height": 22,
+          "show-line-numbers": true,
+          "current-line-highlight": false,
+          "gutter-min-width": 48,
+          "gutter-padding": 8,
+          "gutter-border-width": 1,
+          "scrollbar-thickness": 10,
+          "font-size": 16,
+          "colors": {
+            "background": "#171B22",
+            "border": "#3C4655",
+            "text": "#DCE5F2"
+          },
+          "gutter-background": "#1B1F27",
+          "gutter-text-color": "#9AA7B8",
+          "gutter-border-color": "#3C4655",
+          "current-line-background": "#212B3A",
+          "selection-background": "#2A4A7A"
+        }
+      ]
+    }
+  ],
+  "_codeEditorDefs": [
+    {
+      "id": "ceS1",
+      "json": {
+        "version": 1,
+        "name": "cpp-dark",
+        "styles": {
+          "keyword": {
+            "foreground": "#569CD6"
+          },
+          "type": {
+            "foreground": "#4EC9B0"
+          },
+          "comment": {
+            "foreground": "#6A9955"
+          },
+          "string": {
+            "foreground": "#CE9178"
+          },
+          "number": {
+            "foreground": "#B5CEA8"
+          },
+          "preproc": {
+            "foreground": "#C586C0"
+          }
+        }
+      }
+    },
+    {
+      "id": "ceS2",
+      "json": {
+        "version": 1,
+        "name": "cpp-dark",
+        "styles": {
+          "keyword": {
+            "foreground": "#569CD6"
+          },
+          "type": {
+            "foreground": "#4EC9B0"
+          },
+          "comment": {
+            "foreground": "#6A9955"
+          },
+          "string": {
+            "foreground": "#CE9178"
+          },
+          "number": {
+            "foreground": "#B5CEA8"
+          },
+          "preproc": {
+            "foreground": "#C586C0"
+          }
+        }
+      }
+    }
+  ],
+  "_codeEditorSpans": [
+    {
+      "id": "ceS1",
+      "spans": [
+        {
+          "start": 0,
+          "end": 3,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 17,
+          "end": 20,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 22,
+          "end": 28,
+          "styleName": "type",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 35,
+          "end": 46,
+          "styleName": "string",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 52,
+          "end": 58,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 59,
+          "end": 60,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        }
+      ]
+    },
+    {
+      "id": "ceS2",
+      "spans": [
+        {
+          "start": 0,
+          "end": 3,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 17,
+          "end": 20,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 22,
+          "end": 28,
+          "styleName": "type",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 35,
+          "end": 46,
+          "styleName": "string",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 52,
+          "end": 58,
+          "styleName": "keyword",
+          "foreground": "#DCE5F2FF"
+        },
+        {
+          "start": 59,
+          "end": 60,
+          "styleName": "number",
+          "foreground": "#DCE5F2FF"
+        }
+      ]
+    }
+  ],
+  "_clicks": [
+    {
+      "x": 161,
+      "y": 157
+    }
+  ],
+  "_codeEditorSelect": [
+    {
+      "id": "ceS2",
+      "start": 17,
+      "end": 46
+    }
+  ]
+}

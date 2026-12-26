@@ -121,6 +121,7 @@ bool isKnownBoolThemeKey(const string& k) {
            k == PropertyNames::kClipShape || k == PropertyNames::kClipChildren ||
            k == PropertyNames::kTransparent || k == PropertyNames::kReadOnly ||
            k == PropertyNames::kWordWrap || k == PropertyNames::kAutoScroll ||
+           k == PropertyNames::kShowLineNumbers || k == PropertyNames::kCurrentLineHighlight ||
            k == PropertyNames::kVisible || k == PropertyNames::kEnabled;
 }
 // CR20261130002：显式布尔采集白名单（主题相关、无副作用）
@@ -838,9 +839,15 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
         scanGroup("text", PropertyNames::kText);
         scanGroup("text-shadow", PropertyNames::kTextShadow);
     }
-    const char* direct[] = {"background","border","text","text-shadow"};
-    const char* directProp[] = {PropertyNames::kBackground, PropertyNames::kBorder, PropertyNames::kText, PropertyNames::kTextShadow};
-    for (int i=0;i<4;++i) if (j.contains(direct[i]) && j[direct[i]].is_string()) {
+    const char* direct[] = {"background","border","text-shadow",
+                            PropertyNames::kGutterBackground, PropertyNames::kGutterTextColor,
+                            PropertyNames::kGutterBorderColor, PropertyNames::kCurrentLineBackground,
+                            PropertyNames::kSelectionBackground};
+    const char* directProp[] = {PropertyNames::kBackground, PropertyNames::kBorder, PropertyNames::kTextShadow,
+                                PropertyNames::kGutterBackground, PropertyNames::kGutterTextColor,
+                                PropertyNames::kGutterBorderColor, PropertyNames::kCurrentLineBackground,
+                                PropertyNames::kSelectionBackground};
+    for (int i=0;i<static_cast<int>(sizeof(direct)/sizeof(direct[0]));++i) if (j.contains(direct[i]) && j[direct[i]].is_string()) {
         SColor c; if (parseColorValue(j[direct[i]].get<string>(), c)) e[directProp[i]] = colorToStr(c);
     }
     if (j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object()) {
@@ -849,6 +856,16 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
         if (f.contains("size") && f["size"].is_number()) e[PropertyNames::kFontSize] = to_string(f["size"].get<int>());
     }
     if (j.contains(PropertyNames::kFontSize) && j[PropertyNames::kFontSize].is_number()) e[PropertyNames::kFontSize] = to_string(j[PropertyNames::kFontSize].get<int>());
+    {
+        const char* numericKeys[] = {
+            PropertyNames::kLineHeight, PropertyNames::kJsonScrollBarThickness,
+            PropertyNames::kGutterWidth, PropertyNames::kGutterMinWidth,
+            PropertyNames::kGutterPadding, PropertyNames::kGutterBorderWidth
+        };
+        for (const char* nk : numericKeys) {
+            if (j.contains(nk) && j[nk].is_number()) e[nk] = j[nk];
+        }
+    }
     if (j.contains(PropertyNames::kFontStyle) && j[PropertyNames::kFontStyle].is_string()) e[PropertyNames::kFontStyle] = j[PropertyNames::kFontStyle].get<string>();
     if (j.contains(PropertyNames::kContentPadding)) {
         const json& p = j[PropertyNames::kContentPadding];
@@ -908,7 +925,9 @@ void ThemeRuntime::recordExplicitNumber(Control* ctl, const char* prop, double v
 }
 
 void ThemeRuntime::recordExplicitString(Control* ctl, const char* prop, const std::string& v) {
-    if (ctl && prop) m_explicit[ctl][prop] = v;
+    // CR20261224002：kTextContent 与 kText 共用 "text"；文本内容属于控件状态，不作为主题显式覆盖采集/回放。
+    if (!ctl || !prop || strcmp(prop, PropertyNames::kTextContent) == 0) return;
+    m_explicit[ctl][prop] = v;
 }
 
 void ThemeRuntime::recordExplicitBool(Control* ctl, const char* prop, bool v) {
@@ -1004,6 +1023,11 @@ void ThemeRuntime::replayExplicit(Control* ctl) {
     for (auto& kv : it->second.items()) {
         const string& key = kv.key();
         const json& v = kv.value();
+        if (key == PropertyNames::kTextContent && v.is_string()) {
+            // CR20261224002：仅显式文字色（颜色串）可按 "text" 回放；历史遗留非颜色内容绝不回放为文本。
+            SColor probe;
+            if (!parseColorValue(v.get<string>(), probe)) continue;
+        }
         if (explicitValueMatches(ctl, key, v)) continue;
         if (key == PropertyNames::kFont && v.is_string()) {
             applyFontToControl(ctl, v.get<string>(), 0);

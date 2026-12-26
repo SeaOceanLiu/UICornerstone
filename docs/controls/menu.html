@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.14 Menu - UICornerstone v1.3.0 用户手册</title>
+<title>4.15 Menu - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/menu.html"></script>
 </head>
@@ -13,20 +13,20 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.14 Menu（菜单：MenuBar / MenuPanel / MenuItem）</h1>
+<h1>4.15 Menu（菜单：MenuBar / MenuPanel / MenuItem）</h1>
 
 <p>菜单系统由三件套组成：<strong>MenuBar</strong>（顶级菜单栏）、<strong>MenuPanel</strong>（下拉面板，支持嵌套子菜单）、<strong>MenuItem</strong>（菜单项，支持 Normal / Separator / SubMenu）。三者均继承 <code>ControlImpl</code>。支持「菜单模式」：点击展开后鼠标移动自动切换顶级菜单。</p>
 
 <div class="note">缩放联动：MenuBar 与下拉面板字号随复合缩放系数重建（Bar 变化经共享字体传播到各面板、嵌套子菜单）。详见 <a href="../advanced/canvas-scale.html">5.6.6</a>。</div>
 
-<p><strong>布局模式（v1.1.1 增强）</strong>：MenuBar 有两种定位模式——<strong>顶层模式</strong>（默认，挂到画布顶层 Bench 时全宽贴顶）与<strong>容器内模式</strong>（挂入 panel / v-flow 等布局引擎容器时自动切换手动定位，participant 由布局引擎重排，无需 JSON 显式 <code>manual-position</code>）。弹出下拉面板始终挂到顶层（不被容器遮挡），详见 <a href="#4-14-7">4.14.7（v1.1.1 新增）</a>。</p>
+<p><strong>布局模式（v1.1.1 增强）</strong>：MenuBar 有两种定位模式——<strong>顶层模式</strong>（默认，挂到画布顶层 Bench 时全宽贴顶）与<strong>容器内模式</strong>（挂入 panel / v-flow 等布局引擎容器时自动切换手动定位，participant 由布局引擎重排，无需 JSON 显式 <code>manual-position</code>）。弹出下拉面板始终挂到顶层（不被容器遮挡），详见 <a href="#4-15-7">4.15.7（v1.1.1 新增）</a>。</p>
 
 <figure>
   <img src="../assets/controls/menu-overview.png" alt="MenuBar 菜单栏" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>File 菜单展开后的菜单项、快捷键和分隔线。</figcaption>
 </figure>
 
-<h2>4.14.1 控件的创建</h2>
+<h2>4.15.1 控件的创建</h2>
 
 <pre><code>// C++（三件套 + Builder）
 MenuItem(Control* parent, MenuItemType type = MenuItemType::Normal, float xScale = 1.0f, float yScale = 1.0f);
@@ -48,7 +48,7 @@ UIControlHandle bar   = UICornerstone_CreateMenuBar(g_inst, 0, 0, 800, 32, 1.0f,
 UICornerstone_MenuBarAddMenu(g_inst, bar, "File", panel);</code></pre>
 
 
-<h2>4.14.2 控件的属性（C ABI 属性系统）</h2>
+<h2>4.15.2 控件的属性（C ABI 属性系统）</h2>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>说明</th></tr>
@@ -70,7 +70,7 @@ UICornerstone_MenuBarAddMenu(g_inst, bar, "File", panel);</code></pre>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
 
-<h3>4.14.2.1 item 级属性（C ABI，item-id 定位模式）</h3>
+<h3>4.15.2.1 item 级属性（C ABI，item-id 定位模式）</h3>
 <p>Menu 的逐项增强属性挂在 <strong>MenuPanel</strong> 上：先 <code>SetString("item-id", id)</code> 定位目标菜单项，随后 item 级属性作用于该菜单项。MenuItem 自身也支持 <code>SetString("item-id", id)</code> 设置其定位 id（编程式创建时便于后续定位）。</p>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认</th><th>说明</th></tr>
@@ -85,7 +85,7 @@ UICornerstone_MenuBarAddMenu(g_inst, bar, "File", panel);</code></pre>
 </table>
 
 
-<h2>4.14.3 控件的回调</h2>
+<h2>4.15.3 控件的回调</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -93,7 +93,7 @@ UICornerstone_MenuBarAddMenu(g_inst, bar, "File", panel);</code></pre>
 </table>
 
 
-<h2>4.14.4 JSON 语法</h2>
+<h2>4.15.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "menu-bar",
@@ -125,7 +125,7 @@ UICornerstone_MenuBarAddMenu(g_inst, bar, "File", panel);</code></pre>
     { "type": "button", "id": "belowBtn", "caption": "OK", "rect": { "w": 0, "h": 32 } }
   ] }</code></pre>
 
-<h3>4.14.4.14 item 增强（行前置控件容器 + 逐 Item 字号/行高）</h3>
+<h3>4.15.4.14 item 增强（行前置控件容器 + 逐 Item 字号/行高）</h3>
 <p>Menu 二期增强（2026-08 实施）支持：</p>
 <ul>
 <li><strong>行前置控件容器</strong>：JSON 键 <code>leadingControl</code>（任意控件类型，如 <code>check-box</code> / <code>image</code>）。容器正方形、边长 = 该行字体高度、水平居中于 icon 区、垂直居中于行；面板有容器行时保留 icon 区（宽 = max(各行字体高度, 20)），无容器时 icon 区宽为 0（文本起点 = 左内边距 20，无 gap 预留）。</li>
@@ -152,7 +152,7 @@ UICornerstone_MenuItemSetLeadingGap(g_inst, item, 10.0f);      // 1=成功 0=非
 //                GetPtr/GetFloat 读回</code></pre>
 <p>借用语义：调用方保证槽控件生命周期；替换/解除会摘树并清 focus/capture。MenuPanel 的 <code>item-id</code> + <code>item-leading-control</code> 属性路径保留，并与 MenuItem 共用同一校验。</p>
 
-<h2>4.14.5 C++ Binding / 核心库样例</h2>
+<h2>4.15.5 C++ Binding / 核心库样例</h2>
 
 <pre><code>// 核心库（Builder 链式组装）
 g_filePanel = MenuPanelBuilder()
@@ -180,7 +180,7 @@ item.SetString(PropertyNames::kCaption, "Open");
 item.SetCallback("click", [](const Event&){ /* ... */ });</code></pre>
 
 
-<h2>4.14.6 C ABI 调用样例</h2>
+<h2>4.15.6 C ABI 调用样例</h2>
 
 <pre><code>// Menu 三件套：MenuBar + MenuPanel + MenuItem（type: 0=Normal, 1=Separator, 2=SubMenu）
 UIControlHandle file = UICornerstone_CreateMenuPanel(g_inst, 1.0f, 1.0f);
@@ -200,7 +200,7 @@ UICornerstone_SetCallback(g_inst, open, "click", onOpen, NULL);
 
 // 动态增删（P0-98）：SetCallback 即时生效（无需布局绑定）；移除项用 RemoveItem（完整移除，句柄失效）
 UICornerstone_MenuPanelRemoveItem(g_inst, file, open);</code></pre>
-<h2>4.14.7 布局模式与弹出置顶（v1.1.1 增强）</h2>
+<h2>4.15.7 布局模式与弹出置顶（v1.1.1 增强）</h2>
 
 <p><strong>布局模式</strong>：MenuBar 挂到画布顶层（Bench）时 = <em>顶层模式</em>，全宽贴顶（宽=父宽、顶部=0、高=bar-height）。挂入 panel / v-flow 等布局引擎容器时，<code>setParent</code> 自动切换为手动定位——放弃全宽重置，rect 完全由布局引擎驱动，可作为 v-flow 内的一行（多菜单栏 / 工具栏式布局），<strong>无需显式 <code>manual-position</code></strong>。</p>
 
@@ -223,7 +223,7 @@ UICornerstone_MenuPanelRemoveItem(g_inst, file, open);</code></pre>
 
 
 <details class="methods">
-<summary>4.14.8 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.15.8 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 
@@ -270,8 +270,8 @@ UICornerstone_MenuPanelRemoveItem(g_inst, file, open);</code></pre>
 
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本实际被裁剪时悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
 <div class="chapter-nav">
-  <a href="luotiani.html">← 4.13 LuotiAni（动画）</a>
-  <a href="numericupdown.html">下一节：4.15 NumericUpDown →</a>
+  <a href="luotiani.html">← 4.14 LuotiAni（动画）</a>
+  <a href="numericupdown.html">下一节：4.16 NumericUpDown →</a>
 </div>
 
 </div>

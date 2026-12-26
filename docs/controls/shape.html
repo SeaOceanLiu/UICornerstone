@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.19 Shape（形状） - UICornerstone v1.3.0 用户手册</title>
+<title>4.20 Shape（形状） - UICornerstone v1.3.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/shape.html"></script>
 </head>
@@ -13,7 +13,7 @@
 <div id="sidebar"></div>
 <div id="content">
 
-<h1>4.19 Shape（形状）</h1>
+<h1>4.20 Shape（形状）</h1>
 
 <p>Shape 纯绘制控件：七种图元（rect/<code>kShapeFilledRect</code>/round-rect/<code>kShapeCircle</code>/ellipse/<code>kShapePolyline</code>/polygon，空心与环带），支持<strong>多图元组合</strong>（单控件拼合复杂图形）与背景色。无事件/无子控件。继承链：<code>Shape → ControlImpl → Control</code>。设计文档见 <code>design/Shape_Design.md</code>。</p>
 
@@ -22,7 +22,7 @@
   <figcaption>circle、round-rect、rect、ellipse 四种形状。</figcaption>
 </figure>
 
-<h2>4.19.1 控件的创建</h2>
+<h2>4.20.1 控件的创建</h2>
 
 <pre><code>// C++
 auto s = ShapeBuilder(nullptr, SRect(40, 40, 90, 90))
@@ -38,7 +38,7 @@ UICornerstone_ShapeAddPrimitive(g_inst, s, "circle", 10, 10, 40, 40);
 { "type": "shape", "rect": [40, 40, 90, 90], "shape": "circle",
   "fill": "#3B82F6", "stroke": "#1E293B", "line-width": 2 }</code></pre>
 
-<h2>4.19.2 控件的属性</h2>
+<h2>4.20.2 控件的属性</h2>
 
 <table>
 <tr><th>属性/字段</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -52,7 +52,7 @@ UICornerstone_ShapeAddPrimitive(g_inst, s, "circle", 10, 10, 40, 40);
 <tr><td><code>clip</code></td><td><code>kClipShape</code></td><td>Bool</td><td>true</td><td>图元绘制裁剪到控件 rect（CR20261117001）；false 保留旧溢出行为</td></tr>
 </table>
 
-<h2>4.19.3 控件的回调 / 事件</h2>
+<h2>4.20.3 控件的回调 / 事件</h2>
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
@@ -66,7 +66,7 @@ UICornerstone_ShapeAddPrimitive(g_inst, s, "circle", 10, 10, 40, 40);
 
 
 
-<h2>4.19.4 JSON 语法</h2>
+<h2>4.20.4 JSON 语法</h2>
 
 <pre><code>{
   "type": "shape", "id": "house", "rect": { "x": 40, "y": 300, "w": 150, "h": 130 },
@@ -85,14 +85,14 @@ UICornerstone_ShapeAddPrimitive(g_inst, s, "circle", 10, 10, 40, 40);
 <tr><td><code>primitives</code></td><td>Array</td><td>多图元组合（非空替代单图元）</td></tr>
 </table>
 
-<h2>4.19.5 C++ Binding 样例</h2>
+<h2>4.20.5 C++ Binding 样例</h2>
 
 <pre><code>auto s = ui->CreateShape(40, 300, 150, 130);
 s.SetEnum(PropertyNames::kShape, "round-rect");
 s.SetColor(PropertyNames::kFill, SColor(52, 211, 153));
 s.SetFloat(PropertyNames::kLineWidthProp, 2.0f);</code></pre>
 
-<h2>4.19.6 C ABI 调用样例</h2>
+<h2>4.20.6 C ABI 调用样例</h2>
 
 <pre><code>UIControlHandle s = UICornerstone_CreateShape(g_inst, 40, 300, 150, 130, 1.0f, 1.0f);
 UICornerstone_SetEnum(g_inst, s, "shape", "circle");
@@ -103,7 +103,7 @@ UICornerstone_ShapeSetPrimitiveFloat(g_inst, s, p, "radius", 10.0f);</code></pre
 
 
 <details class="methods">
-<summary>4.19.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+<summary>4.20.7 控件的方法（核心引擎内部 API，点击展开）</summary>
 
 <div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
 <table>
@@ -123,7 +123,7 @@ UICornerstone_ShapeSetPrimitiveFloat(g_inst, s, p, "radius", 10.0f);</code></pre
 
 
 
-<h2>4.19.8 柔光阴影（box-shadow）</h2>
+<h2>4.20.8 柔光阴影（box-shadow）</h2>
 <p>Shape 复用通用 <code>box-shadow</code>：预烘焙柔光、9-slice 缓存，只绘制在控件矩形外侧，不覆盖图元/描边，不改变布局与命中。V1 按<b>控件包围盒（bbox）</b>生成阴影，不跟随圆/椭圆/多边形轮廓；需要轮廓发光时按图元拆分为多个 Shape 或后续 V2 opt-in。</p>
 <figure>
   <img src="../assets/controls/shape-shadow.png" alt="Shape box-shadow 对比：无阴影 vs 柔光阴影（round-rect 与 circle；circle 阴影按 bbox 绘制）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
@@ -139,7 +139,7 @@ UICornerstone_ShapeSetPrimitiveFloat(g_inst, s, p, "radius", 10.0f);</code></pre
 <div class="note">示例截图为对称阴影（<code>offset-y=0</code>），便于观察柔光范围与 bbox 边界。当前 9-slice 实现中 <code>offset&gt;0</code> 会整体平移阴影纹理（含透明中心），视觉上阴影与控件底边会出现与 offset 等宽的间隔；这是既有实现行为，不属于本 CR 的 Shape 特例。</div>
 <div class="note">CR20261116002：状态键 <code>hover/pressed/disabled</code> 可用（部分继承 normal，状态 <code>color</code> alpha=0 关闭该状态）；Shape 为纯绘制控件、无事件，通常保持 normal，状态阴影主要由宿主程序或主题状态切换驱动。运行时状态键见<a href="../appendix/properties.html">属性速查表</a>。CR20261112001：<code>blur=0</code> 为硬边。</div>
 
-<h2>4.19.9 图元裁剪（clip）</h2>
+<h2>4.20.9 图元裁剪（clip）</h2>
 <p>默认 <code>clip=true</code>：单图元与 <code>primitives[]</code> 的绘制统一裁剪到控件 <code>getDrawRect()</code>，越界的 fill/stroke/points 不再覆盖相邻控件；<code>clip=false</code> 保留旧版溢出行为，便于兼容旧布局。裁剪只影响图元绘制：<b>box-shadow、背景、边框/焦点环、子控件均不受影响</b>；父容器 <code>clip-children</code> 的裁剪会自动求交集。</p>
 <figure>
   <img src="../assets/controls/shape-clip.png" alt="Shape clip 对比：默认裁剪 vs clip=false 溢出；polygon points 越界裁剪" style="max-width:100%;border:1px solid #333;border-radius:8px;">
@@ -153,8 +153,8 @@ UICornerstone_ShapeSetPrimitiveFloat(g_inst, s, p, "radius", 10.0f);</code></pre
 <div class="note">硬裁剪：描边正好压在 rect 边界时可能被裁掉半像素，属预期。`clip` 为 Shape 专用键，与 Panel 的 <code>clip-children</code> 语义不同；C ABI/Binding 无新增函数，使用 <code>SetBool/GetBool("clip")</code>。</div>
 
 <div class="chapter-nav">
-  <a href="scrollbar.html">← 4.18 ScrollBar</a>
-  <a href="slider.html">下一节：4.20 Slider →</a>
+  <a href="scrollbar.html">← 4.19 ScrollBar</a>
+  <a href="slider.html">下一节：4.21 Slider →</a>
 </div>
 
 </div>

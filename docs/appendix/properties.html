@@ -62,10 +62,10 @@
 <h3>7.1.1 视觉能力矩阵（按控件类型）</h3>
 <p class="note">矩阵已迁移至用户手册 <a href="declarative-syntax.html">6 声明式 UI 语法速查表 → 6.3.1 视觉能力矩阵（按控件类型）</a>（唯一权威来源，避免双份漂移）。本表为运行时属性键全量参考。</p>
 <p class="note">布局 JSON 的 <code>colors</code> 组为状态对象（<code>{normal,hover,pressed,disabled}</code> 按类型态子集）；顶层 <code>text-shadow</code> 布局键已移除（文本阴影色统一经 <code>colors.text-shadow</code>；运行时属性键 <code>text-shadow</code> 仍可用）。</p>
-<p class="note"><b>CR20261215003 placeholder 着色</b>：EditBox / TextArea / ComboBox / NumericUpDown（含 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 叶 part）的 <code>placeholder</code> 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段：默认正文色 <code>#DBDBDBFF</code> 未定制或按字节值相等时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>；显式透明保持透明；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>）；主题非默认正文色时跟随、改回默认色后回落，显式 <code>colors.text</code> 受主题显式值保护。TextArea 多行 placeholder 按 <code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap，超宽裁剪。详见 <a href="../controls/editbox.html">4.9.2.1</a> / <a href="../controls/textarea.html">4.24.2.1</a>。</p>
+<p class="note"><b>CR20261215003 placeholder 着色</b>：EditBox / TextArea / ComboBox / NumericUpDown（含 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 叶 part）的 <code>placeholder</code> 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段：默认正文色 <code>#DBDBDBFF</code> 未定制或按字节值相等时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>；显式透明保持透明；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>）；主题非默认正文色时跟随、改回默认色后回落，显式 <code>colors.text</code> 受主题显式值保护。TextArea 多行 placeholder 按 <code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap，超宽裁剪。详见 <a href="../controls/editbox.html">4.10.2.1</a> / <a href="../controls/textarea.html">4.25.2.1</a>。</p>
 
 <p class="note"><b>CR20261216001 组件实例整体缩放与通用圆角/边框/阴影</b>：不新增运行时属性键、PropertyNames、JSON 字段或 schema 字段。组件实例以模板根 <code>rect.w/h</code> 为设计尺寸 <code>D</code>、实例 <code>rect</code> 为外部 <code>R</code>，内部按 <code>S = parentScale × t × R/D</code> 缩放；外部 <code>GetRect</code>/父布局始终为 <code>R</code>。运行期调整缩放使用专用 C ABI <code>UICornerstone_SetControlScale/GetControlScale</code> 或 Binding <code>Control::SetScale*/GetScale*</code>（非属性键；<code>GetControlScale</code> 返回本地 <code>t</code>，两轴非法输入原子拒绝）。通用背景圆角、边框线宽与 <code>box-shadow</code> 圆角逻辑值按复合缩放 <code>min(sx,sy)</code> 缩放（默认 <code>scale=1</code> 视觉不变）。</p>
-<p class="note"><b>CR20261211005 context-menu-id（仅 JSON 键）</b>：控件 JSON 的 <code>"context-menu-id": "&lt;独立 ContextMenu id&gt;"</code> 延迟绑定独立菜单（全部控件创建后统一解析，顺序无关、多目标共享、销毁/reload 自动解绑）；与内嵌 <code>context-menu</code> 共存时显式 ID 优先并跳过内嵌；缺失/重复/非 ContextMenu/自引用仅运行期 warning，不回退旧绑定。该键<b>不是</b>运行时属性键，无新增 C ABI/Binding 函数；属性面板/运行时仍用 <code>SetPtr("context-menu", ...)</code> 或既有 <code>context-menu</code> 绑定。详见 <a href="../controls/contextmenu.html">4.7.4.2</a>。</p>
+<p class="note"><b>CR20261211005 context-menu-id（仅 JSON 键）</b>：控件 JSON 的 <code>"context-menu-id": "&lt;独立 ContextMenu id&gt;"</code> 延迟绑定独立菜单（全部控件创建后统一解析，顺序无关、多目标共享、销毁/reload 自动解绑）；与内嵌 <code>context-menu</code> 共存时显式 ID 优先并跳过内嵌；缺失/重复/非 ContextMenu/自引用仅运行期 warning，不回退旧绑定。该键<b>不是</b>运行时属性键，无新增 C ABI/Binding 函数；属性面板/运行时仍用 <code>SetPtr("context-menu", ...)</code> 或既有 <code>context-menu</code> 绑定。详见 <a href="../controls/contextmenu.html">4.8.4.2</a>。</p>
 
 <h2>7.2 按控件速查（字母序）</h2>
 
@@ -124,6 +124,31 @@
 <tr><td><code>vertical-align</code></td><td><code>kVerticalAlign</code></td><td>Enum</td><td><code>kAlignLowerCenter</code> / <code>kVAlignTop</code> / <code>kVAlignBottom</code></td></tr>
 </table>
 
+<h3>CodeEditor（类型 <code>code-editor</code>）</h3>
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int / Float 别名</td><td>16</td></tr>
+<tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum / FontSpec</td><td><code>maplemono-nf-cn-regular</code>（主题 <code>code-editor</code> 类别缺省回退等宽）</td></tr>
+<tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>自动（初始约 20）；显式设 22 可保持现有观感</td></tr>
+<tr><td><code>scroll-x</code> / <code>scroll-y</code></td><td><code>kScrollX</code> / <code>kScrollY</code></td><td>Int</td><td>0（逻辑 px）</td></tr>
+<tr><td><code>scrollbar-thickness</code></td><td><code>kJsonScrollBarThickness</code></td><td>Float</td><td>继承默认</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；<code>setText</code> 清 span 保留样式定义表、不触发 <code>text-changed</code>；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
+<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false；禁全部交互编辑入口（含 IME 提交/粘贴/剪切/Del），程序化 <code>setText</code> 仍允许</td></tr>
+<tr><td><code>show-line-numbers</code></td><td><code>kShowLineNumbers</code></td><td>Bool</td><td>true；false 时无 gutter（宽 0、不画背景/行号/边线）</td></tr>
+<tr><td><code>gutter-width</code></td><td><code>kGutterWidth</code></td><td>Float</td><td>0（自动）；&gt;0 固定总宽逻辑 px</td></tr>
+<tr><td><code>gutter-min-width</code></td><td><code>kGutterMinWidth</code></td><td>Float</td><td>48</td></tr>
+<tr><td><code>gutter-padding</code></td><td><code>kGutterPadding</code></td><td>Float</td><td>8</td></tr>
+<tr><td><code>gutter-border-width</code></td><td><code>kGutterBorderWidth</code></td><td>Float</td><td>1；0 不画边线</td></tr>
+<tr><td><code>gutter-background</code></td><td><code>kGutterBackground</code></td><td>Color</td><td><code>#1B1F27FF</code></td></tr>
+<tr><td><code>gutter-text-color</code></td><td><code>kGutterTextColor</code></td><td>Color</td><td><code>#9AA7B8FF</code></td></tr>
+<tr><td><code>gutter-border-color</code></td><td><code>kGutterBorderColor</code></td><td>Color</td><td><code>#3C4655FF</code></td></tr>
+<tr><td><code>current-line-highlight</code></td><td><code>kCurrentLineHighlight</code></td><td>Bool</td><td>true；仅聚焦且可见时绘制</td></tr>
+<tr><td><code>current-line-background</code></td><td><code>kCurrentLineBackground</code></td><td>Color</td><td><code>#212B3AFF</code>（不覆盖 gutter）</td></tr>
+<tr><td><code>selection-background</code></td><td><code>kSelectionBackground</code></td><td>Color</td><td><code>#2A4A7AFF</code>（强于当前行、覆盖当前行；不覆盖 gutter）</td></tr>
+<tr><td><code>colors</code></td><td><code>colors-input</code></td><td>Object</td><td>背景 <code>#171B22</code>/文字 <code>#DCE5F2</code>/边框 <code>#3C4655</code>（四态 background/border/text）</td></tr>
+</table>
+<p class="note">CodeEditor（CR20261224001）：不含 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code>；样式定义 JSON 与 span 仅走运行时 API（<code>loadStyleDefs</code>/<code>setStyleSpans</code>、C ABI <code>CodeEditorLoadStyleDefs/CodeEditorSetStyleSpans</code>），不进入 JSON schema / part-types / part JSON。文本变更清空 span 保留定义表；样式/span 操作不触发 <code>text-changed</code>、不改状态。</p>
+
 <h3>ColorPicker（类型 <code>color-picker</code>）</h3>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
@@ -141,13 +166,13 @@
 <h3>ComboBox（类型 <code>combo-box</code>）</h3>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
-<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
-<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
-<tr><td><code>item-selected</code></td><td><code>kItemSelected</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
-<tr><td><code>item-hover</code></td><td><code>kItemHover</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
-<tr><td><code>item-disabled</code></td><td><code>kItemDisabled</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
-<tr><td><code>list-bg</code></td><td><code>kListBg</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
-<tr><td><code>list-border</code></td><td><code>kListBorder</code></td><td>Color</td><td>见 4.6 属性表</td></tr>
+<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
+<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
+<tr><td><code>item-selected</code></td><td><code>kItemSelected</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
+<tr><td><code>item-hover</code></td><td><code>kItemHover</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
+<tr><td><code>item-disabled</code></td><td><code>kItemDisabled</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
+<tr><td><code>list-bg</code></td><td><code>kListBg</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
+<tr><td><code>list-border</code></td><td><code>kListBorder</code></td><td>Color</td><td>见 4.7 属性表</td></tr>
 <tr><td><code>cycle-enabled</code></td><td><code>kCycleEnabled</code></td><td>Bool</td><td>true</td></tr>
 <tr><td><code>editable</code></td><td><code>kEditable</code></td><td>Bool</td><td>false</td></tr>
 <tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>24 / 20</td></tr>
@@ -160,7 +185,7 @@
 <tr><td><code>selected-label</code></td><td><code>kSelectedLabel</code></td><td>String（只读）</td><td>当前选中项的 label</td></tr>
 <tr><td><code>list-panel</code></td><td><code>kListPanel</code></td><td>Ptr（只读）</td><td>下拉列表面板 / 滚动条句柄</td></tr>
 <tr><td><code>list-scroll-bar</code></td><td><code>kListScrollBar</code></td><td>Ptr（只读）</td><td>下拉列表面板 / 滚动条句柄</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
 <tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（颜色规则见 7.1 注）</td></tr>
 </table>
 
@@ -169,7 +194,7 @@
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
 <tr><td><code>context-menu</code></td><td><code>kPropContextMenu</code></td><td>Ptr</td><td>绑定在任意控件上的右键菜单（属性系统键）</td></tr>
 </table>
-<p>ContextMenu 为行为型浮层无独立属性系统键；菜单项内容/样式由 MenuPanel/MenuItem 体系承载（JSON <code>context-menu.items[]</code>：<code>caption / shortcut / type / icon</code>，见 4.7.4）。</p>
+<p>ContextMenu 为行为型浮层无独立属性系统键；菜单项内容/样式由 MenuPanel/MenuItem 体系承载（JSON <code>context-menu.items[]</code>：<code>caption / shortcut / type / icon</code>，见 4.8.4）。</p>
 <h3>Dialog / Popup / ConfirmPopup（类型 <code>dialog</code> / <code>popup</code> / <code>confirm-popup</code>）</h3>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
@@ -203,12 +228,12 @@
 <tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>Bool / String</td><td>false / "●"</td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false（P0-83：EditBox/TextArea 禁编辑，保留选择/复制/滚动）</td></tr>
 <tr><td><code>password-char</code></td><td><code>kPasswordChar</code></td><td>Bool / String</td><td>false / "●"</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
 <tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（颜色规则见 7.1 注）</td></tr>
 </table>
 
 <h3>HandleControl（无 JSON 类型）</h3>
-<p>核心类专属能力（C ABI 经 <code>UICornerstone_CreateHandleControl(inst, target, x, y, w, h, xScale, yScale)</code> 创建，无属性系统键名 / 无布局 JSON 分支）：手柄拖动调整目标控件尺寸。尺寸/颜色/显隐均为 C++ API（<code>setHandleSize</code> / <code>setMinSize</code> / <code>setHandleColor</code> 等，见 <a href="../controls/handlecontrol.html">4.10 HandleControl</a>）。</p>
+<p>核心类专属能力（C ABI 经 <code>UICornerstone_CreateHandleControl(inst, target, x, y, w, h, xScale, yScale)</code> 创建，无属性系统键名 / 无布局 JSON 分支）：手柄拖动调整目标控件尺寸。尺寸/颜色/显隐均为 C++ API（<code>setHandleSize</code> / <code>setMinSize</code> / <code>setHandleColor</code> 等，见 <a href="../controls/handlecontrol.html">4.11 HandleControl</a>）。</p>
 
 <h3>Label（类型 <code>label</code>）</h3>
 <table>
@@ -311,9 +336,9 @@
 <h3>NumericUpDown（类型 <code>numeric-up-down</code>）</h3>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
-<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见 4.13 属性表</td></tr>
-<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见 4.13 属性表</td></tr>
-<tr><td><code>arrow-pressed</code></td><td><code>kArrowPressed</code></td><td>Color</td><td>见 4.13 属性表</td></tr>
+<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见 4.14 属性表</td></tr>
+<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见 4.14 属性表</td></tr>
+<tr><td><code>arrow-pressed</code></td><td><code>kArrowPressed</code></td><td>Color</td><td>见 4.14 属性表</td></tr>
 <tr><td><code>button-width</code></td><td><code>kButtonWidth</code></td><td>Float</td><td>28</td></tr>
 <tr><td><code>decimals</code></td><td><code>kDecimals</code></td><td>Int</td><td>0</td></tr>
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0 / 100</td></tr>
@@ -337,7 +362,7 @@
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
 <tr><td><code>animation-speed</code></td><td><code>kAnimationSpeed</code></td><td>Float</td><td>0.1</td></tr>
 <tr><td><code>custom-text</code></td><td><code>kCustomText</code></td><td>String</td><td>空（需 <code>text-mode=custom</code>）</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>文本内容直达（P0-27c：设置时自动切换 <code>text-mode=custom</code>；与颜色键 <code>kText</code> 同名字、按通道区分）</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>文本内容直达（P0-27c：设置时自动切换 <code>text-mode=custom</code>；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放）</td></tr>
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>14</td></tr>
 <tr><td><code>progress</code></td><td><code>kProgress</code></td><td>Color</td><td>绿 / 灰 / 白</td></tr>
 <tr><td><code>background</code></td><td><code>kBackground</code></td><td>Color</td><td>绿 / 灰 / 白</td></tr>
@@ -359,10 +384,10 @@
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0 / 100</td></tr>
 <tr><td><code>range-max</code></td><td><code>kRangeMax</code></td><td>Float</td><td>0 / 100</td></tr>
 <tr><td><code>thickness</code></td><td><code>kThickness</code></td><td>Float</td><td>16</td></tr>
-<tr><td><code>track</code></td><td><code>kTrack</code></td><td>Color</td><td>见 4.16 属性表</td></tr>
-<tr><td><code>thumb</code></td><td><code>kThumb</code></td><td>Color</td><td>见 4.16 属性表</td></tr>
-<tr><td><code>thumb-hover</code></td><td><code>kThumbHover</code></td><td>Color</td><td>见 4.16 属性表</td></tr>
-<tr><td><code>thumb-pressed</code></td><td><code>kThumbPressed</code></td><td>Color</td><td>见 4.16 属性表</td></tr>
+<tr><td><code>track</code></td><td><code>kTrack</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
+<tr><td><code>thumb</code></td><td><code>kThumb</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
+<tr><td><code>thumb-hover</code></td><td><code>kThumbHover</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
+<tr><td><code>thumb-pressed</code></td><td><code>kThumbPressed</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
 <tr><td><code>value</code></td><td><code>kValue</code></td><td>Float</td><td>0</td></tr>
 </table>
 
@@ -394,13 +419,13 @@
 <tr><td><code>style</code></td><td><code>kSliderStyle</code></td><td>Enum</td><td><code>kOrientHorizontal</code> / <code>kOrientVertical</code></td></tr>
 <tr><td><code>tick-interval</code></td><td><code>kTickInterval</code></td><td>Float</td><td>0 / 8</td></tr>
 <tr><td><code>tick-length</code></td><td><code>kTickLength</code></td><td>Float</td><td>0 / 8</td></tr>
-<tr><td><code>track</code></td><td><code>kTrack</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
-<tr><td><code>track-fill</code></td><td><code>kTrackFill</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
-<tr><td><code>thumb</code></td><td><code>kThumb</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
-<tr><td><code>thumb-border</code></td><td><code>kThumbBorder</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
-<tr><td><code>thumb-hover</code></td><td><code>kThumbHover</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
-<tr><td><code>tick</code></td><td><code>kTick</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
-<tr><td><code>label</code></td><td><code>kLabelColor</code></td><td>Color</td><td>见 4.17 属性表</td></tr>
+<tr><td><code>track</code></td><td><code>kTrack</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
+<tr><td><code>track-fill</code></td><td><code>kTrackFill</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
+<tr><td><code>thumb</code></td><td><code>kThumb</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
+<tr><td><code>thumb-border</code></td><td><code>kThumbBorder</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
+<tr><td><code>thumb-hover</code></td><td><code>kThumbHover</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
+<tr><td><code>tick</code></td><td><code>kTick</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
+<tr><td><code>label</code></td><td><code>kLabelColor</code></td><td>Color</td><td>见 4.18 属性表</td></tr>
 <tr><td><code>track-thickness</code></td><td><code>kTrackThickness</code></td><td>Float</td><td>4 / 16</td></tr>
 <tr><td><code>thumb-size</code></td><td><code>kThumbSize</code></td><td>Float</td><td>4 / 16</td></tr>
 <tr><td><code>thumb-shape</code></td><td><code>kThumbShape</code></td><td>Enum</td><td><code>square</code>（默认）/ <code>circle</code>（CR20261209002）</td></tr>
@@ -428,7 +453,7 @@
 <tr><td><code>value</code></td><td><code>kValue</code></td><td>Float</td><td>0.5</td></tr>
 <tr><td><code>thickness</code></td><td><code>kThickness</code></td><td>Float</td><td>4 / 6</td></tr>
 </table>
-<p>布局参与（CR20261205001）：<code>linked-layout-mode=manual</code> 按组边界 linked（second 原右/下边界，不强制 parent 边缘）；<code>flow</code> 为 h/v-flow 权重/分段；<code>priority</code> 为其他 anchor/grid，linked 自动拉伸禁用。无 link 时退化为手柄模式。flow 引擎模式见 <a href="../controls/splitter.html#4-21-8">4.21.8</a>，组边界见 <a href="../controls/splitter.html#4-21-7">4.21.7</a>。</p>
+<p>布局参与（CR20261205001）：<code>linked-layout-mode=manual</code> 按组边界 linked（second 原右/下边界，不强制 parent 边缘）；<code>flow</code> 为 h/v-flow 权重/分段；<code>priority</code> 为其他 anchor/grid，linked 自动拉伸禁用。无 link 时退化为手柄模式。flow 引擎模式见 <a href="../controls/splitter.html#4-22-8">4.22.8</a>，组边界见 <a href="../controls/splitter.html#4-22-7">4.22.7</a>。</p>
 
 <h3>StatusBar（类型 <code>status-bar</code>）</h3>
 <table>
@@ -464,7 +489,7 @@
 <tr><td><code>scroll-x</code></td><td><code>kScrollX</code></td><td>Int</td><td>0</td></tr>
 <tr><td><code>scroll-y</code></td><td><code>kScrollY</code></td><td>Int</td><td>0</td></tr>
 <tr><td><code>scrollbar-thickness</code></td><td><code>kScrollbarThickness</code></td><td>Float</td><td>16</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
 <tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（多行：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap；颜色规则见 7.1 注）</td></tr>
 <tr><td><code>word-wrap</code></td><td><code>kWordWrap</code></td><td>Bool</td><td>—</td></tr>
 <tr><td><code>auto-scroll</code></td><td><code>kAutoScroll</code></td><td>Bool</td><td>false</td></tr>
@@ -504,7 +529,7 @@
 <tr><td><code>collapse</code></td><td><code>kTreeCollapse</code></td><td>String（命令式）</td><td>按节点 id 展开 / 折叠</td></tr>
 </table>
 <p>节点数据经布局 JSON <code>"items": [{"id","label","expanded","userData","children":[...]}]</code> 声明（见 6.3 tree-view）；编程式用 C ABI <code>CreateTreeView</code> + 核心 TreeView API。
-item 增强：<code>leadingControl</code>（行前置控件容器，复用控件 JSON）/ <code>leadingGap</code> / <code>font</code>（逐 Item 字体）/ <code>size</code>（逐 Item 字号），见 4.21.4.1 与 4.21.2.1。</p>
+item 增强：<code>leadingControl</code>（行前置控件容器，复用控件 JSON）/ <code>leadingGap</code> / <code>font</code>（逐 Item 字体）/ <code>size</code>（逐 Item 字号），见 4.22.4.1 与 4.22.2.1。</p>
 
 <h3>WinFrame（类型 <code>win-frame</code>）</h3>
 <table>
@@ -519,11 +544,11 @@ item 增强：<code>leadingControl</code>（行前置控件容器，复用控件
 <tr><td><code>title-label</code></td><td><code>kTitleLabel</code></td><td>Ptr（只读）</td><td>标题 Label 句柄（<code>GetPtr</code> 直控其标准属性；各态色随控件状态生效）</td></tr>
 <tr><td><code>close-button</code></td><td><code>kCloseButton</code></td><td>Ptr（只读）</td><td>子控件句柄</td></tr>
 <tr><td><code>client-panel</code></td><td><code>kClientPanel</code></td><td>Ptr（只读）</td><td>子控件句柄</td></tr>
-<tr><td><code>win-frame-bg</code></td><td><code>kWinFrameBG</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
-<tr><td><code>win-frame-border</code></td><td><code>kWinFrameBorder</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
-<tr><td><code>title-bar-bg</code></td><td><code>kTitleBarBG</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
-<tr><td><code>title-text</code></td><td><code>kTitleText</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
-<tr><td><code>closed-text</code></td><td><code>kClosedText</code></td><td>Color</td><td>见 4.20 属性表</td></tr>
+<tr><td><code>win-frame-bg</code></td><td><code>kWinFrameBG</code></td><td>Color</td><td>见 4.21 属性表</td></tr>
+<tr><td><code>win-frame-border</code></td><td><code>kWinFrameBorder</code></td><td>Color</td><td>见 4.21 属性表</td></tr>
+<tr><td><code>title-bar-bg</code></td><td><code>kTitleBarBG</code></td><td>Color</td><td>见 4.21 属性表</td></tr>
+<tr><td><code>title-text</code></td><td><code>kTitleText</code></td><td>Color</td><td>见 4.21 属性表</td></tr>
+<tr><td><code>closed-text</code></td><td><code>kClosedText</code></td><td>Color</td><td>见 4.21 属性表</td></tr>
 </table>
 <p class="note"><b>CR20261203005 内嵌部件</b>：JSON 可写 <code>title-label</code>（font/font-size/colors/alignment/line-height/line-spacing-ratio/shadow）与 <code>close-button</code>（仅 <code>colors.background</code> 四态）；运行时仍以 <code>GetPtr("title-label"/"close-button")</code> 读写。内嵌配置优先于宿主同名键与 <code>colors.close-button</code> 别名，<code>caption</code> 由宿主 <code>title</code> 承担。</p>
 
@@ -598,6 +623,7 @@ item 增强：<code>leadingControl</code>（行前置控件容器，复用控件
 <tr><td><code>strikethrough</code></td><td><code>kFontStyleStrikethrough</code></td></tr>
 <tr><td><code>tab-control</code></td><td><code>kControlTypeTabControl</code></td></tr>
 <tr><td><code>text-area</code></td><td><code>kControlTypeTextArea</code></td></tr>
+<tr><td><code>code-editor</code></td><td><code>kControlTypeCodeEditor</code></td></tr>
 <tr><td><code>text-left</code></td><td><code>kLayoutTextLeft</code></td></tr>
 <tr><td><code>text-right</code></td><td><code>kLayoutTextRight</code></td></tr>
 <tr><td><code>tile</code></td><td><code>kScaleTypeTile</code></td></tr>
