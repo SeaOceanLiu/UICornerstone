@@ -17,6 +17,7 @@
 
 <p>ComboBox 是支持<strong>只读 / 可编辑</strong>双模式的下拉选择控件：闭合时显示当前选中项，展开时下拉列表（超出显示滚动条），支持循环切换（↑/↓/滚轮）。继承链：<code>ComboBox → EditBox → ControlImpl → Control</code>。</p>
 <p class="note">P0-85：只读模式对文本输入的拦截**仅在本控件聚焦时生效**（防只读显示文本被写）；未聚焦时放行事件链——同容器内其它聚焦输入框（如属性面板 EditBox）不受影响。</p>
+<p class="note">文本历史（CR20261226001）：可编辑模式下用户自由文本键入/退格/删除可撤销/重做（继承 EditBox 统一历史）；选项选择/程序化回填（<code>selectItem</code>/<code>setSelectedIndex</code>/<code>setSelectedValue</code>/Up/Down/滚轮/下拉点击/可编辑 Return 命中项等）不是撤销步骤，写入文本或触发 <code>selection-changed</code> 前清空文本历史并断开合并组；<code>setEditable</code> 状态变化双向清空历史。非可编辑或只读下自由文本编辑/undo/redo 及 C ABI <code>EditBoxCut/Paste/DeleteSelectedText</code> 均被拒绝，选项选择仍可用。</p>
 
 <div class="note">缩放联动：主框文本与下拉列表项共用同一字体（继承 EditBox），置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时字号随复合缩放系数重建。</div>
 
@@ -80,7 +81,7 @@ UIControlHandle combo = UICornerstone_CreateComboBox(g_inst, 20, 56, 300, 32, 1.
 <p class="note"><b>CR20261127001</b>：<code>SetInt/SetFloat("font-size", ...)</code> 与 JSON <code>font-size</code> 同效；ComboBox 未命中自有键的 int/float/bool/string 属性回退 <code>EditBox</code>。下拉列表空白区/滚动条外侧已吸收鼠标/触摸事件（CR20261127002）。</p>
 
 <h3>4.7.2.1 placeholder 颜色规则（CR20261215003）</h3>
-<p>ComboBox 继承 <code>EditBox::draw()</code>，placeholder 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值等于默认色时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>，例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#22C55EFF</code> → <code>#22C55E8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受主题显式值保护；<code>combo-box</code> 叶 part 的 <code>colors.text</code> + <code>placeholder</code> 同样生效。完整规则与舍入表见 <a href="editbox.html">4.10.2.1 EditBox placeholder 颜色规则</a>。</p>
+<p>ComboBox 继承 <code>EditBox::draw()</code>，placeholder 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值等于默认色时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>，例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#22C55EFF</code> → <code>#22C55E8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受主题显式值保护；<code>combo-box</code> 叶 part 的 <code>colors.text</code> + <code>placeholder</code> 同样生效。完整规则与舍入表见 <a href="editbox.html">4.10.2.2 EditBox placeholder 颜色规则</a>。</p>
 
 
 <h2>4.7.3 控件的回调</h2>

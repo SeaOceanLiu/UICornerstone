@@ -88,7 +88,17 @@ set(BAD_LAYOUTS
     bad_code_editor_word_wrap.json
     bad_code_editor_negative_gutter.json
     bad_code_editor_placeholder.json
-    bad_code_editor_bad_color.json)
+    bad_code_editor_bad_color.json
+    bad_text_tab_width_range.json
+    bad_code_editor_tab_width_zero.json
+    bad_text_tab_indent_type.json
+    bad_text_tab_width_float.json
+    bad_code_editor_tab_width_string.json)
+add_test(NAME text_tab_indent_ok
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/cr_text_tab_indent_ok.json")
 foreach(bad ${BAD_LAYOUTS})
     add_test(NAME "negative_${bad}"
         COMMAND validate_layout --strict

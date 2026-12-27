@@ -273,7 +273,7 @@ void NumericUpDown::setRange(double minVal, double maxVal) {
 void NumericUpDown::setStep(double step) { m_step = step > 0 ? step : ConstDef::NUMERICUPDOWN_DEFAULT_STEP; }
 void NumericUpDown::setPageStep(double ps) { m_pageStep = ps > 0 ? ps : ConstDef::NUMERICUPDOWN_DEFAULT_PAGESTEP; }
 void NumericUpDown::setDecimals(int n) { m_decimals = std::clamp(n, 0, ConstDef::NUMERICUPDOWN_DECIMALS_MAX); }
-void NumericUpDown::setReadOnly(bool ro) { m_readOnly = ro; }
+void NumericUpDown::setReadOnly(bool ro) { if (m_readOnly == ro) return; m_readOnly = ro; breakUndoMergeGroup(); }
 void NumericUpDown::setButtonWidth(float w) { m_buttonWidth = w; m_margin.right = 4.0f + m_buttonWidth; }
 void NumericUpDown::setArrowColor(SColor n, SColor h, SColor p) { m_arrowColor = n; m_arrowHoverColor = h; m_arrowPressColor = p; }
 void NumericUpDown::setOnValueChanged(OnValueChangedHandler handler) { m_onValueChanged = handler; }

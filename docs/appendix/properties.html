@@ -62,7 +62,7 @@
 <h3>7.1.1 视觉能力矩阵（按控件类型）</h3>
 <p class="note">矩阵已迁移至用户手册 <a href="declarative-syntax.html">6 声明式 UI 语法速查表 → 6.3.1 视觉能力矩阵（按控件类型）</a>（唯一权威来源，避免双份漂移）。本表为运行时属性键全量参考。</p>
 <p class="note">布局 JSON 的 <code>colors</code> 组为状态对象（<code>{normal,hover,pressed,disabled}</code> 按类型态子集）；顶层 <code>text-shadow</code> 布局键已移除（文本阴影色统一经 <code>colors.text-shadow</code>；运行时属性键 <code>text-shadow</code> 仍可用）。</p>
-<p class="note"><b>CR20261215003 placeholder 着色</b>：EditBox / TextArea / ComboBox / NumericUpDown（含 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 叶 part）的 <code>placeholder</code> 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段：默认正文色 <code>#DBDBDBFF</code> 未定制或按字节值相等时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>；显式透明保持透明；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>）；主题非默认正文色时跟随、改回默认色后回落，显式 <code>colors.text</code> 受主题显式值保护。TextArea 多行 placeholder 按 <code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap，超宽裁剪。详见 <a href="../controls/editbox.html">4.10.2.1</a> / <a href="../controls/textarea.html">4.25.2.1</a>。</p>
+<p class="note"><b>CR20261215003 placeholder 着色</b>：EditBox / TextArea / ComboBox / NumericUpDown（含 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 叶 part）的 <code>placeholder</code> 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段：默认正文色 <code>#DBDBDBFF</code> 未定制或按字节值相等时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>；显式透明保持透明；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>）；主题非默认正文色时跟随、改回默认色后回落，显式 <code>colors.text</code> 受主题显式值保护。TextArea 多行 placeholder 按 <code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap，超宽裁剪。详见 <a href="../controls/editbox.html">4.10.2.2</a> / <a href="../controls/textarea.html">4.25.2.2</a>。</p>
 
 <p class="note"><b>CR20261216001 组件实例整体缩放与通用圆角/边框/阴影</b>：不新增运行时属性键、PropertyNames、JSON 字段或 schema 字段。组件实例以模板根 <code>rect.w/h</code> 为设计尺寸 <code>D</code>、实例 <code>rect</code> 为外部 <code>R</code>，内部按 <code>S = parentScale × t × R/D</code> 缩放；外部 <code>GetRect</code>/父布局始终为 <code>R</code>。运行期调整缩放使用专用 C ABI <code>UICornerstone_SetControlScale/GetControlScale</code> 或 Binding <code>Control::SetScale*/GetScale*</code>（非属性键；<code>GetControlScale</code> 返回本地 <code>t</code>，两轴非法输入原子拒绝）。通用背景圆角、边框线宽与 <code>box-shadow</code> 圆角逻辑值按复合缩放 <code>min(sx,sy)</code> 缩放（默认 <code>scale=1</code> 视觉不变）。</p>
 <p class="note"><b>CR20261211005 context-menu-id（仅 JSON 键）</b>：控件 JSON 的 <code>"context-menu-id": "&lt;独立 ContextMenu id&gt;"</code> 延迟绑定独立菜单（全部控件创建后统一解析，顺序无关、多目标共享、销毁/reload 自动解绑）；与内嵌 <code>context-menu</code> 共存时显式 ID 优先并跳过内嵌；缺失/重复/非 ContextMenu/自引用仅运行期 warning，不回退旧绑定。该键<b>不是</b>运行时属性键，无新增 C ABI/Binding 函数；属性面板/运行时仍用 <code>SetPtr("context-menu", ...)</code> 或既有 <code>context-menu</code> 绑定。详见 <a href="../controls/contextmenu.html">4.8.4.2</a>。</p>
@@ -133,7 +133,9 @@
 <tr><td><code>scroll-x</code> / <code>scroll-y</code></td><td><code>kScrollX</code> / <code>kScrollY</code></td><td>Int</td><td>0（逻辑 px）</td></tr>
 <tr><td><code>scrollbar-thickness</code></td><td><code>kJsonScrollBarThickness</code></td><td>Float</td><td>继承默认</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；<code>setText</code> 清 span 保留样式定义表、不触发 <code>text-changed</code>；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
-<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false；禁全部交互编辑入口（含 IME 提交/粘贴/剪切/Del），程序化 <code>setText</code> 仍允许</td></tr>
+<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false；禁全部自由文本编辑入口（含 IME 提交/粘贴/剪切/Del/undo/redo/Tab 缩进），程序化 <code>setText</code> 仍允许并清历史</td></tr>
+<tr><td><code>tab-indent</code></td><td><code>kTabIndent</code></td><td>Bool</td><td>true（CR20261226002；可编辑聚焦时 Tab/Shift+Tab 按等宽显示列空格制表位缩进，显式 false 恢复焦点遍历；列宽口径 CR20261227001）</td></tr>
+<tr><td><code>tab-width</code></td><td><code>kTabWidth</code></td><td>Int</td><td>4（1..16；按等宽显示列计列，只影响后续按键，不展开已有 <code>\t</code>；CR20261227001）</td></tr>
 <tr><td><code>show-line-numbers</code></td><td><code>kShowLineNumbers</code></td><td>Bool</td><td>true；false 时无 gutter（宽 0、不画背景/行号/边线）</td></tr>
 <tr><td><code>gutter-width</code></td><td><code>kGutterWidth</code></td><td>Float</td><td>0（自动）；&gt;0 固定总宽逻辑 px</td></tr>
 <tr><td><code>gutter-min-width</code></td><td><code>kGutterMinWidth</code></td><td>Float</td><td>48</td></tr>
@@ -492,6 +494,8 @@
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
 <tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（多行：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap；颜色规则见 7.1 注）</td></tr>
 <tr><td><code>word-wrap</code></td><td><code>kWordWrap</code></td><td>Bool</td><td>—</td></tr>
+<tr><td><code>tab-indent</code></td><td><code>kTabIndent</code></td><td>text-area/code-editor</td><td>Bool（TextArea 默认 false / CodeEditor 默认 true，CR20261226002；Tab 缩进按等宽显示列 CR20261227001）</td></tr>
+<tr><td><code>tab-width</code></td><td><code>kTabWidth</code></td><td>text-area/code-editor</td><td>Int 1..16 默认 4（CR20261226002；等宽显示列口径 CR20261227001）</td></tr>
 <tr><td><code>auto-scroll</code></td><td><code>kAutoScroll</code></td><td>Bool</td><td>false</td></tr>
 </table>
 

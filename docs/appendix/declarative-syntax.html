@@ -106,8 +106,9 @@
   "gutter-background":"#1B1F27", "gutter-text-color":"#9AA7B8", "gutter-border-color":"#3C4655",
   "current-line-background":"#212B3A", "selection-background":"#2A4A7A",
   "line-height":22, "scrollbar-thickness":10, "font-size":16,
+  "tab-indent":true, "tab-width":4,
   "colors":{"background":"#171B22","border":"#3C4655","text":"#DCE5F2"} }</code></pre>
-<p class="note">CodeEditor（CR20261224001）：独立类型 <code>code-editor</code>，固定不换行、无 placeholder；不含 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code> 键。默认等宽字体 <code>maplemono-nf-cn-regular</code>/16、行高自动（初始约 20），暗色默认配色见上；样式定义 JSON 与按字节区间 span 仅走运行时 API（<code>UICornerstone_CodeEditorLoadStyleDefs</code> / <code>CodeEditorSetStyleSpans</code>，C++ <code>loadStyleDefs</code>/<code>setStyleSpans</code>），不进入布局 JSON/schema/part-types；<code>events.onTextChanged</code> 同 EditBox。主题重应用（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes）不回放 <code>text</code> 内容、不清空已提交 span/选区/光标（CR20261224002）。详见 <a href="../controls/code-editor.html">4.5 CodeEditor</a>。</p>
+<p class="note">CodeEditor（CR20261224001）：独立类型 <code>code-editor</code>，固定不换行、无 placeholder；不含 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code> 键。默认等宽字体 <code>maplemono-nf-cn-regular</code>/16、行高自动（初始约 20），暗色默认配色见上；样式定义 JSON 与按字节区间 span 仅走运行时 API（<code>UICornerstone_CodeEditorLoadStyleDefs</code> / <code>CodeEditorSetStyleSpans</code>，C++ <code>loadStyleDefs</code>/<code>setStyleSpans</code>），不进入布局 JSON/schema/part-types；<code>events.onTextChanged</code> 同 EditBox；已支持统一文本撤销/重做（CR20261226001）与 <code>tab-indent</code>/<code>tab-width</code>（CR20261226002，默认 true/4；1..16；Tab 缩进按等宽显示列：EAW W/F=2、组合/零宽=0、其余=1、非法字节=1，emoji/VS16 按码点求和非字形簇，CR20261227001）。主题重应用（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes）不回放 <code>text</code> 内容、不清空已提交 span/选区/光标（CR20261224002）。详见 <a href="../controls/code-editor.html">4.5 CodeEditor</a>。</p>
 
 <h3>color-picker</h3>
 <pre><code>{ "type":"color-picker", "id":"cp",
@@ -291,8 +292,10 @@
 <pre><code>{ "type":"text-area", "id":"notes",
   "rect":{"x":20,"y":432,"w":200,"h":80},
   "placeholder":"Multi-line...", "text":"", "word-wrap":true, "auto-scroll":false,
+  "tab-indent":false, "tab-width":4,
   "font":{"size":12},
   "events":{"onTextChanged":"onNotesChanged"} }</code></pre>
+<p class="note">TextArea（CR20261226002）：可选 <code>tab-indent</code>（Bool，默认 false 保留表单焦点遍历）与 <code>tab-width</code>（Int 1..16，默认 4）；<code>tab-indent=true</code> 时可编辑聚焦下 Tab/Shift+Tab 按空格制表位缩进/退一级（只插空格不插 <code>\t</code>，已有 <code>\t</code> 不展开渲染但按等宽显示列推进到下一制表位；EAW W/F=2、组合/零宽=0、其余=1、非法字节=1，emoji/VS16 按码点求和非字形簇，CR20261227001）；<code>Ctrl+Tab</code>/<code>Ctrl+Shift+Tab</code> 保留作用域焦点导航。<code>tab-indent</code>/<code>tab-width</code> 同时支持主题声明且布局/属性显式值优先（详见 4.25 与主题文档）。</p>
 
 <h3>tree-view</h3>
 <pre><code>{ "type":"tree-view", "id":"tree",
@@ -360,7 +363,7 @@
 <tr><td>scroll-bar</td><td>四态</td><td>⊘</td><td>⊘</td><td>⊘</td><td>⊘</td><td>⊘</td></tr>
 <tr><td>dialog / popup / confirm-popup / context-menu</td><td>两态</td><td>两态</td><td>⊘</td><td>⊘</td><td>⊘</td><td>⊘</td></tr>
 </table>
-<p class="note"><b>CR20261215003 placeholder 着色</b>：<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> / <code>numeric-up-down</code> 的 <code>placeholder</code> 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值相等时显示 <code>#808080FF</code>；显式正文色为 RGB + alpha 55%（<code>#RRGGBB8C</code>），默认色等值边界、主题跟随与 TextArea 多行 placeholder 规则详见 <a href="../controls/editbox.html">4.10.2.1 EditBox</a> / <a href="../controls/textarea.html">4.25.2.1 TextArea</a> / <a href="properties.html">7.1 属性速查注</a>。</p>
+<p class="note"><b>CR20261215003 placeholder 着色</b>：<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> / <code>numeric-up-down</code> 的 <code>placeholder</code> 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值相等时显示 <code>#808080FF</code>；显式正文色为 RGB + alpha 55%（<code>#RRGGBB8C</code>），默认色等值边界、主题跟随与 TextArea 多行 placeholder 规则详见 <a href="../controls/editbox.html">4.10.2.2 EditBox</a> / <a href="../controls/textarea.html">4.25.2.2 TextArea</a> / <a href="properties.html">7.1 属性速查注</a>。</p>
 <p class="note">说明：① 输入控件文字仅 normal（输入框文字态语义牵强）、无阴影；② list/tree 控件级无文字与阴影（表头亦走 item 样式）；<b>item 级键</b>（item-id 定位）：<code>item-background</code> / <code>item-border</code> / <code>item-text</code> / <code>item-text-shadow</code>（四态对象，text-shadow 兼容单色字符串）+ <code>item-shadow</code> / <code>item-shadow-offset-x</code> / <code>item-shadow-offset-y</code> / <code>item-border-visible</code> / <code>item-disabled</code>；样式优先级 cell &gt; item（行）&gt; 控件级；③ <code>page-background</code> 转发至所有页 panel（页显式自设 <code>colors.background</code> 优先）；④ win-frame 背景作用于内容区 ClientPanel，边框作用于整体窗框；⑤ pressed 态对非交互控件（image/animation）与三态/两态控件不适用；⑥ 运行时可用的额外态（如输入控件 pressed）保留兼容但不声明；⑦ splitter：<code>colors.background</code> 三态驱动把手线色，<code>line</code> / <code>line-hover</code> / <code>line-drag</code> 专用键优先（显式专用 &gt; 通用组）；⑧ scroll-bar：厚度经 <code>thickness</code>（垂直→width / 水平→height），轨道/滑块色键 <code>track</code> / <code>thumb</code> / <code>thumb-hover</code> / <code>thumb-pressed</code> 经属性通道；⑨ <code>font</code> 支持 string 通道（<code>SetString/GetString("font")</code>，Get 返回字体枚举名）；⑩ <b>CR20261112001</b>：通用 <code>box-shadow</code> 对所有经 <code>beforeDraw</code> 的控件生效（透明 Label/Shape 也可显式声明）；MenuPanel/MenuBar 显式接入统一柔光缓存；<b>MenuItem / HandleControl 不支持</b>（设置后不绘制）；Shape V1 仅按包围盒（bbox），轮廓发光为 V2 独立 opt-in。</p>
 <h2>6.4 颜色格式</h2>
 

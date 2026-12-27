@@ -509,6 +509,7 @@ public:
     void resized(SRect newRect) override;
     void moved(SRect newRect) override;
     bool handleEvent(shared_ptr<Event> event) override;
+    virtual bool handleTabKey(bool shiftPressed) { (void)shiftPressed; return false; }   // CR20261226002：Tab/Shift+Tab 控件内消费入口（默认不消费）
     virtual bool commitEditOnTab() { return false; }   // P0-111/112：Tab 焦点遍历前提交就地编辑
     // CR20261110003：右键 context-menu 统一尝试（子控件优先、父兜底）
     bool tryOpenContextMenu(const shared_ptr<Event>& event);

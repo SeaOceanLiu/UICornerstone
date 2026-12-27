@@ -43,6 +43,32 @@ namespace UICornerstone {
 // 内部实现（pimpl）。定义见 src/Impl.h。
 struct Impl;
 
+// CR20261226001：EditBox 系文本撤销/重做与焦点查询（C++ Binding）
+class EditHistoryState {
+public:
+    EditHistoryState() noexcept = default;
+    ~EditHistoryState();
+    EditHistoryState(const EditHistoryState&) = delete;
+    EditHistoryState& operator=(const EditHistoryState&) = delete;
+    EditHistoryState(EditHistoryState&& other) noexcept;
+    EditHistoryState& operator=(EditHistoryState&& other) noexcept;
+    bool IsValid() const noexcept;
+    UIEditHistoryStateHandle Handle() const noexcept { return m_handle; }
+    void Reset() noexcept;
+private:
+    friend class UICornerstone;
+    explicit EditHistoryState(UIEditHistoryStateHandle handle) noexcept : m_handle(handle) {}
+    UIEditHistoryStateHandle m_handle = nullptr;
+};
+
+struct FocusedEditInfo {
+    Control control;
+    bool editable = false;
+    bool canUndo = false;
+    bool canRedo = false;
+    bool IsEditControl() const { return control.IsValid(); }
+};
+
 class UICornerstone {
 public:
     struct Config {
@@ -330,6 +356,14 @@ public:
     void EditBoxCut(Control& ctl);
     void EditBoxPaste(Control& ctl);
     void EditBoxDeleteSelectedText(Control& ctl);
+    bool EditBoxCanUndo(Control& ctl);
+    bool EditBoxCanRedo(Control& ctl);
+    bool EditBoxUndo(Control& ctl);
+    bool EditBoxRedo(Control& ctl);
+    bool EditBoxClearUndoHistory(Control& ctl);
+    EditHistoryState EditBoxSaveHistoryState(Control& ctl);
+    bool EditBoxRestoreHistoryState(Control& ctl, const EditHistoryState& state);
+    FocusedEditInfo GetFocusedEditInfo();
 
     // ── NumericUpDown 数值操作 ──
     void NumericUpDownStep(Control& ctl, int dir);
@@ -475,6 +509,7 @@ public:
 private:
     explicit UICornerstone(UIInstance instance, bool ownsInstance);
     Control MakeControl(UIControlHandle h);
+    Control MakeControlWithInstance(UIInstance actualInstance, UIControlHandle h);
     friend class ::Control;
 
     std::unique_ptr<Impl> m_impl;

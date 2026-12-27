@@ -382,18 +382,45 @@ Control UICornerstone::Root() {
 // Control 生命周期注册
 // ============================================================
 Control UICornerstone::MakeControl(UIControlHandle h) {
-    if (!h) return Control();
+    return MakeControlWithInstance(m_impl->instance, h);
+}
+
+Control UICornerstone::MakeControlWithInstance(UIInstance actualInstance, UIControlHandle h) {
+    if (!h || !actualInstance) return Control();
     auto it = m_impl->liveControls.find(h);
     if (it != m_impl->liveControls.end()) {
-        if (auto state = it->second.lock()) return Control(std::move(state));
-        m_impl->liveControls.erase(it);   // 弱引用已死，重注册
+        if (auto existing = it->second.lock()) {
+            if (existing->instance == actualInstance) return Control(std::move(existing));
+        }
+        m_impl->liveControls.erase(it);
     }
     auto state = std::make_shared<ControlState>();
-    state->instance = m_impl->instance;
+    state->instance = actualInstance;
     state->handle = h;
     state->ownerImpl = m_impl.get();
     m_impl->liveControls[h] = state;
     return Control(std::move(state));
+}
+
+EditHistoryState::~EditHistoryState() { Reset(); }
+EditHistoryState::EditHistoryState(EditHistoryState&& other) noexcept : m_handle(other.m_handle) {
+    other.m_handle = nullptr;
+}
+EditHistoryState& EditHistoryState::operator=(EditHistoryState&& other) noexcept {
+    if (this != &other) {
+        Reset();
+        m_handle = other.m_handle;
+        other.m_handle = nullptr;
+    }
+    return *this;
+}
+bool EditHistoryState::IsValid() const noexcept { return m_handle != nullptr; }
+void EditHistoryState::Reset() noexcept {
+    if (m_handle) {
+        auto& api = Dyn::API();
+        if (api.fnEditBoxDestroyHistoryState) api.fnEditBoxDestroyHistoryState(m_handle);
+        m_handle = nullptr;
+    }
 }
 
 // ============================================================
@@ -938,6 +965,61 @@ void UICornerstone::EditBoxPaste(Control& ctl) {
 }
 void UICornerstone::EditBoxDeleteSelectedText(Control& ctl) {
     if (m_impl->instance && ctl.Handle()) Dyn::API().fnEditBoxDeleteSelectedText(m_impl->instance, ctl.Handle());
+}
+
+bool UICornerstone::EditBoxCanUndo(Control& ctl) {
+    auto& api = Dyn::API();
+    return m_impl->instance && ctl.Handle() && api.fnEditBoxCanUndo &&
+           api.fnEditBoxCanUndo(m_impl->instance, ctl.Handle()) != 0;
+}
+
+bool UICornerstone::EditBoxCanRedo(Control& ctl) {
+    auto& api = Dyn::API();
+    return m_impl->instance && ctl.Handle() && api.fnEditBoxCanRedo &&
+           api.fnEditBoxCanRedo(m_impl->instance, ctl.Handle()) != 0;
+}
+
+bool UICornerstone::EditBoxUndo(Control& ctl) {
+    auto& api = Dyn::API();
+    return m_impl->instance && ctl.Handle() && api.fnEditBoxUndo &&
+           api.fnEditBoxUndo(m_impl->instance, ctl.Handle()) != 0;
+}
+
+bool UICornerstone::EditBoxRedo(Control& ctl) {
+    auto& api = Dyn::API();
+    return m_impl->instance && ctl.Handle() && api.fnEditBoxRedo &&
+           api.fnEditBoxRedo(m_impl->instance, ctl.Handle()) != 0;
+}
+
+bool UICornerstone::EditBoxClearUndoHistory(Control& ctl) {
+    auto& api = Dyn::API();
+    return m_impl->instance && ctl.Handle() && api.fnEditBoxClearUndoHistory &&
+           api.fnEditBoxClearUndoHistory(m_impl->instance, ctl.Handle()) != 0;
+}
+
+EditHistoryState UICornerstone::EditBoxSaveHistoryState(Control& ctl) {
+    auto& api = Dyn::API();
+    if (!m_impl->instance || !ctl.Handle() || !api.fnEditBoxSaveHistoryState) return EditHistoryState();
+    return EditHistoryState(api.fnEditBoxSaveHistoryState(m_impl->instance, ctl.Handle()));
+}
+
+bool UICornerstone::EditBoxRestoreHistoryState(Control& ctl, const EditHistoryState& state) {
+    auto& api = Dyn::API();
+    if (!m_impl->instance || !ctl.Handle() || !state.Handle() || !api.fnEditBoxRestoreHistoryState) return false;
+    return api.fnEditBoxRestoreHistoryState(m_impl->instance, ctl.Handle(), state.Handle()) != 0;
+}
+
+FocusedEditInfo UICornerstone::GetFocusedEditInfo() {
+    FocusedEditInfo info;
+    auto& api = Dyn::API();
+    if (!m_impl->instance || !api.fnGetFocusedEditInfo) return info;
+    UIEditFocusInfo out{};
+    if (!api.fnGetFocusedEditInfo(m_impl->instance, &out) || !out.control) return info;
+    info.control = MakeControlWithInstance(out.instance ? out.instance : m_impl->instance, out.control);
+    info.editable = out.editable != 0;
+    info.canUndo = out.canUndo != 0;
+    info.canRedo = out.canRedo != 0;
+    return info;
 }
 
 // ── NumericUpDown 数值操作 ──

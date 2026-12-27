@@ -1,0 +1,140 @@
+{
+  "version": "1.0",
+  "theme": {
+    "styles": [
+      {
+        "selector": "panel#root",
+        "declarations": {
+          "background": "#171B22"
+        }
+      }
+    ]
+  },
+  "_clicks": [
+    {
+      "x": 520.0,
+      "y": 140.0
+    }
+  ],
+  "_codeEditorSelect": [
+    {
+      "id": "taAfter",
+      "start": 0,
+      "end": 22
+    }
+  ],
+  "_keys": [
+    {
+      "code": 9,
+      "mod": 0
+    },
+    {
+      "code": 256,
+      "mod": 0
+    }
+  ],
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "l1",
+          "rect": {
+            "x": 20,
+            "y": 12,
+            "w": 320,
+            "h": 22
+          },
+          "caption": "TextArea tab-indent=false (default)",
+          "font-size": 12,
+          "colors": {
+            "text": {
+              "normal": "#DCE5F2FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "l2",
+          "rect": {
+            "x": 380,
+            "y": 12,
+            "w": 320,
+            "h": 22
+          },
+          "caption": "TextArea tab-indent=true tab-width=4 (Tab)",
+          "font-size": 12,
+          "colors": {
+            "text": {
+              "normal": "#DCE5F2FF"
+            }
+          }
+        },
+        {
+          "type": "text-area",
+          "id": "taBefore",
+          "rect": {
+            "x": 20,
+            "y": 40,
+            "w": 320,
+            "h": 240
+          },
+          "text": "if (ok) {\nvalue = 1;\n}",
+          "tab-indent": false,
+          "tab-width": 4,
+          "colors": {
+            "background": {
+              "normal": "#20242BFF"
+            },
+            "border": {
+              "normal": "#3C4655FF"
+            },
+            "text": {
+              "normal": "#DCE5F2FF"
+            }
+          },
+          "font": {
+            "name": "maplemono-nf-cn-regular",
+            "size": 14
+          }
+        },
+        {
+          "type": "text-area",
+          "id": "taAfter",
+          "rect": {
+            "x": 380,
+            "y": 40,
+            "w": 320,
+            "h": 240
+          },
+          "text": "if (ok) {\nvalue = 1;\n}",
+          "tab-indent": true,
+          "tab-width": 4,
+          "colors": {
+            "background": {
+              "normal": "#20242BFF"
+            },
+            "border": {
+              "normal": "#3C4655FF"
+            },
+            "text": {
+              "normal": "#DCE5F2FF"
+            }
+          },
+          "font": {
+            "name": "maplemono-nf-cn-regular",
+            "size": 14
+          }
+        }
+      ]
+    }
+  ]
+}

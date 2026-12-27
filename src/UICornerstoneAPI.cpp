@@ -1,4 +1,5 @@
 ﻿#include "UICornerstoneAPI.h"
+#include <new>
 #include "DragDrop.h"
 #include "UIContext.h"
 #include "Tooltip.h"
@@ -3777,6 +3778,22 @@ static EditBox* editBoxOf(UIInstance instance, UIControlHandle handle) {
     return dynamic_cast<EditBox*>(ctl);
 }
 
+static bool editBoxHandleOwnedNoAssert(UIInstance instance, Control* target) {
+    if (!instance || !target || !ControlImpl::isLive(target)) return false;
+    if (instance->ownsControl(target)) return true;
+    for (UIInstance child : instance->children) {
+        if (child && child->ownsControl(target)) return true;
+    }
+    return false;
+}
+
+static EditBox* findEditBoxNoAssert(UIInstance instance, UIControlHandle handle) {
+    if (!instance || !handle) return nullptr;
+    Control* ctl = static_cast<Control*>(handle);
+    if (!editBoxHandleOwnedNoAssert(instance, ctl)) return nullptr;
+    return dynamic_cast<EditBox*>(ctl);
+}
+
 int UICornerstone_EditBoxSelectAll(UIInstance instance, UIControlHandle ctl) {
     EditBox* eb = editBoxOf(instance, ctl);
     if (!eb) return 0;
@@ -3818,23 +3835,104 @@ int UICornerstone_EditBoxCopy(UIInstance instance, UIControlHandle ctl) {
 }
 
 int UICornerstone_EditBoxCut(UIInstance instance, UIControlHandle ctl) {
-    EditBox* eb = editBoxOf(instance, ctl);
-    if (!eb) return 0;
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb || !eb->isUndoRedoAllowed()) return 0;
     eb->cut();
     return 1;
 }
 
 int UICornerstone_EditBoxPaste(UIInstance instance, UIControlHandle ctl) {
-    EditBox* eb = editBoxOf(instance, ctl);
-    if (!eb) return 0;
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb || !eb->isUndoRedoAllowed()) return 0;
     eb->paste();
     return 1;
 }
 
 int UICornerstone_EditBoxDeleteSelectedText(UIInstance instance, UIControlHandle ctl) {
-    EditBox* eb = editBoxOf(instance, ctl);
-    if (!eb) return 0;
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb || !eb->isUndoRedoAllowed()) return 0;
     eb->deleteSelectedText();
+    return 1;
+}
+
+struct UIEditHistoryState {
+    EditBox::HistoryStatePtr state;
+};
+
+int UICornerstone_EditBoxCanUndo(UIInstance instance, UIControlHandle ctl) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb) return 0;
+    return eb->canUndo() ? 1 : 0;
+}
+
+int UICornerstone_EditBoxCanRedo(UIInstance instance, UIControlHandle ctl) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb) return 0;
+    return eb->canRedo() ? 1 : 0;
+}
+
+int UICornerstone_EditBoxUndo(UIInstance instance, UIControlHandle ctl) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb) return 0;
+    return eb->undo() ? 1 : 0;
+}
+
+int UICornerstone_EditBoxRedo(UIInstance instance, UIControlHandle ctl) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb) return 0;
+    return eb->redo() ? 1 : 0;
+}
+
+int UICornerstone_EditBoxClearUndoHistory(UIInstance instance, UIControlHandle ctl) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb) return 0;
+    eb->clearUndoHistory();
+    return 1;
+}
+
+UIEditHistoryStateHandle UICornerstone_EditBoxSaveHistoryState(UIInstance instance, UIControlHandle ctl) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb) return nullptr;
+    UIEditHistoryState* wrapper = new (std::nothrow) UIEditHistoryState();
+    if (!wrapper) return nullptr;
+    wrapper->state = eb->saveHistoryState();
+    if (!wrapper->state) { delete wrapper; return nullptr; }
+    return reinterpret_cast<UIEditHistoryStateHandle>(wrapper);
+}
+
+int UICornerstone_EditBoxRestoreHistoryState(UIInstance instance, UIControlHandle ctl, UIEditHistoryStateHandle state) {
+    EditBox* eb = findEditBoxNoAssert(instance, ctl);
+    if (!eb || !state) return 0;
+    UIEditHistoryState* wrapper = reinterpret_cast<UIEditHistoryState*>(state);
+    return eb->restoreHistoryState(wrapper->state) ? 1 : 0;
+}
+
+void UICornerstone_EditBoxDestroyHistoryState(UIEditHistoryStateHandle state) {
+    if (!state) return;
+    delete reinterpret_cast<UIEditHistoryState*>(state);
+}
+
+int UICornerstone_GetFocusedEditInfo(UIInstance instance, UIEditFocusInfo* outInfo) {
+    if (outInfo) std::memset(outInfo, 0, sizeof(*outInfo));
+    if (!instance || !outInfo || instance->destroying) return 0;
+    UIInstance focusInstance = instance;
+    Control* focused = nullptr;
+    if (instance->focusManager) focused = instance->focusManager->getCurrentFocused();
+    if (!focused && instance->activeViewport && instance->activeViewport->focusManager) {
+        Control* activeFocused = instance->activeViewport->focusManager->getCurrentFocused();
+        if (activeFocused) {
+            focused = activeFocused;
+            focusInstance = instance->activeViewport;
+        }
+    }
+    if (!focused) return 0;
+    EditBox* eb = dynamic_cast<EditBox*>(focused);
+    if (!eb) return 0;
+    outInfo->control = reinterpret_cast<UIControlHandle>(focused);
+    outInfo->instance = focusInstance;
+    outInfo->editable = eb->isUndoRedoAllowed() ? 1 : 0;
+    outInfo->canUndo = eb->canUndo() ? 1 : 0;
+    outInfo->canRedo = eb->canRedo() ? 1 : 0;
     return 1;
 }
 
@@ -4221,7 +4319,9 @@ int UICornerstone_SetInt(UIInstance instance, UIControlHandle ctl, const char* p
     Control* c = validateControl(instance, ctl);
     if (!c) return 0;
     int r = c->setIntProperty(prop, value);
-    if (r && instance->themeRuntime && (strcmp(prop, PropertyNames::kFontSize) == 0)) instance->themeRuntime->recordExplicitNumber(c, prop, value);
+    if (r && instance->themeRuntime && (strcmp(prop, PropertyNames::kFontSize) == 0 ||
+                                        strcmp(prop, PropertyNames::kTabWidth) == 0))
+        instance->themeRuntime->recordExplicitNumber(c, prop, value);
     return r;
 }
 
@@ -4254,7 +4354,10 @@ int UICornerstone_SetBool(UIInstance instance, UIControlHandle ctl, const char* 
     if (!instance || !ctl || !prop) return 0;
     Control* c = validateControl(instance, ctl);
     if (!c) return 0;
-    return c->setBoolProperty(prop, value);
+    const int r = c->setBoolProperty(prop, value);
+    if (r && instance->themeRuntime && strcmp(prop, PropertyNames::kTabIndent) == 0)
+        instance->themeRuntime->recordExplicitBool(c, prop, value != 0);
+    return r;
 }
 
 int UICornerstone_SetEnum(UIInstance instance, UIControlHandle ctl, const char* prop, const char* value) {

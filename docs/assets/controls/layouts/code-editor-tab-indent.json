@@ -1,0 +1,120 @@
+{
+  "version": "1.0",
+  "theme": {
+    "styles": [
+      {
+        "selector": "panel#root",
+        "declarations": {
+          "background": "#171B22"
+        }
+      }
+    ]
+  },
+  "_clicks": [
+    {
+      "x": 520.0,
+      "y": 140.0
+    }
+  ],
+  "_codeEditorSelect": [
+    {
+      "id": "ceAfter",
+      "start": 0,
+      "end": 22
+    }
+  ],
+  "_keys": [
+    {
+      "code": 9,
+      "mod": 0
+    },
+    {
+      "code": 256,
+      "mod": 0
+    }
+  ],
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "children": [
+        {
+          "type": "label",
+          "id": "l1",
+          "rect": {
+            "x": 20,
+            "y": 12,
+            "w": 320,
+            "h": 22
+          },
+          "caption": "CodeEditor tab-indent=false (focus traversal)",
+          "font-size": 12,
+          "colors": {
+            "text": {
+              "normal": "#DCE5F2FF"
+            }
+          }
+        },
+        {
+          "type": "label",
+          "id": "l2",
+          "rect": {
+            "x": 380,
+            "y": 12,
+            "w": 320,
+            "h": 22
+          },
+          "caption": "CodeEditor default tab-indent=true (Tab)",
+          "font-size": 12,
+          "colors": {
+            "text": {
+              "normal": "#DCE5F2FF"
+            }
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceBefore",
+          "rect": {
+            "x": 20,
+            "y": 40,
+            "w": 320,
+            "h": 240
+          },
+          "text": "if (ok) {\nvalue = 1;\n}",
+          "tab-indent": false,
+          "tab-width": 4,
+          "line-height": 22,
+          "font": {
+            "name": "maplemono-nf-cn-regular",
+            "size": 16
+          }
+        },
+        {
+          "type": "code-editor",
+          "id": "ceAfter",
+          "rect": {
+            "x": 380,
+            "y": 40,
+            "w": 320,
+            "h": 240
+          },
+          "text": "if (ok) {\nvalue = 1;\n}",
+          "tab-indent": true,
+          "tab-width": 4,
+          "line-height": 22,
+          "font": {
+            "name": "maplemono-nf-cn-regular",
+            "size": 16
+          }
+        }
+      ]
+    }
+  ]
+}

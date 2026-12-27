@@ -101,8 +101,10 @@ bool Bench::handleEvent(shared_ptr<Event> event) {
                 GET_FOCUSMANAGER->focusNextScope();
         } else {
             Control* current = GET_FOCUSMANAGER->getCurrentFocused();
-            if (auto* impl = dynamic_cast<ControlImpl*>(current))
+            if (auto* impl = dynamic_cast<ControlImpl*>(current)) {
+                if (impl->handleTabKey(shift)) return true;   // CR20261226002：可消费控件优先处理 Tab/Shift+Tab
                 impl->commitEditOnTab();   // P0-111/112：Tab=失焦提交（随后继续焦点遍历）
+            }
             if (shift)
                 GET_FOCUSMANAGER->focusPrev(current);
             else

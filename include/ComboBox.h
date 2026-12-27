@@ -24,6 +24,8 @@ class ComboBoxListPanel;
 class ComboBox : public EditBox {
     friend class ComboBoxBuilder;
     friend class ComboBoxListPanel;
+protected:
+    bool isUndoRedoAllowedByMode() const override { return !m_readOnly && m_editable; }
 public:
     using OnSelectionChangedHandler =
         std::function<void(shared_ptr<ComboBox>, int index, const string& value)>;
@@ -121,7 +123,7 @@ public:
     // ── 模式 ──
     // 只读模式（默认）：仅可从下拉列表选择，不允许键盘输入；
     // 可编辑模式：允许键盘输入，回车时匹配列表项，无匹配则输入内容保留
-    void setEditable(bool editable) { m_editable = editable; }
+    void setEditable(bool editable);
     bool isEditable() const { return m_editable; }
 
     // ── 选中 ──

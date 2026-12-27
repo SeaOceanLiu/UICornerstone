@@ -66,6 +66,8 @@ CodeEditor::CodeEditor(Control* parent, SRect rect, float xScale, float yScale)
     m_wordWrap = false;
     m_autoScroll = false;
     m_margin = Margin(8.0f, 4.0f, 8.0f, 4.0f);
+    m_tabIndent = true;
+    m_tabWidth = kDefaultTabWidth;
 
     // 暗色默认配色（仅 normal；其余态按 StateColor 回退 normal）
     m_bgColor.setNormal(kDefaultEditorBackground);
@@ -447,6 +449,101 @@ void CodeEditor::ceNotifyTextChanged() {
     fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
 }
 
+void CodeEditor::notifyTextChangedOnce() {
+    ceNotifyTextChanged();
+}
+
+void CodeEditor::applyTextHunksToModel(const std::vector<TextEditHunk>& hunks, bool undo) {
+    // CR20261226002 §3.2.4：多 hunk 且不跨行（Tab/Shift+Tab）走批处理：一次构建新文本、
+    // 一次批量更新受影响行长/清 span/刷新 gutter，避免 20k 行 N 次 m_text.replace 的 O(N×文本) 搬移；
+    // 不触发全量 line-index 重建（layoutRebuildCount 保持 0）也不调用 setText/textCopy。
+    bool batchable = hunks.size() > 1;
+    if (batchable) {
+        for (const TextEditHunk& h : hunks) {
+            if (h.inserted.find('\n') != std::string::npos ||
+                h.removed.find('\n') != std::string::npos) {
+                batchable = false;
+                break;
+            }
+        }
+    }
+    if (batchable) {
+        const size_t oldSize = m_text.size();
+        size_t newSize = oldSize;
+        for (const TextEditHunk& h : hunks) {
+            if (undo) newSize = newSize - h.inserted.size() + h.removed.size();
+            else newSize = newSize - h.removed.size() + h.inserted.size();
+        }
+        std::string newText;
+        newText.reserve(newSize);
+        int prev = 0;
+        if (!undo) {
+            for (const TextEditHunk& h : hunks) {
+                const int s = clampInt(h.startBefore, prev, static_cast<int>(oldSize));
+                newText.append(m_text, static_cast<size_t>(prev), static_cast<size_t>(s - prev));
+                newText.append(h.inserted);
+                prev = clampInt(s + static_cast<int>(h.removed.size()), s, static_cast<int>(oldSize));
+            }
+            newText.append(m_text, static_cast<size_t>(prev), oldSize - static_cast<size_t>(prev));
+
+            // 行索引仍对应操作前文本；逆序定位（未变更前）收集每行长度增量后统一写回
+            std::vector<std::pair<int, int>> changes;
+            changes.reserve(hunks.size());
+            for (auto it = hunks.rbegin(); it != hunks.rend(); ++it) {
+                const TextEditHunk& h = *it;
+                int line = 0, col = 0;
+                ceLineColFromOffset(h.startBefore, line, col);
+                const int delta = static_cast<int>(h.inserted.size()) - static_cast<int>(h.removed.size());
+                changes.emplace_back(line, delta);
+            }
+            for (const auto& c : changes) {
+                ceSetLineLength(c.first, std::max(0, ceLineLength(c.first) + c.second));
+            }
+            m_cePerf.lineIndexTouchedLines += static_cast<int64_t>(changes.size());
+            m_cePerf.lineIndexIncrementalCount += static_cast<int64_t>(changes.size());
+        } else {
+            for (const TextEditHunk& h : hunks) {
+                const int s = clampInt(h.startAfter, prev, static_cast<int>(oldSize));
+                newText.append(m_text, static_cast<size_t>(prev), static_cast<size_t>(s - prev));
+                newText.append(h.removed);
+                prev = clampInt(s + static_cast<int>(h.inserted.size()), s, static_cast<int>(oldSize));
+            }
+            newText.append(m_text, static_cast<size_t>(prev), oldSize - static_cast<size_t>(prev));
+
+            std::vector<std::pair<int, int>> changes;
+            changes.reserve(hunks.size());
+            for (auto it = hunks.rbegin(); it != hunks.rend(); ++it) {
+                const TextEditHunk& h = *it;
+                int line = 0, col = 0;
+                ceLineColFromOffset(h.startAfter, line, col);
+                const int delta = static_cast<int>(h.removed.size()) - static_cast<int>(h.inserted.size());
+                changes.emplace_back(line, delta);
+            }
+            for (const auto& c : changes) {
+                ceSetLineLength(c.first, std::max(0, ceLineLength(c.first) + c.second));
+            }
+            m_cePerf.lineIndexTouchedLines += static_cast<int64_t>(changes.size());
+            m_cePerf.lineIndexIncrementalCount += static_cast<int64_t>(changes.size());
+        }
+        m_text.swap(newText);
+        ceClearStyleSpansForTextChange();
+        ceRefreshGutterMetrics(true);
+        updateVScrollBar();
+        updateHScrollBar();
+        return;
+    }
+    for (auto it = hunks.rbegin(); it != hunks.rend(); ++it) {
+        const TextEditHunk& h = *it;
+        if (undo) {
+            ceApplyTextReplace(h.startAfter, static_cast<int>(h.inserted.size()), h.removed);
+        } else {
+            ceApplyTextReplace(h.startBefore, static_cast<int>(h.removed.size()), h.inserted);
+        }
+    }
+    updateVScrollBar();
+    updateHScrollBar();
+}
+
 void CodeEditor::ceApplyTextReplace(int start, int removedLen, const std::string& inserted) {
     if (removedLen <= 0 && inserted.empty()) return;
     const int size = static_cast<int>(m_text.size());
@@ -481,6 +578,7 @@ void CodeEditor::updateTextOffset() {
 }
 
 void CodeEditor::setText(const std::string& text) {
+    clearUndoHistory();
     if (!text.empty()) ++m_cePerf.textCopyCount;
     m_text = text;
     m_cursorPosition = static_cast<int>(m_text.size());
@@ -497,38 +595,15 @@ void CodeEditor::setText(const std::string& text) {
 
 void CodeEditor::insertText(const std::string& text) {
     if (text.empty()) return;
-    int start = m_cursorPosition;
-    int removed = 0;
-    if (hasSelection()) {
-        start = std::min(m_selectionStart, m_selectionEnd);
-        removed = std::max(m_selectionStart, m_selectionEnd) - start;
-    }
-    ceApplyTextReplace(start, removed, text);
-    m_cursorPosition = start + static_cast<int>(text.size());
-    clearSelection();
-    updateVScrollBar();
-    updateHScrollBar();
-    ensureCursorVisible();
-    ensureCursorHorizontalVisible();
-    ceNotifyTextChanged();
+    commitInsertText(text, false);
 }
 
 void CodeEditor::deleteSelectedText() {
-    if (!hasSelection()) return;
-    const int start = std::min(m_selectionStart, m_selectionEnd);
-    const int end = std::max(m_selectionStart, m_selectionEnd);
-    ceApplyTextReplace(start, end - start, "");
-    m_cursorPosition = start;
-    clearSelection();
-    updateVScrollBar();
-    updateHScrollBar();
-    ensureCursorVisible();
-    ensureCursorHorizontalVisible();
-    ceNotifyTextChanged();
+    EditBox::deleteSelectedText();
 }
 
 void CodeEditor::paste() {
-    if (m_readOnly) return;
+    if (!isUndoRedoAllowed()) return;
     InputBackend* ib = getInputBackend();
     if (!ib) return;
     const std::string raw = ib->getClipboardText();
@@ -1236,12 +1311,13 @@ void CodeEditor::update(void) {
 }
 
 void CodeEditor::hide(void) {
-    if (m_visible) ceClearBackendTextCache();
+    if (m_visible) { breakUndoMergeGroup(); ceClearBackendTextCache(); }
     m_isDragging = false;
     ControlImpl::hide();
 }
 
 void CodeEditor::setVisible(bool visible) {
+    if (m_visible != visible) breakUndoMergeGroup();
     if (!visible && m_visible) {
         ceClearBackendTextCache();
         m_isDragging = false;
@@ -1251,11 +1327,13 @@ void CodeEditor::setVisible(bool visible) {
 
 void CodeEditor::onFocusGained(bool byKeyboard) {
     (void)byKeyboard;
+    breakUndoMergeGroup();
     m_cursorVisible = true;
     m_cursorBlinkTime = 0;
 }
 
 void CodeEditor::onFocusLost() {
+    breakUndoMergeGroup();
     m_cursorVisible = false;
     clearSelection();
 }
@@ -1836,10 +1914,9 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
                 filtered += c;
             }
             if (!filtered.empty()) {
-                insertText(filtered);
-                ensureCursorVisible();
-                ensureCursorHorizontalVisible();
+                insertTextFromTyping(filtered);
             }
+            ensureSelectionVisible();
             return true;
         }
         return false;
@@ -1862,18 +1939,19 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
         const SPoint pos = mousePos();
         if (m_vScrollBar && m_vScrollBar->getVisible()) {
             if (m_vScrollBar->isDragging() || m_vScrollBar->isContainsPoint(pos.x, pos.y)) {
-                if (m_vScrollBar->handleEvent(event)) return true;
+                if (m_vScrollBar->handleEvent(event)) { breakUndoMergeGroup(); return true; }
             }
         }
         if (m_hScrollBar && m_hScrollBar->getVisible()) {
             if (m_hScrollBar->isDragging() || m_hScrollBar->isContainsPoint(pos.x, pos.y)) {
-                if (m_hScrollBar->handleEvent(event)) return true;
+                if (m_hScrollBar->handleEvent(event)) { breakUndoMergeGroup(); return true; }
             }
         }
     }
 
     if (event->m_type == EventType::MouseDown && event->mouseButton.button == MouseButton::Left) {
         if (isContainsPoint(event->mouseButton.x, event->mouseButton.y)) {
+            breakUndoMergeGroup();
             setFocused(true);
             const CeViewport vp = ceComputeViewport();
             const SRect drawRect = getDrawRect();
@@ -1917,6 +1995,7 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
 
     if (event->m_type == EventType::MouseMove) {
         if (m_focused && m_isDragging) {
+            breakUndoMergeGroup();
             int line = 0, byteInLine = 0;
             ceHitTestText(event->mousePos.x, event->mousePos.y, line, byteInLine);
             const int targetPos = ceOffsetFromLineCol(line, byteInLine);
@@ -1941,16 +2020,7 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
         const bool ctrlPressed = isModSet(key.mod, KeyMod::Ctrl);
         const bool shiftPressed = isModSet(key.mod, KeyMod::Shift);
 
-        auto commitEdit = [&](int start, int removedLen, const std::string& inserted, int newCursor) {
-            ceApplyTextReplace(start, removedLen, inserted);
-            m_cursorPosition = clampInt(newCursor, 0, static_cast<int>(m_text.size()));
-            clearSelection();
-            updateVScrollBar();
-            updateHScrollBar();
-            ensureCursorVisible();
-            ensureCursorHorizontalVisible();
-            ceNotifyTextChanged();
-        };
+        if (handleUndoRedoKey(key)) return true;
 
         if (ctrlPressed) {
             switch (key.keycode) {
@@ -1980,14 +2050,25 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
         }
 
         if (key.keycode == KeyCode::Return || key.keycode == KeyCode::KPEnter) {
-            if (isReadOnly()) return true;
+            if (!isUndoRedoAllowed()) return true;
             int start = m_cursorPosition;
             int removed = 0;
             if (hasSelection()) {
                 start = std::min(m_selectionStart, m_selectionEnd);
                 removed = std::max(m_selectionStart, m_selectionEnd) - start;
             }
-            commitEdit(start, removed, "\n", start + 1);
+            EditSelectionState after;
+            after.cursor = after.selectionStart = after.selectionEnd = start + 1;
+            if (removed == 1 && start >= 0 && start < static_cast<int>(m_text.size()) && m_text[start] == '\n') {
+                commitSelectionOnly(after);
+                return true;
+            }
+            TextEditHunk h;
+            h.startBefore = start;
+            h.startAfter = start;
+            if (removed > 0) h.removed = m_text.substr(static_cast<size_t>(start), static_cast<size_t>(removed));
+            h.inserted = "\n";
+            commitTextEdit({ h }, after, TextEditMergeKind::None, false);
             return true;
         }
 
@@ -2011,9 +2092,24 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
                         break;
                     }
                 }
-                if (!foundLead) prevPos = m_cursorPosition - 1;   // 无效字节按单字节
+                if (!foundLead) prevPos = m_cursorPosition - 1;
             }
-            commitEdit(prevPos, m_cursorPosition - prevPos, "", prevPos);
+            const int removedLen = m_cursorPosition - prevPos;
+            EditSelectionState after;
+            after.cursor = after.selectionStart = after.selectionEnd = prevPos;
+            TextEditHunk h;
+            h.startBefore = prevPos;
+            h.startAfter = prevPos;
+            h.removed = m_text.substr(static_cast<size_t>(prevPos), static_cast<size_t>(removedLen));
+            TextEditMergeKind kind = TextEditMergeKind::None;
+            bool mergeable = false;
+            const int seq = ceUtf8SeqLen(m_text, static_cast<size_t>(prevPos));
+            if ((removedLen == 1 && static_cast<unsigned char>(m_text[prevPos]) < 0x80) ||
+                (seq >= 2 && seq == removedLen)) {
+                kind = TextEditMergeKind::TypingBackspace;
+                mergeable = true;
+            }
+            commitTextEdit({ h }, after, kind, mergeable);
             return true;
         }
 
@@ -2026,7 +2122,13 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
             if (m_cursorPosition >= static_cast<int>(m_text.size())) return true;
             int charLen = ceUtf8SeqLen(m_text, static_cast<size_t>(m_cursorPosition));
             charLen = std::max(1, std::min(charLen, static_cast<int>(m_text.size()) - m_cursorPosition));
-            commitEdit(m_cursorPosition, charLen, "", m_cursorPosition);
+            TextEditHunk h;
+            h.startBefore = m_cursorPosition;
+            h.startAfter = m_cursorPosition;
+            h.removed = m_text.substr(static_cast<size_t>(m_cursorPosition), static_cast<size_t>(charLen));
+            EditSelectionState after;
+            after.cursor = after.selectionStart = after.selectionEnd = m_cursorPosition;
+            commitTextEdit({ h }, after, TextEditMergeKind::None, false);
             return true;
         }
 
@@ -2034,6 +2136,7 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
             key.keycode == KeyCode::Up || key.keycode == KeyCode::Down ||
             key.keycode == KeyCode::Home || key.keycode == KeyCode::End ||
             key.keycode == KeyCode::PageUp || key.keycode == KeyCode::PageDown) {
+            breakUndoMergeGroup();
             const int oldPos = m_cursorPosition;
             int newPos = oldPos;
             int line = 0, col = 0;
@@ -2134,6 +2237,9 @@ bool CodeEditor::handleEvent(shared_ptr<Event> event) {
             return true;
         }
 
+        if (key.keycode == KeyCode::Tab && !ctrlPressed) {
+            if (handleTabKey(shiftPressed)) return true;
+        }
         // Tab/未处理键返回 false（保留焦点遍历）
         return false;
     }
@@ -2169,6 +2275,7 @@ int CodeEditor::setBoolProperty(const char* prop, int value) {
     if (!prop) return 0;
     if (strcmp(prop, PropertyNames::kShowLineNumbers) == 0) { setShowLineNumbers(value != 0); return 1; }
     if (strcmp(prop, PropertyNames::kCurrentLineHighlight) == 0) { setCurrentLineHighlight(value != 0); return 1; }
+    if (strcmp(prop, PropertyNames::kTabIndent) == 0) { setTabIndent(value != 0); return 1; }
     return EditBox::setBoolProperty(prop, value);
 }
 
@@ -2176,6 +2283,7 @@ int CodeEditor::getBoolProperty(const char* prop, int& out) {
     if (!prop) return 0;
     if (strcmp(prop, PropertyNames::kShowLineNumbers) == 0) { out = m_showLineNumbers ? 1 : 0; return 1; }
     if (strcmp(prop, PropertyNames::kCurrentLineHighlight) == 0) { out = m_currentLineHighlight ? 1 : 0; return 1; }
+    if (strcmp(prop, PropertyNames::kTabIndent) == 0) { out = m_tabIndent ? 1 : 0; return 1; }
     return EditBox::getBoolProperty(prop, out);
 }
 
@@ -2218,6 +2326,7 @@ int CodeEditor::setIntProperty(const char* prop, int value) {
     }
     if (strcmp(prop, PropertyNames::kScrollX) == 0) { setScrollX(value); return 1; }
     if (strcmp(prop, PropertyNames::kScrollY) == 0) { setScrollY(value); return 1; }
+    if (strcmp(prop, PropertyNames::kTabWidth) == 0) { return setTabWidth(value) ? 1 : 0; }
     return EditBox::setIntProperty(prop, value);
 }
 
@@ -2226,6 +2335,7 @@ int CodeEditor::getIntProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kLineHeight) == 0) { out = m_lineHeight; return 1; }
     if (strcmp(prop, PropertyNames::kScrollX) == 0) { out = m_scrollX; return 1; }
     if (strcmp(prop, PropertyNames::kScrollY) == 0) { out = m_scrollY; return 1; }
+    if (strcmp(prop, PropertyNames::kTabWidth) == 0) { out = m_tabWidth; return 1; }
     return EditBox::getIntProperty(prop, out);
 }
 

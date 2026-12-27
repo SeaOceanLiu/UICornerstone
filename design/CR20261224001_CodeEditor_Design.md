@@ -13,7 +13,7 @@
   - `TextArea : EditBox` 自绘单色文本（`src/TextArea.cpp:474-654`），`TextRenderer` 只有统一颜色 `drawText/measureText`（`include/TextRenderer.h`），无 token/富文本样式、无 gutter/当前行；
   - `TextArea::rebuildLines()` 在 `setText`/输入/删除/update 时全量分行并逐字符测量（`src/TextArea.cpp:134-235`），无增量/可视区缓存；`getCursorLayoutLine()` 线性扫描行起点（`:1262-1289`）；
   - `EditBox::handleEvent()` 的 Delete(Del) 分支漏检 `m_readOnly`（`src/EditBox.cpp:547` 起）；
-  - 无撤销/重做栈；无 Tab 插入缩进；无自动缩进/括号匹配/查找替换；
+  - ~~无撤销/重做栈；无 Tab 插入缩进~~（已由 CR20261226001 接入统一文本 Undo/Redo、CR20261226002 接入 Tab/Shift+Tab 空格制表位缩进，默认开启）；无自动缩进/括号匹配/查找替换；
   - 现有 `TextArea` 仅按 `\n` 分行，不剥 BOM/CRLF（设计器缓冲层负责 UTF-8 合法性、BOM 与换行规范化/还原）。
 - 设计器回复已确认首批范围、RGBA 样式契约、默认配色/行号、2MB/2 万行性能样本、Tab/焦点、part-types 与 IME 边界；用户补充建议 `code-editor` 支持**可加载样式定义**，本设计在保持“设计器提交 RGBA span”兼容性的同时，增加命名样式定义表加载能力，便于按语言/主题切换配色。
 - 既有阶段 1/2 非阻塞遗留（设计器 `CodeEditor` 缓冲陈旧快照、标签关闭确认单模态查询等）属设计器侧，不阻塞本 CR；本 CR 仅引擎控件能力。
@@ -45,8 +45,8 @@
 
 ### 2.2 非目标（明确后置/不纳入本 CR）
 
-- 撤销/重做（由设计器缓冲层后续实现或另立 CR）；
-- Tab/Shift+Tab 插入缩进（保持引擎默认 Tab 焦点遍历，不做隐式拦截；后续如需 opt-in 另立契约）；
+- 撤销/重做：已由 CR20261226001 实现（继承 EditBox 统一历史，`ceApplyTextReplace` 增量/多 hunk 批处理、span 清空、统一 `text-changed`）；
+- Tab/Shift+Tab 插入缩进：已由 CR20261226002 实现（`tab-indent` 默认 true、`tab-width` 默认 4，空格制表位；`Ctrl+Tab`/`Ctrl+Shift+Tab` 保留作用域焦点导航；显式 `tab-indent=false` 恢复焦点遍历）；列宽口径由 CR20261227001 修订为等宽显示列（EAW W/F=2、组合/零宽 Mn/Me/Cf=0 优先、ASCII/其余=1、非法字节=1；emoji/VS16 按码点求和、非字形簇）；
 - 自动缩进、括号匹配/自动闭合、查找/替换；
 - C/C++ 词法分析/语言解析（设计器/宿主实现）、BOM/CRLF 规范化与还原（设计器缓冲层）；
 - `TextArea` 公共 API 添加高亮/行号/word-wrap 开关或改变其默认行为；
@@ -119,7 +119,7 @@
   - 修复需补 `TextArea`/`EditBox`/`CodeEditor` 只读回归（特别 Del 分支原漏检）。
 - 程序化选区/光标与 Ctrl+A（CR20261225001）：`setSelection`/`selectAll`/`clearSelection`（C++/C ABI/Binding）与可编辑/只读 `Ctrl+A` 不执行 `EditBox::updateTextOffset` 整篇文本测量，不自动滚动；选区/光标变化不改文本/span/滚动/焦点、不触发 `text-changed`、不重建行索引；只读下 `Ctrl+A` 仍允许全选（只读禁编辑/输入）。
 - IME：仅提交文本（TextInput）进入缓冲并触发既有编辑/样式清空；不新增候选窗跟随或 preedit 样式；输入法提交受只读拦截。
-- 焦点/Tab：沿用现有焦点环与 Tab 焦点遍历；首版不支持 Tab 插入，不拦截 Tab/Shift+Tab；焦点变化影响当前行高亮（失焦隐藏），不改变文本/样式/光标持久化；隐藏（`setVisible(false)`）/禁用时跳过绘制，恢复后保留文本/样式定义/span/光标选区与滚动状态（清除不应有的拖动/闪烁状态）。
+- 焦点/Tab：沿用现有焦点环；`tab-indent=true`（默认）时可编辑聚焦下 Tab/Shift+Tab 由 CodeEditor 消费做空格制表位缩进/退一级（CR20261226002），`Ctrl+Tab`/`Ctrl+Shift+Tab` 保留跨作用域焦点导航，显式 `tab-indent=false` 时恢复 Tab 焦点遍历；焦点变化影响当前行高亮（失焦隐藏）并断撤销合并组，不改变文本/样式/光标持久化；隐藏（`setVisible(false)`）/禁用时跳过绘制，恢复后保留文本/样式定义/span/光标选区与滚动状态（清除不应有的拖动/闪烁状态）。
 - 剪贴板：复制纯文本；剪切受只读保护；粘贴纯文本沿用现有过滤（`\r`/控制字符处理）并清空样式；不实现富文本剪贴板。
 
 ## 4. 可加载样式定义与样式区间 API

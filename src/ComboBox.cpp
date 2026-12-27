@@ -178,6 +178,7 @@ bool ComboBox::handleEvent(shared_ptr<Event> event)
         // 编辑模式：仅点击箭头打开下拉，点正文进入文本编辑
         if (isContainsPoint(event->mouseButton.x, event->mouseButton.y) &&
             (!m_editable || isInArrowArea(event->mouseButton.x))) {
+            breakUndoMergeGroup();
             togglePopup();
             return true;
         }
@@ -533,6 +534,7 @@ void ComboBox::selectItem(int index)
     if (index < 0 || index >= (int)m_items.size()) return;
     if (m_items[index].disabled) return;
 
+    clearUndoHistory();
     m_selectedIndex = index;
     m_text = m_items[index].label;
     m_cursorPosition = (int)m_text.length();
@@ -549,6 +551,7 @@ void ComboBox::selectItem(int index)
 
 void ComboBox::restorePreviousSelection()
 {
+    clearUndoHistory();
     if (m_savedSelectedIndex >= 0 && m_savedSelectedIndex < (int)m_items.size()) {
         m_selectedIndex = m_savedSelectedIndex;
         m_text = m_items[m_selectedIndex].label;
@@ -670,6 +673,7 @@ void ComboBox::scrollToItem(int index)
 // ═══════════════════════════════════════════════════════════════
 void ComboBox::setItems(const vector<ComboBoxItem>& items)
 {
+    clearUndoHistory();
     m_items = items;
     if (m_selectedIndex >= (int)m_items.size())
         m_selectedIndex = m_items.empty() ? -1 : 0;
@@ -692,6 +696,7 @@ void ComboBox::addItem(const string& label, const string& value, bool disabled)
 
 void ComboBox::clearItems()
 {
+    clearUndoHistory();
     m_items.clear();
     m_selectedIndex = -1;
     m_hoveredIndex = -1;
@@ -704,6 +709,7 @@ void ComboBox::clearItems()
 void ComboBox::removeItem(int index)
 {
     if (index < 0 || index >= (int)m_items.size()) return;
+    clearUndoHistory();
     m_items.erase(m_items.begin() + index);
     if (m_selectedIndex == index) {
         m_selectedIndex = -1;
@@ -717,6 +723,7 @@ void ComboBox::setSelectedIndex(int index)
 {
     if (index < -1 || index >= (int)m_items.size()) return;
     if (index >= 0 && m_items[index].disabled) return;
+    clearUndoHistory();
     const bool changed = (index != m_selectedIndex);   // P0-48：变更守卫（同值写入不触发）
     m_selectedIndex = index;
     if (index >= 0) {
@@ -736,6 +743,13 @@ void ComboBox::setSelectedIndex(int index)
         SelectionPayload sel = { index, index >= 0 ? m_items[index].label.c_str() : "" };
         fireCCallback(PropertyNames::kEventSelectionChanged, CCallbackData::Selection, &sel);
     }
+}
+
+void ComboBox::setEditable(bool editable)
+{
+    if (m_editable == editable) return;
+    m_editable = editable;
+    clearUndoHistory();
 }
 
 void ComboBox::setSelectedValue(const string& value)

@@ -2386,6 +2386,13 @@ shared_ptr<TextArea> LayoutParser::parseTextArea(const json& j, Control* parent)
     if (j.contains(PropertyNames::kAutoScroll) && j[PropertyNames::kAutoScroll].is_boolean()) {
         textArea->setAutoScroll(j[PropertyNames::kAutoScroll].get<bool>());
     }
+    if (j.contains(PropertyNames::kTabIndent) && j[PropertyNames::kTabIndent].is_boolean()) {
+        textArea->setTabIndent(j[PropertyNames::kTabIndent].get<bool>());
+    }
+    if (j.contains(PropertyNames::kTabWidth) && j[PropertyNames::kTabWidth].is_number_integer()) {
+        const int tw = j[PropertyNames::kTabWidth].get<int>();
+        if (tw >= TextArea::kMinTabWidth && tw <= TextArea::kMaxTabWidth) textArea->setTabWidth(tw);
+    }
 
     if (j.contains(PropertyNames::kLineHeight) && j[PropertyNames::kLineHeight].is_number()) {
         textArea->setLineHeight(j[PropertyNames::kLineHeight].get<int>());
@@ -2449,6 +2456,13 @@ shared_ptr<CodeEditor> LayoutParser::parseCodeEditor(const json& j, Control* par
 
     if (j.contains(PropertyNames::kReadOnly) && j[PropertyNames::kReadOnly].is_boolean()) {
         editor->setReadOnly(j[PropertyNames::kReadOnly].get<bool>());
+    }
+    if (j.contains(PropertyNames::kTabIndent) && j[PropertyNames::kTabIndent].is_boolean()) {
+        editor->setTabIndent(j[PropertyNames::kTabIndent].get<bool>());
+    }
+    if (j.contains(PropertyNames::kTabWidth) && j[PropertyNames::kTabWidth].is_number_integer()) {
+        const int tw = j[PropertyNames::kTabWidth].get<int>();
+        if (tw >= TextArea::kMinTabWidth && tw <= TextArea::kMaxTabWidth) editor->setTabWidth(tw);
     }
 
     if (j.contains(PropertyNames::kText) && j[PropertyNames::kText].is_string()) {

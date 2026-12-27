@@ -644,6 +644,14 @@
           "type": "boolean"
         },
         {
+          "path": "tab-indent",
+          "type": "boolean"
+        },
+        {
+          "path": "tab-width",
+          "type": "integer"
+        },
+        {
           "path": "word-wrap",
           "type": "boolean"
         },
@@ -693,6 +701,14 @@
         {
           "path": "read-only",
           "type": "boolean"
+        },
+        {
+          "path": "tab-indent",
+          "type": "boolean"
+        },
+        {
+          "path": "tab-width",
+          "type": "integer"
         },
         {
           "path": "show-line-numbers",

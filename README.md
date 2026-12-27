@@ -188,6 +188,8 @@ sample_cpp_multiinstance.exe auto=4            # 无人值守冒烟（auto=<秒>
 | test_button | 按钮动画（LuotiAni 关键帧动画）测试 |
 | test_checkbox | 复选框（三态）测试 |
 | test_colorpicker | 颜色选择器测试 |
+| test_cr_edit_undo_redo | CR20261226001：EditBox 系统一 Undo/Redo（合并/上限/快照/只读/派生/CodeEditor 增量/多视口 C ABI；三后端 Debug/Release **185/185**） |
+| test_cr_text_tab_indent | CR20261226002/27001：TextArea/CodeEditor Tab/Shift+Tab 等宽显示列空格制表位缩进（属性/混合前导/UTF-8 规范化/中文宽字符=2列/重叠组合记号与 U+00AD/10k CJK 单行与 20k 行性能计数；三后端 Debug/Release **304/304**，Release 20k 行多行 Tab/Shift+Tab/undo 三后端 ≤100ms） |
 | test_cr_code_editor | CR20261224001：CodeEditor 独立 code-editor 全链（样式定义/span、gutter/当前行/选区、只读/IME、确定性性能计数/后端文本对象缓存、C ABI/part-types；三后端 161/161） |
 | test_cr_code_editor_large_selection | CR20261225001：CodeEditor 大文本程序化选区/光标/Ctrl+A/继承属性入口快速路径（161,097B / 2,524 行固定样本；C ABI/C++/只读 Ctrl+A；三后端 Debug/Release 74/74；Release 每项最大值 ≤100ms、Debug ≤500ms 硬门禁；其它 EditBox 派生控件默认路径回归与像素断言） |
 | test_cr_theme_explicit_text | CR20261224002：主题显式覆盖排除 `text` 内容（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes/ClearThemeOverrides 保留 CodeEditor 文本/span/选区/光标/滚动；布局颜色形内容不误采；显式文字色保护；EditBox/TextArea/ComboBox/ProgressBar 不回退；父主题继承；三后端 Debug/Release 107/107） |
@@ -219,7 +221,9 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 
 | 测试名 | 说明 |
 |--------|------|
-| test_fromsource_cabi | C ABI 编程式创建控件（Button/Label/CheckBox/EditBox/ProgressBar/Panel/Slider/ColorPicker...） |
+| test_fromsource_cabi | C ABI 编程式创建控件（Button/Label/CheckBox/EditBox/ProgressBar/Panel/Slider/ColorPicker...）+ 追加解析 CR20261226001 EditBox 撤销/重做/快照/焦点路由导出并做冒烟往返 + CR20261227001 JSON 布局中文等宽显示列 Tab 冒烟（TextArea/CodeEditor） |
+| test_cr_edit_undo_redo_cabi | CR20261226001：JSON 布局 + 真实事件通路覆盖新 EditBox C ABI 全部函数、无效/只读句柄、回调一次、快照指纹、多视口 owner/子视口焦点与 owner 实例操作子视口控件（三后端 Debug/Release，auto=5；Debug/Release **59/59**） |
+| test_cr_text_tab_indent_cabi | CR20261226002/27001：JSON 布局 + 真实键盘事件通路覆盖 TextArea/CodeEditor Tab/Shift+Tab、中文等宽显示列/重叠组合记号/U+00AD/width 1/16/非法字节真实按键与 undo、C ABI SetBool/GetBool/SetInt/GetInt、非法值拒绝、主题显式优先（三后端 Debug/Release，auto=5；Debug/Release **262/262**） |
 | test_dialog_cabi | JSON Dialog 颜色选择器（预设色 + RGB 滑块 + Hex 输入 + Dialog 确定/取消） |
 | test_combobox_cabi | JSON ComboBox（10 个城市选项，选中回调验证） |
 | test_numericupdown_cabi | JSON NumericUpDown（+/- 步进与回调验证） |
@@ -233,6 +237,8 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 
 所有测试均支持 `auto=<秒>` 无人值守参数（任意顺序）。近期新增的回归包括：
 
+- `test_cr_edit_undo_redo`：CR20261226001 EditBox 系统一文本 Undo/Redo（连续单码点键入/退格合并、快照指纹、净零选区收敛、只读/禁用/派生控件边界、CodeEditor 增量计数、多视口 C ABI；**185** 项显式断言（含 T13 2MB 性能：Release SDL3 median 0.48–0.78ms / p95 0.53–1.08ms））。
+- `test_cr_text_tab_indent`：CR20261226002/27001 TextArea/CodeEditor Tab/Shift+Tab 等宽显示列空格制表位缩进（tab-indent/tab-width 属性、严格 UTF-8 规范化、CJK/全角/假名/谚文/emoji/组合/重叠组合记号 U+3099/U+302A/U+16FE4/U+00AD/width 1/16/非法字节、单行/多行选区 wsEnd、混合前导 Shift+Tab、undo/redo、Bench 根入口、CodeEditor 真实路径/span/增量、word-wrap、主题显式优先、20k 行多行与 10k CJK 单行耗时/计数；**304** 项显式断言；Release 20k 行多行 Tab/Shift+Tab/undo 三后端均 ≤100ms（SDL3 64.63/67.55/22.35ms、SFML 67.58/60.20/36.74ms、raylib 17.07/17.72/7.47ms），10k CJK 单行 SDL3 12.04ms）。
 - `test_cr_code_editor`：CodeEditor 独立 `code-editor` 类型全链、暗/亮默认与属性覆盖像素（gutter/当前行/选区/样式定义着色/隐藏行号/缩放）、可加载样式定义 JSON（v1 1MiB/1024 样式/原子失败/重载保留 span/空 styles 清空）、span 规范化（有序快路径、乱序重叠后写覆盖、UTF-8 码点边界扩展、未知 styleName 原子失败、count=0 清空、文本变更/setText 清空 span 保留定义）、只读全入口与 IME/TextInput、EditBox Del 只读修复回归、2MB/20000 行/50000 span 确定性计数硬门禁、后端文本对象缓存强制开关（预热门禁/编辑/隐藏/关闭清理）、C ABI 正负例、LayoutParser 与 part-types 注册、场景缩放 2x 像素、margin gutter 视口裁剪（CR20261224001，三后端 Debug/Release 161/161）；
 - `test_cr_code_editor_large_selection`：CR20261225001 CodeEditor 程序化选区/光标与 Ctrl+A 跳过 EditBox 整篇文本测量：固定合成 161,097 字节 / 2,524 行样本（首屏 >200 字节长行、水平滚动条 range>0），C ABI/C++ `setSelection`（0/中间/末尾）、`SelectAll`/`ClearSelection`、`handleEvent` Ctrl+A（可编辑/只读）、只读 TextInput 拒绝、C++/C ABI 运行时继承入口 `password-mode`/`align`/`placeholder`（恢复前后中间态断言与全状态校验）、小型文本直接 C++ 调用与选区/当前行像素（计时外）、`EditBox`/`InlineEditBox`/`TextArea`/`ComboBox`/`NumericUpDown` 默认路径回归；三后端 Debug/Release **74/74**，每项冷调用+3 次重复最大值 Release ≤100ms、Debug ≤500ms 硬门禁；完整基准报告 `design/test-reports/CR20261225001_SelectionPerf.md`；
 - `test_cr_theme`：CSS-like/响应式主题；
@@ -266,7 +272,7 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_treeview_label_wrap`：TreeView label-wrap / label-wrap-max-lines、行高/编辑器/resize（CR20261127005+28002，三后端 39/39）；
 - `test_cr_splitter_handle_drag`：Splitter 手柄模式多次拖动 1:1、缩放/边界/应用 SetRect（CR20261127006，三后端 12/12）；
 - `test_cr_splitter_group_boundary`：Splitter 组边界（右侧/下侧留白、external second 采样、退化/重叠）、linked-layout-mode 三模式、stretch-x/stretch-y（CR20261205001，三后端 47/47）；
-- `test_release_binding_probe`：使用 `release/binding/include` 编译引用新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001）、CodeEditor 样式/主题/选区封装（CR20261224001/24002/25001；选区封装仅验证当前构建/交付 DLL 成功路径，不新增旧 DLL 缺符号断言；Debug/Release **49/49**）；发布前运行 `testing_scripts/check_release_headers.py`；
+- `test_release_binding_probe`：使用 `release/binding/include` 编译引用新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001）、CodeEditor 样式/主题/选区封装（CR20261224001/24002/25001）、CR20261226001 EditHistoryState 存储契约/Undo/Redo/快照/焦点查询与旧 DLL 缺符号安全、CR20261226002 `tab-indent`/`tab-width` 属性键读写、CR20261227001 Binding 层中文等宽显示列 Tab 真实按键（Debug/Release **93/93**）；发布前运行 `testing_scripts/check_release_headers.py`；
 - `test_editbox_offset`：EditBox 首帧 placeholder/padding 偏移；
 - `test_window_visibility`：窗口 Hidden/Visible、AlwaysOnTop/Foreground、NoShadow/Utility。
 

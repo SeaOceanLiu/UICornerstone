@@ -197,10 +197,28 @@ item 级属性（<code>item-id</code> / <code>item-leading-gap</code> /
 <tr><td><code>EditBoxClearSelection(ctl)</code></td><td>清除选区；对 <code>code-editor</code> 为快速路径（保留光标，不触发整篇文本测量）</td></tr>
 <tr><td><code>EditBoxHasSelection(ctl)</code></td><td>查询是否有选区（只读查询，无文本测量）</td></tr>
 <tr><td><code>EditBoxGetCursorPosition(ctl)</code></td><td>获取光标位置（只读查询，无文本测量）</td></tr>
-<tr><td><code>EditBoxCopy(ctl)</code> / <code>EditBoxCut(ctl)</code> / <code>EditBoxPaste(ctl)</code></td><td>剪贴板操作</td></tr>
+<tr><td><code>EditBoxCopy(ctl)</code> / <code>EditBoxCut(ctl)</code> / <code>EditBoxPaste(ctl)</code></td><td>剪贴板操作（void 封装，透传 C ABI）；只读/不可编辑/禁用/隐藏下 C ABI Cut/Paste 返回 0 且不写剪贴板，Binding 调用无副作用</td></tr>
+<tr><td><code>EditBoxCanUndo/CanRedo/Undo/Redo/ClearUndoHistory(ctl)</code></td><td>文本撤销/重做/清历史（CR20261226001）；旧 DLL 缺新符号安全返回 false</td></tr>
+<tr><td><code>EditBoxSaveHistoryState(ctl)</code> / <code>EditBoxRestoreHistoryState(ctl, state)</code></td><td><code>EditHistoryState</code> RAII（默认构造/不可拷贝/noexcept 移动/<code>Reset()</code>/<code>IsValid()</code>）；快照不含全文，restore 指纹匹配才恢复</td></tr>
+<tr><td><code>GetFocusedEditInfo()</code></td><td><code>FocusedEditInfo{control, editable, canUndo, canRedo}</code>；子视口焦点控件的 <code>Control</code> 绑定实际属主实例，通用方法与 owner wrapper 的 EditBox API 均可用</td></tr>
 <tr><td><code>EditBoxDeleteSelectedText(ctl)</code></td><td>删除选中文本</td></tr>
 </table>
 <p class="note">对 <code>code-editor</code> 控件，<code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code> 为快速路径（不执行 <code>EditBox</code> 整篇文本测量、不自动滚动、不修改文本/样式 span/焦点、不触发 <code>text-changed</code>，只读下 <code>Ctrl+A</code> 仍允许全选）；<code>EditBoxHasSelection</code>/<code>EditBoxGetCursorPosition</code> 为只读查询。对 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 保持既有选区/滚动行为；这些封装仅验证当前构建/交付 DLL 成功路径。</p>
+
+<pre><code>// 撤销/重做与宿主焦点路由（CR20261226001）
+UICornerstone::FocusedEditInfo fi = ui->GetFocusedEditInfo();
+if (fi.IsEditControl()) {
+    if (fi.editable &amp;&amp; fi.canUndo) ui->EditBoxUndo(fi.control);
+    // 焦点位于子视口时 fi.control 已绑定实际属主实例：fi.control.GetString("text") 可用，
+    // owner wrapper 的 ui->EditBoxUndo(fi.control) 也可用
+}
+
+// 多标签历史快照（RAII：默认构造无效、不可拷贝、noexcept 移动、Reset 幂等）
+UICornerstone::EditHistoryState saved = ui->EditBoxSaveHistoryState(ce);
+// ... 切页签 setText(docB) ...
+ui->EditBoxRestoreHistoryState(ce, saved);   // 文本指纹匹配才恢复，不修改文本/不触发 text-changed
+saved.Reset();
+</code></pre>
 
 <h3>11.5.3 容器子控件挂载（P0-50）</h3>
 <table>

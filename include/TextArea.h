@@ -9,7 +9,14 @@
 
 class TextArea: public EditBox {
     friend class TextAreaBuilder;
+public:
+    static constexpr int kDefaultTabWidth = 4;
+    static constexpr int kMinTabWidth = 1;
+    static constexpr int kMaxTabWidth = 16;
 protected:
+    bool m_tabIndent = false;
+    int  m_tabWidth = kDefaultTabWidth;
+    bool applyTabIndent(bool shiftPressed);
     std::vector<std::string> m_lines;
     std::vector<int> m_lineStartPositions;
     std::vector<int> m_linePixelWidths;
@@ -31,6 +38,8 @@ protected:
 
 protected:
     virtual void rebuildLines();
+    void applyTextHunksToModel(const std::vector<TextEditHunk>& hunks, bool undo) override;
+    void ensureSelectionVisible() override;
     void flushScaleLayout();
     void refreshLineHeightFromFont();
     virtual void updateVScrollBar();
@@ -60,6 +69,11 @@ public:
     void insertTextAtCursor(const std::string& text);
     void insertText(const std::string& text) override;
     void deleteSelectedText() override;
+    void setTabIndent(bool enable);
+    bool isTabIndent() const { return m_tabIndent; }
+    bool setTabWidth(int width);
+    int  getTabWidth() const { return m_tabWidth; }
+    bool handleTabKey(bool shiftPressed) override;
 
     virtual void setScrollY(int y);
     int getScrollY() const { return m_scrollY; }

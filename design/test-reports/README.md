@@ -8,6 +8,8 @@
 |---|---|
 | `CR20261224001_CodeEditor_Perf.md` | CR20261224001 CodeEditor 性能基准报告（2MiB / 20,000 行 / 8KB 长行 / 50,000 span；Release 参考机；原位于 Temp，2026-12-26 迁入） |
 | `CR20261225001_SelectionPerf.md` | CR20261225001 CodeEditor 大文件选区/光标性能基准报告（161,097B / 2,524 行；三后端 Debug/Release；原位于 Temp，2026-12-26 迁入） |
+| `CR20261226002_TabIndentPerf.md` | CR20261226002 TextArea/CodeEditor Tab/Shift+Tab 20k 行多行缩进性能报告（2MiB / 20,000 行；三后端 Debug/Release；Release ≤100ms 条件验收）；§5 含 CR20261227001 宽字符等宽显示列修订后复测及 10k CJK 单行测量 |
+| `CR20261226001_UndoRedo_Perf.md` | CR20261226001 EditBox 统一 Undo/Redo（CodeEditor 2MiB/20k 行单字符编辑/undo/redo，24 样本；SDL3 Release 参考门禁 med≤5ms/p95≤16.7ms；其余后端记录） |
 
 ## 命名与归档约定
 

@@ -3,6 +3,7 @@
 #include "TextArea.h"
 #include "MainWindow.h"
 #include "PropertyNames.h"
+#include "UnicodeWidthTable.h"
 #include <algorithm>
 
 TextArea::TextArea(Control *parent, SRect rect, float xScale, float yScale)
@@ -653,6 +654,267 @@ void TextArea::draw(void) {
     afterDraw();
 }
 
+void TextArea::setTabIndent(bool enable) {
+    if (m_tabIndent == enable) return;
+    m_tabIndent = enable;
+    breakUndoMergeGroup();
+}
+
+bool TextArea::setTabWidth(int width) {
+    if (width < kMinTabWidth || width > kMaxTabWidth) return false;
+    if (m_tabWidth != width) {
+        m_tabWidth = width;
+        breakUndoMergeGroup();
+    }
+    return true;
+}
+
+namespace {
+int taStrictUtf8SeqLen(const std::string& text, size_t pos, size_t lineEnd) {
+    const size_t size = std::min(text.size(), lineEnd);
+    if (pos >= size) return 1;
+    const unsigned char c = static_cast<unsigned char>(text[pos]);
+    auto isCont = [&](size_t idx) -> bool {
+        return idx < size && (static_cast<unsigned char>(text[idx]) & 0xC0) == 0x80;
+    };
+    if (c < 0x80) return 1;
+    if (c >= 0xC2 && c <= 0xDF) return isCont(pos + 1) ? 2 : 1;
+    if (c >= 0xE0 && c <= 0xEF) {
+        if (!isCont(pos + 1) || !isCont(pos + 2)) return 1;
+        const unsigned char c1 = static_cast<unsigned char>(text[pos + 1]);
+        if (c == 0xE0 && c1 < 0xA0) return 1;
+        if (c == 0xED && c1 >= 0xA0) return 1;
+        return 3;
+    }
+    if (c >= 0xF0 && c <= 0xF4) {
+        if (!isCont(pos + 1) || !isCont(pos + 2) || !isCont(pos + 3)) return 1;
+        const unsigned char c1 = static_cast<unsigned char>(text[pos + 1]);
+        if (c == 0xF0 && c1 < 0x90) return 1;
+        if (c == 0xF4 && c1 >= 0x90) return 1;
+        return 4;
+    }
+    return 1;
+}
+std::uint32_t taDecodeUtf8(const std::string& text, int pos, int len) {
+    const unsigned char b0 = static_cast<unsigned char>(text[static_cast<size_t>(pos)]);
+    const unsigned char b1 = static_cast<unsigned char>(text[static_cast<size_t>(pos + 1)]);
+    if (len == 2) return ((static_cast<std::uint32_t>(b0) & 0x1Fu) << 6) | (static_cast<std::uint32_t>(b1) & 0x3Fu);
+    const unsigned char b2 = static_cast<unsigned char>(text[static_cast<size_t>(pos + 2)]);
+    if (len == 3) {
+        return ((static_cast<std::uint32_t>(b0) & 0x0Fu) << 12) |
+               ((static_cast<std::uint32_t>(b1) & 0x3Fu) << 6) |
+               (static_cast<std::uint32_t>(b2) & 0x3Fu);
+    }
+    const unsigned char b3 = static_cast<unsigned char>(text[static_cast<size_t>(pos + 3)]);
+    return ((static_cast<std::uint32_t>(b0) & 0x07u) << 18) |
+           ((static_cast<std::uint32_t>(b1) & 0x3Fu) << 12) |
+           ((static_cast<std::uint32_t>(b2) & 0x3Fu) << 6) |
+           (static_cast<std::uint32_t>(b3) & 0x3Fu);
+}
+int taColumnAt(const std::string& text, int lineStart, int offset, int tabWidth) {
+    const int size = static_cast<int>(text.size());
+    if (lineStart < 0) lineStart = 0;
+    if (lineStart > size) lineStart = size;
+    int lineEnd = lineStart;
+    while (lineEnd < size && text[lineEnd] != '\n') ++lineEnd;
+    offset = std::max(lineStart, std::min(offset, lineEnd));
+    int col = 0;
+    int pos = lineStart;
+    while (pos < offset) {
+        if (text[pos] == '\t') {
+            col += tabWidth - (col % tabWidth);
+            ++pos;
+        } else if (static_cast<unsigned char>(text[pos]) < 0x80) {
+            col += 1;
+            ++pos;
+        } else {
+            const int len = taStrictUtf8SeqLen(text, static_cast<size_t>(pos), static_cast<size_t>(lineEnd));
+            if (len <= 1) { col += 1; ++pos; }
+            else if (pos + len > offset) { break; }
+            else {
+                col += ui_unicode_width_detail::unicodeDisplayWidth(taDecodeUtf8(text, pos, len));
+                pos += len;
+            }
+        }
+    }
+    return col;
+}
+
+int taSnapBoundaryForward(const std::string& text, int offset) {
+    const int size = static_cast<int>(text.size());
+    if (offset < 0) return 0;
+    if (offset > size) return size;
+    if (offset <= 0 || offset >= size) return offset;
+    for (int back = 1; back <= 3 && offset - back >= 0; ++back) {
+        const int start = offset - back;
+        const int len = taStrictUtf8SeqLen(text, static_cast<size_t>(start), text.size());
+        if (len >= 2 && start < offset && offset < start + len) return start + len;
+    }
+    return offset;
+}
+
+std::vector<int> taLineStarts(const std::string& text) {
+    std::vector<int> starts;
+    starts.push_back(0);
+    for (int i = 0; i < static_cast<int>(text.size()); ++i) {
+        if (text[i] == '\n') starts.push_back(i + 1);
+    }
+    return starts;
+}
+
+int taLineOf(const std::string& text, int offset, const std::vector<int>& starts) {
+    const int size = static_cast<int>(text.size());
+    offset = std::max(0, std::min(offset, size));
+    int line = 0;
+    for (size_t i = 0; i + 1 < starts.size(); ++i) {
+        if (starts[i + 1] <= offset) ++line; else break;
+    }
+    return line;
+}
+
+int taLineEnd(const std::string& text, int line, const std::vector<int>& starts) {
+    if (line + 1 < static_cast<int>(starts.size())) return starts[static_cast<size_t>(line + 1)] - 1;
+    return static_cast<int>(text.size());
+}
+}
+
+bool TextArea::handleTabKey(bool shiftPressed) {
+    if (!m_focused || !m_enable || !m_visible || !m_tabIndent || isReadOnly()) return false;
+    if (!isUndoRedoAllowed()) return false;
+    return applyTabIndent(shiftPressed);
+}
+
+bool TextArea::applyTabIndent(bool shiftPressed) {
+    if (!isUndoRedoAllowed()) return false;
+    const int size = static_cast<int>(m_text.size());
+    int wc = taSnapBoundaryForward(m_text, m_cursorPosition);
+    int ws = taSnapBoundaryForward(m_text, m_selectionStart);
+    int we = taSnapBoundaryForward(m_text, m_selectionEnd);
+    const bool hasSel = (ws != we);
+    int low = hasSel ? std::min(ws, we) : wc;
+    int high = hasSel ? std::max(ws, we) : wc;
+    low = std::max(0, std::min(low, size));
+    high = std::max(low, std::min(high, size));
+    const int tabWidth = m_tabWidth;
+    const std::vector<int> starts = taLineStarts(m_text);
+
+    if (!shiftPressed) {
+        if (!hasSel) {
+            const int line = taLineOf(m_text, low, starts);
+            const int lineStart = starts[static_cast<size_t>(line)];
+            const int col = taColumnAt(m_text, lineStart, low, tabWidth);
+            const int count = tabWidth - (col % tabWidth);
+            TextEditHunk h;
+            h.startBefore = low;
+            h.startAfter = low;
+            h.inserted.assign(static_cast<size_t>(count), ' ');
+            EditSelectionState after;
+            after.cursor = after.selectionStart = after.selectionEnd = low + count;
+            commitTextEdit({ h }, after, TextEditMergeKind::None, false);
+            return true;
+        }
+        const bool multiline = m_text.find('\n', static_cast<size_t>(low)) < static_cast<size_t>(high);
+        if (!multiline) {
+            const int line = taLineOf(m_text, low, starts);
+            const int lineStart = starts[static_cast<size_t>(line)];
+            const int col = taColumnAt(m_text, lineStart, low, tabWidth);
+            const int count = tabWidth - (col % tabWidth);
+            std::string spaces(static_cast<size_t>(count), ' ');
+            const std::string selected = m_text.substr(static_cast<size_t>(low), static_cast<size_t>(high - low));
+            EditSelectionState after;
+            after.cursor = after.selectionStart = after.selectionEnd = low + count;
+            if (selected == spaces) {
+                commitSelectionOnly(after);
+                return true;
+            }
+            TextEditHunk h;
+            h.startBefore = low;
+            h.startAfter = low;
+            h.removed = selected;
+            h.inserted = spaces;
+            commitTextEdit({ h }, after, TextEditMergeKind::None, false);
+            return true;
+        }
+        const int lineLow = taLineOf(m_text, low, starts);
+        const int lineHigh = taLineOf(m_text, high - 1, starts);
+        struct Pending { int wsEnd; int k; };
+        std::vector<Pending> pending;
+        std::vector<TextEditHunk> hunks;
+        for (int line = lineLow; line <= lineHigh; ++line) {
+            const int lineStart = starts[static_cast<size_t>(line)];
+            const int lineEnd = taLineEnd(m_text, line, starts);
+            int wsEnd = lineStart;
+            while (wsEnd < lineEnd && (m_text[wsEnd] == ' ' || m_text[wsEnd] == '\t')) ++wsEnd;
+            const int leadCol = taColumnAt(m_text, lineStart, wsEnd, tabWidth);
+            int k = tabWidth - (leadCol % tabWidth);
+            if (k < 1) k = tabWidth;
+            pending.push_back({ wsEnd, k });
+            TextEditHunk h;
+            h.startBefore = wsEnd;
+            h.startAfter = wsEnd;
+            h.inserted.assign(static_cast<size_t>(k), ' ');
+            hunks.push_back(std::move(h));
+        }
+        auto mapPos = [&](int p) {
+            int delta = 0;
+            for (const auto& item : pending) {
+                if (item.wsEnd <= p) delta += item.k;
+            }
+            return p + delta;
+        };
+        EditSelectionState after;
+        after.cursor = mapPos(wc);
+        after.selectionStart = mapPos(ws);
+        after.selectionEnd = mapPos(we);
+        commitTextEdit(std::move(hunks), after, TextEditMergeKind::None, false);
+        return true;
+    }
+
+    const int lineLow = hasSel ? taLineOf(m_text, low, starts) : taLineOf(m_text, wc, starts);
+    const int lineHigh = hasSel ? taLineOf(m_text, high - 1, starts) : lineLow;
+    struct RemoveHunk { int start; int len; };
+    std::vector<RemoveHunk> removes;
+    std::vector<TextEditHunk> hunks;
+    for (int line = lineLow; line <= lineHigh; ++line) {
+        const int lineStart = starts[static_cast<size_t>(line)];
+        const int lineEnd = taLineEnd(m_text, line, starts);
+        int removeLen = 0;
+        if (lineStart < lineEnd && m_text[lineStart] == '\t') {
+            removeLen = 1;
+        } else {
+            int spaces = 0;
+            while (lineStart + spaces < lineEnd && m_text[lineStart + spaces] == ' ') ++spaces;
+            removeLen = std::min(spaces, tabWidth);
+        }
+        if (removeLen <= 0) continue;
+        removes.push_back({ lineStart, removeLen });
+        TextEditHunk h;
+        h.startBefore = lineStart;
+        h.startAfter = lineStart;
+        h.removed = m_text.substr(static_cast<size_t>(lineStart), static_cast<size_t>(removeLen));
+        hunks.push_back(std::move(h));
+    }
+    if (hunks.empty()) {
+        breakUndoMergeGroup();
+        return true;
+    }
+    auto mapDeleted = [&](int p) {
+        int removedBefore = 0;
+        for (const auto& r : removes) {
+            if (p < r.start) return p - removedBefore;
+            if (p < r.start + r.len) return r.start - removedBefore;
+            removedBefore += r.len;
+        }
+        return p - removedBefore;
+    };
+    EditSelectionState after;
+    after.cursor = mapDeleted(wc);
+    after.selectionStart = mapDeleted(ws);
+    after.selectionEnd = mapDeleted(we);
+    commitTextEdit(std::move(hunks), after, TextEditMergeKind::None, false);
+    return true;
+}
+
 bool TextArea::handleEvent(shared_ptr<Event> event) {
     if (!m_enable || !m_visible) return false;
 
@@ -666,10 +928,9 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
                 filtered += c;
             }
             if (!filtered.empty()) {
-                insertText(filtered);
-                ensureCursorVisible();   // P0-70①：显式纵向跟随（insertText 内已调；防御性对齐其它分支）
+                insertTextFromTyping(filtered);
             }
-            ensureCursorHorizontalVisible();
+            ensureSelectionVisible();
             return true;
         }
     }
@@ -681,34 +942,17 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
     if (event->m_type == EventType::KeyDown) {
         const auto& keyData = event->keyEvent;
         if (keyData.keycode == KeyCode::Return || keyData.keycode == KeyCode::KPEnter) {
-                if (isReadOnly()) return true;   // P0-83
-                int oldCursorPos = m_cursorPosition;
-
-                std::string newText = m_text;
-                newText.insert(m_cursorPosition, 1, '\n');
-                m_text = newText;
-                m_cursorPosition++;
-
-                rebuildLines();
-
-                for (int i = 0; i < getTotalLines() && i < (int)m_lineStartPositions.size(); ++i) {
-                    int lineStart = m_lineStartPositions[i];
-                    if (oldCursorPos + 1 == lineStart) {
-                        m_cursorPosition = lineStart;
-                        break;
-                    }
-                }
-
-                updateVScrollBar();
-                updateHScrollBar();
-                ensureCursorVisible();
-                ensureCursorHorizontalVisible();
-                updateVScrollBar();
-                ensureCursorVisible();
-                if (m_onTextChanged) {
-                    m_onTextChanged(getThis(), m_text);
-                }
-                fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
+                if (!isUndoRedoAllowed()) return true;
+                const int cursor = std::max(0, std::min(m_cursorPosition, static_cast<int>(m_text.size())));
+                TextEditHunk h;
+                h.startBefore = cursor;
+                h.startAfter = cursor;
+                h.inserted = "\n";
+                EditSelectionState after;
+                after.cursor = cursor + 1;
+                after.selectionStart = m_selectionStart;
+                after.selectionEnd = m_selectionEnd;
+                commitTextEdit({ h }, after, TextEditMergeKind::None, false);
                 return true;
             }
         }
@@ -729,6 +973,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             SPoint pos = getMousePos();
             if (isDragging || m_vScrollBar->isContainsPoint(pos.x, pos.y)) {
                 if (m_vScrollBar->handleEvent(event)) {
+                    breakUndoMergeGroup();
                     return true;
                 }
             }
@@ -739,6 +984,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             SPoint pos = getMousePos();
             if (isDragging || m_hScrollBar->isContainsPoint(pos.x, pos.y)) {
                 if (m_hScrollBar->handleEvent(event)) {
+                    breakUndoMergeGroup();
                     return true;
                 }
             }
@@ -747,6 +993,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
 
     if (event->m_type == EventType::MouseDown && event->mouseButton.button == MouseButton::Left) {
         if (isContainsPoint(event->mouseButton.x, event->mouseButton.y)) {
+                breakUndoMergeGroup();
                 setFocused(true);
 
                 SRect drawRect = getDrawRect();
@@ -809,6 +1056,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
 
     if (event->m_type == EventType::MouseMove) {
         if (m_focused && m_isDragging) {
+            breakUndoMergeGroup();
             SRect drawRect = getDrawRect();
             float scaleX = getScaleXX();
             float scaleY = getScaleYY();
@@ -853,31 +1101,30 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
         if (isFocused()) {
             const auto& keyData = event->keyEvent;
 
+            if (keyData.keycode == KeyCode::Tab && !isModSet(keyData.mod, KeyMod::Ctrl)) {
+                if (handleTabKey(isModSet(keyData.mod, KeyMod::Shift))) return true;
+            }
+            if (handleUndoRedoKey(keyData)) return true;
+
             if (isModSet(keyData.mod, KeyMod::Ctrl) && (keyData.keycode == KeyCode::C || keyData.keycode == KeyCode::V || keyData.keycode == KeyCode::X)) {
                 if (keyData.keycode == KeyCode::C) {
                     copy();
                     return true;
                 }
                 if (keyData.keycode == KeyCode::V) {
-                    if (isReadOnly()) return true;   // P0-83
+                    if (isReadOnly()) return true;
                     paste();
-                    rebuildLines();
-                    updateVScrollBar();
-                    updateHScrollBar();
-                    ensureCursorVisible();
                     return true;
                 }
                 if (keyData.keycode == KeyCode::X) {
-                    if (isReadOnly()) return true;   // P0-83
+                    if (isReadOnly()) return true;
                     cut();
-                    rebuildLines();
-                    updateVScrollBar();
-                    updateHScrollBar();
                     return true;
                 }
             }
 
             if (keyData.keycode == KeyCode::Up) {
+                breakUndoMergeGroup();
                 int currentLine = 0;
                 int byteIndexInLine = 0;
                 for (int i = 0; i < getTotalLines() && i < (int)m_lineStartPositions.size(); ++i) {
@@ -955,6 +1202,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             }
 
             if (keyData.keycode == KeyCode::Down) {
+                breakUndoMergeGroup();
                 int currentLine = 0;
                 int byteIndexInLine = 0;
                 for (int i = 0; i < getTotalLines() && i < (int)m_lineStartPositions.size(); ++i) {
@@ -1043,6 +1291,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             }
 
             if (keyData.keycode == KeyCode::Home) {
+                breakUndoMergeGroup();
                 bool shiftPressed = isModSet(keyData.mod, KeyMod::Shift);
                 int oldCursorPosition = m_cursorPosition;
                 int currentLine = 0;
@@ -1079,6 +1328,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             }
 
             if (keyData.keycode == KeyCode::End) {
+                breakUndoMergeGroup();
                 bool shiftPressed = isModSet(keyData.mod, KeyMod::Shift);
                 int oldCursorPosition = m_cursorPosition;
                 int currentLine = 0;
@@ -1120,6 +1370,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             }
 
             if (keyData.keycode == KeyCode::Left) {
+                breakUndoMergeGroup();
                 bool shiftPressed = isModSet(keyData.mod, KeyMod::Shift);
                 int oldCursorPosition = m_cursorPosition;
                 if (m_cursorPosition > 0) {
@@ -1165,6 +1416,7 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
             }
 
             if (keyData.keycode == KeyCode::Right) {
+                breakUndoMergeGroup();
                 bool shiftPressed = isModSet(keyData.mod, KeyMod::Shift);
                 int oldCursorPosition = m_cursorPosition;
                 if (m_cursorPosition < (int)m_text.length()) {
@@ -1210,24 +1462,46 @@ bool TextArea::handleEvent(shared_ptr<Event> event) {
     return EditBox::handleEvent(event);
 }
 
-void TextArea::deleteSelectedText() {
-    if (m_selectionStart == m_selectionEnd) return;
-
-    int start = std::min(m_selectionStart, m_selectionEnd);
-    int endVal = std::max(m_selectionStart, m_selectionEnd);
-
-    m_text.erase(start, endVal - start);
-    m_cursorPosition = start;
-    clearSelection();
+void TextArea::applyTextHunksToModel(const std::vector<TextEditHunk>& hunks, bool undo) {
+    if (hunks.empty()) return;
+    std::string newText;
+    newText.reserve(m_text.size() + 64);
+    int pos = 0;
+    if (!undo) {
+        for (const auto& h : hunks) {
+            const int st = h.startBefore;
+            if (st < pos || st > static_cast<int>(m_text.size())) return;
+            newText.append(m_text, static_cast<size_t>(pos), static_cast<size_t>(st - pos));
+            newText.append(h.inserted);
+            pos = st + static_cast<int>(h.removed.size());
+        }
+    } else {
+        for (const auto& h : hunks) {
+            const int st = h.startAfter;
+            if (st < pos || st > static_cast<int>(m_text.size())) return;
+            newText.append(m_text, static_cast<size_t>(pos), static_cast<size_t>(st - pos));
+            newText.append(h.removed);
+            pos = st + static_cast<int>(h.inserted.size());
+        }
+    }
+    if (pos <= static_cast<int>(m_text.size())) {
+        newText.append(m_text, static_cast<size_t>(pos), m_text.size() - static_cast<size_t>(pos));
+    }
+    m_text.swap(newText);
+    loadFontInternal();
     rebuildLines();
+    m_lastTextForRebuild = m_text;
     updateVScrollBar();
     updateHScrollBar();
-    ensureCursorVisible();
+}
 
-    if (m_onTextChanged) {
-        m_onTextChanged(getThis(), m_text);
-    }
-    fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
+void TextArea::ensureSelectionVisible() {
+    ensureCursorVisible();
+    ensureCursorHorizontalVisible();
+}
+
+void TextArea::deleteSelectedText() {
+    EditBox::deleteSelectedText();
 }
 
 void TextArea::setScrollY(int y) {
@@ -1405,20 +1679,21 @@ void TextArea::ensureCursorVisible() {
 }
 
 void TextArea::insertTextAtCursor(const std::string& text) {
-    m_text.insert(m_cursorPosition, text);
-    m_cursorPosition += (int)text.length();
-    rebuildLines();
-    updateVScrollBar();
-    updateHScrollBar();
+    if (!isUndoRedoAllowed() || text.empty()) return;
+    const int cursor = std::max(0, std::min(m_cursorPosition, static_cast<int>(m_text.size())));
+    TextEditHunk h;
+    h.startBefore = cursor;
+    h.startAfter = cursor;
+    h.inserted = text;
+    EditSelectionState after;
+    after.cursor = cursor + static_cast<int>(text.size());
+    after.selectionStart = m_selectionStart;
+    after.selectionEnd = m_selectionEnd;
+    commitTextEdit({ h }, after, TextEditMergeKind::None, false);
 }
 
 void TextArea::insertText(const std::string& text) {
     EditBox::insertText(text);
-    m_lastTextForRebuild = m_text;
-    rebuildLines();
-    updateVScrollBar();
-    updateHScrollBar();
-    ensureCursorVisible();
 }
 
 void TextArea::setRect(SRect rect) {
@@ -1494,12 +1769,14 @@ void TextArea::setOnTextChangedHandler(OnTextChangedHandler handler) {
 int TextArea::setBoolProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kWordWrap) == 0) { setWordWrap(value != 0); return 1; }
     if (strcmp(prop, PropertyNames::kAutoScroll) == 0) { setAutoScroll(value != 0); return 1; }
+    if (strcmp(prop, PropertyNames::kTabIndent) == 0) { setTabIndent(value != 0); return 1; }
     return EditBox::setBoolProperty(prop, value);
 }
 int TextArea::setIntProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kLineHeight) == 0) { setLineHeight(value); return 1; }
     if (strcmp(prop, PropertyNames::kScrollX) == 0)    { setScrollX(value);    return 1; }
     if (strcmp(prop, PropertyNames::kScrollY) == 0)    { setScrollY(value);    return 1; }
+    if (strcmp(prop, PropertyNames::kTabWidth) == 0)   { return setTabWidth(value) ? 1 : 0; }
     return EditBox::setIntProperty(prop, value);
 }
 int TextArea::setFloatProperty(const char* prop, float value) {
@@ -1509,12 +1786,14 @@ int TextArea::setFloatProperty(const char* prop, float value) {
 int TextArea::getBoolProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kWordWrap) == 0) { out = m_wordWrap ? 1 : 0; return 1; }
     if (strcmp(prop, PropertyNames::kAutoScroll) == 0) { out = m_autoScroll ? 1 : 0; return 1; }
+    if (strcmp(prop, PropertyNames::kTabIndent) == 0) { out = m_tabIndent ? 1 : 0; return 1; }
     return EditBox::getBoolProperty(prop, out);
 }
 int TextArea::getIntProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kLineHeight) == 0) { out = m_lineHeight; return 1; }
     if (strcmp(prop, PropertyNames::kScrollX) == 0)    { out = m_scrollX;    return 1; }
     if (strcmp(prop, PropertyNames::kScrollY) == 0)    { out = m_scrollY;    return 1; }
+    if (strcmp(prop, PropertyNames::kTabWidth) == 0)   { out = m_tabWidth;   return 1; }
     return EditBox::getIntProperty(prop, out);
 }
 int TextArea::getFloatProperty(const char* prop, float& out) {

@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <cmath>
 
 using namespace std;
 
@@ -121,6 +122,7 @@ bool isKnownBoolThemeKey(const string& k) {
            k == PropertyNames::kClipShape || k == PropertyNames::kClipChildren ||
            k == PropertyNames::kTransparent || k == PropertyNames::kReadOnly ||
            k == PropertyNames::kWordWrap || k == PropertyNames::kAutoScroll ||
+           k == PropertyNames::kTabIndent ||
            k == PropertyNames::kShowLineNumbers || k == PropertyNames::kCurrentLineHighlight ||
            k == PropertyNames::kVisible || k == PropertyNames::kEnabled;
 }
@@ -756,6 +758,13 @@ void ThemeRuntime::applyValue(Control* ctl, const std::string& rawKey, const std
     if (key == "box-shadow-offset-x" || key == "box-shadow-offset-y" || key == "box-shadow-radius") {
         ctl->setFloatProperty(key.c_str(), (float)atof(value.c_str())); return;
     }
+    if (key == PropertyNames::kTabWidth) {
+        char* end = nullptr;
+        const double d = strtod(value.c_str(), &end);
+        if (!end || *end != '\0' || !std::isfinite(d) || d != std::floor(d) || d < 1.0 || d > 16.0) return;
+        ctl->setIntProperty(key.c_str(), static_cast<int>(d));
+        return;
+    }
     SColor c;
     if (parseColorValue(value, c)) { if (ctl->setColorProperty(key.c_str(), c)) return; }
     char* end = nullptr; double d = strtod(value.c_str(), &end);
@@ -860,10 +869,17 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
         const char* numericKeys[] = {
             PropertyNames::kLineHeight, PropertyNames::kJsonScrollBarThickness,
             PropertyNames::kGutterWidth, PropertyNames::kGutterMinWidth,
-            PropertyNames::kGutterPadding, PropertyNames::kGutterBorderWidth
+            PropertyNames::kGutterPadding, PropertyNames::kGutterBorderWidth,
+            PropertyNames::kTabWidth
         };
         for (const char* nk : numericKeys) {
-            if (j.contains(nk) && j[nk].is_number()) e[nk] = j[nk];
+            if (!j.contains(nk) || !j[nk].is_number()) continue;
+            if (strcmp(nk, PropertyNames::kTabWidth) == 0) {
+                if (!j[nk].is_number_integer()) continue;
+                const double d = j[nk].get<double>();
+                if (!std::isfinite(d) || d != std::floor(d) || d < 1.0 || d > 16.0) continue;
+            }
+            e[nk] = j[nk];
         }
     }
     if (j.contains(PropertyNames::kFontStyle) && j[PropertyNames::kFontStyle].is_string()) e[PropertyNames::kFontStyle] = j[PropertyNames::kFontStyle].get<string>();
@@ -968,6 +984,12 @@ bool ThemeRuntime::explicitValueMatches(Control* ctl, const std::string& key, co
         int cur = 0;
         return ctl->getBoolProperty(key.c_str(), cur) && (cur != 0) == v.get<bool>();
     }
+    if (v.is_number() && key == PropertyNames::kTabWidth) {
+        const double d = v.get<double>();
+        if (!std::isfinite(d) || d != std::floor(d) || d < 1.0 || d > 16.0) return false;
+        int cur = 0;
+        return ctl->getIntProperty(key.c_str(), cur) && cur == static_cast<int>(d);
+    }
     if (v.is_number() && (key == PropertyNames::kCornerRadius ||
                           key == PropertyNames::kShadowOffsetX ||
                           key == PropertyNames::kShadowOffsetY)) {
@@ -1042,7 +1064,11 @@ void ThemeRuntime::replayExplicit(Control* ctl) {
             if (parseColorValue(v.get<string>(), c)) ctl->setColorProperty(key.c_str(), c);
             else ctl->setStringProperty(key.c_str(), v.get<string>().c_str());
         } else if (v.is_number()) {
-            if (ctl->setFloatProperty(key.c_str(), v.get<float>())) {}
+            if (key == PropertyNames::kTabWidth) {
+                const double d = v.get<double>();
+                if (std::isfinite(d) && d == std::floor(d) && d >= 1.0 && d <= 16.0)
+                    ctl->setIntProperty(key.c_str(), static_cast<int>(d));
+            } else if (ctl->setFloatProperty(key.c_str(), v.get<float>())) {}
             else ctl->setIntProperty(key.c_str(), (int)v.get<double>());
         } else if (v.is_boolean()) ctl->setBoolProperty(key.c_str(), v.get<bool>() ? 1 : 0);
     }

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <windows.h>
 
 #include "../../include/UICornerstoneAPI.h"
@@ -52,6 +53,17 @@ typedef int   (*UIGetStringFn)(UIInstance, void*, const char*, char*, int, int*)
 typedef int   (*UIGetFloatFn)(UIInstance, void*, const char*, float*);
 typedef int   (*UIGetBoolFn)(UIInstance, void*, const char*, int*);
 typedef int   (*UISetCallbackFn)(UIInstance, void*, const char*, UIEventCallback, void*);
+// CR20261226001：EditBox 撤销/重做/历史快照/焦点路由
+typedef int   (*UIEditBoxSimpleFn)(UIInstance, void*);
+typedef void* (*UIEditBoxSaveStateFn)(UIInstance, void*);
+typedef int   (*UIEditBoxRestoreStateFn)(UIInstance, void*, void*);
+typedef void  (*UIEditBoxDestroyStateFn)(void*);
+typedef int   (*UIGetFocusedEditInfoFn)(UIInstance, UIEditFocusInfo*);
+// CR20261226001/26002：JSON 布局 / 查找 / GetInt / 选区（fromsource 集成）
+typedef int        (*UILoadLayoutFn)(UIInstance, const char*);
+typedef void*      (*UIFindControlFn)(UIInstance, const char*);
+typedef int        (*UIGetIntFn)(UIInstance, void*, const char*, int*);
+typedef int        (*UIEditBoxSetSelectionFn)(UIInstance, void*, int, int);
 
 // ===== C ABI function pointers =====
 static UICreateInstanceFn   uiCreateInstance   = nullptr;
@@ -91,6 +103,19 @@ static UIGetFloatFn    uiGetFloat    = nullptr;
 static UIGetBoolFn     uiGetBool     = nullptr;
 static UISetCallbackFn uiSetCallback = nullptr;
 static UISetPtrFn      uiSetPtr      = nullptr;
+static UIEditBoxSimpleFn uiEditBoxCanUndo = nullptr;
+static UIEditBoxSimpleFn uiEditBoxCanRedo = nullptr;
+static UIEditBoxSimpleFn uiEditBoxUndo = nullptr;
+static UIEditBoxSimpleFn uiEditBoxRedo = nullptr;
+static UIEditBoxSimpleFn uiEditBoxClearUndoHistory = nullptr;
+static UIEditBoxSaveStateFn uiEditBoxSaveHistoryState = nullptr;
+static UIEditBoxRestoreStateFn uiEditBoxRestoreHistoryState = nullptr;
+static UIEditBoxDestroyStateFn uiEditBoxDestroyHistoryState = nullptr;
+static UIGetFocusedEditInfoFn uiGetFocusedEditInfo = nullptr;
+static UILoadLayoutFn        uiLoadLayout = nullptr;
+static UIFindControlFn       uiFindControl = nullptr;
+static UIGetIntFn            uiGetInt = nullptr;
+static UIEditBoxSetSelectionFn uiEditBoxSetSelection = nullptr;
 
 // ===== Control handle globals =====
 static void* g_btnHandle      = nullptr;
@@ -195,6 +220,19 @@ static bool loadAllProcs(HMODULE dll) {
     uiGetFloat    = (UIGetFloatFn)GetProcAddress(dll, "UICornerstone_GetFloat");
     uiGetBool     = (UIGetBoolFn)GetProcAddress(dll, "UICornerstone_GetBool");
     uiSetCallback = (UISetCallbackFn)GetProcAddress(dll, "UICornerstone_SetCallback");
+    uiEditBoxCanUndo = (UIEditBoxSimpleFn)GetProcAddress(dll, "UICornerstone_EditBoxCanUndo");
+    uiEditBoxCanRedo = (UIEditBoxSimpleFn)GetProcAddress(dll, "UICornerstone_EditBoxCanRedo");
+    uiEditBoxUndo = (UIEditBoxSimpleFn)GetProcAddress(dll, "UICornerstone_EditBoxUndo");
+    uiEditBoxRedo = (UIEditBoxSimpleFn)GetProcAddress(dll, "UICornerstone_EditBoxRedo");
+    uiEditBoxClearUndoHistory = (UIEditBoxSimpleFn)GetProcAddress(dll, "UICornerstone_EditBoxClearUndoHistory");
+    uiEditBoxSaveHistoryState = (UIEditBoxSaveStateFn)GetProcAddress(dll, "UICornerstone_EditBoxSaveHistoryState");
+    uiEditBoxRestoreHistoryState = (UIEditBoxRestoreStateFn)GetProcAddress(dll, "UICornerstone_EditBoxRestoreHistoryState");
+    uiEditBoxDestroyHistoryState = (UIEditBoxDestroyStateFn)GetProcAddress(dll, "UICornerstone_EditBoxDestroyHistoryState");
+    uiGetFocusedEditInfo = (UIGetFocusedEditInfoFn)GetProcAddress(dll, "UICornerstone_GetFocusedEditInfo");
+    uiLoadLayout = (UILoadLayoutFn)GetProcAddress(dll, "UICornerstone_LoadLayout");
+    uiFindControl = (UIFindControlFn)GetProcAddress(dll, "UICornerstone_FindControl");
+    uiGetInt = (UIGetIntFn)GetProcAddress(dll, "UICornerstone_GetInt");
+    uiEditBoxSetSelection = (UIEditBoxSetSelectionFn)GetProcAddress(dll, "UICornerstone_EditBoxSetSelection");
     return uiCreateInstance != nullptr;
 }
 
@@ -430,6 +468,51 @@ static void doFrame() {
     uiRender(g_inst);
 }
 
+// CR20261226001/26002：fromsource 集成同步事件泵（ProcessEvents 入队 → Update 派发）
+static void fsPump() {
+    uiProcessEvents(g_inst);
+    uiUpdate(g_inst, 1.0 / 60.0);
+    uiClear(g_inst);
+    uiRender(g_inst);
+    uiPresent(g_inst);
+}
+static void fsClick(float x, float y) {
+    UIEvent ev; memset(&ev, 0, sizeof(ev));
+    ev.type = UI_EVENT_MOUSE_MOVE;
+    *reinterpret_cast<float*>(ev.data) = x;
+    *reinterpret_cast<float*>(ev.data + 4) = y;
+    uiPushUIEvent(g_inst, &ev); fsPump();
+    memset(&ev, 0, sizeof(ev));
+    ev.type = UI_EVENT_MOUSE_DOWN;
+    *reinterpret_cast<float*>(ev.data) = x;
+    *reinterpret_cast<float*>(ev.data + 4) = y;
+    *reinterpret_cast<int*>(ev.data + 8) = 1;
+    uiPushUIEvent(g_inst, &ev); fsPump();
+    ev.type = UI_EVENT_MOUSE_UP;
+    uiPushUIEvent(g_inst, &ev); fsPump();
+}
+static void fsText(const char* text) {
+    UIEvent ev; memset(&ev, 0, sizeof(ev));
+    ev.type = UI_EVENT_TEXT_INPUT;
+    strncpy(reinterpret_cast<char*>(ev.data), text, UI_TEXT_MAX);
+    uiPushUIEvent(g_inst, &ev); fsPump();
+}
+static void fsKey(int code, int mod) {
+    UIEvent ev; memset(&ev, 0, sizeof(ev));
+    ev.type = UI_EVENT_KEY_DOWN;
+    UI_EVENT_KEY_CODE(&ev) = code;
+    UI_EVENT_KEY_MOD(&ev) = (uint16_t)mod;
+    uiPushUIEvent(g_inst, &ev); fsPump();
+    ev.type = UI_EVENT_KEY_UP;
+    uiPushUIEvent(g_inst, &ev); fsPump();
+}
+static std::string fsControlText(void* ctl) {
+    char buf[256] = "";
+    int len = 0;
+    if (uiGetString && ctl) uiGetString(g_inst, ctl, "text", buf, sizeof(buf), &len);
+    return std::string(buf);
+}
+
 static void shutdownApp() {
     if (g_inst && uiDestroyInstance) {
         uiDestroyInstance(g_inst);
@@ -464,6 +547,72 @@ static int runTest(const char* shortName, const char* displayName) {
     printf("OK: UICornerstone initialized (%s backend)\n", displayName);
     fflush(stdout);
 
+    // CR20261226001/26002：DLL 模式 JSON 布局加载 EditBox/TextArea/CodeEditor + 基础撤销/焦点/Tab 缩进冒烟
+    if (uiLoadLayout && uiFindControl && uiGetInt && uiEditBoxSetSelection) {
+        const char* layoutJson = R"json({
+          "version":"1.0",
+          "controls":[
+            {"type":"edit-box","id":"feb","rect":{"x":20,"y":20,"w":200,"h":30},"text":""},
+            {"type":"text-area","id":"fta","rect":{"x":20,"y":60,"w":200,"h":80},"text":"","tab-indent":true,"tab-width":3},
+            {"type":"code-editor","id":"fce","rect":{"x":20,"y":150,"w":200,"h":80},"text":"","tab-width":5}
+          ]
+        })json";
+        if (!uiLoadLayout(g_inst, layoutJson)) { printf("FAIL: LoadLayout JSON smoke\n"); fflush(stdout); return 1; }
+        fsPump(); fsPump();
+        void* feb = uiFindControl(g_inst, "feb");
+        void* fta = uiFindControl(g_inst, "fta");
+        void* fce = uiFindControl(g_inst, "fce");
+        if (!feb || !fta || !fce) { printf("FAIL: FindControl JSON smoke\n"); fflush(stdout); return 1; }
+        int tw = 0, bi = 0;
+        if (uiGetInt(g_inst, fta, "tab-width", &tw) != 1 || tw != 3 ||
+            uiGetInt(g_inst, fce, "tab-width", &tw) != 1 || tw != 5 ||
+            uiGetBool(g_inst, fta, "tab-indent", &bi) != 1 || bi != 1 ||
+            uiGetBool(g_inst, fce, "tab-indent", &bi) != 1 || bi != 1) {
+            printf("FAIL: JSON tab-indent/tab-width GetInt/GetBool smoke\n"); fflush(stdout); return 1;
+        }
+        // EditBox: click focus + text input + undo/redo + focus routing
+        fsClick(40.0f, 30.0f);
+        fsText("a");
+        UIEditFocusInfo fi; memset(&fi, 0, sizeof(fi));
+        if (fsControlText(feb) != "a" || uiEditBoxCanUndo(g_inst, feb) != 1 ||
+            uiGetFocusedEditInfo(g_inst, &fi) != 1 || fi.control != feb || fi.editable != 1) {
+            printf("FAIL: JSON EditBox focus/undo smoke\n"); fflush(stdout); return 1;
+        }
+        if (uiEditBoxUndo(g_inst, feb) != 1 || !fsControlText(feb).empty() ||
+            uiEditBoxRedo(g_inst, feb) != 1 || fsControlText(feb) != "a") {
+            printf("FAIL: JSON EditBox undo/redo smoke\n"); fflush(stdout); return 1;
+        }
+        // TextArea: focus + type "ab" + Tab (tab-width=3 → col2→3 补 1 空格)
+        fsClick(40.0f, 80.0f);
+        fsText("ab");
+        fsKey(9, 0);
+        if (fsControlText(fta) != "ab ") {
+            printf("FAIL: JSON TextArea Tab indent smoke text=[%s]\n", fsControlText(fta).c_str()); fflush(stdout); return 1;
+        }
+        // CR20261227001：中文等宽显示列（TextArea tab-width=3: "中" col2 → 补 1 空格；CodeEditor tab-width=5: col2 → 补 3 空格）
+        if (uiSetString) uiSetString(g_inst, fta, "text", "");
+        fsClick(40.0f, 80.0f);
+        fsText("\xE4\xB8\xAD");
+        fsKey(9, 0);
+        if (fsControlText(fta) != "\xE4\xB8\xAD ") {
+            printf("FAIL: JSON TextArea CJK Tab smoke text=[%s]\n", fsControlText(fta).c_str()); fflush(stdout); return 1;
+        }
+        if (uiEditBoxUndo(g_inst, fta) != 1 || fsControlText(fta) != "\xE4\xB8\xAD") {
+            printf("FAIL: JSON TextArea CJK Tab undo smoke text=[%s]\n", fsControlText(fta).c_str()); fflush(stdout); return 1;
+        }
+        if (uiSetString) uiSetString(g_inst, fce, "text", "");
+        fsClick(40.0f, 180.0f);
+        fsText("\xE4\xB8\xAD");
+        fsKey(9, 0);
+        if (fsControlText(fce) != "\xE4\xB8\xAD   ") {
+            printf("FAIL: JSON CodeEditor CJK Tab smoke text=[%s]\n", fsControlText(fce).c_str()); fflush(stdout); return 1;
+        }
+        if (uiEditBoxUndo(g_inst, fce) != 1 || fsControlText(fce) != "\xE4\xB8\xAD") {
+            printf("FAIL: JSON CodeEditor CJK Tab undo smoke text=[%s]\n", fsControlText(fce).c_str()); fflush(stdout); return 1;
+        }
+        printf("OK: fromsource JSON layout EditBox/TextArea/CodeEditor smoke (undo/redo/focus/Tab/CJK wide column)\n");
+        fflush(stdout);
+    }
     createAllControls();
     printf("Starting frame loop...\n"); fflush(stdout);
 

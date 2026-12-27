@@ -1,6 +1,7 @@
 ﻿// 用户手册控件截图生成器（开发辅助，临时）
 // 用法：manual_shots <layout.json> <out.bmp> <w> <h>
 #include "UICornerstoneAPI.h"
+#include "EventTypes.h"
 #include "nlohmann/json.hpp"
 #include <cstdio>
 #include <cstring>
@@ -36,8 +37,10 @@ int main(int argc, char** argv) {
     json ceDefs = doc.value("_codeEditorDefs", json::array());
     json ceSpans = doc.value("_codeEditorSpans", json::array());
     json ceSelects = doc.value("_codeEditorSelect", json::array());
+    json keys = doc.value("_keys", json::array());
     doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks"); doc.erase("_hover"); doc.erase("_mouseMove"); doc.erase("_texts");
     doc.erase("_codeEditorDefs"); doc.erase("_codeEditorSpans"); doc.erase("_codeEditorSelect");
+    doc.erase("_keys");
     int w = atoi(argv[3]), h = atoi(argv[4]);
 #ifndef UICORNERSTONE_BACKEND_NAME
 #define UICORNERSTONE_BACKEND_NAME "sdl3"
@@ -156,6 +159,14 @@ int main(int argc, char** argv) {
         UICornerstone_PushUIEvent(g, &up);
         UICornerstone_ProcessEvents(g);
     }
+    // CR20261226002：_keys 场景要求 `_clicks` 先实际派发（inputControl 入队 → Update 派发聚焦），
+    // 再执行 `_codeEditorSelect` 与真实按键；仅在存在 _keys 时保持其他截图既有顺序不变。
+    if (!keys.empty()) {
+        for (int i = 0; i < 2; ++i) {
+            UICornerstone_ProcessEvents(g);
+            UICornerstone_Update(g, 1.0 / 60.0);
+        }
+    }
     // CR20261223003：可选鼠标移动注入（真实事件路径），用于悬浮滚动条/页签 hover 截图
     for (const auto& m : mouseMoves) {
         if (!m.is_object()) continue;
@@ -171,6 +182,23 @@ int main(int argc, char** argv) {
         if (!sel.is_object()) continue;
         UIControlHandle c = UICornerstone_FindControl(g, sel.value("id", "").c_str());
         if (c) UICornerstone_EditBoxSetSelection(g, c, sel.value("start", 0), sel.value("end", 0));
+    }
+    // CR20261226002：可选真实键盘事件注入（_keys 列表；在 _clicks 聚焦与 _codeEditorSelect 之后）
+    for (const auto& k : keys) {
+        if (!k.is_object()) continue;
+        UIEvent down;
+        std::memset(&down, 0, sizeof(down));
+        down.type = UI_EVENT_KEY_DOWN;
+        *reinterpret_cast<int*>(down.data) = k.value("code", static_cast<int>(KeyCode::Tab));
+        *reinterpret_cast<uint16_t*>(down.data + 4) = static_cast<uint16_t>(k.value("mod", 0));
+        UICornerstone_PushUIEvent(g, &down);
+        UICornerstone_ProcessEvents(g);
+        UICornerstone_Update(g, 1.0 / 60.0);
+        UIEvent up = down;
+        up.type = UI_EVENT_KEY_UP;
+        UICornerstone_PushUIEvent(g, &up);
+        UICornerstone_ProcessEvents(g);
+        UICornerstone_Update(g, 1.0 / 60.0);
     }
     // CR20261127004：可选 hover 注入（Debug），用于 Tooltip 截图
     for (const auto& h : hovers) {

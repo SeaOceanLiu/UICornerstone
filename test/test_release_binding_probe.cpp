@@ -5,6 +5,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 #include "Control.h"
 #include "UICornerstone.h"
@@ -22,6 +23,29 @@ int g_failGetCalls = 0;
 int g_setCalls = 0;
 int fakeGetFail(UIInstance, UIControlHandle, float*, float*) { ++g_failGetCalls; return 0; }
 int fakeSetCount(UIInstance, UIControlHandle, float, float) { ++g_setCalls; return 1; }
+
+static void pushMouseClick(UIInstance inst, float x, float y) {
+    UIEvent down; std::memset(&down, 0, sizeof(down));
+    down.type = UI_EVENT_MOUSE_DOWN;
+    *reinterpret_cast<float*>(down.data) = x;
+    *reinterpret_cast<float*>(down.data + 4) = y;
+    *reinterpret_cast<int*>(down.data + 8) = 1;
+    UICornerstone::Dyn::API().fnPushUIEvent(inst, &down);
+}
+static void pushMouseUp(UIInstance inst, float x, float y) {
+    UIEvent up; std::memset(&up, 0, sizeof(up));
+    up.type = UI_EVENT_MOUSE_UP;
+    *reinterpret_cast<float*>(up.data) = x;
+    *reinterpret_cast<float*>(up.data + 4) = y;
+    *reinterpret_cast<int*>(up.data + 8) = 1;
+    UICornerstone::Dyn::API().fnPushUIEvent(inst, &up);
+}
+static void pushTextInput(UIInstance inst, const char* text) {
+    UIEvent ev; std::memset(&ev, 0, sizeof(ev));
+    ev.type = UI_EVENT_TEXT_INPUT;
+    std::strncpy(reinterpret_cast<char*>(ev.data), text, UI_TEXT_MAX);
+    UICornerstone::Dyn::API().fnPushUIEvent(inst, &ev);
+}
 
 static const char* kLayout = R"JSON({
   "components": {
@@ -53,9 +77,29 @@ int main(int argc, char* argv[]) {
         PropertyNames::kLabelWrapMaxLines,
         PropertyNames::kThemeCatTooltip,
         PropertyNames::kTooltipThemeClass,
+        PropertyNames::kTabIndent,
+        PropertyNames::kTabWidth,
     };
-    CHECK(kProbe[0] && kProbe[1] && kProbe[2] && kProbe[3],
-          "release binding PropertyNames constants compile");
+    CHECK(kProbe[0] && kProbe[1] && kProbe[2] && kProbe[3] && kProbe[4] && kProbe[5],
+          "release binding PropertyNames constants compile (incl. tab-indent/tab-width)");
+
+    // CR20261226001：EditHistoryState 存储契约（默认构造/不可拷贝/noexcept 移动）
+    static_assert(!std::is_copy_constructible<UICornerstone::EditHistoryState>::value,
+                  "EditHistoryState must not be copy-constructible");
+    static_assert(!std::is_copy_assignable<UICornerstone::EditHistoryState>::value,
+                  "EditHistoryState must not be copy-assignable");
+    static_assert(std::is_nothrow_move_constructible<UICornerstone::EditHistoryState>::value,
+                  "EditHistoryState move ctor must be noexcept");
+    static_assert(std::is_nothrow_move_assignable<UICornerstone::EditHistoryState>::value,
+                  "EditHistoryState move assign must be noexcept");
+    {
+        UICornerstone::EditHistoryState empty;
+        CHECK(!empty.IsValid() && empty.Handle() == nullptr,
+              "release binding EditHistoryState default ctor invalid");
+        empty.Reset();
+        empty.Reset();
+        CHECK(!empty.IsValid(), "release binding EditHistoryState Reset idempotent");
+    }
 
     auto ui = UICornerstone::UICornerstone::Create(
         UICornerstone::UICornerstone::Config{}
@@ -236,6 +280,233 @@ int main(int argc, char* argv[]) {
     ui->EditBoxClearSelection(ce);
     CHECK(!ui->EditBoxHasSelection(ce) && ui->EditBoxGetCursorPosition(ce) == 10,
           "release binding CodeEditor clearSelection clears selection/keeps cursor");
+
+    // CR20261226002：release 头可读 tab-indent/tab-width，通用 Set/Get 往返
+    {
+        Control ta = ui->CreateTextArea(300.0f, 200.0f, 160.0f, 80.0f);
+        CHECK(ta.IsValid() && ta.GetType() == "text-area", "release binding CreateTextArea");
+        ta.SetBool(PropertyNames::kTabIndent, true);
+        ta.SetInt(PropertyNames::kTabWidth, 2);
+        CHECK(ta.GetBool(PropertyNames::kTabIndent) && ta.GetInt(PropertyNames::kTabWidth) == 2,
+              "release binding TextArea tab-indent/tab-width roundtrip");
+        ta.SetInt(PropertyNames::kTabWidth, 17);
+        CHECK(ta.GetInt(PropertyNames::kTabWidth) == 2,
+              "release binding TextArea invalid tab-width rejected keeps old");
+        ce.SetInt(PropertyNames::kTabWidth, 6);
+        CHECK(ce.GetInt(PropertyNames::kTabWidth) == 6 && ce.GetBool(PropertyNames::kTabIndent),
+              "release binding CodeEditor default tab-indent=true + tab-width roundtrip");
+    }
+
+    // CR20261227001：release DLL Binding 层宽字符等宽显示列真实按键冒烟
+    {
+        const std::string zhong = "\xE4\xB8\xAD";
+        const std::string wen = "\xE6\x96\x87";
+        Control ta = ui->CreateTextArea(20.0f, 360.0f, 200.0f, 80.0f);
+        Control ceWide = ui->CreateCodeEditor(240.0f, 360.0f, 200.0f, 80.0f);
+        CHECK(ta.IsValid() && ceWide.IsValid(), "release binding CR20261227001 create TextArea/CodeEditor");
+        auto pump = [&]() {
+            ui->ProcessEvents();
+            ui->Update(1.0 / 60.0);
+            ui->Clear();
+            ui->Render();
+            ui->Present();
+        };
+        auto pushKeyTab = [&]() {
+            UIEvent down; std::memset(&down, 0, sizeof(down));
+            down.type = UI_EVENT_KEY_DOWN;
+            UI_EVENT_KEY_CODE(&down) = 9;
+            UI_EVENT_KEY_MOD(&down) = 0;
+            api.fnPushUIEvent(ui->Handle(), &down);
+            pump();
+            UIEvent up = down;
+            up.type = UI_EVENT_KEY_UP;
+            api.fnPushUIEvent(ui->Handle(), &up);
+            pump();
+        };
+        auto runBindingWide = [&](Control& ctl, float clickX, float clickY, const char* name) {
+            const std::string prefix = std::string("release binding ") + name + " ";
+            ctl.SetBool(PropertyNames::kTabIndent, true);
+            ctl.SetInt(PropertyNames::kTabWidth, 4);
+            pushMouseClick(ui->Handle(), clickX, clickY);
+            pump();
+            pushMouseUp(ui->Handle(), clickX, clickY);
+            pump();
+            ctl.SetString(PropertyNames::kTextContent, zhong);
+            ui->EditBoxSetSelection(ctl, 3, 3);
+            pushKeyTab();
+            CHECK(ctl.GetString(PropertyNames::kTextContent) == zhong + "  " &&
+                  ui->EditBoxGetCursorPosition(ctl) == 5,
+                  (prefix + "中 Tab -> 2 spaces/cursor 5").c_str());
+            CHECK(ui->EditBoxUndo(ctl) && ctl.GetString(PropertyNames::kTextContent) == zhong,
+                  (prefix + "中 Tab undo").c_str());
+            ctl.SetString(PropertyNames::kTextContent, zhong + wen);
+            ui->EditBoxSetSelection(ctl, 6, 6);
+            pushKeyTab();
+            CHECK(ctl.GetString(PropertyNames::kTextContent) == zhong + wen + "    " &&
+                  ui->EditBoxGetCursorPosition(ctl) == 10,
+                  (prefix + "中文 Tab -> 4 spaces/cursor 10").c_str());
+            ctl.SetString(PropertyNames::kTextContent, zhong + "x");
+            ui->EditBoxSetSelection(ctl, 3, 4);
+            pushKeyTab();
+            CHECK(ctl.GetString(PropertyNames::kTextContent) == zhong + "  " &&
+                  ui->EditBoxGetCursorPosition(ctl) == 5,
+                  (prefix + "中x selection Tab -> 2 spaces/cursor 5").c_str());
+        };
+        runBindingWide(ta, 60.0f, 380.0f, "TextArea");
+        runBindingWide(ceWide, 280.0f, 380.0f, "CodeEditor");
+    }
+
+    // T10 multi-viewport Binding：owner 先缓存 owner 实例状态，再查询子视口焦点，验证不复用异实例旧状态
+    {
+        auto vp = ui->CreateViewport(0.0f, 0.0f, 300.0f, 200.0f);
+        CHECK(vp != nullptr, "release binding CreateViewport for T10");
+        Control vpEb = vp->CreateEditBox(10.0f, 10.0f, 160.0f, 26.0f);
+        CHECK(vpEb.IsValid() && vpEb.GetType() == "edit-box", "release binding child viewport CreateEditBox");
+        vpEb.SetString(PropertyNames::kTextContent, "");
+        auto pumpVp = [&]() {
+            vp->ProcessEvents();
+            vp->Update(1.0 / 60.0);
+            vp->Clear();
+            vp->Render();
+            vp->Present();
+        };
+        pumpVp();
+        pumpVp();
+        pushMouseClick(vp->Handle(), 30.0f, 20.0f);
+        pumpVp();
+        pushMouseUp(vp->Handle(), 30.0f, 20.0f);
+        pumpVp();
+        pushTextInput(vp->Handle(), "v");
+        pumpVp();
+        CHECK(vpEb.GetString(PropertyNames::kTextContent) == "v",
+              "T10 child viewport EditBox receives typing");
+        // 先让 owner wrapper 的 liveControls 缓存 child handle（owner instance）
+        Control staleOwner = ui->FromHandle(vpEb.Handle());
+        CHECK(staleOwner.IsValid(), "T10 owner FromHandle caches child handle");
+        UICornerstone::FocusedEditInfo childInfo = ui->GetFocusedEditInfo();
+        CHECK(childInfo.IsEditControl() && childInfo.control.Handle() == vpEb.Handle() &&
+              childInfo.editable && childInfo.canUndo,
+              "T10 GetFocusedEditInfo returns child viewport control");
+        CHECK(childInfo.control.GetType() == "edit-box" &&
+              childInfo.control.GetString(PropertyNames::kTextContent) == "v",
+              "T10 returned Control bound to actual child instance (cache replaced)");
+        CHECK(ui->EditBoxUndo(childInfo.control) && childInfo.control.GetString(PropertyNames::kTextContent).empty(),
+              "T10 owner wrapper EditBoxUndo operates on child viewport control");
+        CHECK(ui->EditBoxRedo(childInfo.control) && childInfo.control.GetString(PropertyNames::kTextContent) == "v",
+              "T10 owner wrapper EditBoxRedo operates on child viewport control");
+        CHECK(vp->EditBoxUndo(vpEb) && vpEb.GetString(PropertyNames::kTextContent).empty(),
+              "T10 child viewport wrapper EditBoxUndo works");
+        CHECK(vp->EditBoxRedo(vpEb) && vpEb.GetString(PropertyNames::kTextContent) == "v",
+              "T10 child viewport wrapper EditBoxRedo works");
+    }
+
+    // CR20261226001：EditBox Undo/Redo/快照/焦点 Binding 封装 + 缺符号安全
+    {
+        Control eb = ui->CreateEditBox(300.0f, 120.0f, 180.0f, 28.0f);
+        CHECK(eb.IsValid() && eb.GetType() == "edit-box", "release binding CreateEditBox");
+        eb.SetString(PropertyNames::kTextContent, "");
+        CHECK(!ui->EditBoxCanUndo(eb) && !ui->EditBoxCanRedo(eb),
+              "release binding fresh EditBox CanUndo/CanRedo false");
+        auto pump = [&]() {
+            ui->ProcessEvents();
+            ui->Update(1.0 / 60.0);
+            ui->Clear();
+            ui->Render();
+            ui->Present();
+        };
+        pump();
+        pump();
+        pushMouseClick(ui->Handle(), 320.0f, 130.0f);
+        pump();
+        pushMouseUp(ui->Handle(), 320.0f, 130.0f);
+        pump();
+        pushTextInput(ui->Handle(), "a");
+        pump();
+        pushTextInput(ui->Handle(), "b");
+        pump();
+        CHECK(eb.GetString(PropertyNames::kTextContent) == "ab",
+              "release binding EditBox input via queued events");
+        CHECK(ui->EditBoxCanUndo(eb), "release binding EditBoxCanUndo true after input");
+        CHECK(ui->EditBoxUndo(eb) && eb.GetString(PropertyNames::kTextContent).empty(),
+              "release binding EditBoxUndo reverts merged typing");
+        CHECK(ui->EditBoxCanRedo(eb), "release binding EditBoxCanRedo true after undo");
+        CHECK(ui->EditBoxRedo(eb) && eb.GetString(PropertyNames::kTextContent) == "ab",
+              "release binding EditBoxRedo reapplies typing");
+        {
+            UICornerstone::EditHistoryState st = ui->EditBoxSaveHistoryState(eb);
+            CHECK(st.IsValid() && st.Handle() != nullptr, "release binding SaveHistoryState valid");
+            UICornerstone::EditHistoryState moved(std::move(st));
+            CHECK(!st.IsValid() && st.Handle() == nullptr && moved.IsValid(),
+                  "release binding EditHistoryState move transfers handle");
+            CHECK(ui->EditBoxClearUndoHistory(eb) && !ui->EditBoxCanUndo(eb),
+                  "release binding ClearUndoHistory clears stack");
+            CHECK(ui->EditBoxRestoreHistoryState(eb, moved) && ui->EditBoxCanUndo(eb),
+                  "release binding RestoreHistoryState restores stack");
+            moved.Reset();
+            CHECK(!moved.IsValid() && !ui->EditBoxRestoreHistoryState(eb, moved),
+                  "release binding Reset invalidates state / restore invalid false");
+        }
+        // 焦点查询：成功路径 + 只读 editable=0
+        UIEditFocusInfo outInfo{};
+        CHECK(api.fnGetFocusedEditInfo && api.fnGetFocusedEditInfo(ui->Handle(), &outInfo) == 1 &&
+              outInfo.control == eb.Handle() && outInfo.instance == ui->Handle() &&
+              outInfo.editable == 1 && outInfo.canUndo == 1 && outInfo.canRedo == 0,
+              "release binding raw GetFocusedEditInfo returns focused EditBox state");
+        UICornerstone::FocusedEditInfo fi = ui->GetFocusedEditInfo();
+        CHECK(fi.IsEditControl() && fi.control.Handle() == eb.Handle() &&
+              fi.control.GetType() == "edit-box" && fi.editable && fi.canUndo && !fi.canRedo,
+              "release binding GetFocusedEditInfo maps control/editable/canUndo");
+        eb.SetBool(PropertyNames::kReadOnly, true);
+        fi = ui->GetFocusedEditInfo();
+        CHECK(fi.IsEditControl() && fi.control.Handle() == eb.Handle() && !fi.editable,
+              "release binding GetFocusedEditInfo readonly keeps control editable=false");
+        CHECK(!ui->EditBoxCanUndo(eb) && !ui->EditBoxUndo(eb) && !ui->EditBoxRedo(eb),
+              "release binding readonly EditBox refuses undo/redo");
+        eb.SetBool(PropertyNames::kReadOnly, false);
+        // 旧 DLL 缺新符号安全：全部返回 false/无效，不崩溃
+        auto savedCanUndo = api.fnEditBoxCanUndo;
+        auto savedCanRedo = api.fnEditBoxCanRedo;
+        auto savedUndo = api.fnEditBoxUndo;
+        auto savedRedo = api.fnEditBoxRedo;
+        auto savedClear = api.fnEditBoxClearUndoHistory;
+        auto savedSave = api.fnEditBoxSaveHistoryState;
+        auto savedRestore = api.fnEditBoxRestoreHistoryState;
+        auto savedDestroy = api.fnEditBoxDestroyHistoryState;
+        auto savedFocusInfo = api.fnGetFocusedEditInfo;
+        CHECK(savedCanUndo && savedCanRedo && savedUndo && savedRedo && savedClear &&
+              savedSave && savedRestore && savedDestroy && savedFocusInfo,
+              "DynamicApi resolves EditBox undo/redo/focus symbols");
+        api.fnEditBoxCanUndo = nullptr;
+        api.fnEditBoxCanRedo = nullptr;
+        api.fnEditBoxUndo = nullptr;
+        api.fnEditBoxRedo = nullptr;
+        api.fnEditBoxClearUndoHistory = nullptr;
+        api.fnEditBoxSaveHistoryState = nullptr;
+        api.fnEditBoxRestoreHistoryState = nullptr;
+        api.fnEditBoxDestroyHistoryState = nullptr;
+        api.fnGetFocusedEditInfo = nullptr;
+        bool safe = !ui->EditBoxCanUndo(eb) && !ui->EditBoxCanRedo(eb) &&
+                    !ui->EditBoxUndo(eb) && !ui->EditBoxRedo(eb) &&
+                    !ui->EditBoxClearUndoHistory(eb);
+        UICornerstone::EditHistoryState missingSave = ui->EditBoxSaveHistoryState(eb);
+        safe = safe && !missingSave.IsValid() && !ui->EditBoxRestoreHistoryState(eb, missingSave);
+        UICornerstone::FocusedEditInfo missingFi = ui->GetFocusedEditInfo();
+        safe = safe && !missingFi.IsEditControl() && !missingFi.editable && !missingFi.canUndo && !missingFi.canRedo;
+        missingSave.Reset();   // fnEditBoxDestroyHistoryState==nullptr → 不调用、不崩溃
+        CHECK(safe, "release binding old DLL missing EditBox undo symbols safe false/invalid");
+        api.fnEditBoxCanUndo = savedCanUndo;
+        api.fnEditBoxCanRedo = savedCanRedo;
+        api.fnEditBoxUndo = savedUndo;
+        api.fnEditBoxRedo = savedRedo;
+        api.fnEditBoxClearUndoHistory = savedClear;
+        api.fnEditBoxSaveHistoryState = savedSave;
+        api.fnEditBoxRestoreHistoryState = savedRestore;
+        api.fnEditBoxDestroyHistoryState = savedDestroy;
+        api.fnGetFocusedEditInfo = savedFocusInfo;
+        CHECK(ui->EditBoxCanUndo(eb) && ui->EditBoxUndo(eb) &&
+              eb.GetString(PropertyNames::kTextContent).empty(),
+              "release binding restored EditBox undo symbols work");
+    }
 
     // 旧 DLL 缺符号场景：函数指针为空 → Set no-op / Get 返回 0
     api.fnSetControlScale = nullptr;

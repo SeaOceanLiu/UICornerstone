@@ -2588,3 +2588,284 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 #### 设计器：closed（2026-12-26 联调闭环：集成引擎 DLL `23b9588f…`，移除延迟光标保护与手册 `Ctrl+A` 限制；大文件可编辑打开/RevealSymbol/切页签/全选清选；auto=2 Debug/Release/发布包均 **1367/0**、auto=1/3/4/5/6 通过、codeeditor_probe/codesyntax_probe/strict PASS、exe SHA256 `6db0b30f…`、docs/release 干净）
 
 #### 引擎：closed（2026-12-26 设计 v1.12：测试/性能报告已归档至 design/test-reports/；独立代码检视三轮闭环通过（无阻塞项）；方案 A 实施、三后端 Debug/Release 74/74、binding probe 49/49、全量回归 120 OK/0 FAILED、Release 发布同步完成；设计器已于 2026-12-26 集成 DLL `23b9588f…` 联调闭环并移除临时规避，双方 closed）
+
+## CR20261226001 EditBox 系输入控件统一文本 Undo/Redo（含 TextArea/CodeEditor 与派生控件）
+
+### 现状
+
+- 引擎 `EditBox`/`TextArea`/`CodeEditor` 均无文本撤销/重做；`Ctrl+Z`/`Ctrl+Y` 未处理。设计器当前只在画布页全局轮询 `Ctrl+Z`/`Ctrl+Y` 操作画布 `commitUndo` 栈，代码编辑器页与输入控件内无文本撤销能力；`EditBox` 系全部文本输入控件存在共同需求。
+- 文本修改路径分散：`EditBox::handleEvent`/`insertText`/`deleteSelectedText`；`TextArea::handleEvent`（Return 直接改 `m_text` + `rebuildLines`）/`deleteSelectedText`/`insertTextAtCursor`/`insertText`；`CodeEditor::handleEvent`（`ceApplyTextReplace`/`commitEdit`/`insertText`/`deleteSelectedText`/`paste`）与独立增量行索引/样式 span；`ComboBox`（可编辑）、`NumericUpDown`、`InlineEditBox` 复用 `EditBox`。
+- 设计器代码编辑器多标签通过 `SetString("text-content")` 切页签（引擎 `setText` 覆盖当前文本），当前无历史保存/恢复机制；若只在单个控件中保存历史，切换页签会清空该文件撤销栈。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-26 初次提交CR（用户确认口径：引擎侧统一实现）
+
+- 建议/要求：
+  1. **共享历史组件放在 EditBox 层**（不能只做在 `EditBox::handleEvent`）：由 `EditBox` 持有可复用文本编辑历史（增量为单位，不得每键整篇快照），并提供统一公开 API（建议 `canUndo()/canRedo()/undo()/redo()/clearUndoHistory()`）及 C ABI/Binding/DynamicApi/发布头导出；`EditBox`、`TextArea`、`CodeEditor` 及可编辑派生控件（可编辑 `ComboBox`、`NumericUpDown`、`InlineEditBox`）统一支持；`setText`/打开/外部重载/清空文档为历史边界（清空历史、不作为可撤销步骤），保存不清历史；只读状态下禁止编辑/undo/redo。
+  2. **全部用户编辑路径统一入历史**：键入/IME 提交（一次提交算一步）、Backspace/Del、粘贴/剪切、Return、`insertText`/`deleteSelectedText` 等；连续单字符输入/退格合并为一步，粘贴/删除/回车等单步；每步保存替换区间/删除与插入片段及前后光标/选区，撤销/重做后恢复光标/选区并确保可见；步数与总字节数设上限并采用具名常量（适配 2MB 文件）；`CodeEditor` 撤销/重做应走 `ceApplyTextReplace` 增量路径而不是 `setText` 全量重建，样式 span/行索引/滚动保持一致。
+  3. **快捷键与宿主路由**：聚焦的可编辑文本控件内部处理并消费 `Ctrl+Z`、`Ctrl+Y`、`Ctrl+Shift+Z`（只读/历史空不误消费或按引擎设计返回）；同时提供宿主可查询“当前聚焦控件是否文本输入/可撤销/可重做”的 C ABI/Binding 能力（或等价接口），供设计器把“编辑→撤销/重做”和全局快捷键按焦点路由到文本控件/画布，避免输入框内按 `Ctrl+Z` 同时触发画布撤销；undo/redo 后必须触发既有 `text-changed`（一次），让设计器刷新脏标记/页签 `*`/窗口标题 `*`。
+  4. **多标签历史保真**：提供历史状态保存/恢复能力（可用不透明快照/句柄等等价机制，需覆盖 C ABI/Binding 与设计器 `CodeEditor` 切页签场景），使设计器在 `setText` 切换文档前后可保存/恢复各页签 undo/redo 栈；若引擎认为接口需调整可先出设计评审（不得默认丢弃切页签历史）。
+  5. **派生控件语义**：`NumericUpDown` 格式化值回写/数值提交、`ComboBox` 选项选择与文本程序化回填不作为撤销步骤，提交后文本历史按设计边界重置；可编辑 `ComboBox` 用户键入可撤销；不得破坏既有 `onTextChanged`/`onEnter`/值提交回调契约。
+  6. 同步设计/文档/截图/导航与 C ABI/Binding/DynamicApi/PropertyNames（如有新增）/release；遵守三后端/回归/独立检视流程。
+- 验收：
+  - `EditBox`/`TextArea`/`CodeEditor`（及可编辑派生控件）键盘输入、退格/删除、粘贴/剪切、IME 提交后可撤销/重做，光标/选区/滚动正确，连续键入合并、单步边界与内存上限符合设计；
+  - 只读拒绝编辑与撤销；保存不清历史；`setText`/外部重载清历史；切换标签恢复各自历史；undo/redo 后 `text-changed` 与设计器脏状态/页签星号/标题星号同步；
+  - `CodeEditor` 2MB 文本输入/撤销性能满足约定，样式未丢失/错位，行索引/绘制正确；
+  - 聚焦文本控件消费 `Ctrl+Z/Ctrl+Y/Ctrl+Shift+Z`，宿主可通过查询接口正确路由菜单状态/快捷键，画布不被误撤销；
+  - 三后端 Debug/Release 专项与 `test_release_binding_probe`/全量回归/validator strict 通过；设计器联调新增 auto 断言覆盖输入控件/代码编辑器 undo/redo、菜单/快捷键路由、多标签历史与只读边界。
+
+
+#### 2026-12-26 引擎分析与设计 v1.0（待设计器与用户评审；未实施）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.0（待评审）。
+- 分析：核对 EditBox/TextArea/CodeEditor 编辑路径分散（TextInput/insertText/deleteSelectedText/Backspace/Del/paste/cut；TextArea Return 直接改 m_text；CodeEditor ceApplyTextReplace 增量+清 span；派生 ComboBox/NumericUpDown/InlineEditBox）、`setText` 无历史边界、无 Ctrl+Z/Y 处理、无焦点路由、无多标签历史快照；提出 EditBox 层共享增量历史（TextEditHunk/Entry、`kUndoMaxSteps=256`/`kUndoMaxBytes=8MiB`、连续单码点键入/Backspace 合并、统一多 hunk 事务入口、各控件虚 apply/增量路径）、C++/C ABI/Binding/DynamicApi/发布头 API（canUndo/canRedo/undo/redo/clearUndoHistory、快照保存/恢复/销毁、GetFocusedEditInfo 焦点路由）、setText/派生回填边界、快捷键矩阵、三后端/2MB 性能测试计划、用户手册计划与 9 项待确认事项。
+- 状态：设计器项 open / 引擎项 open（设计 v1.0 待设计器与用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.1（吸收独立文档检视第一轮修订；待第二轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.1。
+- 修订：按第一轮独立文档检视 7 项阻塞修订——①`startAfter` 为仅此前 hunk 前缀和、单 hunk `startAfter==startBefore`，统一正向/重做 `startBefore` 降序、撤销 `startAfter` 降序；②`notifyTextChangedOnce` 虚 hook 保留 CodeEditor `textChangedEventCount` 每次 +1；③公开 `isUndoRedoAllowed()`（基类/ComboBox/只读 NUD 自身 `m_readOnly` 判定）供 `GetFocusedEditInfo.editable` 使用；④只读/不可编辑下除 `setText` 外全部交互/程序化/C ABI 编辑入口拒绝并修复 NUD 隐藏只读漏洞；⑤明确 TextArea Return 插 `\n` 不删选区/不触发 `onEnter`、CodeEditor Return 替换选区不触发 `onEnter`、`TextArea::insertTextAtCursor` 语义与新增单步历史/回调；⑥修正 ComboBox `restorePreviousSelection`（非可编辑取消弹窗写 `m_text`）边界；另吸收无断言 `ownsControl+dynamic_cast` C ABI 跨实例、派生合并断点、TextArea 去重复 `rebuildLines`、快照/undo 校验分述、`ensureSelectionVisible` 落点、测试/性能口径（20+ 样本、Temp 日志、正式报告 `design/test-reports/`）、文档/截图明确说明与 10 项确认。
+- 状态：设计器项 open / 引擎项 open（设计 v1.1 待第二轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.2（吸收第二轮独立文档检视修订；待第三轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.2。
+- 修订：按第二轮独立文档检视 4 项阻塞修订——①`GetFocusedEditInfo` 明确与 `keyboardTarget` 一致的多视口解析（owner 自身焦点优先，否则 `activeViewport` 焦点；子视口实例取自身），新增无断言 `findEditBoxNoAssert`（本实例 + 直接子视口）使 owner 实例可直接操作子视口控件，所有新 EditBox API 统一，T9/T12 增子视口用例；②`undo()/redo()` 明确先摘出条目并完成对侧栈/字节/`m_mergeOpen` 迁移与文本/选区更新，最后再 `notifyTextChangedOnce()`，回调返回后不再读写栈；新增 `m_inUndoRedo` 守卫禁重入，回调内 `setText`/`clearUndoHistory` 结果不被覆盖；③新增受保护非虚 `commitInsertText(text, typing)`/`insertTextFromTyping` 区分 TextInput（`TypingInsert`）与程序化/paste（`None`）且不改变公开 `insertText` 虚签名；补 TextArea TextInput 路径与 CodeEditor Backspace `TypingBackspace`/Return 等分类；④明确 `commitTextEdit` 净零（空 hunk 或全部 `removed==inserted`）立即返回 false 且不修改文本/选区/历史/redo/bytes/mergeOpen、不回调；CR26002 单行相同空格串分支自行更新三字段/ensure/断合并组。另吸收只读入口守卫（cut 先判模式不写剪贴板、C ABI Cut/Paste/Delete 返回 0）、TextArea 保留 `loadFontInternal()`、NUD 非法文本恢复与 `onFocusLost` 清历史/只读早退事实、快照内存口径、`EditBoxTestAccess` 白盒断言、样本 `CodeEditorSample::Generate(2MiB,20000,8192)`、文档只读语义与发布头比对、ComboBox/Inline/快捷键等建议。
+- 状态：设计器项 open / 引擎项 open（设计 v1.2 待第三轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.3（吸收第三轮独立文档检视修订；待第四轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.3。
+- 修订：按第三轮独立文档检视 4 项阻塞修订——①新增 `commitSelectionOnly(after)` 净零选区收敛（写三字段+ensureSelectionVisible+breakUndoMergeGroup，无历史/无回调/不动栈）；`commitInsertText` 在选区文本与输入文本字节相同（键入/IME/paste）时不调用 `commitTextEdit` 而走 `commitSelectionOnly`，CodeEditor 选中 `\n` 按 Return 同文本分支同样处理（T2/T5）；②既有 C ABI `EditBoxCut/Paste/DeleteSelectedText` 迁移 `findEditBoxNoAssert` 并以 `isUndoRedoAllowed()` 守卫，非法/无关/只读/不可编辑/禁用/隐藏返回 0 且无副作用、Debug 不 assert；程序化入口与 `commitTextEdit` 统一用 `isUndoRedoAllowed()`；③区分自由文本编辑入口与 ComboBox 选项选择/程序化回填路径：选项路径（selectItem/cycleSelection/下拉/可编辑 Return 命中/setSelectedIndex/setSelectedValue/setItems/clearItems/removeItem/setText/restorePreviousSelection）在非可编辑与可编辑+只读下均允许、修改文本或触发 onSelectionChanged 前统一 `resetOptionHistory()` 清历史/断合并组、不入撤销步；`setEditable` 双向实际变化清历史，`setEnable/setVisible` 实际变化断合并组；只读 EditBox/InlineEditBox Return 保留既有 onEnter 回调无文本修改；NUD 只读保持早退且程序化 setValue/stepValue 允许；④`UIEditFocusInfo` 新增 `instance`（control 实际属主实例），Binding 用该实例构造 `ControlState.instance` 使子视口焦点 Control 的通用方法与 owner wrapper EditBox API 均可用（T10/T12）。另吸收 testing.md 三层次测试 T14（独立 `test_cr_edit_undo_redo_cabi.cpp` + fromsource 集成）、hunk/条目元数据预算常量 kUndoHunkMetadataBytes/kUndoEntryMetadataBytes=64 计入 8MiB、GetFocusedEditInfo 空安全/禁用隐藏语义、T13 采样前 resetPerfCountersForTest、文档/措辞（insertText 为受保护 virtual）修订。
+- 状态：设计器项 open / 引擎项 open（设计 v1.3 待第四轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.4（吸收第四轮独立文档检视修订；待第五轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.4。
+- 修订：按第四轮独立文档检视 1 项阻塞修订——`TypingBackspace`/`TypingInsert` 合并规则改为 hunk 扩展/仅更新 `after` 选区与光标，`entry.before` 保持合并组首步前状态不变；明确 `m_undoBytes` 预算闭包（清 redo 扣除字节、合并按新增片段/元数据增量、入栈计完整预算、淘汰扣减、restore 按公式重算/恢复、失败不变、clearUndoHistory 清零），T1/T2/T5 增连续 Backspace 合并 undo→redo 文本与三字段精确恢复断言，T6/T7 增预算公式一致断言。另吸收：`commitTextEdit` 注释统一 `isUndoRedoAllowed()`；`commitInsertText` 笔误修正与空串边界（typing/无选区 no-op，程序化/paste 带选区沿用删除选区一次事务一次回调，CodeEditor 空串早退保持）；Binding `MakeControlWithInstance` 按 `(instance,handle)` 缓存/不复用异实例旧状态及 T10 场景；CodeEditor `setVisible` 绕过基类须显式断合并组与同值重复写测试；T14 补充 `test_fromsource_cabi.cpp` 需追加解析的导出符号；快照预算措辞统一为 8MiB 总额含元数据；仅 Cut/Paste/Delete 迁移无断言 helper、其余既有访问器保持；T4 TextArea 净零选区断言。
+- 状态：设计器项 open / 引擎项 open（设计 v1.4 待第五轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.5（吸收第五轮独立文档检视非阻塞建议；待第六轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.5（第五轮独立文档检视已通过、无阻塞；本版仅吸收非阻塞建议）。
+- 修订：①T14 修正 fromsource 现状（`test_fromsource_cabi.cpp` 已含通用 Set/Get 导出 `:161-198`，仅需追加解析 LoadLayout/FindControl/GetInt 及实际调用的新 EditBox 子集符号、Save/Restore 按需 Destroy，完整覆盖由独立 `test_cr_edit_undo_redo_cabi.cpp` 承担）；②`show()/hide()` 直接写 `m_visible` 且 CodeEditor hide/setVisible 绕过 EditBox，需统一在 EditBox show/hide/setVisible 覆写与 CodeEditor 覆写中实际变化断组（T3/T5/T8 补同值重复/变化断言）；③单条超预算清空或淘汰后栈空时重置 `m_mergeOpen=false` 并补 T6；④明确 `commitInsertText` 无选区 `low=cursor`，补 `insertText("")` 边界测试（EditBox/TextArea 带选区删除/无选区 no-op 不回调；CodeEditor 早退）及 editbox/textarea 文档；⑤净零调用方统一改调 `commitSelectionOnly`、`insertText` 受保护 virtual 措辞、restore 失败不改预算/合并组且只读/不可编辑/禁用/隐藏允许 save/restore、快照预算措辞、NUD 基类指针 `setReadOnly` 限制、T12 destroying 防御性检查、交叉引用更新为 CR26002 v1.5；同时修复 `history.md` CR26002 v1.4 记录换行。
+- 状态：设计器项 open / 引擎项 open（设计 v1.5 已通过第六轮独立文档检视（无阻塞），待设计器与用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 设计器设计评审：通过（无阻塞项）与引擎设计 v1.6（待用户确认/实施；未实施）
+
+- 评审对象：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.5（独立文档检视第六轮通过）；评审意见：`D:/GitSpace/CornerstoneDesigner/Temp/CR20261226001_设计器评审意见.md`。
+- 设计器评审结论：**通过（无阻塞项）**，同意按 v1.5 进入用户确认后实施；§8.2 十项待评审确认项全部确认（API/多视口 `GetFocusedEditInfo`/合并规则/256 步与 8MiB 预算/只读不可编辑禁用隐藏边界/快捷键与宿主路由/快照指纹与多标签流程/派生控件语义/回调归一化/性能门禁/文档测试发布）；源码核对 `EditBox/TextArea/CodeEditor/ComboBox/NumericUpDown/InlineEditBox/Bench/UICornerstoneAPI` 事实与边界成立；无新 schema/PropertyNames 常量、无默认视觉变化。
+- 非阻塞实施/集成提醒（不改变架构/接口）：Binding `EditHistoryState` 明确默认构造/不可拷贝/noexcept 移动/`IsValid()/Handle()/Reset()` 供设计器 `Buffer` 按页签持有；多标签切换按 `SaveActiveCursor + SaveHistoryState → setText → ApplySyntaxHighlight/SetEditorCursor → restoreHistoryState → 恢复 scrollX/Y` 顺序并清理陈旧快照；设计器 App 全局 Ctrl+Z/Y 轮询按 `GetFocusedEditInfo.control` 有效（含只读/不可编辑/禁用/隐藏）不撤画布、编辑页菜单直调 `EditBoxUndo/Redo(m_edit)`；`text-changed` 归一化对设计器 `OnTextChanged`/auto=2 断言影响联调时更新；T13 不含回调重提 span，设计器另测完整编辑帧耗时；`MakeControlWithInstance` 缓存约束需落实。
+- 引擎处理：设计文档升 v1.6（§4.1.3 吸收 `EditHistoryState` 存储契约、T10 增默认构造/Reset/noexcept 移动断言、§8.2 记录设计器评审、§9/§10 补记录），不改变已验证算法/接口语义；状态：设计器项 open（设计评审通过，待引擎实施交付/联调）/ 引擎项 open（设计 v1.6 待用户确认/实施；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎实施/自检/发布同步/独立检视完成（CR20261226001）
+
+- 设计文档：`design/CR20261226001_EditBox_Undo_Redo_Design.md` v1.7（§11 实施与验证记录/§11.3 检视修复记录）；性能报告 `design/test-reports/CR20261226001_UndoRedo_Perf.md`。
+- 实施：EditBox 不透明 HistoryState（cpp 内定义）+ protected 内部 hunk/entry/枚举 + restore 全量 validateHistoryState + 标准 FNV-1a；统一增量历史/多 hunk/合并/预算/快照/C++ API；TextArea/CodeEditor 收口（CodeEditor 多 hunk 非跨行批处理+等长 hunk 行宽失效）；ComboBox/NUD 选项回填清历史/只读/断组；C ABI 9 新函数+`UIEditFocusInfo.instance`+无断言 `findEditBoxNoAssert`；Binding `EditHistoryState`/`FocusedEditInfo`/`MakeControlWithInstance` 缓存修正/旧 DLL 缺符号安全；ThemeStyle 布局显式 tab-width 整数采集；文档/README/API 映射/CR24001/CR25001 引用同步。
+- 测试：标准 C++ `test_cr_edit_undo_redo` Debug/Release **185/185**（含 T7 缩短快照恢复与 T13 2MB 性能：SDL3 Release median 0.48–0.78ms / p95 0.53–1.08ms，参考门禁通过；SFML/raylib 记录；`design/test-reports/CR20261226001_UndoRedo_Perf.md`）；集成 `test_fromsource_cabi` JSON 布局 EditBox/TextArea/CodeEditor + undo/redo/焦点/Tab 冒烟三后端通过；独立 C ABI `test_cr_edit_undo_redo_cabi` Debug/Release **59/59**（空/非 EditBox/跨实例/只读/禁用/隐藏/多视口；剪贴板副作用由 C++ FakeClipboardInputBackend 覆盖）；`test_release_binding_probe` Debug/Release **84/84**（含 T10 多视口缓存实例一致性）；三后端 SFML/raylib 专项（`test_cr_edit_undo_redo` 185/185、`test_cr_text_tab_indent` 123/123、CABI 59/59 & 44/44、`test_fromsource_cabi`、`test_cr_code_editor` 161/161、`test_cr_theme_explicit_text` 107/107、`test_cr_theme_bool` 16/16、`test_cr_focus_ring_source` 75/75、`test_editbox`、`test_tabcontrol` 通过）；全量 SDL3 Debug 回归 124 OK / 0 FAILED（`testing_scripts/run_regression.sh`）。
+- 发布：`check_release_headers.py --submodule-root` PASS（803 常量）；Release 三后端 DLL/tools 与 `release/`、设计器 `subModules/UICornerstone/` 同步（保留 `.git`/`LICENSE`/`README.md`）；哈希 DLL `cfc9e979…`、UIBackend_sdl3 `f92d0e98…`、UIBackend_sfml `26d8c008…`、UIBackend_raylib `5e995a41…`、validator `339bc284…`、schema `3ad7f4ef…`、part-types `26cc98f0…`、PropertyNames `90a6a080…`（803）、API 头 `fbc02ce9…`、Binding 头 `04e8e8a0…`。
+- 独立代码检视：共 4 轮全新独立只读会话；第 1 轮不通过（4 阻塞/7 非阻塞）、第 2 轮不通过（1 阻塞）、第 3 轮不通过（3 文档阻塞）均已按 §11.3 修复；第 4 轮通过（无阻塞）。
+- 状态：设计器项 open（待设计器联调验收）/ 引擎项 closed。
+
+### CR状态
+
+#### 设计器：open（待设计器联调验收）
+#### 引擎：closed
+
+## CR20261226002 TextArea/CodeEditor Tab/Shift+Tab 空格制表位缩进（tab-indent/tab-width）
+
+### 现状
+
+- 引擎 `Bench::handleEvent()` 在子控件派发前拦截全部无修饰 `Tab` 用于焦点遍历（`Shift+Tab` 反向焦点遍历，`Ctrl+Tab` 跨焦点作用域切换）；`CodeEditor::handleEvent()` 对 Tab 返回 `false` 保留焦点遍历，`TextArea` 同样不处理 Tab 缩进。
+- 引擎没有制表位/空格缩进逻辑，也没有 `tab-indent`/`tab-width` 属性；现有文本中的 `\t` 也不做制表位展开渲染。设计器 `CodeEditor` 选项当前只有字体/字号/行高/行号/当前行高亮。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-26 初次提交CR（用户确认口径：TextArea 共享实现，CodeEditor 默认开启）
+
+- 建议/要求：
+  1. **能力放在 TextArea 层共享**：`TextArea` 提供空格制表位缩进/反缩进能力，`CodeEditor` 复用/覆写自身增量文本应用路径；新增属性建议 `tab-indent`（bool）与 `tab-width`（int，默认 4，限制合理范围如 1..16 并做 schema/validator 检查；非法值拒绝/回退按设计）；`TextArea` 默认 `tab-indent=false`（保留普通多行表单 Tab 焦点流转），`CodeEditor` 默认 `tab-indent=true`；`PropertyNames`/schema/validator/LayoutParser/C ABI/Binding 属性读写随引擎设计同步。
+  2. **Tab 行为**（可编辑、聚焦、`tab-indent=true`）：无 Ctrl 的 `Tab` 插入**空格**并“对齐到下一个制表位”：按当前行光标前列（UTF-8 安全，已有 `\t` 的处理按设计明确；不得插入字面 `\t`），补到 `tab-width` 的下一个整数倍（已在制表位上则补一个 `tab-width`）；替换当前选区按普通插入语义处理；多行选区按 Tab 对覆盖的每一行按同一制表位规则补空格；一次缩进作为统一 undo/redo 的一步并只触发一次 `text-changed`。
+  3. **Shift+Tab 反向缩进**：可编辑、聚焦、`tab-indent=true` 时由控件消费；无选区时对当前行退一级，有选区时对选区覆盖到的行整体退一级：去掉行首最多 `tab-width` 个空格（可包含 1 个前导 `\t` 的等价缩进，按设计明确）；同步调整选区与光标/滚动，一次 undo 步骤，只触发一次 `text-changed`。
+  4. **焦点导航边界**：仅 `Ctrl+Tab`/`Ctrl+Shift+Tab` 保留引擎跨作用域焦点导航；`Tab`/`Shift+Tab` 在可编辑且 `tab-indent=true` 的 TextArea/CodeEditor 中由控件消费，不再触发表单焦点遍历；只读控件或 `tab-indent=false` 的 TextArea 保持原有 Tab 焦点行为；普通 `EditBox`/`ComboBox`/`NumericUpDown` 的 `Tab=提交并切焦点`、`Shift+Tab` 反向焦点行为不变；`Bench::handleEvent` 的焦点遍历需在根部 Tab 拦截前给可消费控件一个明确入口，不破坏既有 Tab 提交/焦点回退测试。
+  5. **范围边界**：本次不要求将既有文本中的 `\t` 渲染为制表位宽度（不插入 `\t`；已有 `\t` 的视觉展开可另立 CR/后续评估）；不包含 Enter 自动续进/括号匹配/多光标等。
+  6. **设计器后续接入**：`CodeEditorOptions`/`designer_settings.json` 增加 `codeEditor.tabWidth`（默认 4）、“编辑→选项…”增加缩进宽度配置并应用到 CodeEditor 属性；`auto=2`/词法/像素回归、文档与截图同步。
+- 验收：
+  - `TextArea`/`CodeEditor` 聚焦可编辑时：Tab 在空白/行首/行中/选区/多行选区按制表位补空格，Shift+Tab 单行/多行退一级，光标/选区/滚动与 undo 记录正确，无 `\t` 插入；
+  - `tab-width` 可配置（各合法值边界、非法配置处理）、`tab-indent=false`/只读/`Ctrl+Tab`/`Ctrl+Shift+Tab` 焦点导航符合预期；普通 EditBox 行为零回归；
+  - 三后端 Debug/Release 专项、绑定探针、全量回归、schema/validator 正负例通过；设计器接入后选项持久化/引擎属性/auto 断言与用户手册/设计文档同步并通过独立检视。
+
+
+#### 2026-12-26 引擎分析与设计 v1.0（待设计器与用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.0（待评审）。
+- 分析：核对 `Bench::handleEvent` 根部 Tab 拦截/Ctrl+Tab 作用域、`commitEditOnTab`、TextArea/CodeEditor Tab 未处理；提出 TextArea 共享 `tab-indent`（false）/`tab-width`（4，合法 1..16）、CodeEditor 默认 `tab-indent=true`；`PropertyNames`/schema（text-area/code-editor）/part-types/LayoutParser/validator/通用 C ABI/Binding 属性通道；逻辑列（UTF-8 码点计数、已有 `\t` 按制表位推进）、Tab 空格制表位（单行选区替换、多行每个覆盖行按前导列补空格、空行补 `tabWidth`）、Shift+Tab（行首 `\t` 删 1 个/空格最多 `tabWidth`）、选区/光标映射、`ControlImpl::handleTabKey` + Bench 根入口（Ctrl+Tab 不变、普通 EditBox 行为不变）、CodeEditor `ceApplyTextReplace` 增量与 CR20261226001 多 hunk 统一历史一步/一次 `text-changed`、三后端测试/文档/截图与 8 项待确认事项。
+- 状态：设计器项 open / 引擎项 open（设计 v1.0 待设计器与用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.1（吸收独立文档检视第一轮修订；待第二轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.1。
+- 修订：按第一轮独立文档检视 5 项阻塞修订——①明确 `CodeEditor` 自身 `setBoolProperty/getBoolProperty/setIntProperty/getIntProperty` 覆写回退 `EditBox::`，须显式处理 `kTabIndent/kTabWidth`（其余键仍回退 EditBox，不整体切 TextArea 以免暴露 word-wrap/auto-scroll）、补 T1/T7 CodeEditor 属性断言；②多行 Tab 改在每行前导 ASCII 空白游程末尾 `wsEnd` 补空格到下一制表位，增混合前导（`\t   `、` \t `、`  \t` 等）示例/用例；③选区/光标三字段 `selectionStart/selectionEnd/cursor` 分别统一映射（不假设 cursor==selectionEnd），覆盖鼠标反向拖动；④含 `\n` 选区判定（`find('\n',low)<high` / `lineOf(low)!=lineOf(high)`）与覆盖行 `lineOf(low)..lineOf(high-1)` 明确，补含换行/行首/末尾空行测试；⑤多 hunk 正向/重做 `startBefore` 降序、undo `startAfter` 降序并经 `ceApplyTextReplace` 增量；另吸收架构选型表、无变化 no-op、`release/include/PropertyNames.h` 与子模块头同步、必做可复现截图与 `manual_shots` 键盘注入/独立探针、行号/路径、`--strict` 笔误、Temp 输出、混合空白示例、方法表条目等建议；确认项 8 条。
+- 状态：设计器项 open / 引擎项 open（设计 v1.1 待第二轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.2（吸收第二轮独立文档检视修订；待第三轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.2。
+- 修订：按第二轮独立文档检视 4 项阻塞修订——①§2.1/§3.1 清除多行“行首补空格”旧目标与旧布局“行为完全不变”矛盾表述；②`columnAt` 采用与 `CodeEditor::ceUtf8SeqLen` 一致的严格 UTF-8 序列长度规则并明确与 `EditBox::getUtf8CharLength` 差异，补非法/不完整/码点内偏移/`lineEnd`/clamp 确定性定义；③明确 `selectionLow==wsEnd` 新增空格不纳入选区、`selectionHigh==wsEnd` 新增空格纳入选区，公式对键盘反向 `selectionStart>selectionEnd` 与鼠标反向拖动均成立；④明确非空选区永不可能覆盖末尾空行、`"ab\n"` `[0,3)` 仅覆盖 line0、无选区光标在末尾空行时在光标处插空格；同步单行相同空格串分支不调 `commitTextEdit` 直接更新字段/ensure/断合并组，Shift+Tab 无 hunk 断合并组。另吸收必做截图与 `_keys` 键盘事件注入、testing.md 三层次测试（新增 T13 独立 `test_cr_text_tab_indent_cabi.cpp`/集成追加）、测试子类/`EditBoxTestAccess` 可访问性、TextArea 多 hunk 单趟构建/20k 性能实测评估、扩展 `check_release_headers.py` 覆盖 `release/include` 与子模块 `include`、ComboBox T8b 移除、行号/笔误/README 归属修订。
+- 状态：设计器项 open / 引擎项 open（设计 v1.2 待第三轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.3（吸收第三轮独立文档检视修订；待第四轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.3。
+- 修订：按第三轮独立文档检视 2 项阻塞修订——①接入 `src/ThemeStyle.cpp`：`isKnownBoolThemeKey` 增 `kTabIndent`（`captureExplicitFromJson` 捕获显式布尔并支持主题规则 `"0"/"1"` 布尔消歧）、`captureExplicitFromJson` numericKeys 增 `kTabWidth`、`UICornerstone_SetBool`/`SetInt` 对两键记录 `recordExplicitBool`/`recordExplicitNumber`，`replayExplicit` 数值 float 失败回退 int；主题规则可写两键且显式 JSON/C ABI 优先（ApplyTheme/RefreshResponsiveTheme/SetThemeVariant 后保持），新增 T14 主题显式优先级测试、`docs/theme.html` 文档与实施项；②新增 `snapUtf8BoundaryForward` 工作值规范化：合法多字节 UTF-8 码点内部偏移单调向后对齐到码点结束边界，三字段（cursor/selectionStart/selectionEnd）同规则映射，实际编辑写回、Shift+Tab 无 hunk 不写回；非法/不完整字节按单字节单元不视为可拆分码点；补 `"你"`/`"你a"` 码点内光标/选区及非法字节用例，§2.1/§3.2.1/§3.2.2/§3.2.3/§5.6/§7 同步。另吸收 TextArea 单趟撤销构建配方/`loadFontInternal` 后 `rebuildLines`/`m_lastTextForRebuild`、CodeEditor 20k 行多 hunk Release SDL3 参考机 ≤100ms 条件验收（超限实施阶段改批处理并记录）、单行相同空格串走 `commitSelectionOnly`、manual_shots `_keys` LoadLayout 前剥除/注册 README/顺序可配置/ProcessEvents 约束、`test_fromsource_cabi.cpp` 需新增 LoadLayout/FindControl/Set/Get 导出解析及测试注册、`code-editor.html:20,236-244` 过时说明与 `theme.html` 更新、引用/笔误修订。
+- 状态：设计器项 open / 引擎项 open（设计 v1.3 待第四轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.4（吸收第四轮独立文档检视非阻塞澄清；待第五轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.4。
+- 修订：第四轮独立文档检视通过（无阻塞），吸收其非阻塞澄清——①主题 `tab-indent` 支持 JSON 布尔 true/false、字符串 `"true"/"false"` 与 `"0"/"1"`（裸数字 0/1 不支持）；`tab-width` 须 1..16 整数，`ThemeStyle::applyValue`/`replayExplicit` 校验拒绝 2.5 截断、`captureExplicitFromJson` 仅合法整数记录显式、`explicitValueMatches` 增 `kTabWidth`（主题未声明/值相同跳过 replay；值不同仍先主题后显式回放），T14 更新；②明确 `entry.before` 保存操作前原始三字段、规范化仅在局部工作值，实际编辑 `after` 基于工作值写回，undo 完整还原原始字段（T2 增断言）；③补 Shift+Tab 无 hunk 不写回与带缩行写回测试（`"你"`/`"    你"`，T2/T5）；④T13 修正 `test_fromsource_cabi.cpp` 现状（已含通用 Set/Get 导出，需追加 LoadLayout/FindControl/GetInt）与 §8 表述；⑤澄清 `lineEndOfSeq`、共享纯函数建议、“返回原值”措辞、`setSelection(1,2)` cursor 说明、工作值 `s!=e` 判定、`docs/theme.html` 小节表述、`check_release_headers.py` 均与核心比对、`"a\nb"` 仅选 `\n` 期望值。
+- 状态：设计器项 open / 引擎项 open（设计 v1.4 待第五轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.5（吸收第五轮独立文档检视修订；待第六轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.5。
+- 修订：按第五轮独立文档检视 2 项阻塞修订——①修复 `design/guidelines/history.md` v1.4 记录被真实换行截断（恢复字面 `"a\nb"` 与 `\n` 单条完整记录）；②修正 T14/§3.1：`explicitValueMatches` 仅在主题未声明 `tab-width` 或主题值与显式值相同时跳过 `replayExplicit` setter；主题值不同时每次 `ApplyTheme` 仍按既有 `applyValue`→`replayExplicit` 顺序在单次 applyOne 内允许两次 setter（applyOne 仅 base/variant 各一次，base+variant 可多于两次），最终恢复显式值（T14 拆 T14/T14b 两场景，不再要求不重复触发）。非阻塞吸收：修正/补充主题 `tab-indent` 支持形式说明（JSON 布尔、字符串 `"true"/"false"` 与 `"0"/"1"`；裸数字 0/1 不支持并加负例）；§3.2.2 选区判定统一使用规范化工作值 `s!=e`/`low<high`；T14 加裸数字负例与 T14b 显式回放语义。
+- 状态：设计器项 open / 引擎项 open（设计 v1.5 待第六轮独立文档检视；后续经 v1.6/v1.7 修订并通过第八轮独立文档检视，待设计器与用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.6（吸收第六轮独立文档检视记录一致性修订；待第七轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.6。
+- 修订：按第六轮独立文档检视 2 项阻塞修订——①统一 v1.4/v1.5 记录口径（设计 §9 v1.4 改为支持 JSON 布尔 true/false、字符串 `"true"/"false"` 与 `"0"/"1"`，裸数字 0/1 不支持；v1.5 表述改为修正/补充说明；requirements/history v1.5 同步）；②§4 文档计划 `docs/theme.html` 小节补全字符串 `"true"/"false"` 写法，与 §3.1/T14/§7 一致。非阻塞吸收：§3.2.3 明确映射公式成员名均指规范化工作值 s/e/cursor；T14 裸数字负例明确断言初始相反值（TextArea 默认 false 写裸 1 仍 false、CodeEditor 默认 true 写裸 0 仍 true）；T14b/§3.1 两次 setter 限定单次 applyOne（applyOne 仅 base/variant 各一次、media/container 同一 applyOne 内合并，base+variant 可多于两次，测试只断言最终值不精确计数）；T6 明确非消费场景控件 handleEvent 返回 false、Bench 返回 true，仅断言焦点/缩进一致；§3.1/§4 精确描述 check_release_headers 现有检查范围（binding/tools/submodule/可选 generated）与缺口（release/include、submodule include）。
+- 状态：设计器项 open / 引擎项 open（设计 v1.6 待第七轮独立文档检视与设计器/用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎设计 v1.7（吸收第七轮独立文档检视记录一致性修订；待第八轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.7。
+- 修订：按第七轮独立文档检视 1 项阻塞修订——补齐 `design/guidelines/history.md` v1.5 记录为“主题 tab-indent 支持形式修正/补充说明（JSON 布尔、字符串 `"true"/"false"` 与 `"0"/"1"`；裸数字 0/1 不支持并加负例）”并保留 §3.2.2 工作值措辞；修正设计 §10 第五轮记录“补字符串”表述，使 v1.6 三处“同步”陈述属实。非阻塞吸收：§3.1/T14/§7/§9 v1.5/requirements/history 明确两次 setter 为单次 applyOne 内，applyOne 仅 base/variant 各一次（media/container 在同一 applyOne 内合并，applyControl 末尾另有 replayExplicit），base+variant 可多于两次且不断言精确计数；§3.1 明确 explicitValueMatches kTabWidth 仅 1..16 整数/getIntProperty 等值比较、applyValue/replayExplicit 在 setter 前基于原始数值校验整数避免截断；T6 明确 Bench 根拦截返回 true 不读取控件 handleEvent 返回值；§4 补 --fix 现状只写 binding/tools、扩展增加 release/include。
+- 状态：设计器项 open / 引擎项 open（设计 v1.7 已通过第八轮独立文档检视（无阻塞），待设计器与用户评审；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 设计器设计评审：通过（无阻塞项）与引擎设计 v1.8（待用户确认/实施；未实施）
+
+- 评审对象：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.7（独立文档检视第八轮通过）；评审意见：`D:/GitSpace/CornerstoneDesigner/Temp/CR20261226002_设计器评审意见.md`。
+- 设计器评审结论：**通过（无阻塞项）**，同意按 v1.7 进入用户确认后实施；§7 八项待评审确认项全部确认（属性与默认/1..16、CodeEditor 四覆写仅转发两键、ThemeStyle 显式优先与支持形式、严格 UTF-8 逻辑列/规范化/entry.before、Tab 单行替换/多行 wsEnd/三字段映射、Shift+Tab 退一级与无 hunk 不写回、Bench Tab 入口与普通控件不变、依赖 CR26001 先/同批、20k 行 ≤100ms 条件验收、三层次测试与文档/必做 `_keys` 截图）；与用户确认口径一致。
+- 非阻塞实施/集成提醒（不改变架构/接口）：设计器交付后新增 `CodeEditorOptions`/`designer_settings.json` 的 `codeEditor.tabWidth` 与“编辑→选项…”缩进宽度并应用 `m_edit.SetInt(PropertyNames::kTabWidth, ...)`；属性面板 TextArea 保持默认 false；`PropertyNames` 801→803 同步子模块/发布头并扩展 `check_release_headers` 比对 `release/include`/子模块 `include`；既有依赖 CodeEditor Tab 切焦点的测试改用 `Ctrl+Tab` 或显式 `tab-indent=false`；混合前导 `\t` 字节级 Shift+Tab 语义（如 `"  \t"` 删 2 空格保留 `\t`）与已有 `\t` 不展开渲染需手册写明；20k 行性能超 100ms 须先批处理优化并附数据；`manual_shots` `_keys` 剥除/顺序/ProcessEvents 与截图归档需核对。
+- 引擎处理：设计文档升 v1.8（§7 记录设计器评审、§9/§10 补记录），不改变算法/接口；状态：设计器项 open（设计评审通过，待引擎实施交付/联调）/ 引擎项 open（设计 v1.8 待用户确认/实施；未修改源码/测试/schema/release；未提交/推送）。
+
+#### 2026-12-26 引擎实施/自检/发布同步/独立检视完成（CR20261226002）
+
+- 设计文档：`design/CR20261226002_TextArea_CodeEditor_Tab_Indent_Design.md` v1.9（§11 实施与验证记录/§11.3 检视修复记录）；性能报告 `design/test-reports/CR20261226002_TabIndentPerf.md`。
+- 实施：PropertyNames `kTabIndent`/`kTabWidth`（801→803）及 release/子模块头同步；TextArea/CodeEditor Tab/Shift+Tab（严格 UTF-8、wsEnd、混合前导、三字段映射、entry.before 原值、无 hunk 断组）；ControlImpl::handleTabKey + Bench 根拦截；LayoutParser/schema/part-types/validator（正例 1 个 + 负例 5 个，共 6 个新增 ctest；总 79/79）；ThemeStyle 显式优先/布尔字符串/整数严格采集；manual_shots `_keys` 与两布局两截图；CodeEditor 多 hunk 批处理性能；文档 figure/示例/事件表/API 映射/CR25001 引用同步。
+- 测试：标准 C++ `test_cr_text_tab_indent` Debug/Release **123/123**（Release 20k 行多行 Tab/Shift+Tab/undo：SDL3 39.06/30.68/10.64ms、SFML 60.64/57.09/39.31ms、raylib 19.93/17.86/9.28ms，三后端 ≤100ms；报告 `design/test-reports/CR20261226002_TabIndentPerf.md`）；集成 `test_fromsource_cabi` JSON Tab 缩进冒烟三后端通过；独立 C ABI `test_cr_text_tab_indent_cabi` Debug/Release **44/44**（含空行/反向选区/UTF-8 内部选区/非法字节/Shift+Tab 无 hunk/焦点遍历/布局浮点 tab-width 不占位）；`build/tools` Debug/Release ctest **79/79**；三后端 SFML/raylib 专项全部通过（含 `test_cr_edit_undo_redo` 185/185、CABI 59/59 & 44/44、code_editor 161/161、theme 107/107 等）；全量 SDL3 Debug 回归 124 OK / 0 FAILED（`testing_scripts/run_regression.sh`）。
+- 发布：`check_release_headers.py --submodule-root` PASS（803 常量）；Release 三后端 DLL/tools 与 `release/`、设计器 `subModules/UICornerstone/` 同步（保留 `.git`/`LICENSE`/`README.md`）；哈希同 CR26001 记录（DLL `cfc9e979…`、UIBackend_sdl3 `f92d0e98…`、UIBackend_sfml `26d8c008…`、UIBackend_raylib `5e995a41…`、validator `339bc284…`、schema `3ad7f4ef…`、part-types `26cc98f0…`、PropertyNames `90a6a080…`（803））。
+- 独立代码检视：共 4 轮全新独立只读会话；第 1 轮不通过（4 阻塞/7 非阻塞）、第 2 轮不通过（1 阻塞）、第 3 轮不通过（3 文档阻塞）均已按 §11.3 修复；第 4 轮通过（无阻塞）。
+- 状态：设计器项 open（待设计器联调验收）/ 引擎项 closed。
+
+### CR状态
+
+#### 设计器：open
+#### 引擎：closed
+
+## CR20261227001 TextArea/CodeEditor Tab 缩进列计算未按中文字符等宽显示宽度（宽字符=2 列）
+
+### 现状
+
+- 用户视觉验收（2026-12-27，CodeEditor / CR20261226002）：等宽字体中一个中文字符相当于 2 个英文字符宽度；在含中文字符的行按 Tab 时，补入空格数按中文字符 1 列计算，导致缩进落点与 4 列制表位/实际视觉宽度不符。示例（`tab-width=4`）：光标在 `"中"` 后（显示列 2）按 Tab，期望补 2 空格到显示列 4（`"中  "`），现引擎把 `"中"` 计 1 列 → 补 3 空格（`"中   "`，显示列 5）；`"中文"` 后（显示列 4）期望按既有“位于制表位补一个 tab-width”规则补 4 空格（显示列 8），现计 2 列 → 补 2 空格（显示列 6）。单行选区 Tab 同样按左端列决定空格数，受影响。
+- 引擎源码核实（只读）：`D:/GitSpace/UIControls/src/TextArea.cpp:697-720` `taColumnAt` 对所有合法完整多字节 UTF-8 码点统一 `col += 1`（不区分显示宽度）；`:785-802` 无选区/单行选区 Tab 用其计算 `col` 与 `count = tabWidth - (col % tabWidth)`；`:828-830` 多行前导缩进只统计前导 ASCII 空白列；`:862-868` Shift+Tab 仅删行首 `	`/连续 ASCII 空格。CR20261226002 设计 v1.9 §3.2.1–§3.2.2/§4/§7 及测试 T2（如 `"你"` + Tab 期望 3 空格）均按“中文/emoji 等任意完整码点 1 列、不依赖 wcwidth/像素宽”旧口径实现/编写，需随本 CR 更新。
+- 影响：`tab-indent=true`（CodeEditor 默认开启）下，任意 `tab-width`（1..16）在含中文字符/全角字符的行末/选区按 Tab 时缩进列不准；多行前导 ASCII 空白缩进与 Shift+Tab 仅涉及空格/`	`，逻辑列推进规则不变，但按显示列计算时仍需保持既有混合 `	`/空行/选区映射语义。
+- 引擎仓库对设计器只读；本缺陷按规则登记月度清单，由引擎侧修复/交付，设计器不修改引擎文件。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-27 设计器提出（视觉验收）
+
+- 建议/接口：无需新增属性、API 或 C ABI；Tab/Shift+Tab 使用的逻辑列统一改为**等宽显示列**：中文汉字及其他东亚宽/全角字符（East Asian Width W/F，至少覆盖 CJK 汉字、全角标点/全角字符、假名、谚文等）按 2 列；ASCII 可打印字符 1 列；`	` 仍按 `tabWidth - (col % tabWidth)` 推进；非法/不完整 UTF-8 字节保持 1 字节 1 列；UTF-8 边界规范化（不拆分多字节码点/内部偏移向后对齐）、三字段选区映射、一次 undo 步、单次 `text-changed`、单行相同空格串选区分支与无变化分支语义不变。组合字符/零宽/emoji/歧义宽度等请在引擎设计中明确口径并补测试（建议 W/F=2、其余至少保证中文字符按 2 列；采用确定性区间表而非字体像素测量，保持跨后端/性能可测）；同步更新 CR20261226002 设计 §3.2.1/§3.2.2/§4/§7/§11 与引擎文档。
+- 预期用例（`tab-width=4`）：`"中|"` Tab → `"中  |"`（补 2 空格，显示列 4）；`"中文|"` Tab → `"中文    |"`（已在显示列 4，按既有“已在制表位补一个 tab-width”规则补 4 空格，显示列 8）；`"中a|"`/`"a中|"` Tab → 各补 1 空格到显示列 4；单行选区 `"中[x]"` 选中 `x` Tab → 替换为 2 空格（`"中  "`）；ASCII `"a|"` 仍补 3 空格；中文前后混合已有 `	` 时按显示列推进到下一制表位；非法/截断 UTF-8 字节仍按 1 字节 1 列；多行选区前导 ASCII 空白缩进/Shift+Tab 退级/UTF-8 内部偏移规范化用例保持既有语义。
+- 测试/验收：请引擎更新 `test_cr_text_tab_indent`（修订 T2/T3/T5/T12/T13 等受旧“中文=1 列”期望影响的断言，增加中文/全角/混合 `	`/单行选区/UTF-8 边界用例，覆盖 TextArea 与 CodeEditor 真实按键路径及三后端）、`test_cr_text_tab_indent_cabi` 与 binding probe；保持 20k 行 Tab/Shift+Tab/undo 性能门禁（对应报告 ≤100ms，宽字符判定用 O(1)/区间查表）；同步引擎设计文档/截图/文档/release 与 submodule 交付并通知设计器。设计器收到交付后同步 DLL/头/发布包，补 `auto=2` 中文 Tab 缩进回归断言并复验；当前设计器侧不改源码/发布物。
+
+#### 2026-12-27 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.0（待评审）。
+- 分析：核实 `src/TextArea.cpp:697-721` `taColumnAt` 对合法完整多字节 UTF-8 码点统一 `col += 1`（`:717`），无选区 Tab（`:785-786`）、单行选区 Tab（`:800-801`）、多行 `leadCol`（`:828-830`）均复用该列值；Shift+Tab（`:853-896`）不依赖列宽，多行 `wsEnd` 只扫描 ASCII `' '`/`\t`。提出确定性等宽显示列规则（Unicode 15.0.0：EAW W/F=2、General_Category Mn/Me/Cf=0 且优先于 W/F（含 7 个重叠组合记号）、ASCII 除 Tab=1、其余含歧义/半角=1、非法/不完整 UTF-8 字节每字节=1；`\t` 按 `tabWidth - (col % tabWidth)`，不按字体像素/locale；多码点 emoji 按码点求和、不做 grapheme cluster，`❤\uFE0F`=1、`😀\u200D👍`=4）。采用内置 O(1) 两级分页静态表（`src/UnicodeWidthTable.h`，Unicode 15.0.0 固定，105 页，31,232–35,584B 约 30.5–34.75KiB）与生成/校验脚本 `testing_scripts/gen_unicode_width_table.py`（`--check`）；仅修订 `taColumnAt`（`taStrictUtf8SeqLen` 传 `lineEnd`）并保持 CR26002/CR26001 的 UTF-8 边界规范化、三字段选区映射、单行相同空格串/无 hunk 分支、单 undo 步/单次 `text-changed`、CodeEditor 增量/批处理、属性/主题/schema/ABI/Binding 不变。列出预期示例（`"中"`→2 空格、`"中文"`→4 空格、`"中a"`/`"a中"`→1 空格、`"中x"` 选区→2 空格、`"中\t"`/`"\t中"`、全角/假名/谚文/emoji/零宽/歧义/非法字节）、测试更新（`test_cr_text_tab_indent` T2/T3/T4/T5/T8/T9/T12/T13、C ABI、fromsource、binding probe、三后端）、20k 行性能门禁与宽字符单行记录、CR26002 设计 v1.10/用户手册/属性速查/新截图/README/性能报告/release 同步计划及 5 项待确认事项。
+- 状态：设计器项 open / 引擎项 open（设计 v1.0 待独立文档检视与设计器/用户评审；未修改源码/测试/用户手册/截图/schema/release（仅产出本 CR 设计稿及 requirements/history 记录）；未提交/推送）。
+
+#### 2026-12-27 引擎设计 v1.1（吸收第一轮独立文档检视修订；待第二轮独立检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.1。
+- 修订：按第一轮独立文档检视 5 项阻塞修订——①修正表统计与分页：零宽 `Mn/Me/Cf` 357 区间/2,168 码点、纯 EAW W/F 121 区间/182,516 码点、归表后 2 列 122 区间/182,509 码点；页 0 按完整规则生成（含 `U+00AD=0`）不固定全 1，唯一页数 105、表 31,232–35,584B（30.5–34.75KiB）；生成器补 7 个重叠组合记号/U+00AD/U+20000/U+10FFFF/页数等断言、确定性输出与含 BOM 逐字节 `--check`；②T2 补重叠组合记号（U+3099/U+302A/U+16FE4）、`U+00AD` 页 0 边界及宽字符 width=1/16 用例；C ABI 计划补 U+3099/U+16FE4/U+00AD 用例（U+302A 与 width=1/16 用例于 v1.2 补入 §5.2；U+16FE4 字面量于 v1.2 修正为 UTF-8 `\xF0\x96\xBF\xA4`）；③CR20261226002 v1.10 修订计划补 §2.1 术语、§5.6、§6.1 T2（旧“完整码点 1 列”与 `"你"`/`"你a"` 旧期望）；④截图方案显式 MapleMono 等宽字体并同步刷新 TextArea 现有 ASCII 截图、写明 rect/点击/选区/键位与旧实现仅文字说明；⑤记录口径改为“未修改源码/测试/用户手册/截图/schema/release（仅设计稿与记录）”；吸收行号/章节引用、受影响/措辞/`columnAt` 分支覆盖、T4 精确预期与三字段/ASCII 前导+宽字符用例、引擎记录字面 `\t` 转义、报告索引与多行前导 ASCII 说明等非阻塞建议。
+- 状态：设计器项 open / 引擎项 open（设计 v1.1 待第二轮独立文档检视与设计器/用户评审；未修改源码/测试/用户手册/截图/schema/release（仅设计稿与记录）；未提交/推送）。
+
+#### 2026-12-27 引擎设计 v1.2（吸收第二轮独立文档检视修订；待第三轮独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.2。
+- 修订：按第二轮独立文档检视 2 项阻塞修订——①修正 `U+16FE4` 测试字面量：原 `\u` + 5 位十六进制（`16FE4`）误写，在 C++/JSON 中仅取 4 位、会误解析为 U+16FE+`'4'`；T2/CABI 改用 UTF-8 十六进制转义 `"\xF0\x96\xBF\xA4"`（`F0 96 BF A4`），`"中\xF0\x96\xBF\xA4"` 2+0 列补 2 空格（cursor=9）；requirements/history 同步修正；②C ABI §5.2 补 `"\u302A"` → Tab → `"\u302A    "`（cursor=7），并补 TextArea/CodeEditor `tab-width=1`/`16` 宽字符真实按键用例（`"中"`：width1→`"中 "` cursor=4；width16→补 14 空格、长度 17/cursor=17，undo/redo 恢复并还原属性），使 §5.2 与 §7 第 4 项/记录覆盖声明一致；吸收非阻塞建议：拆分 `"你"` 光标 offset（1,1,1）/（2,2,2）与选区 [1,2)（1,2,2）的 undo 原始字段断言、头部关联行修订范围齐备（§2.1/§3.2.1–3/§4/§5.6/§6.1 T2/§7/§11）、CR26002 §3.2.3/§3.2.4/§3.3 引用明确、§6 补“交付后通知设计器并提醒 auto=2 中文 Tab 回归”、CR26002 §5.6/T2 开头“按码点计数”一并改为显示列、`declarative-syntax.html`/`API_Mapping_Table.md` 改必做、报告索引必更新与 CodeEditor ASCII 图重新生成/逐字节校验、统一“独立文档检视”措辞。
+- 状态：设计器项 open / 引擎项 open（设计 v1.2 待第三轮独立文档检视与设计器/用户评审；未修改源码/测试/用户手册/截图/schema/release（仅设计稿与记录）；未提交/推送）。
+
+#### 2026-12-27 引擎设计 v1.3（吸收第三轮独立文档检视通过后的非阻塞澄清；待第四轮独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.3。
+- 检视：第三轮全新独立只读文档检视结论 **通过（无阻塞）**，确认第二轮 2 项阻塞闭合、Unicode 统计/页 0/105 页/31,232–35,584B 与生成器断言、源码行号/算例/截图方案及三处记录一致；未声称已通过检视/已实施。
+- 修订（仅非阻塞澄清，不改变技术方案/统计/测试矩阵）：①章节引用“§7.4”统一为“§7 第 4 项”；②U+16FE4 旧写法措辞改为“原 `\u` + 5 位十六进制（`16FE4`）误写（C++/JSON 仅取 4 位）”；③CR20261226002 v1.10 修订计划补充 §3.2.1（`:106/:114`）与 §5 第 3/4 项（`:234-235`）、§6.1 T5（`:253`）、§7 第 4 项（`:274`）等全部现行章节“逻辑列→等宽显示列”术语统一，并注明仅涉及 ASCII/`\t` 的旧示例数值不变；④§5.2 C ABI 区分既有 `"\xFF"` tab-width=2 断言与新增 tab-width=4 断言；⑤§6.2 补既有手册示例保持可运行与新增/刷新截图布局剥离元数据后 `validate_layout --strict` 通过。
+- 状态：设计器项 open / 引擎项 open（设计 v1.3 待第四轮独立文档检视与设计器/用户评审；未修改源码/测试/用户手册/截图/schema/release（仅设计稿及 requirements/history 记录）；未提交/推送）。
+
+#### 2026-12-27 引擎设计 v1.4（第四轮独立文档检视通过后的笔误/格式修正；待第五轮独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.4。
+- 检视：第四轮全新独立只读文档检视结论 **通过（无阻塞）**；确认 v1.3 非阻塞澄清准确、未误改无关历史记录、核心设计/统计/源码事实/算例/测试与文档计划/三处状态一致；未实施。
+- 修订（仅文字/格式/范围补全，不改变技术方案/统计/测试矩阵）：①修正 v1.3 记录 `\t` 反斜杠笔误（`ASCII/\t` 与 `"  \t"`/`"\t   "`）；②CR20261226002 术语统一范围补全 §6.1 T5（`:253`）与 §7 第 4 项（`:274`），覆盖全部现行章节；③核对 §6 内部项引用（现行正文为“见 §6/按 §6”，无 §6.2 错误引用）；④history v1.2/v1.3 条目间补空行。
+- 状态：设计器项 open / 引擎项 open（设计 v1.4 待第五轮独立文档检视与设计器/用户评审；未修改源码/测试/用户手册/截图/schema/release（仅设计稿及 requirements/history 记录）；未提交/推送）。
+
+#### 2026-12-27 引擎设计 v1.5（第五轮独立文档检视通过后的记录文字整理；待第六轮独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.5。
+- 检视：第五轮全新独立只读文档检视结论 **通过（无阻塞）**；确认第四轮非阻塞问题均已落实、核心设计与三处记录一致，同意定稿提交设计器与用户评审。
+- 修订（仅记录文字整理，不改变技术方案/统计/测试矩阵）：①修正 v1.4 记录中嵌套反引号，规范展示为 `ASCII/\t`；②§6 内部项引用核对措辞改为“现行正文为‘见 §6/按 §6’，无 §6.2 错误引用”。
+- 状态：设计器项 open / 引擎项 open（设计 v1.5 待第六轮独立文档检视与设计器/用户评审；未修改源码/测试/用户手册/截图/schema/release（仅设计稿及 requirements/history 记录）；未提交/推送）。
+
+#### 2026-12-27 第六轮独立文档检视通过（无阻塞）与设计定稿（设计 v1.5；待设计器与用户评审；未实施）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.5（最终定稿）。
+- 检视：第六轮全新独立只读文档检视结论 **通过（无阻塞）**，确认 v1.5 仅做记录文字整理、三处记录一致、核心设计/Unicode 统计（357 区间/2,168 码点；纯 EAW W/F 121 区间/182,516 码点；归表后 2 列 122 区间/182,509 码点；105 页；31,232–35,584B）/源码事实/算例/测试与文档/性能/发布/交付通知要求均成立，可直接定稿提交设计器与用户评审；非阻塞建议（history v1.4 历史措辞对齐、§1.2 Shift+Tab 行号微调为 `:881-895`）已在定稿记录同步修正。
+- 状态：设计器项 open / 引擎项 open（设计 v1.5 已通过独立文档检视（无阻塞），待设计器与用户评审；未修改源码/测试/用户手册/截图/schema/release（仅设计稿及 requirements/history 记录）；未提交/推送）。
+
+#### 2026-12-27 设计器设计评审（v1.5）通过（无阻塞项）、用户确认实施与引擎设计 v1.6
+
+- 评审对象：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.5（第六轮独立文档检视通过）；评审意见：`D:/GitSpace/CornerstoneDesigner/Temp/CR20261227001_设计器评审意见.md`。
+- 设计器评审结论：**通过（无阻塞项）**，同意按 v1.5 方案实施；§7 五项待确认事项全部确认（确定性显示列口径/Unicode 15.0.0 表、仅修订 `taColumnAt`+内部表、不新增/修改属性/schema/PropertyNames/C ABI/Binding/DynamicApi、测试与性能计划、文档/截图/发布与设计器后续 `auto=2` 中文 Tab 回归）。设计器独立复核 Unicode 15.0.0 统计（357 区间/2,168 码点；归表后 2 列 122 区间/182,509 码点；105 页；31,232/35,584B）与源码行号一致。
+- 非阻塞建议（不影响通过）：`src/UnicodeWidthTable.h` 采用 C++17 `inline constexpr` 表与 `inline` 函数（或仅单 TU 引入）规避 ODR 隐患；用户手册明确多码点 emoji/VS16 按码点列宽求和、不做字形簇合并；交付后设计器同步 `release/` 发布包并补 `auto=2` 中文 Tab 回归。
+- 引擎处理：设计文档升 v1.6（吸收非阻塞建议，状态转实施中；历史 v1.5 技术方案不变），按设计 §8 启动实施；设计器项 open（待引擎实施交付/联调验收）/ 引擎项 open（实施中）。
+
+#### 2026-12-27 引擎实施/自测/文档/发布同步与首轮独立代码检视修复（设计 v1.7；待第二轮独立代码检视与设计器联调验收；未提交/推送）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.7（§11 实施与验证记录；CR26002 设计 v1.10 §11.4 同步）。
+- 实施：`testing_scripts/gen_unicode_width_table.py`（Unicode 15.0.0 断言/抽样/105 页/确定性输出/`--check` 含 BOM 逐字节）生成 `src/UnicodeWidthTable.h`（C++17 `inline constexpr` 表 + `inline` 函数，105 页；页索引 4,352B + 页数据 26,880B = 31,232B）；`src/TextArea.cpp` 新增 `taDecodeUtf8`、`taColumnAt` 按显示列查表（`taStrictUtf8SeqLen` 传 `lineEnd`），其余 CR26002/26001 逻辑不变。
+- 测试：`test_cr_text_tab_indent` 三后端 Debug/Release **304/304**（CJK/全角/假名/谚文/emoji/组合/重叠组合记号 U+3099/U+302A/U+16FE4/U+00AD/width 1/16/非法字节含 F5、C0 AF、ED A0 80/多行/CodeEditor 真实路径/span/word-wrap/T10 中文 Tab 独立步/T12b 10k CJK 单行）；`test_cr_text_tab_indent_cabi` 三后端 Debug/Release **262/262**（真实按键、选区清除/undo/redo、重叠组合记号、U+00AD、width 1/16、非法字节、同空格分支）；`test_fromsource_cabi` 三后端 Debug/Release 通过（CJK Tab + undo）；`test_release_binding_probe` SDL3 Debug/Release **93/93**；`test_cr_code_editor` 161/161、`test_cr_contextmenu_first_open` 15/15；`build/tools` ctest **79/79**；四张 Tab 截图布局剥离元数据后 `validate_layout --strict` 4/4 PASS；Release 性能 20k 行多行 Tab/Shift+Tab/undo：SDL3 64.63/67.55/22.35ms、SFML 67.58/60.20/36.74ms、raylib 17.07/17.72/7.47ms（≤100ms，hunk=20000、layoutRebuild/textCopy=0），10k CJK 单行 SDL3 12.04ms、SFML 20.57ms、raylib 1.08ms；全量 SDL3 Debug 回归 124 OK / 0 FAILED（最终日志 `Temp/cr27001_regression_final.log`）。
+- 文档/截图/发布：CR20261226002 设计升 v1.10（§2.1/§3.2.1/§3.2.2/§3.2.3/§4/§5 第 3/4 项/§5.6/§6.1 T2/T5/§7/§9 同步显示列，新增 §11.4）；`docs/controls/textarea.html`/`code-editor.html`（等宽显示列、emoji/VS16 按码点求和、多行 ASCII 前导空白、新 figure）、`docs/appendix/properties.html`/`declarative-syntax.html`、`README.md`、`design/API_Mapping_Table.md`（93/93）、`design/CR20261224001_CodeEditor_Design.md`、`docs/assets/controls/README.md`、`CR20261226002_TabIndentPerf.md` §5/报告索引同步；新增 `textarea-tab-indent-cjk.png`/`code-editor-tab-indent-cjk.png` 及布局并刷新现有 Tab 截图（显式 MapleMono）；`release/` 与设计器 `subModules/UICornerstone/` 同步（295 文件 0 差异，保留 `.git`/`LICENSE`/`README.md`）；`check_release_headers.py --submodule-root` PASS（803）；Release 哈希：UICornerstone.dll `0f696b5b4495d8c06af6593e07851d3e024671028bd0d0f618f823106e87274b`、UIBackend_sdl3 `1a16e5ea63dc5824d56dc7bd483b5901727fa2e6ce0b482b8c63c981ed458204`、UIBackend_sfml `2d9cc2aebda4e9f47543d30ac83c4c3c897b888b3b488f7df9371a11e62745a6`、UIBackend_raylib `b75a986a63a764557f286b432882dfe75038db3e4e0fa157350846be905a51e1`、validate_layout `31b89eb685f967c49e4412434bc281c0ec7a1f7cc7a973809ae3bc445b92d6bf`、PropertyNames `90a6a0802314dcdf6530f584bbc9a4ec945c7a40a238e9e5ff84bb530c1af32c`（803）。
+- 独立代码检视第 1 轮（全新独立只读）：**不通过（2 阻塞）**——B1 `history.md` 两条无关历史记录（`:2275`/`:2579`）被早期字面 Tab 处理误改，已恢复 HEAD 原字节；B2 `API_Mapping_Table.md` 残留 binding probe 旧计数 84/84，已改 93/93；非阻塞建议（生成器补 U+302B/U+302C、fromsource CJK undo、CABI 选区清除/undo/redo、C++ T10 中文 Tab 独立步/T3 redo/非法字节 F5 等、报告 §3 历史 pass 注记）已吸收。待第 2 轮全新独立代码检视确认。
+- 状态：设计器项 open / 引擎项 open（设计 v1.7 已实施/发布同步，待第二轮独立代码检视确认与设计器联调验收；未提交/推送）。
+
+#### 2026-12-27 第二轮独立代码检视通过（无阻塞）与引擎项 closed（设计 v1.8；待设计器联调验收）
+
+- 设计文档：`design/CR20261227001_TextArea_CodeEditor_WideColumn_Width_Design.md` v1.8（§11.3 两轮独立代码检视记录）。
+- 检视：第二轮全新独立只读代码检视结论 **通过（无阻塞）**；确认首轮 2 项阻塞闭合（history 无关旧行恢复、API 映射 93/93）、源码/表/生成器/测试（304/262/93）/文档/截图/报告/release 与设计器子模块 295 文件 0 差异/headers 803 PASS 一致；最终全量 SDL3 Debug 回归 **124 OK / 0 FAILED**（`Temp/cr27001_regression_final.log`）。非阻塞建议列为后续整理项。
+- 交付：引擎侧实现、测试、文档、Release 三后端 DLL/tools 与 `release/`→设计器 `subModules/UICornerstone/` 同步完成（保留 `.git`/`LICENSE`/`README.md`）；设计与记录已定稿；交付物已同步至设计器子模块；设计器侧联调时同步发布包、补 `auto=2` 中文 Tab 缩进回归断言并复验，设计器项保持 open 直至联调闭环。
+- 状态：设计器项 open（待设计器同步发布包/`auto=2` 中文 Tab 回归联调验收）/ 引擎项 closed（两轮独立代码检视通过无阻塞；未提交/推送）。
+
+#### 2026-12-27 设计器侧引擎代码检视/联调/独立检视闭环（设计器 closed / 引擎 closed；设计 v1.9）
+
+- 设计器引擎代码检视：**通过（无阻塞项）**，意见 `Temp/CR20261227001_引擎代码检视意见.md`；独立全量核对 `src/UnicodeWidthTable.h`（Python Unicode 15.0.0 1,114,112 码点 0 差异，105 页/31,232B，`--check` 99,910B）、`taDecodeUtf8`/`taColumnAt`、测试 304/262/93、全量回归 124 OK/0 FAILED、release/子模块 295 文件 0 差异、headers 803 PASS。
+- 设计器联调：同步交付 DLL/后端/tools；`src/CanvasPane.cpp` 新增 3 项中文 Tab 显示列回归断言（`"中"`→`"中  "`/光标5、`"中文"`→`"中文    "`/光标10、`"中x"` 选区→`"中  "`/光标5 清选区）；手册 docs/05、12、36、appendix-a/b 同步等宽显示列口径；design/04 v3.26、design/05 v3.199、design/21 v1.21、control-testing、history #709、月度清单与 `Temp/CR20261227001_设计器联调报告.md` 同步。
+- 设计器验证：Debug/Release/发布包 `auto=2` **1411/0**（+3 回归）、`auto=4` **98/0**、auto=1/3/5/6/7 通过；strict 主布局/发布包 PASS；发布包 229 文件、docs/release docs 86 文件一致、README 一致、51 HTML 链接/锚点 0 缺失；发布 exe SHA256 `e53f61dd28e513f29c41c97bb1e5d2603a7e346f4ec8d237f130ac1c66f43c97`；DLL 同步 `0f696b5b…`/`1a16e5ea…`/validator `31b89eb6…`。
+- 设计器独立代码检视/文档检视均 **通过（无阻塞项）**；引擎设计文档升 v1.9（修正头部 CR 状态行滞后为设计器 closed / 引擎 closed，新增 §11.4）；非阻塞观察（make_release 脚本参数/日志噪声、design 文档换行风格、构建树 DLL 路径差异）记录备后续整理。
+- 状态：**设计器项 closed（联调与独立代码/文档检视通过）/ 引擎项 closed（实现+两轮独立代码检视通过）**；未提交/推送。
+
+### CR状态
+
+#### 设计器：closed
+#### 引擎：closed

@@ -17,7 +17,7 @@
 
 <p>CodeEditor 是独立的代码编辑控件（JSON <code>type:"code-editor"</code>，C ABI <code>UICornerstone_CreateCodeEditor</code>），面向只读代码查看与轻量编辑：支持按 UTF-8 字节区间着色的 token 样式、可加载命名样式定义（适配不同语言/主题）、行号 gutter、当前行高亮、固定不换行、完整只读与多行输入/选区/剪贴板/IME 提交。继承链：<code>CodeEditor → TextArea → EditBox → ControlImpl → Control</code>，复用多行文本输入、选区、纯文本剪贴板、焦点、字体/缩放与滚动条能力。</p>
 
-<div class="note">首批范围不含撤销/重做、Tab/Shift+Tab 插入缩进（保持焦点遍历）、自动缩进、括号匹配与查找替换；引擎不做 C/C++ 词法分析或内置语言 token 配色表，由宿主/设计器计算 token 区间并加载样式定义或提交 span。TextArea 的 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code> 不属于 CodeEditor 的声明式属性；固定不换行、无 placeholder、光标跟随为编辑式。引擎不自动切换亮/暗主题，亮色主题由宿主显式设置配色或主题规则。</div>
+<div class="note">已支持系统一文本撤销/重做（CR20261226001）与 Tab/Shift+Tab 空格制表位缩进（CR20261226002，默认开启）；不含自动缩进、括号匹配与查找替换；引擎不做 C/C++ 词法分析或内置语言 token 配色表，由宿主/设计器计算 token 区间并加载样式定义或提交 span。TextArea 的 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code> 不属于 CodeEditor 的声明式属性；固定不换行、无 placeholder、光标跟随为编辑式。引擎不自动切换亮/暗主题，亮色主题由宿主显式设置配色或主题规则。</div>
 
 <figure>
   <img src="../assets/controls/code-editor-overview.png" alt="CodeEditor 暗色默认外观：行号 gutter、当前行高亮、可加载样式定义着色（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
@@ -44,6 +44,16 @@
   <figcaption>复合缩放：字号按量化像素字号重建，行高、gutter 宽度/内边距/边框、光标与滚动条按同一缩放换算；样式定义/span 保持，字体就绪后缓存失效重算。</figcaption>
 </figure>
 
+<figure>
+  <img src="../assets/controls/code-editor-tab-indent.png" alt="CodeEditor Tab 缩进对比：左侧 tab-indent=false，右侧默认 tab-indent=true 全选后按 Tab 多行缩进（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>Tab/Shift+Tab 缩进（CR20261226002）：左侧显式 <code>tab-indent=false</code> 保留焦点遍历；右侧默认 <code>tab-indent=true</code> 全选后按 Tab 多行缩进，<code>Ctrl+Tab</code> 仍保留跨作用域导航。</figcaption>
+</figure>
+<figure>
+  <img src="../assets/controls/code-editor-tab-indent-cjk.png" alt="CodeEditor 中文等宽显示列对比：左侧初始 中文x，右侧光标在“中文”后按 Tab 得到 中文    x（x 对齐显示列 8，实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>中文等宽显示列（CR20261227001，显式 MapleMono 等宽字体）：左侧初始 <code>中文x</code>；右侧光标置于 <code>中文</code> 后（显示列 4 已在制表位）按 Tab 补 4 空格得 <code>中文    x</code>（<code>x</code> 位于显示列 8）；旧实现按中文 1 列会补 2 空格（<code>中文  x</code>，仅作文字对照）。</figcaption>
+</figure>
+<p class="note">列宽口径（CR20261227001）：按等宽显示列计列——EAW W/F 完整码点=2 列；组合/零宽（General_Category Mn/Me/Cf，含与 W/F 重叠的 7 个组合记号及 U+00AD）优先=0 列；ASCII（除 Tab）/歧义/半角/其余=1 列；非法/不完整 UTF-8 每字节 1 列；<code>\t</code> 按当前显示列推进到下一制表位。多码点 emoji/VS16 按码点列宽求和、不做字形簇合并（如 <code>❤\uFE0F</code>=1 列、<code>😀\u200D👍</code>=4 列，实际字形宽可能不同）；U+3000 等全角空白不纳入多行前导 ASCII 空白游程。</p>
+
 <h2>4.5.1 控件的创建</h2>
 
 <pre><code>// C++ 核心库（直接构造）
@@ -53,6 +63,8 @@ auto* editor = new CodeEditor(parent, SRect(28, 78, 664, 236), 1.0f, 1.0f);
 // C ABI
 UIControlHandle ce = UICornerstone_CreateCodeEditor(g_inst, 28, 78, 664, 236, 1.0f, 1.0f);
 UICornerstone_SetString(g_inst, ce, "text", "int main() { return 0; }");
+UICornerstone_SetBool(g_inst, ce, "tab-indent", 1);
+UICornerstone_SetInt(g_inst, ce, "tab-width", 4);
 
 // JSON
 { "type": "code-editor", "id": "editor",
@@ -61,6 +73,7 @@ UICornerstone_SetString(g_inst, ce, "text", "int main() { return 0; }");
   "read-only": true,
   "show-line-numbers": true,
   "current-line-highlight": true,
+  "tab-indent": true, "tab-width": 4,
   "line-height": 22 }</code></pre>
 
 <h2>4.5.2 控件的属性</h2>
@@ -69,7 +82,9 @@ UICornerstone_SetString(g_inst, ce, "text", "int main() { return 0; }");
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
 <tr><td><code>type</code></td><td>—</td><td>String</td><td><code>"code-editor"</code></td><td>控件类型；<code>GetControlType</code> 返回 <code>"code-editor"</code></td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td><code>""</code></td><td>文本内容；<code>setText</code> 不清空已加载样式定义，但清空旧样式 span、置光标到文末、不触发 <code>text-changed</code>；主题重应用（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes）不回放文本内容、不清空已提交 span/选区/光标/滚动</td></tr>
-<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读：禁全部交互编辑入口（TextInput/回车/退格/Del/粘贴/剪切/IME 提交），保留选择/复制/滚动/光标/焦点；程序化 <code>setText</code> 仍允许</td></tr>
+<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读：禁全部自由文本编辑入口（TextInput/回车/退格/Del/粘贴/剪切/IME 提交、程序化 <code>insertText</code>/<code>deleteSelectedText</code>/<code>paste</code>/<code>cut</code>、undo/redo/Tab 缩进），保留选择/复制/滚动/光标/焦点；程序化 <code>setText</code> 仍允许并清历史</td></tr>
+<tr><td><code>tab-indent</code></td><td><code>kTabIndent</code></td><td>Bool</td><td>true</td><td>可编辑聚焦时 Tab 按等宽显示列补空格到下一制表位、Shift+Tab 退一级；<code>Ctrl+Tab</code>/<code>Ctrl+Shift+Tab</code> 保留作用域导航；显式 false 恢复焦点遍历</td></tr>
+<tr><td><code>tab-width</code></td><td><code>kTabWidth</code></td><td>Int</td><td>4</td><td>等宽显示列制表位宽度 1..16；只影响后续按键，不重排/不展开已有 <code>\t</code></td></tr>
 <tr><td><code>show-line-numbers</code></td><td><code>kShowLineNumbers</code></td><td>Bool</td><td>true</td><td>行号 gutter 开关；false 时 gutter 宽度为 0，不绘制背景/行号/边线，文本从 margin 起</td></tr>
 <tr><td><code>gutter-width</code></td><td><code>kGutterWidth</code></td><td>Float</td><td>0</td><td>0=自动；&gt;0 显式固定 gutter 总宽（逻辑 px）</td></tr>
 <tr><td><code>gutter-min-width</code></td><td><code>kGutterMinWidth</code></td><td>Float</td><td>48</td><td>自动宽度的最小逻辑宽度</td></tr>
@@ -147,7 +162,7 @@ UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, NULL, 0);   // 清空 span</co
 
 <table>
 <tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>text-changed</code></td><td><code>kEventTextChanged</code></td><td>用户交互编辑（TextInput/IME 提交/回车/退格/Del/粘贴/剪切）后恰触发一次；<code>setText</code> 与样式定义/span 更新不触发</td><td>String（全文）</td></tr>
+<tr><td><code>text-changed</code></td><td><code>kEventTextChanged</code></td><td>实际文本编辑/删除/粘贴/剪切/回车/IME 提交/undo/redo/Tab 缩进/程序化 <code>insertText</code>/<code>deleteSelectedText</code>/<code>paste</code> 后恰触发一次（CR20261226001/2 统一归一化）；<code>setText</code> 与样式定义/span 更新不触发</td><td>String（全文）</td></tr>
 </table>
 
 <h2>4.5.4 JSON 语法</h2>
@@ -169,6 +184,8 @@ UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, NULL, 0);   // 清空 span</co
   "gutter-border-color": "#3C4655",
   "current-line-background": "#212B3A",
   "selection-background": "#2A4A7A",
+  "tab-indent": true,
+  "tab-width": 4,
   "line-height": 22,
   "scrollbar-thickness": 10,
   "font-size": 16,
@@ -182,6 +199,8 @@ UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, NULL, 0);   // 清空 span</co
 Control ce = ui-&gt;CreateCodeEditor(28, 78, 664, 236);
 ce.SetString(PropertyNames::kTextContent, "int main() { return 0; }");
 ce.SetBool(PropertyNames::kReadOnly, true);
+ce.SetBool(PropertyNames::kTabIndent, true);
+ce.SetInt(PropertyNames::kTabWidth, 4);
 
 ui-&gt;CodeEditorLoadStyleDefs(ce, R"JSON({
   "version": 1, "name": "cpp-dark",
@@ -207,6 +226,8 @@ ce.SetCallback(PropertyNames::kEventTextChanged, [](const Event&amp; e) {
 UICornerstone_SetString(g_inst, ce, "text", "int main() {\n    return 0;\n}");
 UICornerstone_SetBool(g_inst, ce, "read-only", 1);
 UICornerstone_SetBool(g_inst, ce, "show-line-numbers", 1);
+UICornerstone_SetBool(g_inst, ce, "tab-indent", 1);
+UICornerstone_SetInt(g_inst, ce, "tab-width", 4);
 UICornerstone_SetFloat(g_inst, ce, "line-height", 22.0f);
 UICornerstone_SetColor(g_inst, ce, "selection-background", (UIColor){0x2A, 0x4A, 0x7A, 0xFF});
 
@@ -242,7 +263,9 @@ UICornerstone_SetCallback(g_inst, ce, "text-changed", onTextChanged, NULL);</cod
 <tr><td><code>setText(string)</code></td><td>程序化替换全文：光标置文末、清选区、清空 span（保留样式定义表）、重建行索引、不触发 <code>text-changed</code></td></tr>
 <tr><td><code>setSelection(start, end)</code> / <code>selectAll()</code> / <code>clearSelection()</code> / <code>hasSelection()</code> / <code>getSelectedText()</code> / <code>getCursorPosition()</code></td><td>运行时继承自 <code>EditBox</code> 的选区/光标 API：选区写入/查询为快速路径（不触发整篇文本测量、不自动滚动、不改文本/span/焦点、不触发 <code>text-changed</code>）；<code>setSelection</code>/<code>selectAll</code>/<code>clearSelection</code>/<code>hasSelection</code>/<code>getCursorPosition</code> 对应 C ABI/Binding <code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code>/<code>EditBoxHasSelection</code>/<code>EditBoxGetCursorPosition</code>；<code>getSelectedText</code> 仅 C++（无 C ABI/Binding getter）。<code>Ctrl+A</code> 复用 <code>selectAll()</code>，只读状态下仍允许全选（只读禁编辑）</td></tr>
 <tr><td><code>setPasswordMode(bool)</code> / <code>isPasswordMode()</code> / <code>setAlignmentMode(AlignmentMode)</code> / <code>getAlignmentMode()</code> / <code>setPlaceholder(string)</code> / <code>getPlaceholder()</code></td><td>运行时继承自 <code>EditBox</code> 的辅助属性入口（C ABI 键 <code>password-mode</code>/<code>align</code>/<code>placeholder</code>）；在 CodeEditor 上仅更新对应字段，不触发 <code>EditBox</code> 整篇文本偏移测量。仅运行时继承入口，<code>code-editor</code> 声明式 schema 不包含这些键（strict 仍拒绝）</td></tr>
-<tr><td><code>insertText(string)</code> / <code>deleteSelectedText()</code> / <code>paste()</code></td><td>程序化编辑（清空 span + 触发一次 <code>text-changed</code>）；交互入口受 <code>read-only</code> 拦截</td></tr>
+<tr><td><code>insertText(string)</code> / <code>deleteSelectedText()</code> / <code>paste()</code></td><td>程序化编辑（清空 span + 触发一次 <code>text-changed</code>）；只读下拒绝（<code>setText</code> 例外）；<code>insertText(&quot;&quot;)</code> 早退不删选区</td></tr>
+<tr><td><code>canUndo()</code>/<code>canRedo()</code>/<code>undo()</code>/<code>redo()</code>/<code>clearUndoHistory()</code>/<code>saveHistoryState()</code>/<code>restoreHistoryState()</code></td><td>继承 EditBox 统一撤销/重做与多标签历史快照（CR20261226001）；undo/redo 单 hunk/跨行走 <code>ceApplyTextReplace</code> 增量（多 hunk 不跨行批处理，20k 行 Release &lt;100ms）、清 span 并触发一次 <code>text-changed</code></td></tr>
+<tr><td><code>setTabIndent(bool)</code>/<code>isTabIndent()</code>/<code>setTabWidth(int)</code>/<code>getTabWidth()</code></td><td>Tab 缩进属性（继承 TextArea；等宽显示列，默认 true/4）；属性通道 <code>tab-indent</code>/<code>tab-width</code> 仅转发这两键</td></tr>
 <tr><td><code>loadStyleDefs(string)</code></td><td>加载/原子替换样式定义 JSON；1 成功 / 0 错误（旧定义保留）</td></tr>
 <tr><td><code>setStyleSpans(spans, count)</code> / <code>setStyleSpans(vector)</code></td><td>规范化替换 span；count=0 清空；1 成功 / 0 原子失败</td></tr>
 <tr><td><code>setShowLineNumbers(bool)</code> / <code>isShowLineNumbers()</code></td><td>gutter 行号开关</td></tr>

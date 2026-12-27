@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "controls": [
+    {
+      "type": "code-editor",
+      "id": "ce",
+      "rect": { "x": 10, "y": 10, "w": 240, "h": 100 },
+      "text": "",
+      "tab-width": "8"
+    }
+  ]
+}

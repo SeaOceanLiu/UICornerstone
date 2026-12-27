@@ -49,7 +49,7 @@ def main():
     parser.add_argument("--submodule-root", default=None,
                         help="optional delivered submodule root (checked only when provided)")
     parser.add_argument("--fix", action="store_true",
-                        help="copy core include/PropertyNames.h to release/binding/include and release/tools")
+                        help="copy core include/PropertyNames.h to release/binding/include, release/tools and release/include")
     args = parser.parse_args()
 
     root = pathlib.Path(args.repo_root).resolve()
@@ -61,9 +61,10 @@ def main():
 
     release_binding = root / "release" / "binding" / "include" / "PropertyNames.h"
     release_tools = root / "release" / "tools" / "PropertyNames.h"
+    release_include = root / "release" / "include" / "PropertyNames.h"
 
     if args.fix:
-        for dst in (release_binding, release_tools):
+        for dst in (release_binding, release_tools, release_include):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(core, dst)
             print(f"[FIX]  {core} -> {dst}")
@@ -79,6 +80,7 @@ def main():
     for label, path in (
         ("release/binding", release_binding),
         ("release/tools", release_tools),
+        ("release/include", release_include),
     ):
         code, _ = compare(label, base, path)
         rc = max(rc, code)
@@ -88,6 +90,7 @@ def main():
         for label, path in (
             ("submodule/binding", sub / "binding" / "include" / "PropertyNames.h"),
             ("submodule/tools", sub / "tools" / "PropertyNames.h"),
+            ("submodule/include", sub / "include" / "PropertyNames.h"),
         ):
             code, _ = compare(label, base, path)
             rc = max(rc, code)

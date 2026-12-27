@@ -97,6 +97,13 @@
 
 <p>声明值中的颜色支持 <code>#RRGGBB</code> / <code>#RRGGBBAA</code>、<code>rgb(r,g,b)</code>、<code>rgba(r,g,b,a)</code> 与常用颜色名；数值支持数字或数字字符串。</p>
 
+<h3>tab-indent / tab-width（TextArea/CodeEditor，CR20261226002）</h3>
+<p>主题规则可声明 <code>tab-indent</code> 与 <code>tab-width</code>。<code>tab-indent</code> 支持 JSON 布尔 <code>true/false</code>、字符串 <code>"true"/"false"</code> 与字符串 <code>"0"/"1"</code>；裸数字 0/1 不识别为布尔（不支持）。<code>tab-width</code> 为 1..16 整数（非整数/越界值被忽略保持原值，不截断 2.5）。布局 JSON 显式值及 C ABI/Binding <code>SetBool/SetInt</code> 显式值优先于主题；<code>ApplyTheme</code>/<code>RefreshResponsiveTheme</code>/<code>SetThemeVariant</code> 后显式值保持。</p>
+<pre><code>{ "selector": "code-editor",
+  "declarations": { "tab-indent": true, "tab-width": 4 } }
+{ "selector": "text-area.form",
+  "declarations": { "tab-indent": false, "tab-width": 2 } }</code></pre>
+
 <h3>background（背景色）</h3>
 <p>设置背景常态色；与状态伪类组合时写入对应状态。背景色 alpha&gt;0 会自动取消内部透明绘制。</p>
 <pre><code>{ "selector": "button.primary",

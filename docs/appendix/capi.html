@@ -227,9 +227,37 @@ UICornerstone_SetFloat( inst, tree, "indent-width", 20.0f);</code></pre>
 <tr><td><code>UICornerstone_EditBoxCopy(inst, ctl)</code></td><td>复制</td></tr>
 <tr><td><code>UICornerstone_EditBoxCut(inst, ctl)</code></td><td>剪切</td></tr>
 <tr><td><code>UICornerstone_EditBoxPaste(inst, ctl)</code></td><td>粘贴</td></tr>
-<tr><td><code>UICornerstone_EditBoxDeleteSelectedText(inst, ctl)</code></td><td>删除选中文本</td></tr>
+<tr><td><code>UICornerstone_EditBoxDeleteSelectedText(inst, ctl)</code></td><td>删除选中文本；只读/不可编辑/禁用/隐藏/非法句柄返回 0 且无副作用</td></tr>
+<tr><td><code>UICornerstone_EditBoxCut/Paste/DeleteSelectedText(inst, ctl)</code></td><td>只读/不可编辑/禁用/隐藏/非法/无关句柄返回 0，不写剪贴板</td></tr>
+<tr><td><code>UICornerstone_EditBoxCanUndo/CanRedo/Undo/Redo/ClearUndoHistory(inst, ctl)</code></td><td>文本撤销/重做/清历史（CR20261226001）；非法句柄返回 0；CanUndo/CanRedo/Undo/Redo 只读/不可编辑返回 0；Clear 对合法句柄返回 1（含空栈/只读）</td></tr>
+<tr><td><code>UICornerstone_EditBoxSaveHistoryState(inst, ctl)</code> / <code>RestoreHistoryState(inst, ctl, state)</code> / <code>DestroyHistoryState(state)</code></td><td>不透明历史快照（不含全文；restore 校验文本指纹，不修改文本/不回调）；Destroy 空安全</td></tr>
+<tr><td><code>UICornerstone_GetFocusedEditInfo(inst, UIEditFocusInfo*)</code></td><td>当前聚焦 EditBox 系控件路由信息：<code>control</code>、<code>instance</code>（实际属主实例，支持 owner 查子视口）、<code>editable/canUndo/canRedo</code>；只读/不可编辑/禁用/隐藏仍返回 control 且 editable=0</td></tr>
 </table>
 <p class="note">对 <code>code-editor</code> 控件，<code>EditBoxSetSelection</code>/<code>EditBoxSelectAll</code>/<code>EditBoxClearSelection</code> 为快速路径（不执行 <code>EditBox</code> 整篇文本测量、不自动滚动、不修改文本/样式 span/焦点、不触发 <code>text-changed</code>，只读下 <code>Ctrl+A</code> 仍允许全选）；<code>EditBoxHasSelection</code>/<code>EditBoxGetCursorPosition</code> 为只读查询。对 <code>edit-box</code>/<code>text-area</code>/<code>combo-box</code>/<code>numeric-up-down</code> 保持既有选区/滚动行为。</p>
+
+<h3>8.4.2.1 撤销/重做、焦点路由与多标签历史示例（CR20261226001）</h3>
+<pre><code>// 宿主全局快捷键/菜单路由：焦点在 EditBox 系控件内（含只读/子视口）时不误撤画布
+UIEditFocusInfo info;
+if (UICornerstone_GetFocusedEditInfo(owner, &amp;info) &amp;&amp; info.control) {
+    if (info.editable) {
+        if (UICornerstone_EditBoxCanUndo(info.instance, info.control)) { /* 菜单启用撤销 */ }
+        if (UICornerstone_EditBoxCanUndo(info.instance, info.control))
+            UICornerstone_EditBoxUndo(info.instance, info.control);
+        // 重做：UICornerstone_EditBoxCanRedo / EditBoxRedo
+    }
+    // info.control 非空即表示文本控件消费了路由，不再把 Ctrl+Z 交给画布
+}
+
+// 多标签（设计器 CodeEditor）：保存历史快照，切页签 setText 后恢复
+UIEditHistoryStateHandle stateA = UICornerstone_EditBoxSaveHistoryState(owner, edit);
+// ... save cursor/scroll; switch document with SetString("text", docB) ...
+// 切回标签 A 并恢复文本后：
+UICornerstone_EditBoxRestoreHistoryState(owner, edit, stateA);
+UICornerstone_EditBoxDestroyHistoryState(stateA);   // 空指针安全
+
+// owner 实例可直接操作子视口聚焦控件（findEditBoxNoAssert 查本实例+直接子视口）
+int canUndoInChild = UICornerstone_EditBoxCanUndo(owner, info.control);
+</code></pre>
 
 <h2 id="combobox-ops">8.4.3 ComboBox 选项操作</h2>
 

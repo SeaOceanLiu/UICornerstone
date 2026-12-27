@@ -155,6 +155,8 @@ protected:
     void ceInsertRangeIntoIndex(int start, const std::string& inserted);
 
     // ── 文本变更 ──
+    void applyTextHunksToModel(const std::vector<TextEditHunk>& hunks, bool undo) override;
+    void notifyTextChangedOnce() override;
     void ceApplyTextReplace(int start, int removedLen, const std::string& inserted);
     void ceClearStyleSpansForTextChange();
     void ceNotifyTextChanged();

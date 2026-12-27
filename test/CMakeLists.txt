@@ -152,6 +152,8 @@ set(UI_TEST_EXECUTABLES
     test_cr_context_menu_id
     test_cr_textarea_cursor_newline
     test_cr_code_editor
+    test_cr_edit_undo_redo
+    test_cr_text_tab_indent
     test_cr_code_editor_large_selection
     test_cr_winframe_title_create
     test_cr_winframe_close_bg
@@ -194,6 +196,10 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
         )
 
         target_include_directories(${test_name} PRIVATE ${TEST_INCLUDES})
+        if(${test_name} STREQUAL "test_cr_edit_undo_redo" AND _BACKEND_UPPER STREQUAL "SDL3")
+            # CR20261226001 T13：性能门禁采用 SDL3 Release 参考机口径（其余后端 Release 仅记录计时）
+            target_compile_definitions(${test_name} PRIVATE UICORNERSTONE_PERF_REFERENCE=1)
+        endif()
         if(${test_name} STREQUAL "test_release_binding_probe")
             # CR20261128001：必须使用 Release 交付副本，而不是核心 include。
             target_include_directories(${test_name} BEFORE PRIVATE
@@ -707,6 +713,34 @@ if(UICORNERSTONE_BUILD_DLL)
 
     if(_BACKEND_UPPER STREQUAL "RAYLIB")
         add_fromsource_target(test_gaps_cabi test_gaps_cabi.cpp)
+    endif()
+endif()
+
+if(UICORNERSTONE_BUILD_DLL)
+    if(_BACKEND_UPPER STREQUAL "SDL3")
+        add_fromsource_target(test_cr_edit_undo_redo_cabi test_cr_edit_undo_redo_cabi.cpp)
+    endif()
+
+    if(_BACKEND_UPPER STREQUAL "SFML")
+        add_fromsource_target(test_cr_edit_undo_redo_cabi test_cr_edit_undo_redo_cabi.cpp)
+    endif()
+
+    if(_BACKEND_UPPER STREQUAL "RAYLIB")
+        add_fromsource_target(test_cr_edit_undo_redo_cabi test_cr_edit_undo_redo_cabi.cpp)
+    endif()
+endif()
+
+if(UICORNERSTONE_BUILD_DLL)
+    if(_BACKEND_UPPER STREQUAL "SDL3")
+        add_fromsource_target(test_cr_text_tab_indent_cabi test_cr_text_tab_indent_cabi.cpp)
+    endif()
+
+    if(_BACKEND_UPPER STREQUAL "SFML")
+        add_fromsource_target(test_cr_text_tab_indent_cabi test_cr_text_tab_indent_cabi.cpp)
+    endif()
+
+    if(_BACKEND_UPPER STREQUAL "RAYLIB")
+        add_fromsource_target(test_cr_text_tab_indent_cabi test_cr_text_tab_indent_cabi.cpp)
     endif()
 endif()
 

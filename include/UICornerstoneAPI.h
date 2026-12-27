@@ -613,6 +613,26 @@ UICORNERSTONE_API int UICornerstone_EditBoxCut(UIInstance instance, UIControlHan
 UICORNERSTONE_API int UICornerstone_EditBoxPaste(UIInstance instance, UIControlHandle ctl);
 UICORNERSTONE_API int UICornerstone_EditBoxDeleteSelectedText(UIInstance instance, UIControlHandle ctl);
 
+/* CR20261226001：EditBox 系文本撤销/重做与历史状态 */
+typedef struct UIEditHistoryState* UIEditHistoryStateHandle;
+UICORNERSTONE_API int UICornerstone_EditBoxCanUndo(UIInstance instance, UIControlHandle ctl);
+UICORNERSTONE_API int UICornerstone_EditBoxCanRedo(UIInstance instance, UIControlHandle ctl);
+UICORNERSTONE_API int UICornerstone_EditBoxUndo(UIInstance instance, UIControlHandle ctl);
+UICORNERSTONE_API int UICornerstone_EditBoxRedo(UIInstance instance, UIControlHandle ctl);
+UICORNERSTONE_API int UICornerstone_EditBoxClearUndoHistory(UIInstance instance, UIControlHandle ctl);
+UICORNERSTONE_API UIEditHistoryStateHandle UICornerstone_EditBoxSaveHistoryState(UIInstance instance, UIControlHandle ctl);
+UICORNERSTONE_API int UICornerstone_EditBoxRestoreHistoryState(UIInstance instance, UIControlHandle ctl, UIEditHistoryStateHandle state);
+UICORNERSTONE_API void UICornerstone_EditBoxDestroyHistoryState(UIEditHistoryStateHandle state);
+
+typedef struct {
+    UIControlHandle control;
+    UIInstance instance;
+    int editable;
+    int canUndo;
+    int canRedo;
+} UIEditFocusInfo;
+UICORNERSTONE_API int UICornerstone_GetFocusedEditInfo(UIInstance instance, UIEditFocusInfo* outInfo);
+
 /* ============ NumericUpDown 数值操作 ============ */
 // 按方向步进（dir=+1 增 / -1 减，超界自动 clamp）。返回 1 成功 / 0 失败。
 UICORNERSTONE_API int UICornerstone_NumericUpDownStep(UIInstance instance, UIControlHandle ctl, int dir);

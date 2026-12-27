@@ -243,6 +243,15 @@ struct Api {
     int  (*fnEditBoxCut)(UIInstance, UIControlHandle) = nullptr;
     int  (*fnEditBoxPaste)(UIInstance, UIControlHandle) = nullptr;
     int  (*fnEditBoxDeleteSelectedText)(UIInstance, UIControlHandle) = nullptr;
+    int  (*fnEditBoxCanUndo)(UIInstance, UIControlHandle) = nullptr;
+    int  (*fnEditBoxCanRedo)(UIInstance, UIControlHandle) = nullptr;
+    int  (*fnEditBoxUndo)(UIInstance, UIControlHandle) = nullptr;
+    int  (*fnEditBoxRedo)(UIInstance, UIControlHandle) = nullptr;
+    int  (*fnEditBoxClearUndoHistory)(UIInstance, UIControlHandle) = nullptr;
+    UIEditHistoryStateHandle (*fnEditBoxSaveHistoryState)(UIInstance, UIControlHandle) = nullptr;
+    int  (*fnEditBoxRestoreHistoryState)(UIInstance, UIControlHandle, UIEditHistoryStateHandle) = nullptr;
+    void (*fnEditBoxDestroyHistoryState)(UIEditHistoryStateHandle) = nullptr;
+    int  (*fnGetFocusedEditInfo)(UIInstance, UIEditFocusInfo*) = nullptr;
 
     // NumericUpDown 数值操作
     int  (*fnNumericUpDownStep)(UIInstance, UIControlHandle, int) = nullptr;

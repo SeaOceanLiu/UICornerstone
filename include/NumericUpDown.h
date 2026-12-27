@@ -7,6 +7,8 @@
 
 class NumericUpDown : public EditBox {
     friend class NumericUpDownBuilder;
+protected:
+    bool isUndoRedoAllowedByMode() const override { return !m_readOnly; }
 public:
     using OnValueChangedHandler = std::function<void(shared_ptr<NumericUpDown>, double newValue)>;
 

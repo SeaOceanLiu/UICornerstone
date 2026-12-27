@@ -16,9 +16,10 @@
 <h1>4.16 NumericUpDown（数值微调框）</h1>
 
 <p>NumericUpDown 是数值输入控件：编辑框 + 上下箭头按钮，支持范围钳位、步长/页步长、小数精度、只读模式与长按自动步进。继承链：<code>NumericUpDown → EditBox → ControlImpl → Control</code>。</p>
+<p class="note">文本历史（CR20261226001）：用户键入/退格/Del/粘贴/剪切可撤销/重做；箭头/Page/Home/End <code>stepValue</code>、<code>setValue</code>、Return 提交/非法文本格式化与失焦格式化会清空文本历史且不作为撤销步骤（<code>onValueChanged</code> 次数不变）；只读（按 NumericUpDown 自身 <code>read-only</code> 判定）禁自由文本编辑与 undo/redo，C ABI <code>EditBoxCut/Paste/DeleteSelectedText</code> 返回 0，程序化 <code>setValue/stepValue</code> 仍允许。</p>
 
 <div class="note">缩放联动：编辑文本继承 EditBox 字体链路，置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时字号随复合缩放系数重建。</div>
-<div class="note">placeholder 着色（CR20261215003）：继承 EditBox，复用 <code>colors.text.normal</code> 规则——默认正文色时保持默认灰 <code>#808080FF</code>，显式正文色取 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；详见 <a href="editbox.html">4.10.2.1 EditBox placeholder 颜色规则</a>。</div>
+<div class="note">placeholder 着色（CR20261215003）：继承 EditBox，复用 <code>colors.text.normal</code> 规则——默认正文色时保持默认灰 <code>#808080FF</code>，显式正文色取 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；详见 <a href="editbox.html">4.10.2.2 EditBox placeholder 颜色规则</a>。</div>
 
 <figure>
   <img src="../assets/controls/numericupdown-overview.png" alt="NumericUpDown 整数、小数与只读" style="max-width:100%;border:1px solid #333;border-radius:8px;">
@@ -62,7 +63,7 @@ UIControlHandle nud = UICornerstone_CreateNumericUpDown(g_inst, 20, 78, 180, 32,
 <tr><td><code>button-width</code></td><td><code>kButtonWidth</code></td><td>Float</td><td>28</td><td>箭头区宽度</td></tr>
 <tr><td><code>decimals</code></td><td><code>kDecimals</code></td><td>Int</td><td>0</td><td>小数精度（唯一 int 属性）</td></tr>
 <tr><td><code>page-step</code></td><td><code>kPageStep</code></td><td>Float</td><td>10.0</td><td>页步长</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 <a href="editbox.html">4.10.2.1</a>）</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 <a href="editbox.html">4.10.2.2</a>）</td></tr>
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0 / 100</td><td>范围</td></tr>
 <tr><td><code>range-max</code></td><td><code>kRangeMax</code></td><td>Float</td><td>0 / 100</td><td>范围</td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读模式</td></tr>

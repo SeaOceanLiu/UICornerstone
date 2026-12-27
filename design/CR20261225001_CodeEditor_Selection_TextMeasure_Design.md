@@ -254,3 +254,7 @@
 
 - 设计器清单 CR20261225001 设计器项更新为 closed（2026-12-26 联调闭环）：集成引擎交付 DLL `23b9588f…`（SHA256 `23b9588f47b31fd38472427cd814f370198315ff90b0a5e6676e5a9b4c316efd`），移除延迟光标保护与手册 `Ctrl+A` 残留限制；大文件可编辑打开/RevealSymbol/切页签/全选清选；`auto=2` Debug/Release/发布包均 **1367/0**，`auto=1/3/4/5/6` 通过，`codeeditor_probe`/`codesyntax_probe`/`strict` PASS，exe SHA256 `6db0b30f…`，docs/release 干净。引擎交付验证通过且设计器最终复验通过，CR 双方 closed。
 - 顺带核对引擎镜像全部 40 条 2026-12 CR 状态并同步设计器最新状态：CR20261223001/23002/23003 设计器项同步为 closed，CR20261224002 设计器项同步为最终复验/移除临时规避；引擎项均 closed，设计器项均 closed。无源码/测试/发布产物/用户手册/报告数据改动（基准报告仅同步版本头）；未提交/推送。
+
+## 13. 后续关联 CR（2026-12-26）
+
+- CR20261226001（EditBox 统一文本 Undo/Redo）与 CR20261226002（TextArea/CodeEditor Tab/Shift+Tab 缩进）已按设计 v1.6/v1.8 实施；本 CR 的 `EditBoxSetSelection`/`EditBoxSelectAll`/`EditBoxClearSelection` 快速路径与 CodeEditor 行索引/性能计数契约保持不变，回归通过（`test_cr_code_editor` 161/161、`test_cr_code_editor_large_selection` 74/74、`test_release_binding_probe` 84/84、三后端专项通过）。撤销/重做与 Tab 缩进未新增 C ABI/Binding 选区接口，仅复用既有选区 API。

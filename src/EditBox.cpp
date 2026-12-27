@@ -10,7 +10,59 @@
 #include <cstring>
 #include <cmath>
 #include <climits>
+#include <utility>
 
+struct EditBox::HistoryState {
+    std::deque<TextEditEntry> undoStack;
+    std::vector<TextEditEntry> redoStack;
+    int cursor = 0;
+    int selectionStart = 0;
+    int selectionEnd = 0;
+    size_t textBytes = 0;
+    uint64_t fingerprint = 0;
+};
+
+namespace {
+uint64_t editUndoFingerprint(const std::string& text) {
+    uint64_t h = 14695981039346656037ULL;
+    for (unsigned char c : text) { h ^= c; h *= 1099511628211ULL; }
+    h ^= static_cast<uint64_t>(text.size());
+    h *= 1099511628211ULL;
+    return h;
+}
+int editStrictUtf8SeqLen(const std::string& text, size_t pos, size_t lineEnd) {
+    const size_t size = std::min(text.size(), lineEnd);
+    if (pos >= size) return 1;
+    const unsigned char c = static_cast<unsigned char>(text[pos]);
+    auto isCont = [&](size_t idx) -> bool {
+        if (idx >= size) return false;
+        return (static_cast<unsigned char>(text[idx]) & 0xC0) == 0x80;
+    };
+    if (c < 0x80) return 1;
+    if (c >= 0xC2 && c <= 0xDF) return isCont(pos + 1) ? 2 : 1;
+    if (c >= 0xE0 && c <= 0xEF) {
+        if (!isCont(pos + 1) || !isCont(pos + 2)) return 1;
+        const unsigned char c1 = static_cast<unsigned char>(text[pos + 1]);
+        if (c == 0xE0 && c1 < 0xA0) return 1;
+        if (c == 0xED && c1 >= 0xA0) return 1;
+        return 3;
+    }
+    if (c >= 0xF0 && c <= 0xF4) {
+        if (!isCont(pos + 1) || !isCont(pos + 2) || !isCont(pos + 3)) return 1;
+        const unsigned char c1 = static_cast<unsigned char>(text[pos + 1]);
+        if (c == 0xF0 && c1 < 0x90) return 1;
+        if (c == 0xF4 && c1 >= 0x90) return 1;
+        return 4;
+    }
+    return 1;
+}
+bool editIsSingleCodepoint(const std::string& text) {
+    if (text.empty()) return false;
+    if (text.size() == 1) return static_cast<unsigned char>(text[0]) < 0x80;
+    const int len = editStrictUtf8SeqLen(text, 0, text.size());
+    return len >= 2 && static_cast<size_t>(len) == text.size();
+}
+}
 namespace {
 int quantizedEditFontPixelSize(int baseSize, float scale) {
     if (!std::isfinite(scale) || scale <= 0.0f) return 1;
@@ -22,6 +74,25 @@ int quantizedEditFontPixelSize(int baseSize, float scale) {
 }
 }
 
+size_t EditBox::entryBudgetFor(const TextEditEntry& e) {
+    size_t b = kUndoEntryMetadataBytes;
+    for (const auto& h : e.hunks) b += kUndoHunkMetadataBytes + h.removed.size() + h.inserted.size();
+    return b;
+}
+size_t EditBox::stackBudgetFor(const std::deque<TextEditEntry>& a,
+                               const std::vector<TextEditEntry>& b) {
+    size_t total = 0;
+    for (const auto& e : a) total += entryBudgetFor(e);
+    for (const auto& e : b) total += entryBudgetFor(e);
+    return total;
+}
+EditBox::EditSelectionState EditBox::clampSelectionFor(EditSelectionState st, int size) {
+    if (size < 0) size = 0;
+    st.cursor = std::max(0, std::min(st.cursor, size));
+    st.selectionStart = std::max(0, std::min(st.selectionStart, size));
+    st.selectionEnd = std::max(0, std::min(st.selectionEnd, size));
+    return st;
+}
 EditBox::EditBox(Control *parent, SRect rect, float xScale, float yScale)
     : ControlImpl(parent, xScale, yScale)
     , m_cursorPosition(0)
@@ -299,34 +370,396 @@ void EditBox::updateTextOffset() {
 }
 
 void EditBox::insertText(const std::string& text) {
-    deleteSelectedText();
-
-    int pos = m_cursorPosition;
-    m_text.insert(pos, text);
-    m_cursorPosition += (int)text.length();
-
-    clearSelection();
-
-    // Reload font with new text to pick up any new codepoints (e.g., CJK)
-    loadFontInternal();
-
-    updateTextOffset();
-
-    if (m_onTextChanged) {
-        m_onTextChanged(getThis(), m_text);
-    }
-    fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
+    commitInsertText(text, false);
 }
 
 void EditBox::deleteSelectedText() {
-    if (m_selectionStart == m_selectionEnd) return;
-
+    if (!isUndoRedoAllowed()) return;
+    if (!hasSelection()) return;
     int start = std::min(m_selectionStart, m_selectionEnd);
     int endVal = std::max(m_selectionStart, m_selectionEnd);
+    TextEditHunk h;
+    h.startBefore = start;
+    h.startAfter = start;
+    h.removed = m_text.substr(static_cast<size_t>(start), static_cast<size_t>(endVal - start));
+    EditSelectionState after;
+    after.cursor = after.selectionStart = after.selectionEnd = start;
+    commitTextEdit({ h }, after, TextEditMergeKind::None, false);
+}
 
-    m_text.erase(start, endVal - start);
-    m_cursorPosition = start;
-    clearSelection();
+void EditBox::clearUndoHistory() {
+    m_undoStack.clear();
+    m_redoStack.clear();
+    m_undoBytes = 0;
+    m_mergeOpen = false;
+}
+
+bool EditBox::isUndoRedoAllowed() const {
+    return m_enable && m_visible && isUndoRedoAllowedByMode();
+}
+
+bool EditBox::canUndo() const {
+    return isUndoRedoAllowed() && !m_undoStack.empty();
+}
+
+bool EditBox::canRedo() const {
+    return isUndoRedoAllowed() && !m_redoStack.empty();
+}
+
+void EditBox::breakUndoMergeGroup() { m_mergeOpen = false; }
+
+int EditBox::getStrictUtf8SeqLen(const std::string& text, size_t pos, size_t lineEnd) {
+    return editStrictUtf8SeqLen(text, pos, lineEnd);
+}
+
+void EditBox::commitSelectionOnly(const EditSelectionState& after) {
+    EditSelectionState st = clampSelectionFor(after, static_cast<int>(m_text.size()));
+    m_cursorPosition = st.cursor;
+    m_selectionStart = st.selectionStart;
+    m_selectionEnd = st.selectionEnd;
+    ensureSelectionVisible();
+    breakUndoMergeGroup();
+}
+
+void EditBox::ensureSelectionVisible() { updateTextOffset(); }
+
+void EditBox::notifyTextChangedOnce() {
+    if (m_onTextChanged) m_onTextChanged(getThis(), m_text);
+    fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
+}
+
+void EditBox::applyTextHunksToModel(const std::vector<TextEditHunk>& hunks, bool undo) {
+    for (auto it = hunks.rbegin(); it != hunks.rend(); ++it) {
+        const TextEditHunk& h = *it;
+        if (undo) {
+            const int start = h.startAfter;
+            const int len = static_cast<int>(h.inserted.size());
+            if (start < 0 || start > static_cast<int>(m_text.size()) ||
+                start + len > static_cast<int>(m_text.size())) continue;
+            m_text.replace(static_cast<size_t>(start), static_cast<size_t>(len), h.removed);
+        } else {
+            const int start = h.startBefore;
+            const int len = static_cast<int>(h.removed.size());
+            if (start < 0 || start > static_cast<int>(m_text.size()) ||
+                start + len > static_cast<int>(m_text.size())) continue;
+            m_text.replace(static_cast<size_t>(start), static_cast<size_t>(len), h.inserted);
+        }
+    }
+    loadFontInternal();
+    updateTextOffset();
+}
+
+bool EditBox::commitInsertText(const std::string& text, bool typing) {
+    if (!isUndoRedoAllowed()) return false;
+    const int size = static_cast<int>(m_text.size());
+    const bool selected = hasSelection();
+    int low = selected ? std::min(m_selectionStart, m_selectionEnd) : m_cursorPosition;
+    int high = selected ? std::max(m_selectionStart, m_selectionEnd) : low;
+    low = std::max(0, std::min(low, size));
+    high = std::max(low, std::min(high, size));
+    if (text.empty()) {
+        if (typing || low == high) return false;
+        TextEditHunk h;
+        h.startBefore = low;
+        h.startAfter = low;
+        h.removed = m_text.substr(static_cast<size_t>(low), static_cast<size_t>(high - low));
+        EditSelectionState after;
+        after.cursor = after.selectionStart = after.selectionEnd = low;
+        return commitTextEdit({ h }, after, TextEditMergeKind::None, false);
+    }
+    if (high > low) {
+        const std::string selectedText = m_text.substr(static_cast<size_t>(low), static_cast<size_t>(high - low));
+        if (selectedText == text) {
+            EditSelectionState after;
+            after.cursor = after.selectionStart = after.selectionEnd = low + static_cast<int>(text.size());
+            commitSelectionOnly(after);
+            return true;
+        }
+    }
+    TextEditHunk h;
+    h.startBefore = low;
+    h.startAfter = low;
+    if (high > low) h.removed = m_text.substr(static_cast<size_t>(low), static_cast<size_t>(high - low));
+    h.inserted = text;
+    EditSelectionState after;
+    after.cursor = after.selectionStart = after.selectionEnd = low + static_cast<int>(text.size());
+    TextEditMergeKind kind = TextEditMergeKind::None;
+    bool mergeable = false;
+    if (typing && high == low && editIsSingleCodepoint(text)) {
+        kind = TextEditMergeKind::TypingInsert;
+        mergeable = true;
+    }
+    return commitTextEdit({ h }, after, kind, mergeable);
+}
+
+bool EditBox::commitTextEdit(std::vector<TextEditHunk> hunks, const EditSelectionState& after,
+                             TextEditMergeKind mergeKind, bool mergeable) {
+    if (!isUndoRedoAllowed()) return false;
+    if (hunks.empty()) return false;
+    std::stable_sort(hunks.begin(), hunks.end(), [](const TextEditHunk& a, const TextEditHunk& b) {
+        return a.startBefore < b.startBefore;
+    });
+    std::vector<TextEditHunk> filtered;
+    int prevEnd = 0;
+    const int sizeBefore = static_cast<int>(m_text.size());
+    for (auto& h : hunks) {
+        if (h.startBefore < 0 || h.startBefore > sizeBefore) return false;
+        const int end = h.startBefore + static_cast<int>(h.removed.size());
+        if (end < h.startBefore || end > sizeBefore) return false;
+        if (h.startBefore < prevEnd) return false;
+        if (m_text.compare(static_cast<size_t>(h.startBefore), h.removed.size(), h.removed) != 0) return false;
+        prevEnd = end;
+        if (h.removed == h.inserted) continue;
+        filtered.push_back(std::move(h));
+    }
+    if (filtered.empty()) return false;
+    int prefixDelta = 0;
+    for (auto& h : filtered) {
+        h.startAfter = h.startBefore + prefixDelta;
+        prefixDelta += static_cast<int>(h.inserted.size()) - static_cast<int>(h.removed.size());
+    }
+    const EditSelectionState before{ m_cursorPosition, m_selectionStart, m_selectionEnd };
+    applyTextHunksToModel(filtered, false);
+    EditSelectionState afterClamped = clampSelectionFor(after, static_cast<int>(m_text.size()));
+    m_cursorPosition = afterClamped.cursor;
+    m_selectionStart = afterClamped.selectionStart;
+    m_selectionEnd = afterClamped.selectionEnd;
+    ensureSelectionVisible();
+
+    TextEditEntry entry;
+    entry.hunks = std::move(filtered);
+    entry.before = before;
+    entry.after = afterClamped;
+    entry.mergeKind = mergeKind;
+    entry.mergeable = mergeable;
+
+    m_redoStack.clear();
+    bool merged = false;
+    if (mergeable && m_mergeOpen && mergeKind != TextEditMergeKind::None && !m_undoStack.empty()) {
+        TextEditEntry& top = m_undoStack.back();
+        const bool stateMatches = entry.before.cursor == top.after.cursor &&
+                                  entry.before.selectionStart == top.after.selectionStart &&
+                                  entry.before.selectionEnd == top.after.selectionEnd;
+        if (stateMatches && top.mergeable && top.mergeKind == mergeKind &&
+            top.hunks.size() == 1 && entry.hunks.size() == 1) {
+            if (mergeKind == TextEditMergeKind::TypingInsert &&
+                top.hunks[0].removed.empty() && !top.hunks[0].inserted.empty() &&
+                entry.hunks[0].removed.empty() && !entry.hunks[0].inserted.empty() &&
+                entry.hunks[0].startBefore == top.hunks[0].startBefore + static_cast<int>(top.hunks[0].inserted.size())) {
+                top.hunks[0].inserted += entry.hunks[0].inserted;
+                top.after = entry.after;
+                merged = true;
+            } else if (mergeKind == TextEditMergeKind::TypingBackspace &&
+                       !top.hunks[0].removed.empty() && top.hunks[0].inserted.empty() &&
+                       !entry.hunks[0].removed.empty() && entry.hunks[0].inserted.empty() &&
+                       entry.hunks[0].startBefore + static_cast<int>(entry.hunks[0].removed.size()) == top.hunks[0].startBefore) {
+                top.hunks[0].removed = entry.hunks[0].removed + top.hunks[0].removed;
+                top.hunks[0].startBefore = entry.hunks[0].startBefore;
+                top.hunks[0].startAfter = entry.hunks[0].startBefore;
+                top.after = entry.after;
+                merged = true;
+            }
+        }
+    }
+    if (!merged) {
+        m_undoStack.push_back(std::move(entry));
+        m_mergeOpen = mergeable && mergeKind != TextEditMergeKind::None;
+    } else {
+        m_mergeOpen = true;
+    }
+    m_undoBytes = stackBudgetFor(m_undoStack, m_redoStack);
+    if (!m_undoStack.empty() && entryBudgetFor(m_undoStack.back()) > kUndoMaxBytes) {
+        clearUndoHistory();
+    } else {
+        while (static_cast<int>(m_undoStack.size() + m_redoStack.size()) > kUndoMaxSteps ||
+               m_undoBytes > kUndoMaxBytes) {
+            if (m_undoStack.empty()) break;
+            m_undoStack.pop_front();
+            m_undoBytes = stackBudgetFor(m_undoStack, m_redoStack);
+        }
+        if (m_undoBytes > kUndoMaxBytes) clearUndoHistory();
+    }
+    notifyTextChangedOnce();
+    return true;
+}
+
+bool EditBox::undo() {
+    if (!isUndoRedoAllowed() || m_inUndoRedo || m_undoStack.empty()) return false;
+    m_inUndoRedo = true;
+    struct Guard { bool& v; ~Guard() { v = false; } } guard{ m_inUndoRedo };
+    const TextEditEntry& top = m_undoStack.back();
+    for (const auto& h : top.hunks) {
+        const int pos = h.startAfter;
+        if (pos < 0 || pos > static_cast<int>(m_text.size()) ||
+            pos + static_cast<int>(h.inserted.size()) > static_cast<int>(m_text.size()) ||
+            m_text.compare(static_cast<size_t>(pos), h.inserted.size(), h.inserted) != 0) {
+            clearUndoHistory();
+            return false;
+        }
+    }
+    TextEditEntry entry = std::move(m_undoStack.back());
+    m_undoStack.pop_back();
+    applyTextHunksToModel(entry.hunks, true);
+    EditSelectionState st = clampSelectionFor(entry.before, static_cast<int>(m_text.size()));
+    m_cursorPosition = st.cursor;
+    m_selectionStart = st.selectionStart;
+    m_selectionEnd = st.selectionEnd;
+    ensureSelectionVisible();
+    m_redoStack.push_back(std::move(entry));
+    m_undoBytes = stackBudgetFor(m_undoStack, m_redoStack);
+    m_mergeOpen = false;
+    notifyTextChangedOnce();
+    return true;
+}
+
+bool EditBox::redo() {
+    if (!isUndoRedoAllowed() || m_inUndoRedo || m_redoStack.empty()) return false;
+    m_inUndoRedo = true;
+    struct Guard { bool& v; ~Guard() { v = false; } } guard{ m_inUndoRedo };
+    const TextEditEntry& top = m_redoStack.back();
+    for (const auto& h : top.hunks) {
+        const int pos = h.startBefore;
+        if (pos < 0 || pos > static_cast<int>(m_text.size()) ||
+            pos + static_cast<int>(h.removed.size()) > static_cast<int>(m_text.size()) ||
+            m_text.compare(static_cast<size_t>(pos), h.removed.size(), h.removed) != 0) {
+            clearUndoHistory();
+            return false;
+        }
+    }
+    TextEditEntry entry = std::move(m_redoStack.back());
+    m_redoStack.pop_back();
+    applyTextHunksToModel(entry.hunks, false);
+    EditSelectionState st = clampSelectionFor(entry.after, static_cast<int>(m_text.size()));
+    m_cursorPosition = st.cursor;
+    m_selectionStart = st.selectionStart;
+    m_selectionEnd = st.selectionEnd;
+    ensureSelectionVisible();
+    m_undoStack.push_back(std::move(entry));
+    m_undoBytes = stackBudgetFor(m_undoStack, m_redoStack);
+    m_mergeOpen = false;
+    notifyTextChangedOnce();
+    return true;
+}
+
+EditBox::HistoryStatePtr EditBox::saveHistoryState() const {
+    auto state = std::make_shared<HistoryState>();
+    state->undoStack = m_undoStack;
+    state->redoStack = m_redoStack;
+    state->cursor = m_cursorPosition;
+    state->selectionStart = m_selectionStart;
+    state->selectionEnd = m_selectionEnd;
+    state->textBytes = m_text.size();
+    state->fingerprint = editUndoFingerprint(m_text);
+    return state;
+}
+
+bool EditBox::validateHistoryState(const HistoryState& state) const {
+    if (state.textBytes != m_text.size() || state.textBytes > static_cast<size_t>(INT_MAX)) return false;
+    if (state.undoStack.size() + state.redoStack.size() > static_cast<size_t>(kUndoMaxSteps)) return false;
+    const int64_t currentSize = static_cast<int64_t>(state.textBytes);
+    auto validSel = [](const EditSelectionState& st, int64_t size) -> bool {
+        return st.cursor >= 0 && st.selectionStart >= 0 && st.selectionEnd >= 0 &&
+               static_cast<int64_t>(st.cursor) <= size &&
+               static_cast<int64_t>(st.selectionStart) <= size &&
+               static_cast<int64_t>(st.selectionEnd) <= size;
+    };
+    if (!validSel(EditSelectionState{ state.cursor, state.selectionStart, state.selectionEnd }, currentSize))
+        return false;
+    size_t totalBudget = 0;
+    // 每条目校验使用其自身 before-list/after-list 文本长度与选区边界；按栈链从当前文本尺寸推导
+    auto validateEntry = [&](const TextEditEntry& e, int64_t beforeSize, int64_t afterSize) -> bool {
+        if (e.mergeKind != TextEditMergeKind::None && e.mergeKind != TextEditMergeKind::TypingInsert &&
+            e.mergeKind != TextEditMergeKind::TypingBackspace) return false;
+        if (e.hunks.empty()) return false;
+        if (beforeSize < 0 || beforeSize > static_cast<int64_t>(kUndoMaxBytes) + currentSize) return false;
+        if (afterSize < 0 || afterSize > static_cast<int64_t>(kUndoMaxBytes) + currentSize) return false;
+        int64_t prevEnd = 0;
+        int64_t prevAfterEnd = 0;
+        int64_t prefixDelta = 0;
+        size_t bytes = kUndoEntryMetadataBytes;
+        for (const TextEditHunk& h : e.hunks) {
+            const int64_t removedLen = static_cast<int64_t>(h.removed.size());
+            const int64_t insertedLen = static_cast<int64_t>(h.inserted.size());
+            if (h.startBefore < 0 || h.startAfter < 0) return false;
+            if (h.startBefore < prevEnd) return false;
+            if (h.startBefore > INT_MAX - removedLen) return false;
+            if (static_cast<int64_t>(h.startBefore) + removedLen > beforeSize) return false;
+            if (static_cast<int64_t>(h.startAfter) != static_cast<int64_t>(h.startBefore) + prefixDelta) return false;
+            if (h.startAfter > INT_MAX - insertedLen) return false;
+            if (static_cast<int64_t>(h.startAfter) + insertedLen > afterSize) return false;
+            if (h.startAfter < prevAfterEnd) return false;
+            prevEnd = static_cast<int64_t>(h.startBefore) + removedLen;
+            prevAfterEnd = static_cast<int64_t>(h.startAfter) + insertedLen;
+            prefixDelta += insertedLen - removedLen;
+            if (prefixDelta > INT_MAX || prefixDelta < -INT_MAX) return false;
+            if (bytes > kUndoMaxBytes) return false;
+            bytes += kUndoHunkMetadataBytes + h.removed.size() + h.inserted.size();
+            if (bytes > kUndoMaxBytes) return false;
+        }
+        if (beforeSize + prefixDelta != afterSize) return false;
+        totalBudget += bytes;
+        if (totalBudget > kUndoMaxBytes) return false;
+        return validSel(e.before, beforeSize) && validSel(e.after, afterSize);
+    };
+    // undo 栈：back 为最新条目，其 afterSize 对应当前文本；向前逐条推导 beforeSize/afterSize
+    int64_t undoAfter = currentSize;
+    for (auto it = state.undoStack.rbegin(); it != state.undoStack.rend(); ++it) {
+        const TextEditEntry& e = *it;
+        int64_t delta = 0;
+        for (const TextEditHunk& h : e.hunks) delta += static_cast<int64_t>(h.inserted.size()) - static_cast<int64_t>(h.removed.size());
+        if (delta > INT_MAX || delta < -INT_MAX) return false;
+        const int64_t undoBefore = undoAfter - delta;
+        if (undoBefore < 0) return false;
+        if (!validateEntry(e, undoBefore, undoAfter)) return false;
+        undoAfter = undoBefore;
+    }
+    // redo 栈：back 为下一次重做条目，其 beforeSize 对应当前文本；向前推导
+    int64_t redoBefore = currentSize;
+    for (auto it = state.redoStack.rbegin(); it != state.redoStack.rend(); ++it) {
+        const TextEditEntry& e = *it;
+        int64_t delta = 0;
+        for (const TextEditHunk& h : e.hunks) delta += static_cast<int64_t>(h.inserted.size()) - static_cast<int64_t>(h.removed.size());
+        if (delta > INT_MAX || delta < -INT_MAX) return false;
+        const int64_t redoAfter = redoBefore + delta;
+        if (redoAfter < 0) return false;
+        if (!validateEntry(e, redoBefore, redoAfter)) return false;
+        redoBefore = redoAfter;
+    }
+    return totalBudget <= kUndoMaxBytes;
+}
+
+bool EditBox::restoreHistoryState(const HistoryStatePtr& state) {
+    if (!state) return false;
+    if (state->textBytes != m_text.size() || state->fingerprint != editUndoFingerprint(m_text)) return false;
+    if (!validateHistoryState(*state)) return false;
+    m_undoStack = state->undoStack;
+    m_redoStack = state->redoStack;
+    m_undoBytes = stackBudgetFor(m_undoStack, m_redoStack);
+    m_mergeOpen = false;
+    const int size = static_cast<int>(m_text.size());
+    m_cursorPosition = std::max(0, std::min(state->cursor, size));
+    m_selectionStart = std::max(0, std::min(state->selectionStart, size));
+    m_selectionEnd = std::max(0, std::min(state->selectionEnd, size));
+    ensureSelectionVisible();
+    return true;
+}
+
+bool EditBox::handleUndoRedoKey(const EventKey& key) {
+    if (!isModSet(key.mod, KeyMod::Ctrl)) return false;
+    if (isModSet(key.mod, KeyMod::Alt) || isModSet(key.mod, KeyMod::Gui)) return false;
+    const bool shift = isModSet(key.mod, KeyMod::Shift);
+    if (key.keycode == KeyCode::Z) {
+        if (!isUndoRedoAllowed()) return false;
+        if (shift) redo(); else undo();
+        return true;
+    }
+    if (key.keycode == KeyCode::Y) {
+        if (shift) return false;
+        if (!isUndoRedoAllowed()) return false;
+        redo();
+        return true;
+    }
+    return false;
 }
 
 void EditBox::update(void) {
@@ -431,6 +864,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
 
     if (event->m_type == EventType::MouseDown && event->mouseButton.button == MouseButton::Left) {
         if (isContainsPoint(event->mouseButton.x, event->mouseButton.y)) {
+            breakUndoMergeGroup();
             setFocused(true);
 
             int newCursor = getCursorFromPosition(event->mouseButton.x - getDrawRect().left);
@@ -460,6 +894,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
 
     if (event->m_type == EventType::MouseMove) {
         if (m_focused && m_isDragging) {
+            breakUndoMergeGroup();
             int newCursor = getCursorFromPosition(event->mousePos.x - getDrawRect().left);
 
             int start = std::min(m_dragStartPosition, newCursor);
@@ -496,7 +931,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
                     filtered = pwdFiltered;
                 }
                 if (!filtered.empty()) {
-                    insertText(filtered);
+                    insertTextFromTyping(filtered);
                 }
                 return true;
         }
@@ -508,6 +943,8 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
 
         m_shiftPressed = isModSet(key.mod, KeyMod::Shift);
         m_ctrlPressed = isModSet(key.mod, KeyMod::Ctrl);
+
+        if (handleUndoRedoKey(key)) return true;
 
         if (m_ctrlPressed) {
             if (key.keycode == KeyCode::A) {
@@ -524,7 +961,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
                 return true;
             }
         } else if (key.keycode == KeyCode::Backspace) {
-            if (m_readOnly) return true;   // P0-83
+            if (m_readOnly) return true;
             if (hasSelection()) {
                 deleteSelectedText();
             } else if (m_cursorPosition > 0 && !m_text.empty()) {
@@ -534,36 +971,45 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
                 }
                 int charLen = m_cursorPosition - charPos;
                 if (charLen > 0) {
-                    m_text.erase(charPos, charLen);
-                    m_cursorPosition = charPos;
-                    updateTextOffset();
-                    if (m_onTextChanged) {
-                        m_onTextChanged(getThis(), m_text);
+                    TextEditHunk h;
+                    h.startBefore = charPos;
+                    h.startAfter = charPos;
+                    h.removed = m_text.substr(static_cast<size_t>(charPos), static_cast<size_t>(charLen));
+                    EditSelectionState after;
+                    after.cursor = after.selectionStart = after.selectionEnd = charPos;
+                    TextEditMergeKind kind = TextEditMergeKind::None;
+                    bool mergeable = false;
+                    const int seq = editStrictUtf8SeqLen(m_text, static_cast<size_t>(charPos), m_text.size());
+                    if ((charLen == 1 && static_cast<unsigned char>(m_text[charPos]) < 0x80) ||
+                        (seq >= 2 && seq == charLen)) {
+                        kind = TextEditMergeKind::TypingBackspace;
+                        mergeable = true;
                     }
-                    fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
+                    commitTextEdit({ h }, after, kind, mergeable);
                 }
             }
             return true;
         } else if (key.keycode == KeyCode::Del) {
-            if (m_readOnly) return true;   // CR20261224001：只读禁止 Del（补齐 P0-83 漏检）
+            if (m_readOnly) return true;
             if (hasSelection()) {
                 deleteSelectedText();
             } else if (m_cursorPosition < (int)m_text.length()) {
-                int charStart = m_cursorPosition;
-                while (charStart < (int)m_text.length() && (m_text[charStart] & 0xC0) == 0x80) {
-                    charStart++;
-                }
-                if (charStart < (int)m_text.length()) {
-                    int charLen = getUtf8CharLength((unsigned char)m_text[charStart]);
-                    m_text.erase(m_cursorPosition, charLen);
-                    if (m_onTextChanged) {
-                        m_onTextChanged(getThis(), m_text);
-                    }
-                    fireCCallback(PropertyNames::kEventTextChanged, CCallbackData::String, m_text.c_str());
+                int charLen = editStrictUtf8SeqLen(m_text, static_cast<size_t>(m_cursorPosition), m_text.size());
+                if (charLen < 1) charLen = 1;
+                charLen = std::min(charLen, static_cast<int>(m_text.size()) - m_cursorPosition);
+                if (charLen > 0) {
+                    TextEditHunk h;
+                    h.startBefore = m_cursorPosition;
+                    h.startAfter = m_cursorPosition;
+                    h.removed = m_text.substr(static_cast<size_t>(m_cursorPosition), static_cast<size_t>(charLen));
+                    EditSelectionState after;
+                    after.cursor = after.selectionStart = after.selectionEnd = m_cursorPosition;
+                    commitTextEdit({ h }, after, TextEditMergeKind::None, false);
                 }
             }
             return true;
         } else if (key.keycode == KeyCode::Left) {
+            breakUndoMergeGroup();
             int newPos = m_cursorPosition;
             while (newPos > 0) {
                 newPos--;
@@ -586,6 +1032,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
             updateTextOffset();
             return true;
         } else if (key.keycode == KeyCode::Right) {
+            breakUndoMergeGroup();
             int newPos = m_cursorPosition;
             while (newPos < (int)m_text.length()) {
                 int charLen = getUtf8CharLength((unsigned char)m_text[newPos]);
@@ -609,6 +1056,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
             updateTextOffset();
             return true;
         } else if (key.keycode == KeyCode::Home) {
+            breakUndoMergeGroup();
             m_cursorPosition = 0;
             clearSelection();
             m_cursorVisible = true;
@@ -616,6 +1064,7 @@ bool EditBox::handleEvent(shared_ptr<Event> event) {
             updateTextOffset();
             return true;
         } else if (key.keycode == KeyCode::End) {
+            breakUndoMergeGroup();
             int maxPos = (int)m_text.length();
             m_cursorPosition = maxPos;
             clearSelection();
@@ -696,9 +1145,11 @@ void EditBox::onMouseLeave(float x, float y) {
 }
 
 void EditBox::setText(const std::string& text) {
+    clearUndoHistory();
     m_text = text;
     m_cursorPosition = (int)m_text.length();
-    clearSelection();
+    m_selectionStart = m_cursorPosition;
+    m_selectionEnd = m_cursorPosition;
     loadFontInternal();
     updateTextOffset();
 }
@@ -726,6 +1177,7 @@ void EditBox::setPasswordChar(char c) {
 }
 
 void EditBox::selectAll() {
+    breakUndoMergeGroup();
     m_selectionStart = 0;
     m_selectionEnd = (int)m_text.length();
     m_cursorPosition = m_selectionEnd;
@@ -733,6 +1185,7 @@ void EditBox::selectAll() {
 }
 
 void EditBox::setSelection(int start, int endVal) {
+    breakUndoMergeGroup();
     m_selectionStart = std::max(0, start);
     m_selectionEnd = std::min((int)m_text.length(), endVal);
     m_cursorPosition = m_selectionEnd;
@@ -740,6 +1193,7 @@ void EditBox::setSelection(int start, int endVal) {
 }
 
 void EditBox::clearSelection() {
+    breakUndoMergeGroup();
     m_selectionStart = m_cursorPosition;
     m_selectionEnd = m_cursorPosition;
 }
@@ -764,7 +1218,7 @@ void EditBox::copy() {
 }
 
 void EditBox::cut() {
-    if (m_readOnly) return;   // P0-83
+    if (!isUndoRedoAllowed()) return;
     if (!hasSelection() || m_passwordMode) return;
 
     copy();
@@ -772,13 +1226,39 @@ void EditBox::cut() {
 }
 
 void EditBox::paste() {
-    if (m_readOnly) return;   // P0-83
+    if (!isUndoRedoAllowed()) return;
     InputBackend* ib = getInputBackend();
     if (!ib) return;
     std::string text = ib->getClipboardText();
     if (!text.empty()) {
         insertText(text);
     }
+}
+
+void EditBox::setReadOnly(bool ro) {
+    if (m_readOnly == ro) return;
+    m_readOnly = ro;
+    breakUndoMergeGroup();
+}
+
+void EditBox::show(void) {
+    if (!m_visible) breakUndoMergeGroup();
+    ControlImpl::show();
+}
+
+void EditBox::hide(void) {
+    if (m_visible) breakUndoMergeGroup();
+    ControlImpl::hide();
+}
+
+void EditBox::setVisible(bool visible) {
+    if (m_visible != visible) breakUndoMergeGroup();
+    ControlImpl::setVisible(visible);
+}
+
+void EditBox::setEnable(bool enable) {
+    if (m_enable != enable) breakUndoMergeGroup();
+    ControlImpl::setEnable(enable);
 }
 
 void EditBox::setFont(FontName fontName) {
@@ -820,6 +1300,7 @@ void EditBox::setFocused(bool focused, bool byKeyboard) {
         if (focused) setFocusByKeyboard(byKeyboard);
         return;
     }
+    breakUndoMergeGroup();
 
     if (focused) {
         if (!m_focusWatcherRegistered) {
@@ -837,12 +1318,14 @@ void EditBox::setFocused(bool focused, bool byKeyboard) {
 }
 
 void EditBox::onFocusGained(bool byKeyboard) {
+    breakUndoMergeGroup();
     m_cursorVisible = true;
     m_cursorBlinkTime = 0;
     updateTextOffset();
 }
 
 void EditBox::onFocusLost() {
+    breakUndoMergeGroup();
     m_cursorVisible = false;
     clearSelection();
     updateTextOffset();

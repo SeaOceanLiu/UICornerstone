@@ -255,6 +255,15 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(EditBoxCut);
     RESOLVE(EditBoxPaste);
     RESOLVE(EditBoxDeleteSelectedText);
+    RESOLVE(EditBoxCanUndo);
+    RESOLVE(EditBoxCanRedo);
+    RESOLVE(EditBoxUndo);
+    RESOLVE(EditBoxRedo);
+    RESOLVE(EditBoxClearUndoHistory);
+    RESOLVE(EditBoxSaveHistoryState);
+    RESOLVE(EditBoxRestoreHistoryState);
+    RESOLVE(EditBoxDestroyHistoryState);
+    RESOLVE(GetFocusedEditInfo);
     RESOLVE(NumericUpDownStep);
     RESOLVE(ComboBoxAddItem);
     RESOLVE(ComboBoxRemoveItem);

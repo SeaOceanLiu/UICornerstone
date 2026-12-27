@@ -109,8 +109,8 @@ python testing_scripts/check_release_headers.py
 python testing_scripts/check_release_headers.py --submodule-root <submodule-path>
 ```
 
-- 默认检查 `include/PropertyNames.h` 与 `tools/`、`release/binding/include/`、`release/tools/` 的常量键集一致。
-- `subModules` 不硬编码路径，通过 `--submodule-root` 可选检查；同步后必须复查。
-- `--fix` 只写 `release/binding/include/` 与 `release/tools/`，不写子模块。
+- 默认检查核心 `include/PropertyNames.h` 与 `tools/`、`release/binding/include/`、`release/tools/`、`release/include/` 的常量键集一致。
+- `subModules` 不硬编码路径，通过 `--submodule-root` 可选检查（含子模块 `include/PropertyNames.h`、`binding/include/`、`tools/`）；同步后必须复查。
+- `--fix` 只写 `release/binding/include/`、`release/tools/` 与 `release/include/`，不写子模块。
 - `binding/build/include/PropertyNames.h` 是构建缓存，不可作为交付依据。
 - `test_release_binding_probe` 只使用 `release/binding/include` 编译，验证交付副本包含新增常量。
