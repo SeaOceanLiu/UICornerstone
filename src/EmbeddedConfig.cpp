@@ -1,4 +1,5 @@
-﻿#include "UIContext.h"
+﻿#include "ComponentPackageStore.h"
+#include "UIContext.h"
 #include "EmbeddedConfig.h"
 #include "PartTypeRegistry.h"
 #include "NestedPartStore.h"

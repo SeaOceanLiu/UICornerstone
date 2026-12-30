@@ -641,6 +641,12 @@ ui->GetBackendConfigBool("vsync", vsync);
 ctl.Destroy();   // 销毁控件（幂等；不级联销毁子控件）
 ```
 
+`Destroy()` 置 `alive=false`（所有 `Control` 拷贝立即 `IsValid()==false`，后续属性/操作/`SetCallback` no-op），通知引擎销毁目标控件，并按 `(UIInstance, UIControlHandle)` 清理该实例该句柄在 Binding 回调注册表中的全部槽：非活动槽立即释放 lambda/捕获对象，正在执行的回调槽延迟到回调返回后回收；重复 `Destroy()` 不触碰地址复用后的新控件或其它实例槽。
+
+`FromHandle(handle)` 在缓存命中已销毁/weak 过期状态且 `DebugValidateHandle` 可用时，若句柄已不属于该实例（未被新控件复用）返回无效 `Control`（不复活旧句柄）；该判定只发生在失效缓存命中后的首次查询，缓存项删除后再次查询走既有“无缓存路径”不校验。地址复用创建新控件时获得独立新 `ControlState`。非 Binding 销毁（布局重载/父销毁）不触发失效通知，宿主应显式调用 `Destroy()` 并及时获取新包装。
+
+`Control` 包装寿命不得超过所属 `UICornerstone` 实例（`Destroy()` 清理槽需访问 `ControlState::ownerImpl` 指向的共享 Impl）：宿主应先销毁/释放控件与回调，再析构 `UICornerstone` 或调用 `Shutdown()`。
+
 ### 13.3 回调安全（重要）
 
 回调中捕获的 lambda 由 Binding 内部持有，生命周期与 Impl 解耦——即使创建控件时用的临时 `Control` 已析构，回调仍然安全：
@@ -650,7 +656,9 @@ ui->CreateButton("OK", 0, 0, 100, 30)
     .SetCallback(PropertyNames::kEventClick, [&](const Event&) { ... });  // 安全
 ```
 
-同一控件重复 `SetCallback` 只保留最新回调（不堆积）。
+**槽注册与清理语义**：每次非空 `SetCallback(event, callback)` 都向 `(instance, handle)` 槽表追加一个槽（同一事件重复注册也追加）；同一事件重复注册时引擎 `m_cCallbacks[event]` 仅回调最新 `userData`，旧槽保留至 `Destroy()`；`SetCallback(event, nullptr)` 仅向引擎解绑、不释放旧槽；`Destroy()` 统一清理全部槽（活动槽在回调返回后回收）。
+
+**回调内销毁边界**：仅 `ControlImpl::dispatchToChild` 派发的引擎事件回调内、且仅对**回调所属控件自身**调用 `Destroy()` 有安全承诺（核心派发保活目标并在返回后校验附着，`DestroyControl` 清空目标 C 回调表）。属性/API 同步回调（如 `SetInt("selected-index")`、文本变化回调）、Tab 键拦截、宿主 C++ handler、直接调用 `handleEvent`、销毁非所属控件等属调用方责任，请在调用返回/下一帧事件后再 `Destroy()`。
 
 ### 13.4 线程约束
 

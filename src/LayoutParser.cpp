@@ -1,6 +1,8 @@
 ﻿// 由AI(DeepSeek V4 Flash)生成，可能不完整或有错误，请自行检查和修改
 #include "LayoutParser.h"
 #include "ThemeStyle.h"
+#include "ComponentPackageStore.h"
+#include "ComponentValidation.h"
 #include "PartTypeRegistry.h"
 #include "Bench.h"
 #include "WinFrame.h"
@@ -58,6 +60,78 @@ void LayoutParser::setMaxParseDepth(int depth) {
         return;
     }
     m_maxParseDepth = depth;
+}
+
+// ==================== CR20261228001：实例组件包作用域解析 ====================
+
+static string makeCanonicalPackageKey(const string& package, const string& packageVersion,
+                                     const string& sourceName) {
+    auto seg = [](char kind, const string& v) {
+        return string(1, kind) + std::to_string(v.size()) + ":" + v + ";";
+    };
+    return string("P:") + seg('K', package) + seg('V', packageVersion) + seg('S', sourceName);
+}
+
+bool LayoutParser::resolveComponentInLayoutScope(const string& type, ComponentResolution& out) const {
+    if (ui_component_validation::isReservedControlType(type)) return false;
+    auto it = m_components.find(type);
+    if (it != m_components.end()) {
+        out = ComponentResolution{};
+        out.definition = &it->second;
+        out.sourceName = type;
+        out.displayName = type;
+        out.canonicalKey = "L:" + type;
+        out.packageScope = false;
+        return true;
+    }
+    if (m_componentPackageStore) {
+        ui_component_package::ResolvedSource src;
+        if (m_componentPackageStore->findVisibleBinding(type, src) && src.definition) {
+            out = ComponentResolution{};
+            out.definition = src.definition;
+            out.sourceName = src.sourceName;
+            out.displayName = type;
+            out.package = src.package;
+            out.packageVersion = src.packageVersion;
+            out.packageScope = true;
+            out.canonicalKey = makeCanonicalPackageKey(src.package, src.packageVersion, src.sourceName);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool LayoutParser::resolveComponentInPackageScope(const string& type, ComponentResolution& out) const {
+    if (ui_component_validation::isReservedControlType(type)) return false;
+    if (m_componentFrames.empty() || !m_componentFrames.back().packageScope ||
+        !m_componentPackageStore)
+        return false;
+    const ComponentFrame& frame = m_componentFrames.back();
+    ui_component_package::ResolvedSource src;
+    if (!m_componentPackageStore->findPackageSource(frame.package, frame.packageVersion, type, src) ||
+        !src.definition)
+        return false;
+    out = ComponentResolution{};
+    out.definition = src.definition;
+    out.sourceName = src.sourceName;
+    out.displayName = type;
+    out.package = src.package;
+    out.packageVersion = src.packageVersion;
+    out.packageScope = true;
+    out.canonicalKey = makeCanonicalPackageKey(src.package, src.packageVersion, src.sourceName);
+    return true;
+}
+
+bool LayoutParser::resolveComponentInScope(const string& type, ComponentResolution& out) const {
+    if (!m_componentFrames.empty() && m_componentFrames.back().packageScope)
+        return resolveComponentInPackageScope(type, out);
+    return resolveComponentInLayoutScope(type, out);
+}
+
+bool LayoutParser::isComponentInstanceTypeInScope(const string& type) const {
+    if (ui_component_validation::isReservedControlType(type)) return false;
+    ComponentResolution res;
+    return resolveComponentInScope(type, res);
 }
 
 shared_ptr<Control> LayoutParser::parseLayout(const string& jsonContent) {
@@ -469,13 +543,15 @@ shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, i
         result = parseListView(j, parent);
     } else if (type == PropertyNames::kControlTypeTabControl) {
         result = parseTabControl(j, parent);
-    } else if (m_components.find(type) != m_components.end()) {
-        // Component type: instantiate from template
-        result = instantiateComponent(type, j, parent, index);
     } else {
-        logWarn("unknown control type \"" + type + "\", skipping");
-        popJsonPath();
-        return nullptr;
+        ComponentResolution res;
+        if (resolveComponentInScope(type, res)) {
+            result = instantiateComponent(res, j, parent, index);
+        } else {
+            logWarn("unknown control type \"" + type + "\", skipping");
+            popJsonPath();
+            return nullptr;
+        }
     }
 
     popJsonPath();
@@ -4807,6 +4883,11 @@ void LayoutParser::parseComponents(const json& j) {
 
         m_components[name] = def;
 
+        // CR20261228001：布局内嵌组件遮蔽实例可见绑定时告警（布局内嵌优先）
+        if (m_componentPackageStore && m_componentPackageStore->hasVisibleBinding(name)) {
+            logWarn("layout component \"" + name + "\" shadows package visible binding");
+        }
+
         // Record source line number (approximate from JSON content position)
         ComponentSource src;
         src.name = name;
@@ -4946,7 +5027,7 @@ void LayoutParser::prefixIds(json& node, const string& prefix,
             const bool isComponentInstance =
                 node.contains(PropertyNames::kJsonType) &&
                 node[PropertyNames::kJsonType].is_string() &&
-                m_components.find(node[PropertyNames::kJsonType].get<string>()) != m_components.end();
+                isComponentInstanceTypeInScope(node[PropertyNames::kJsonType].get<string>());
             if (!isComponentInstance) {
                 const string menuId = node[PropertyNames::kJsonContextMenuId].get<string>();
                 if (localContextMenuIds->find(menuId) != localContextMenuIds->end())
@@ -5023,12 +5104,20 @@ void LayoutParser::buildComponentChildSegments(
         if (!child.is_object()) continue;
         const string childId = child.value(PropertyNames::kId, string());
         const string childType = child.value(PropertyNames::kJsonType, string());
-        if (childId.empty() || m_components.find(childType) == m_components.end()) continue;
+        if (childId.empty()) continue;
+        ComponentResolution childRes;
+        if (!resolveComponentInScope(childType, childRes)) continue;
         bool publicSeg = false;
         if (partsDef) {
             for (auto it = partsDef->begin(); it != partsDef->end(); ++it) {
                 if (!it.value().is_object()) continue;
-                if (it.value().value("schema", string()) != childType) continue;
+                const string schema = it.value().value("schema", string());
+                ComponentResolution schemaRes;
+                const bool schemaIsComp = resolveComponentInScope(schema, schemaRes);
+                const bool match = schemaIsComp
+                    ? (schemaRes.canonicalKey == childRes.canonicalKey)
+                    : (schema == childType);
+                if (!match) continue;
                 if (idPrefix + "__" + it.value().value(PropertyNames::kId, string()) != childId)
                     continue;
                 frame.childSegment[childId] = encodeComponentPathSegment('P', it.key());
@@ -5063,7 +5152,8 @@ void LayoutParser::injectNestedComponentPartOverrides(
         const json& desc = partsDef[partName];
         const string schema = desc.value("schema", string());
         // 只有组件目标 part 走结构注入；label/button leaf 仍由 M3 applier 处理。
-        if (m_components.find(schema) == m_components.end()) continue;
+        ComponentResolution schemaRes;
+        if (!resolveComponentInScope(schema, schemaRes)) continue;
 
         const string id = desc.value("id", string());
         if (!validComponentPartToken(id)) {
@@ -5115,7 +5205,13 @@ void LayoutParser::injectNestedComponentPartOverrides(
             continue;
         }
         const string childType = child->value(PropertyNames::kJsonType, string());
-        if (childType != schema) {
+        ComponentResolution childRes;
+        bool targetMatch = false;
+        if (resolveComponentInScope(childType, childRes))
+            targetMatch = (childRes.canonicalKey == schemaRes.canonicalKey);
+        else
+            targetMatch = (childType == schema);
+        if (!targetMatch) {
             logWarn("component \"" + name + "\" part \"" + partName +
                     "\" nested target type mismatch: " + childType + " vs " + schema);
             continue;
@@ -5174,7 +5270,8 @@ void LayoutParser::applyComponentParts(const string& name, const json& compDef,
         const string schema = desc.value("schema", string());
         // CR20261213001：组件目标 part 已由 instantiateComponent() 做结构注入；
         // 这里不能走 makeComponentPartConfig()/EmbeddedConfigStore（防二次应用）。
-        if (m_components.find(schema) != m_components.end())
+        ComponentResolution schemaRes;
+        if (resolveComponentInScope(schema, schemaRes))
             continue;
         if (!validComponentPartToken(id)) {
             logWarn("component \"" + name + "\" part \"" + partName + "\" invalid id");
@@ -5195,6 +5292,8 @@ void LayoutParser::applyComponentParts(const string& name, const json& compDef,
         }
         bool unknownField = false;
         for (auto vit = it.value().begin(); vit != it.value().end(); ++vit) {
+            // CR20261228001：与严格校验共享口径——合法占位符即使是未注册字段名也放行
+            if (ui_component_validation::isPlaceholderValue(vit.value())) continue;
             if (!PartTypeRegistry::hasField(*spec, vit.key())) {
                 logWarn("component \"" + name + "\" part \"" + partName +
                         "\" field not in part type registry: " + vit.key());
@@ -5448,28 +5547,26 @@ void LayoutParser::parseComponentExternalRect(const json& instanceJ, const json&
     outR = r;
 }
 
-shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const json& instanceJ, Control* parent, int index) {
+shared_ptr<Control> LayoutParser::instantiateComponent(const ComponentResolution& res, const json& instanceJ, Control* parent, int index) {
+    const string name = res.sourceName;
     string indexPath = "controls[" + to_string(index) + "]";
     pushJsonPath(indexPath);
 
-    // Detect circular reference
-    if (find(m_instantiationStack.begin(), m_instantiationStack.end(), name) != m_instantiationStack.end()) {
+    // Detect circular reference (canonical identity includes scope/package)
+    if (find(m_instantiationStack.begin(), m_instantiationStack.end(), res.canonicalKey) != m_instantiationStack.end()) {
         logWarn("circular component reference detected: \"" + name + "\"");
         popJsonPath();
         return nullptr;
     }
 
-    m_instantiationStack.push_back(name);
-
-    auto compIt = m_components.find(name);
-    if (compIt == m_components.end()) {
+    if (!res.definition) {
         logWarn("component \"" + name + "\" not found");
-        m_instantiationStack.pop_back();
         popJsonPath();
         return nullptr;
     }
+    m_instantiationStack.push_back(res.canonicalKey);
 
-    const json& compDef = compIt->second;
+    const json compDef = *res.definition;
     const json& templateJ = compDef[PropertyNames::kJsonTemplate];
     const json props = compDef.contains(PropertyNames::kJsonProps) ? compDef[PropertyNames::kJsonProps] : json::object();
 
@@ -5502,10 +5599,14 @@ shared_ptr<Control> LayoutParser::instantiateComponent(const string& name, const
     frame.instanceId = instanceId;
     frame.componentName = name;
     frame.pathPrefix = pathPrefix;
+    frame.packageScope = res.packageScope;
+    frame.package = res.package;
+    frame.packageVersion = res.packageVersion;
+    frame.canonicalKey = res.canonicalKey;
     m_componentFrames.push_back(frame);
 
     // Get source line info for better error messages
-    auto srcIt = m_componentSourceLines.find(name);
+    auto srcIt = res.packageScope ? m_componentSourceLines.end() : m_componentSourceLines.find(name);
     string srcInfo = "";
     if (srcIt != m_componentSourceLines.end() && srcIt->second.lineStart > 0) {
         srcInfo = " [defined at line " + to_string(srcIt->second.lineStart) + "]";

@@ -28,6 +28,7 @@
 #include "HandleControl.h"
 #include "Menu.h"
 #include "LayoutParser.h"
+#include "ComponentPackageStore.h"
 #include "ThemeStyle.h"
 #include "ResourceProvider.h"
 #include "PlatformUtils.h"
@@ -1959,6 +1960,7 @@ int UICornerstone_LoadLayout(UIInstance instance, const char* jsonContent) {
     LayoutParser parser(instance->dataContext);
     parser.setViewportTarget(instance);
     parser.setThemeRuntime(instance->themeRuntime.get());
+    parser.setComponentPackageStore(instance->componentPackageStore.get());
 
     // 注册所有 actions 到 LayoutParser
     for (auto& [name, pair] : instance->actions) {
@@ -3481,6 +3483,8 @@ void UICornerstone_DestroyControl(UIInstance instance, UIControlHandle ctl) {
     if (!ctrl) return;
     try {
         auto sp = ctrl->shared_from_this();
+        // CR20261229001：成功销毁前清空目标 C 回调表，防止派发栈保活期间 fireCCallback 调用悬空 userData
+        ctrl->clearAllCallbacks();
         // CR20261211001：递归清 target 子树内的布局/手工 popup 池；root 目标一并清
         dropPopupPoolsForControl(instance, ctlV);
         for (auto it = instance->layoutRootPool.begin(); it != instance->layoutRootPool.end();) {

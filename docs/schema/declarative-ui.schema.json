@@ -1281,6 +1281,7 @@
         },
         "header-height": {
           "type": "number",
+          "description": "表头行高（有限非负；0 = 多列模式无内置表头、数据从 y=0 开始；负值/NaN/Inf 忽略并保持旧值；默认 28）",
           "x-default": "28"
         },
         "header-text": {

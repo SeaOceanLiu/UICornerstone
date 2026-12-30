@@ -134,6 +134,108 @@ static void runAssertions() {
     TestUtil::log("---- assertions done: pass=%d fail=%d ----", g_pass, g_fail);
 }
 
+// ── CR20261229001：onlyChild 自毁返回校验 + 目标 shared_ptr 保活直调断言 ──
+static int g_cr29001TabSlotCalls = 0;
+struct Cr29001TabSlotCtx { TabControl* tab = nullptr; };
+static void onCr29001TabSlotItemClick(void*, const void*, void* user) {
+    ++g_cr29001TabSlotCalls;
+    if (g_uiInstance && g_uiInstance->focusManager) g_uiInstance->focusManager->clearFocus();
+    auto* ctx = static_cast<Cr29001TabSlotCtx*>(user);
+    if (ctx && ctx->tab) ctx->tab->setTabLeadingControl(0, nullptr);
+}
+
+struct Cr29001OnlyChildCtx {
+    ControlImpl* parent = nullptr;
+    std::shared_ptr<Control>* childRef = nullptr;
+    std::weak_ptr<Control>* weakRef = nullptr;
+    bool aliveInCallback = false;
+};
+static void onCr29001OnlyChildClick(void*, const void*, void* user) {
+    auto* ctx = static_cast<Cr29001OnlyChildCtx*>(user);
+    if (!ctx || !ctx->parent || !ctx->childRef) return;
+    if (g_uiInstance && g_uiInstance->focusManager) g_uiInstance->focusManager->clearFocus();
+    auto tmp = *ctx->childRef;
+    ctx->parent->removeControl(tmp);
+    tmp.reset();
+    ctx->childRef->reset();
+    ctx->aliveInCallback = ctx->weakRef && !ctx->weakRef->expired();
+}
+
+static void runCr29001CoreChecks() {
+    TestUtil::log("---- CR20261229001 TabControl core checks ----");
+
+    // 1) onlyChild 槽内 item-click C 回调摘除槽：返回后不写回捕获/consumed
+    {
+        auto tab = make_shared<TabControl>(nullptr, SRect(0, 500, 320, 160));
+        tab->setContext(g_uiInstance);
+        tab->addTab("A", makePage("a"));
+        tab->create();
+        BENCH->addControl(tab);
+        auto slot = ListViewBuilder(nullptr, SRect(0, 0, 60, 24))
+            .setHeaderHeight(0.f)
+            .addColumn("N", 50.f)
+            .addRow("r", {"x"})
+            .build();
+        Cr29001TabSlotCtx ctx{tab.get()};
+        slot->setCallbackProperty(PropertyNames::kEventItemClick,
+            [](void* ctl, const void* ev, void* user) { onCr29001TabSlotItemClick(ctl, ev, user); }, &ctx);
+        tab->setTabLeadingControl(0, slot);
+        const SRect sr = slot->getDrawRect();
+        auto down = make_shared<Event>(EventType::MouseDown);
+        down->mouseButton = { sr.left + sr.width * 0.5f, sr.top + sr.height * 0.5f, MouseButton::Left };
+        g_cr29001TabSlotCalls = 0;
+        tab->handleEvent(down);
+        CHECK(g_cr29001TabSlotCalls == 1, "CR29001 Tab onlyChild slot callback entered once");
+        CHECK(tab->getTabs()[0].leadingControl == nullptr, "CR29001 Tab slot detached in callback");
+        CHECK(tab->getMouseCapturedChild() == nullptr,
+              "CR29001 Tab onlyChild return does not write back captured child");
+        auto mv = make_shared<Event>(EventType::MouseMove);
+        mv->mousePos = { sr.left + sr.width * 0.5f, sr.top + sr.height * 0.5f };
+        tab->handleEvent(mv);
+        auto up = make_shared<Event>(EventType::MouseUp);
+        up->mouseButton = down->mouseButton;
+        tab->handleEvent(up);
+        CHECK(g_cr29001TabSlotCalls == 1 && tab->getMouseCapturedChild() == nullptr,
+              "CR29001 Tab onlyChild self-remove Move/Up no crash/re-fire");
+        BENCH->removeControl(tab);
+    }
+
+    // 2) direct dispatchToChild(onlyChild): 派发栈 shared_ptr 保活最后一个外部强引用
+    {
+        auto parent = make_shared<Panel>(nullptr, SRect(0, 500, 220, 140));
+        parent->setContext(g_uiInstance);
+        parent->create();
+        BENCH->addControl(parent);
+        auto lv = make_shared<ListView>(nullptr, SRect(0, 0, 180, 100));
+        lv->addColumn("A", 100.f);
+        lv->addRow("r", {"x"});
+        lv->create();
+        parent->addControl(lv);
+        std::shared_ptr<Control> childBase = lv;
+        lv.reset();
+        std::weak_ptr<Control> weak = childBase;
+        Cr29001OnlyChildCtx ctx;
+        ctx.parent = parent.get();
+        ctx.childRef = &childBase;
+        ctx.weakRef = &weak;
+        childBase->setCallbackProperty(PropertyNames::kEventItemClick,
+            [](void* ctl, const void* ev, void* user) { onCr29001OnlyChildClick(ctl, ev, user); }, &ctx);
+        Control* rawChild = childBase.get();
+        const SRect dr = childBase->getDrawRect();
+        auto down = make_shared<Event>(EventType::MouseDown);
+        down->mouseButton = { dr.left + 10.f, dr.top + 35.f, MouseButton::Left };
+        Control* consumed = nullptr;
+        const bool fired = parent->dispatchToChild(down, &consumed, rawChild);
+        CHECK(fired, "CR29001 onlyChild direct dispatch consumed");
+        CHECK(ctx.aliveInCallback, "CR29001 onlyChild target kept alive by dispatch stack");
+        CHECK(childBase == nullptr && weak.expired(), "CR29001 onlyChild target destroyed after dispatch returns");
+        CHECK(consumed == nullptr && parent->getMouseCapturedChild() == nullptr,
+              "CR29001 onlyChild detached target not written back");
+        BENCH->removeControl(parent);
+    }
+    TestUtil::log("---- CR20261229001 TabControl core checks done: pass=%d fail=%d ----", g_pass, g_fail);
+}
+
 // ── CABI ──
 static void runCabiChecks() {
     TestUtil::log("---- TabControl CABI checks ----");
@@ -289,6 +391,7 @@ static void testTabVisualize(Bench* bench) {
     // 调用断言与 CABI（独立于 bench 的 probe）
     runAssertions();
     runCabiChecks();
+    runCr29001CoreChecks();
 }
 
 class TabApp : public AppCallbacks {

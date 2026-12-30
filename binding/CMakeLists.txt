@@ -1,4 +1,4 @@
-# UICornerstone C++ Binding — MIT 许可证，独立于核心库构建。
+﻿# UICornerstone C++ Binding — MIT 许可证，独立于核心库构建。
 # 依赖：include/UICornerstoneAPI.h（C ABI）。
 cmake_minimum_required(VERSION 3.16)
 project(UICornerstoneBinding LANGUAGES CXX)
@@ -65,6 +65,7 @@ if(TARGET UICornerstone OR UICORNERSTONE_CORE_OUTPUT)
         sample_cpp_multiinstance
         sample_scale
         sample_viewport_scale
+        sample_component_packages
     )
     foreach(sample IN LISTS BINDING_SAMPLES)
         add_executable(${sample} samples/${sample}.cpp)

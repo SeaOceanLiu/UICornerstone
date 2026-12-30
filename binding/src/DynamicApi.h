@@ -76,6 +76,21 @@ struct Api {
     int             (*fnSetControlId)(UIInstance, UIControlHandle, const char*) = nullptr;
     void            (*fnRegisterAction)(UIInstance, const char*, UIActionCallback, void*) = nullptr;
 
+    // CR20261228001：组件包/映射表（13 个符号）
+    UIComponentResultHandle (*fnLoadComponentPackage)(UIInstance, const char*, const char*, const char*) = nullptr;
+    UIComponentResultHandle (*fnLoadComponentPackageFromFile)(UIInstance, const char*, const char*, const char*) = nullptr;
+    UIComponentResultHandle (*fnBindComponentMap)(UIInstance, const char*) = nullptr;
+    UIComponentResultHandle (*fnBindComponentMapFromFile)(UIInstance, const char*) = nullptr;
+    void (*fnFreeComponentResult)(UIComponentResultHandle) = nullptr;
+    int (*fnComponentResult_GetStatus)(UIComponentResultHandle) = nullptr;
+    int (*fnComponentResult_GetErrorCode)(UIComponentResultHandle) = nullptr;
+    int (*fnComponentResult_GetIdempotent)(UIComponentResultHandle) = nullptr;
+    const char* (*fnComponentResult_GetString)(UIComponentResultHandle, int) = nullptr;
+    int (*fnComponentResult_GetBindingCount)(UIComponentResultHandle) = nullptr;
+    const UIComponentBindingInfo* (*fnComponentResult_GetBinding)(UIComponentResultHandle, int) = nullptr;
+    int (*fnComponentResult_GetDiagnosticCount)(UIComponentResultHandle) = nullptr;
+    const UIComponentDiagnostic* (*fnComponentResult_GetDiagnostic)(UIComponentResultHandle, int) = nullptr;
+
     // 编程式控件创建
     UIControlHandle (*fnCreateButton)(UIInstance, const char*, float, float, float, float, float, float) = nullptr;
     UIControlHandle (*fnCreateLabel)(UIInstance, const char*, float, float, float, float, float, float, float) = nullptr;

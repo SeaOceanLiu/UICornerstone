@@ -143,12 +143,13 @@ static std::unique_ptr&lt;UICornerstone&gt; Create(const UIBackendCallbacks* cal
 <tr><td><code>Root()</code></td><td>取根句柄（P0-61：本实例 bench；根级布局/锚定入口，配合 child-id + <code>SetEnum/SetFloat("layout"/"anchor"/…)</code>）</td></tr>
 <tr><td><code>Control AddChild(Control child)</code></td><td>挂子控件（P0-50：返回 child；自动摘旧父）</td></tr>
 <tr><td><code>bool RemoveChild(Control child)</code></td><td>摘除子控件（P0-50：不销毁，保活可再挂）</td></tr>
-<tr><td><code>void Destroy()</code></td><td>销毁控件；CR20261211001：布局弹窗/Popup 族在关闭后仍由实例池保活，只有 Destroy 才真正释放并剪除 id</td></tr>
-<tr><td><code>void SetCallback(const char* event, EventCallback)</code></td><td>类型安全事件回调（lambda）；空 <code>EventCallback</code>=解绑（P0-86，传 nullptr 给引擎 erase）</td></tr>
+<tr><td><code>void Destroy()</code></td><td>销毁控件并释放该实例该句柄在 Binding 回调注册表中的全部槽（活动槽延迟至回调返回后回收）；所有拷贝立即失效且重复调用 no-op；CR20261211001：布局弹窗/Popup 族在关闭后仍由实例池保活，只有 Destroy 才真正释放并剪除 id</td></tr>
+<tr><td><code>void SetCallback(const char* event, EventCallback)</code></td><td>类型安全事件回调（lambda）；每次非空调用向 <code>(instance,handle)</code> 槽表追加槽（同事件重复注册也追加；引擎同事件仅回调最新 userData，旧槽保留至 Destroy）；空 <code>EventCallback</code>=仅向引擎解绑不释放旧槽（P0-86）；<code>Destroy()</code> 统一清理</td></tr>
 <tr><td><code>void SetRect(float x, float y, float w, float h)</code></td><td>调整布局矩形</td></tr>
 <tr><td><code>void SetScale(float sx, float sy)</code> / <code>SetScaleX(float sx)</code> / <code>SetScaleY(float sy)</code> / <code>float GetScaleX() const</code> / <code>float GetScaleY() const</code></td><td><b>CR20261216001</b>：运行期控件本地缩放；<code>SetScale</code> 两轴原子校验有限且 &gt;0；<code>GetScaleX/Y</code> 返回本地 <code>t</code>（组件根不是派生/复合值；无效句柄/旧 DLL 缺符号返回 <code>0</code>）；<code>SetScaleX/Y</code> 读取另一轴再写，Get 失败不部分写入。</td></tr>
 </table>
 
+<p class="note"><b>CR20261229001 生命周期/回调边界</b>：<code>Destroy()</code> 后所有 <code>Control</code> 拷贝立即 <code>IsValid()==false</code>；地址复用会为同址新控件创建独立状态；<code>FromHandle</code> 在缓存命中失效状态且句柄未被复用时（<code>DebugValidateHandle</code> 可用）返回无效 Control（失效判定只在首次 stale 查询生效；erase 后再次查询走无缓存路径不校验）。仅 <code>dispatchToChild</code> 派发的引擎事件回调内、且仅对回调所属控件自身调用 <code>Destroy()</code> 有安全承诺；属性/API 同步回调、Tab 拦截、宿主 C++ handler、直接 <code>handleEvent</code> 与销毁非所属控件请在调用返回/下一帧再销毁。宿主须先销毁/释放控件与回调，再析构所属 <code>UICornerstone</code> 实例（<code>Control</code> 包装寿命不得超过该实例，<code>Destroy()</code> 清理槽需访问共享 Impl）。</p>
 <p class="note"><b>CR20261127003 GetPtr 懒创建</b>：Button 的 <code>Control::GetPtr("caption-label")</code> 首次调用会创建空文本内嵌 Label（若尚不存在），重复返回同一原始句柄；不要在每帧/批量遍历中无条件调用。<code>setCaption("")</code> 不会销毁；之后仍可用 <code>FromHandle</code> + 通用 <code>Set*/Get*</code> 操作。C++ <code>getCaptionLabel()</code> 为纯查询（未创建时 null）。</p>
 
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：默认开启；<code>UICornerstone</code> 实例方法 <code>SetTooltipEnabled/GetTooltipEnabled</code>、<code>SetTooltipDelay/GetTooltipDelay</code>、<code>SetTooltipMaxWidth/GetTooltipMaxWidth</code>、<code>DismissTooltip</code> 与 C ABI 一一对应。浮层不参与命中/焦点；主题类 <code>.tooltip</code>。<b>CR20261129003</b>：控件级显式提示是通用属性 <code>tooltip</code>（<code>SetString/GetString</code>）；显示前 Provider 用 <code>SetTooltipProvider(TooltipProvider)</code>（<code>TooltipContext</code>：control/key/defaultText；<code>TooltipResult</code>：Keep/Replace/Suppress）。</p>
@@ -276,6 +277,7 @@ ui->CodeEditorSetStyleSpans(ce, {});   // 清空 span
 
 // ListView：行/列
 auto lv = ui->CreateListView(30, 60, 420, 240);
+lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f);   // CR20261229002：0=无内置表头（外部自绘表头）
 ui->ListViewAddColumn(lv, u8"名称", 180, true);
 std::vector&lt;std::string&gt; cells = { u8"main.cpp", u8"2.1 KB" };
 ui->ListViewAddRow(lv, "f1", cells);
@@ -289,6 +291,8 @@ if (col >= 0) { ui->ListViewSetColumnResizeCursor(lv, true);
                 ui->ListViewUpdateColumnResize(lv, 200.0f);
                 ui->ListViewEndColumnResize(lv, true);
                 ui->ListViewSetColumnResizeCursor(lv, false); }
+// CR20261229002：header-height=0 时运行时命中恒返回 -1/拖拽关闭；程序化列宽 API 仍正常
+// 原生表头 header-height>0（含默认 28）分隔线 hover/拖拽保持正常
 // P0-114：通用单元格控件
 auto panel = ui->CreatePanel(0, 0, 100, 24);
 auto btn = ui->CreateButton(0, 0, 60, 20, "Open");
@@ -410,6 +414,48 @@ lbl.SetPtr(PropertyNames::kPropContextMenu, menu.Handle());   // CR20261220001�
 <tr><td><code>void SetWindowResizeCallback(std::function&lt;void(int,int)&gt;)</code></td><td>窗口尺寸变化回调（传空函数取消；v1.1.1 增）</td></tr>
 <tr><td><code>void SetDropFileCallback(std::function&lt;void(const std::string&amp;, float, float, int)&gt;)</code></td><td>OS 文件/文本拖放回调（P0-100：path,x,y,isText；泵内触发——仅轻量记录、重活延帧；空函数解绑）</td></tr>
 </table>
+
+<h2 id="cr20261228001">11.9 组件包与映射表（CR20261228001）</h2>
+<p>在 <code>UICornerstone</code> 类上新增实例级组件包/映射表加载方法；返回 C++ 值类型结果，内部经 C ABI 深拷贝后释放结果 handle，旧 DLL 缺新符号安全返回错误。语义与校验见 <a href="../advanced/components.html#component-packages">5.9.9 运行时组件包与映射表</a>。</p>
+<table>
+<tr><th>Binding / 类型</th><th>说明</th></tr>
+<tr><td><code>ComponentOperationResult ui.LoadComponentPackage(packageJson, packageIdOverride = "", packageVersionOverride = "")</code></td><td>加载标准组件包 JSON（内存）</td></tr>
+<tr><td><code>ComponentOperationResult ui.LoadComponentPackageFromFile(filePath, packageIdOverride = "", packageVersionOverride = "")</code></td><td>从文件加载</td></tr>
+<tr><td><code>ComponentOperationResult ui.BindComponentMap(mapJson)</code> / <code>BindComponentMapFromFile(filePath)</code></td><td>加载可选稀疏映射表（增量原子绑定）</td></tr>
+<tr><td><code>ComponentOperationResult</code></td><td><code>bool ok; int errorCode; bool idempotent; std::string package, packageVersion, contentHash; std::vector&lt;ComponentBindingInfo&gt; bindings; std::vector&lt;ComponentDiagnostic&gt; diagnostics;</code>；<code>operator bool()</code> 等价 <code>ok</code></td></tr>
+<tr><td><code>ComponentBindingInfo</code></td><td><code>package, packageVersion, sourceName, targetName, isDefault</code></td></tr>
+<tr><td><code>ComponentDiagnostic</code></td><td><code>severity (0/1/2), code, path, message</code></td></tr>
+</table>
+<pre><code>/* 完整方法签名（UICornerstone 类成员） */
+ComponentOperationResult LoadComponentPackage(
+    const std::string&amp; packageJson,
+    const std::string&amp; packageIdOverride = std::string(),
+    const std::string&amp; packageVersionOverride = std::string());
+ComponentOperationResult LoadComponentPackageFromFile(
+    const std::string&amp; filePath,
+    const std::string&amp; packageIdOverride = std::string(),
+    const std::string&amp; packageVersionOverride = std::string());
+ComponentOperationResult BindComponentMap(const std::string&amp; mapJson);
+ComponentOperationResult BindComponentMapFromFile(const std::string&amp; filePath);
+
+/* 内存加载 + 可选映射 + LoadLayout */
+auto pkg = ui->LoadComponentPackage(pkgJson);
+if (!pkg) { /* pkg.errorCode / pkg.diagnostics */ }
+auto map = ui->BindComponentMap(mapJson);  // 可选
+ui->LoadLayout(layoutJson);                // 布局可使用原名或显式 target 名
+auto ctl = ui->FindControl("card1");
+
+/* 文件加载（UTF-8，可带 BOM；包 16 MiB / 映射 4 MiB 上限） */
+auto pkgFile = ui->LoadComponentPackageFromFile("assets/ui.ccomp.json", "my.pkg", "1.0.0");
+auto mapFile = ui->BindComponentMapFromFile("assets/ui.ccompmap.json");
+if (pkgFile &amp;&amp; pkgFile.idempotent) { /* 同键同哈希重复加载 */ }
+for (const auto&amp; b : mapFile.bindings) {
+    printf("%s -&gt; %s (%s)\n", b.sourceName.c_str(), b.targetName.c_str(),
+           b.isDefault ? "default" : "mapped");
+}
+</code></pre>
+<p>返回值与错误处理：返回值为 <code>ComponentOperationResult</code> 值类型（<code>ok/errorCode/idempotent/package/packageVersion/contentHash/bindings/diagnostics</code>），内部从 C ABI handle 深拷贝后立即释放，调用方无需释放 handle；失败时身份字段为空串、诊断中至少一条 <code>severity=UI_COMPONENT_DIAG_ERROR</code>。</p>
+<p>缺符号/错误处理：任一所需 C ABI 符号缺失（旧 DLL）返回 <code>ok=false,errorCode=UI_COMPONENT_ERR_UNSUPPORTED_API</code> 与诊断（message 指出缺失符号名，如 <code>missing UICornerstone_LoadComponentPackage</code>）；C ABI 返回 NULL handle 时合成 <code>INTERNAL</code> 诊断；非法实例返回 <code>INVALID_ARGUMENT</code>；不崩溃。</p>
 
 <h2>窗口可见性（CR20261105003）</h2>
 <table>

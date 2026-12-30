@@ -2670,9 +2670,13 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 - 独立代码检视：共 4 轮全新独立只读会话；第 1 轮不通过（4 阻塞/7 非阻塞）、第 2 轮不通过（1 阻塞）、第 3 轮不通过（3 文档阻塞）均已按 §11.3 修复；第 4 轮通过（无阻塞）。
 - 状态：设计器项 open（待设计器联调验收）/ 引擎项 closed。
 
+#### 2026-12-30 引擎镜像同步设计器侧闭环状态（设计器项 closed）
+
+- 按设计器 `Temp/UICornerstone_配合修改清单_2026-12.md` 同步：设计器已完成本 CR 联调验收/独立检视闭环并将设计器项置 closed；引擎侧镜像设计器项状态为 closed、引擎项保持 closed；未改引擎源码/测试/发布产物。
+
 ### CR状态
 
-#### 设计器：open（待设计器联调验收）
+#### 设计器：closed（2026-12-27 联调闭环：引擎交付检视通过；tabWidth/多页签历史/只读边界/焦点路由/DialogFocus/JSON prop_color/子视口 ColorPicker 接入；auto=2 Debug/Release/发布包 **1408/0**、auto=4 **98/0**、auto=1/3/5/6/7 通过、strict/release 干净、exe `f571ea03…`）
 #### 引擎：closed
 
 ## CR20261226002 TextArea/CodeEditor Tab/Shift+Tab 空格制表位缩进（tab-indent/tab-width）
@@ -2765,9 +2769,13 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 - 独立代码检视：共 4 轮全新独立只读会话；第 1 轮不通过（4 阻塞/7 非阻塞）、第 2 轮不通过（1 阻塞）、第 3 轮不通过（3 文档阻塞）均已按 §11.3 修复；第 4 轮通过（无阻塞）。
 - 状态：设计器项 open（待设计器联调验收）/ 引擎项 closed。
 
+#### 2026-12-30 引擎镜像同步设计器侧闭环状态（设计器项 closed）
+
+- 按设计器 `Temp/UICornerstone_配合修改清单_2026-12.md` 同步：设计器已完成本 CR 联调验收/独立检视闭环并将设计器项置 closed；引擎侧镜像设计器项状态为 closed、引擎项保持 closed；未改引擎源码/测试/发布产物。
+
 ### CR状态
 
-#### 设计器：open
+#### 设计器：closed（2026-12-27 联调闭环：tabWidth 设置/选项/引擎属性接入、CodeEditor Tab/Shift+Tab 空格制表位与多页签历史/焦点路由；auto=2 Debug/Release/发布包 **1408/0**、auto=4 **98/0**、auto=1/3/5/6/7 通过、strict/release 干净、exe `f571ea03…`）
 #### 引擎：closed
 
 ## CR20261227001 TextArea/CodeEditor Tab 缩进列计算未按中文字符等宽显示宽度（宽字符=2 列）
@@ -2869,3 +2877,316 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 
 #### 设计器：closed
 #### 引擎：closed
+
+## CR20261228001 设计器阶段 R：引擎运行时组件包独立加载与名称映射（design/19）
+
+### 现状
+
+- 用户/设计器已完成 `design/19_主题样式与组件部件导出导入及独立加载设计.md` 的引擎评审闭环：引擎评审意见《19 主题样式与组件部件导出导入及独立加载设计 — 引擎评审意见》v1.0（2026-12-28）结论**有条件通过**——方向、包格式与 §8 运行时契约整体认可；阶段 A（主题/组件包导入导出）可按 v0.12 推进；阶段 R（实例级组件包加载/映射表/布局解析集成）需另立引擎 CR，待设计按引擎评审 P0-1/P0-2/P1-1~P1-4 修订/确认后冻结基线（当前设计已修订为 v0.15，待独立文档检视/引擎复核）。
+- 引擎现状（只读核对）：`UICornerstone_LoadLayout`/`LoadLayoutFromFile` 仅按单次布局 JSON 的 `components` 解析声明式组件，每次创建局部 `LayoutParser`（`LayoutParser::clear()` 清局部 `m_components`）；无实例级包注册表/映射绑定 API、无独立 `.ccomp.json`/`component-map` 加载接口；`UIInstance` 为 `UIContext*`，`CreateViewport` 创建独立 `UIContext` 子视口；`ApplyTheme` 仅处理主题对象（theme 包由宿主解包，不请求引擎识别）；核心 `PartTypeRegistry` 与 `docs/schema/part-types.json` 同源，`tools/LayoutValidator.cpp` 为独立工具（核心运行时不调用）。
+- 需求来源：`design/19` v0.15 §7.2、§8、§9 阶段 R；关联 `design/25` v0.9（本地库/映射表配合）、`design/23` v0.9（插件类型优先级后续同步）。设计器不修改引擎仓库，按月度清单登记实施请求。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-28 设计器提出（依据引擎评审 v1.0 与 design/19 v0.15）
+
+- 建议/接口：请引擎按 `design/19` v0.15 §8/§9 阶段 R 立项设计并实现“实例级组件包独立加载 + 可选稀疏组件映射表绑定 + 布局解析集成”（C ABI/Binding/DynamicApi 名称、参数、结果/诊断结构由引擎 CR 定稿）：
+  - 组件包加载：输入标准 `.ccomp.json`；校验 `format=cornerstone.components`、`version` JSON 整型正整数、`components` 非空 object、JSON 重复键拒绝；按 §5.2 标准包严格规则校验并依赖自包含（仅内建或同包组件）；模板根 `panel`、`props`/`parts`、内建类型全集/组件名可执行规则、自引用/循环依赖拒绝；核心库实现或与 validator 共享严格校验代码，不依赖 `validate_layout.exe`/设计器；`PartTypeRegistry` 与 `schema/part-types.json` 同源、`{{prop}}` 占位符按现有规则允许；旧布局内嵌组件/`LayoutParser` 既有宽松行为保持不变并以测试锁定。
+  - 包身份：生效 `(package, packageVersion)` 逐字段计算（显式 API 非空 trim 优先、空白/空串回退 `meta`、允许单字段覆盖、最终均非空字符串）；`meta.id`/`meta.version` 若存在须字符串；注册键 `(package,packageVersion)` + `contentHash`（仅规范化 `components`，不含 meta/包外壳；规范化/哈希算法由引擎 CR 定稿）；同键同哈希幂等返回生效身份/指纹（不重复绑定），同键异哈希拒绝。
+  - 包作用域/默认绑定：每 `UIInstance`（每个 `UIContext`，含 `CreateViewport` 独立子视口；不自动继承/共享 owner 表）独立包注册表与绑定表；加载后为未冲突导出建立原名默认绑定；原名被占用时跳过默认绑定并报告、布局引用原名解析到占用该名的既有绑定（布局内嵌同名优先告警），不判未知；无任何绑定分支可经映射表绑定新名；包定义不可变、包内引用仅同包/内建；布局内嵌组件的模板 `type` 与 `parts[*].schema` 可引用已绑定包可见名并按优先级解析映射到包源组件，嵌套 parts 覆盖保持。
+  - 可选稀疏映射表：`format=cornerstone.component-map`、`version` 整型正整数、`bindings` 按 `package`/`packageVersion`/`map` 分组、重复 JSON 键拒绝、按 trim 后判重、未知字段忽略只读不写回；增量原子追加、默认原名绑定保留、显式绑定不覆盖、同源同目标幂等、无绑定/优先冲突规则按 §8.5；空/非法/冲突原子失败。
+  - 解析优先级：内建 > 布局内嵌 `components` > 实例组件可见名（默认原名+显式映射） > 插件（v1 空）；包内源组件名作为规范身份/可见名为查找入口；旧布局内嵌解析/validator/工具行为不变；不追溯已展开控件；UI 线程/建议 `LoadLayout` 前加载/无卸载/热更新/v1 无隐式跨视口共享；外部资源引用不打包不改写。
+  - 测试/交付：核心单元/集成测试覆盖标准包严格拒绝（身份/版本/重复键/空包/非自包含/循环/名称边界/占位符/PartTypeRegistry 同源）与旧布局仍可加载双侧锁定；默认原名绑定/两包同名先加载者/布局内嵌同名/显式映射 target/无绑定分支/增量幂等/原子失败/映射校验；布局内嵌模板与 parts schema 引用包可见名；owner/子视口隔离与销毁清理；C ABI/Binding/DynamicApi 缺符号安全、三后端与 Debug/Release、release/headers/文档/demo；性能/深度/大小上限。设计器随后同步 DLL/头/发布包并补 `auto=2` 联调；阶段 G 映射表生成工具独立 CR。
+- 测试/验收：以引擎 CR 设计评审通过后冻结的 API/校验/测试矩阵为准；待引擎交付后由设计器只读检视并完成联调；当前设计器阶段 A/G 可并行推进，不等待阶段 R 交付。
+- 状态：设计器项 open（设计 19 v0.15 已按引擎评审修订，待独立文档检视与引擎复核；阶段 R 实施请求已登记）；引擎项 open（待引擎阶段 R CR 设计评审/实施/交付）。
+
+#### 2026-12-28 引擎复核 design/19 v0.15（通过无阻塞；阶段 R CR 设计基线冻结）
+
+- 评审文档：设计器 `design/19_主题样式与组件部件导出导入及独立加载设计.md` v0.15（独立文档检视通过）；引擎评审意见 `design/19_主题样式与组件部件导出导入及独立加载设计_引擎评审意见.md` 升至 v1.1。
+- 复核结论：**通过（无阻塞项）**；P0-1（§8.3 默认绑定占用后的原名解析）、P0-2（布局内嵌 `parts[*].schema` 可引用包可见名）、P1-1（内建类型全集/可执行名称与改名规则）、P1-2（`CreateViewport` 子视口独立 `UIContext` 作用域）、P1-3（重复键/整型 version/空包/幂等/未知字段忽略/trim 判重）、P1-4（核心严格校验与旧 parser/validator 分层、PartTypeRegistry/占位符）全部闭合；确认 design/25 v0.9、design/23 v0.9 同步。
+- 阶段 R 引擎 CR 设计/实施基线：design/19 v0.15；引擎将按评审意见 §4/§9.3 落实严格 JSON 解析/Unicode 15.0.0 类别表/解析器注入点/核心校验 parity/API 与结果诊断/hash/上限/三后端测试/release 交付；设计器阶段 A/G 可并行推进。
+- 状态：设计器项 open（阶段 R CR 待引擎设计评审/实施交付；阶段 A/G 可并行）/ 引擎项 open（待阶段 R 引擎 CR 设计评审与实施）。
+
+- 设计 19 引擎评审意见 v1.1 独立文档检视（2026-12-28）：首轮**无阻塞项**，5 条非阻塞建议（旧 `knownTypes` 缺失清单/行号、§2 措辞、源码引用区间、v1.1 版本语境、CR 标题空行）均已订正；**第二轮独立文档检视通过（无问题）**；评审意见升 v1.1（检视订正）。
+
+#### 2026-12-28 引擎设计产出（阶段 R 设计 v1.6，设计器评审通过（无阻塞项）、用户确认进入实施；实施中/待交付）
+
+- 设计文档：`design/CR20261228001_ComponentPackages_Design.md` **v1.6**（2026-12-28；v1.5 已通过独立文档检视（无问题）；v1.6 吸收设计器评审意见修订，待独立文档复核；设计器评审**通过（无阻塞项）**，§13 八项确认；用户确认进入实施）。
+- 覆盖：核心库标准包严格校验与共享纯校验单元 `ComponentValidation`（tools 编译期共享叶 part/占位符校验，旧 validator 校验集不变）；`PartTypeRegistry`/`{{prop}}` 对齐；严格 JSON（重复键/整型 version/深度/UTF-8）；Unicode 15.0.0 名称白名单与扩展生成器 `--check`；`LayoutParser` 注入与作用域/源名别名/parts/槽/子视口隔离；每 `UIContext` 包注册表与绑定表、可选稀疏映射表与原子投影；C ABI 结果句柄+诊断/所有权/线程约束、Binding/DynamicApi 缺符号安全；`contentHash` 规范化（仅 `components`）+ 自包含 SHA-256；资源/深度上限表；三后端 Debug/Release/fromsource/release probe/tools 回归与文档/release/示例计划。
+- 原设计待评审确认项（现已由设计器 2026-12-28 全部确认，见下）：API 名称/结果结构、上限数值、非布局内部类型不列入保留集合、SHA-256 规范化细节、未知字段静默忽略、幂等“空新增”语义、包组件默认实例 id 用源名及布局内嵌 parts schema/type 规范身份匹配、新 API UI 线程强制 `WRONG_THREAD`。
+- 首轮独立文档检视整改：控制树遍历拆分 `visitControl`/`scanStructure`（数据对象 `type`/`children`/`tabs`/`page` 不误当控件）、补 `propertyMap` 键白名单、叶/根 descriptor 禁止 `parts` 键与 `$root` 无条件校验、模板默认 parts 值占位符先行与 `LayoutValidator` 对齐；并补非法内嵌定义回落、运行期 `max-nest-depth` 说明、边界/哈希/trim 用例、`design/API_Mapping_Table.md`、pair 判重、RFC6901 根路径/空串语义、C ABI 异常边界、行号与枚举编号订正。
+- 第二轮独立文档检视整改（v1.2）：标准包 `include/exclude/propertyMap` 路径严格匹配 `PartTypeRegistry` 不接受 `rect`（`rect` 仅旧 validator 兼容特例）；tools 共享范围收敛为 `validateLeafPartValue`/基础谓词、不调用 descriptor 校验（descriptor 严格规则仅核心标准包/设计器口径，tools 既有校验集不变）；`tabs[*].page` 缺失允许（仅存在且非 object 拒绝）；组件目标 part `id` 必须合法 part token；并订正失败身份字段固定 `""`、内部 components 未知字段语义、`UIContext.h:153-154`、Binding 全字段空指针按空串、跨字段互斥先于占位符跳过、tools 依赖清单、节点计数含模板根、RFC6901 转义/异常边界/null handle/默认与别名实例 id 测试项。
+- 第三轮独立文档检视结论：**通过（无阻塞项，仅 5 条非阻塞建议）**；已订正升 v1.3：T8 样本路径 `layouts/cr_nested_component_parts.json`；源码行号（`parseLayout:63-220`、`LoadLayout:1938-2054`/`FromFile:2056-2067`、`max-nest-depth:95-101`、超深告警`:382-385`）；tab 去 `page` 对象视图交 `scanStructure` 与数据 `tabs`/`page` 仅数据递归澄清；共享校验独立命名空间/结构与内部错误码→C ABI 映射及内部测试头包含方式；异常分类收敛（文件系统 `IO`/JSON `parse_error` `JSON_SYNTAX`/其余 `INTERNAL`）。待新一轮独立文档检视确认。
+- 第四轮独立文档检视结论：**通过（无阻塞项，仅 5 条非阻塞建议）**；已订正升 v1.4：共享校验类型名统一（`PartFieldInfo`/`PartTypeInfo`/`ValidationResult` 定义）；源码闭区间（`parseLayout:63-221`、`LoadLayoutFromFile:2056-2066`、`max-nest-depth:95-103`、`parseComponents:4749-4827`、`PartTypeRegistry.h:8-34`、`clear/reset:281-308`）；T9 非法 UTF-8 归解析层 `JSON_SYNTAX`/谓词单测、JSON 可表达非法目标名 `TARGET_NAME_INVALID`；`m_components` 触点统一为 6 处解析判断替换 + `parseComponents` 接入；T11 文案清理。待新一轮独立文档检视确认。
+- 第五轮独立文档检视结论：**通过（无阻塞项，仅 3 条非阻塞建议）**；已订正升 v1.5：T4 非法 UTF-8 归类说明与共享谓词单测同步；§4.1/§4.6 明确顶层非 object → `JSON_SYNTAX` 并补 T1 数组/null/标量负例；清理 `history.md` 末尾多余空行。
+- 最终独立文档检视（2026-12-28）：**通过（无问题）**（v1.5；上述 3 项闭合，需求覆盖/源码事实/API/CR 镜像/格式编码均核验通过）。
+- 设计器评审（2026-12-28）：`Temp/CR20261228001_设计器评审意见.md` 结论**通过（无阻塞项）**；§13 八项确认（API 4 操作 + 8 只读访问器 + 1 Free 共 13 符号、全部上限、28 保留名、contentHash、幂等空新增/冲突 WARNING、未知字段忽略、源名默认实例 id/规范身份、UI 线程强制）；非阻塞对齐项已吸收至 v1.6（tools `validateLeafPartValue` descriptor/include/exclude/hostForwarded/legacy 上下文、组件实例 props 不误判槽/结构 + 保留槽键边界、contentHash 浮点/转义黄金字节跨三后端 Debug/Release、失败身份统一 `""`、API 计数文案统一）。用户已确认进入引擎实施（阶段 R）；设计器联调验收待引擎交付后开展。
+- 状态：设计器项 open / 引擎项 open（设计 v1.6 已获设计器/用户确认，引擎实施中；交付后设计器联调验收；设计器只读仓未触碰）。
+
+#### 2026-12-28 引擎实施、验证、文档与发布交付（设计 v1.7，第 7 轮独立代码检视通过（无阻塞））
+
+- 实施：按设计 v1.6 完成阶段 R 源码/测试/文档/示例/release：新增 `StrictJson`/`Sha256`/`ComponentHash`/`ComponentValidation`/`ComponentPackageStore`/`ComponentPackageAPI`/`UnicodeNameTable` 等；`UIContext` 包 store + UI 线程 id；`LayoutParser` 注入/作用域/规范身份/parts/遮蔽与占位符先行对齐；13 个 C ABI 导出符号 + Binding/DynamicApi 缺符号安全 + `sample_component_packages`；tools 共享叶 part 校验且既有行为/79 项保持；用户手册 5.9.9/8.13/11.9 等与 README/API 映射同步。
+- 验证：`test_cr_component_package` **184/0**、`test_cr_component_package_cabi` **18/0**、`test_fromsource_cabi` 通过（SDL3/SFML/raylib × Debug/Release）；`test_release_binding_probe` SDL3 Debug/Release **102/0**；既有相关回归通过；SDL3 Debug 全量回归 **125 OK / 0 FAILED**（`Temp/regression_sdl3_debug.log`）；tools Debug/Release ctest **79/79**；`gen_unicode_width_table.py --check` OK。
+- 交付：`make_release.bat` 生成 release（DLL hashes：UICornerstone `3188e7bd…`、sdl3 `79da6ad8…`、sfml `af382179…`、raylib `f9cd0672…`、validate_layout `783e6ffc…`）；`release/` 同步设计器 `subModules/UICornerstone/`（保留 .git/LICENSE/README.md，296 文件 0 差异）；`check_release_headers.py --submodule-root` PASS 803。
+- 独立代码检视：第 1 轮 3 阻塞 + 非阻塞 → 整改；第 2 轮通过（无阻塞，非阻塞建议已吸收）；第 3 轮 1 阻塞（附录示例 `\n` 换行）+ 非阻塞 → 修复并同步 release/子模块；第 4 轮 1 阻塞（README 断言计数 177 过时，当时实际 181）+ 非阻塞；补充 SDL3 Release 矩阵/句柄销毁/文件超限 3 项断言后最终 184 断言；第 5 轮发现模板代码块误插入记录/§15§16 顺序/history 尾部空行（1 阻塞 + 2 非阻塞）并已修复；第 6 轮发现状态标题轮次不一致/修订行遗漏/双空行（1 阻塞 + 2 非阻塞）并已修复，统一为第 7 轮复核中；第 7 轮独立复核**通过（无阻塞）**。
+- 状态：设计器项 open（待设计器同步交付包/阶段 R 联调验收）；引擎项 **closed**（2026-12-28 实施/验证/发布交付与独立代码检视闭环完成）。
+
+#### 2026-12-30 引擎镜像同步设计器侧闭环状态（设计器项 closed）
+
+- 按设计器 `Temp/UICornerstone_配合修改清单_2026-12.md` 同步：设计器已完成本 CR 联调验收/独立检视闭环并将设计器项置 closed；引擎侧镜像设计器项状态为 closed、引擎项保持 closed；未改引擎源码/测试/发布产物。
+
+### CR状态
+
+#### 设计器：closed（2026-12-29 阶段 R 联调验收通过：Debug/Release auto=2 1648/0、auto=3 REPORT-OK、main_layout strict PASS、release/ 重打包与文档同步；阶段 A/G 严格校验/上限对齐完成；独立代码检视两轮通过（无阻塞项）；独立文档检视首轮通过（无阻塞项）并整改 4 项非阻塞建议，同步 release/docs）
+#### 引擎：closed
+
+## CR20261229001 C++ Binding 控件句柄缓存复用已销毁 ControlState 导致新控件间歇性失效
+
+### 现状
+
+- 引擎只读核对 `binding/src/UICornerstone.cpp` `MakeControlWithInstance`：`liveControls` 以 `UIControlHandle` 为键缓存 `weak_ptr<ControlState>`；命中且 `lock()` 成功、`existing->instance == actualInstance` 时直接返回旧 `Control`，**未检查 `existing->alive`**。
+- `Control::Destroy()`（`binding/src/Control.cpp`）把 `alive=false` 并调用引擎 `DestroyControl`；若旧 `ControlState` 仍被其他强引用持有（宿主跟踪表、回调捕获等），`lock()` 仍成功。引擎复用已释放控件对象地址创建新控件时，新包装会拿到 `alive=false` 的旧状态：`Control::IsValid()` 返回 false，所有属性读写/布局操作静默忽略，表现为新控件间歇性创建失败或属性读回为空。
+- 设计器 auto=2 实测：`m3: part color state rows present`（`Temp/parts_rename_auto2_r2.log`）与 `cr15001: color-picker ghost runtimeKey/color replay`（`Temp/parts_rename_auto2_r3.log`、`Temp/flake_probe_run2.log`，诊断输出 `gcp=0 valid=0`：幽灵 ColorPicker 未创建成功）高频偶发。核对发现设计器 `DialogFocus` 跟踪表强持有已销毁 ColorPicker/Dialog 包装触发该绑定缺陷；设计器侧已用 `DialogFocus::untrackControl` / `destroyControl`（销毁前解除跟踪、销毁后清空包装并清理全部销毁点）规避，并新增 `handle-reuse` auto=2 回归。
+- 另：`Control::SetCallback` 把回调槽 push 到 `impl->callbackUserData[m_state->handle]` 后从不清理；控件销毁后回调槽与 lambda 捕获（可能含 `Control` 包装）永久驻留，泄漏并延长已销毁 `ControlState` 生命周期，放大上述地址复用问题。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-29 设计器提出（auto=2 偶发实测 + 只读源码核对）
+
+- 建议/接口：请引擎修复 C++ Binding（不改 C ABI）：
+  1. `UICornerstone::MakeControlWithInstance` 命中 `liveControls` 时检查 `existing->alive`；若 `!existing->alive`（可叠加 `fnDebug_ValidateHandle` 校验旧句柄不再属于实例），删除旧缓存并创建全新 `ControlState`，禁止把已销毁状态返回给新控件；
+  2. `Control::Destroy()` 清理 `impl->callbackUserData` 中该 handle 的回调槽（避免 lambda 捕获的 `Control` 永久存活；可结合销毁代际/存活校验）；
+  3. 补 Binding 测试：同一地址“销毁后仍有旧包装存活 → 新建同类型控件”迭代多次，新控件 `IsValid()` 为真且属性读写正常；销毁带回调控件后回调注册表项释放。
+- 测试/验收：引擎绑定测试覆盖上述复用与回调清理，不改变既有 C ABI/Action 回调语义。设计器侧当前以 `DialogFocus::destroyControl` 规避并加 `handle-reuse` 回归；引擎修复交付后设计器再同步子模块复验。
+- 状态：设计器项 closed（设计器侧 DialogFocus 跟踪清理 + destroyControl 规避已完成并验证：Debug/Release auto=2 1692/0、auto=3 REPORT-OK、strict PASS、release 重打包；新增 handle-reuse/cr26001 dialog reuse 回归）；引擎项 open（待引擎修复并交付）。
+
+#### 2026-12-29 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261229001_BindingHandleLifecycle_Design.md` v1.0（只读核对 `binding/src/UICornerstone.cpp:524-538`、`binding/src/Control.cpp:132-149,211-216`、`binding/src/Impl.h:58,61`、`binding/include/Control.h:14-20`、`test/test_release_binding_probe.cpp:359-408` 与 `src/UICornerstoneAPI.cpp:1702-1705`/`src/UIContext.cpp:45`）。
+- 根因：`MakeControlWithInstance` 命中 `liveControls` 缓存只检查 `instance` 不检查 `existing->alive`；宿主保留已销毁 Control 包装时 `weak_ptr::lock()` 成功，引擎地址复用后新控件获得 `alive=false` 旧状态（`IsValid=false`、属性静默忽略）；`SetCallback` 的 `callbackUserData[handle]` 槽在 `Destroy` 时不清理，lambda 捕获延长旧状态寿命。
+- 设计结论：缓存命中存活同实例直接复用；`!alive`/weak 过期时删缓存（不在缓存查询清 `callbackUserData`——weak 过期可能仍对应存活控件且引擎持 slot 裸指针），若 `fnDebug_ValidateHandle(actualInstance,h)==0` 返回空 Control，否则（新控件复用地址）创建全新 ControlState；存活异实例保持既有 T10 替换语义；`Control::Destroy` 在 `fnDestroyControl` 后置 `alive=false`，仅在缓存仍归属本状态（或无缓存）时清理 `callbackUserData[handle]`，防止旧包装误删新控件回调槽；引入内部 `BindingCallbackSlot`（`activeCalls`/`retired`/`owner` + `retiredCallbacks`）：`CallbackThunk` RAII 计数，`Destroy` 对执行中的槽延迟到回调返回/退出派发栈后释放（回调内自毁不析构正在执行的 lambda；引擎 `dispatchToChild` 有 `shared_ptr` 快照保活并补回归）；`DebugValidateHandle` 缺失时回退为删缓存并新建；不扩展 `SetCallback` 重绑/解绑语义。
+- 测试/文档计划：扩展 `test/test_release_binding_probe.cpp` 覆盖地址复用（旧包装强持有、有界循环观测地址复用）、新控件 IsValid/属性 roundtrip、旧包装重复 Destroy、回调内自毁/多事件延迟释放、回调 token 释放、T10 缓存替换守卫分支、死句柄 FromHandle 无效、缺 Symbol 回退与既有 T10；更新 `docs/appendix/binding.html`/`docs/cpp-binding.html`/README；不改 C ABI/核心/schema/PropertyNames；不修改设计器仓库。
+- 历史更正（v1.3）：本 v1.0 记录中“缓存归属守卫/不改核心/`dispatchToChild` 已有快照/回调内自毁安全承诺”系后续版本整改前状态，实际 v1.2/v1.3 已改为 `(UIInstance, handle)` 复合键、核心 `dispatchToChild` 仅事件派发路径保活+捕获回写、`DestroyControl` 清 `m_cCallbacks`、安全边界收窄为事件派发路径 Binding 回调（见下）；v1.0 当时 `onlyChild`/captured 分支无快照，像素/回归目标亦随 v1.2/v1.3 补齐。
+- 状态：设计器项 closed（设计器跟踪清理规避/回归已闭环）；引擎项 open（设计 v1.0 已输出，待独立文档检视与设计器/用户评审后实施/交付）。
+
+#### 2026-12-29 引擎设计 v1.2（吸收第 1/2 轮独立文档检视整改；待第 3 轮独立文档检视与设计器/用户评审；未实施；v1.1 为第 1 轮整改过渡稿，未单独落镜像）
+
+- 第 1 轮独立文档检视（只读新会话）：结论有阻塞问题（CR29001：weak 过期清理回调槽前后矛盾、回调内自毁缺少延迟回收设计；CR29002 新探针未注册 CMake；另 13 项非阻塞）。CR29001 v1.1 整改：`MakeControlWithInstance` 死/过期仅删缓存不清 `callbackUserData`；引入内部 `BindingCallbackSlot`（`activeCalls`/`retired`/`owner`）+ `retiredCallbacks`/`reapRetiredCallbacks`，回调内自毁延迟释放；补 T10/有界地址复用/weak 边界与非 Binding 销毁风险说明。
+- 第 2 轮独立文档检视（只读新会话）：结论有阻塞问题（①核心 `ControlImpl::dispatchToChild` 的 `onlyChild`/captured child 裸指针路径在回调内自毁时 UAF；②`callbackUserData` 按 handle 单键/缓存判断守卫在跨实例/weak 过期场景可误清 child 回调槽形成悬空 userData；③CR29002 滚轮 scrollY 符号写反；④未记录第 1 轮检视与版本；另 13 项非阻塞）。CR29001 v1.2 整改：将核心最小修复 `src/ControlBase.cpp::dispatchToChild`（`onlyChild`/captured child/普通循环）在 `handleEvent` 期间持有目标 `shared_ptr` 纳入本 CR，补 captured/onlyChild 回调自毁回归；`Impl::callbackUserData` 改为按 `(UIInstance, UIControlHandle)` 复合键隔离，`Destroy()` 仅取/清本 `(instance,handle)` 槽（不再依赖缓存归属守卫，避免跨实例/child 槽误清），`takeCallbackSlots(instance,handle)`/`reapRetiredCallbacks()` 条件（`retired && activeCalls==0`）与 guard 不得在 reap 后访问 slot 细化；补 weak 过期但控件存活、T10 weak 过期/owner 替换双路径测试；明确非 Binding 销毁下旧 alive 包装 Destroy 可能误销毁同地址新控件的限制；记录两轮检视与设计 v1.2 版本。
+- 状态：设计器项 closed（设计器侧跟踪清理规避与回归验证完成）；引擎项 open（设计 v1.2 已吸收第 1/2 轮独立文档检视整改，待第 3 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.3（吸收第 3 轮独立文档检视整改；待第 4 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 3 轮独立文档检视（只读新会话）：结论有阻塞问题（全局 3 阻塞：①`dispatchToChild` 返回后又将自毁目标写回 `m_capturedChild`/`consumedChild` 形成悬空捕获（ListView MouseDown item-click/TabControl onlyChild 可达）；②回调内自毁安全承诺过宽，属性/API 回调与 C++ handler 路径仍可 UAF，且 `DestroyControl` 未清 `m_cCallbacks` 存在悬空 `slot*`；③v1.0/v1.1 历史记录与后续整改矛盾；另若干非阻塞）。CR29001 v1.3 整改：`dispatchToChild` 返回后校验目标仍附着才写回捕获/consumed，补 ListView item-click MouseDown 自毁后继续 Move/Up 与 TabControl onlyChild MouseDown 自毁回归；`DestroyControl` 成功销毁前调用 `ControlImpl::clearAllCallbacks()` 清空 `m_cCallbacks`；安全承诺收窄为仅引擎事件派发路径的 Binding 回调，明确属性/API 回调、C++ handler 自毁、直接 handleEvent 属调用方延后销毁责任并写入手册计划；`reapRetiredCallbacks` 用 swap-pop 移入局部 vector 后释放防重入；T10 复合键测试改在 owner Impl 的 `GetFocusedEditInfo` child 状态上验证（owner 替换/weak 过期两路径）；修正 StatusBar 非 onlyChild 措辞；补临时 ControlState（TooltipProvider/ActionThunk）与 `ownerImpl` 生命周期限制；跨视口 weak 过期行为收紧列为设计器确认项；§10/§11 补第 3 轮记录升 v1.3。
+- 状态：设计器项 closed；引擎项 open（设计 v1.3 已吸收第 1/2/3 轮独立文档检视整改，待第 4 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.4（吸收第 4 轮独立文档检视整改；待第 5 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 4 轮独立文档检视（只读新会话）：结论有阻塞问题（1 阻塞：§3.2 非目标仍写不修改核心 DestroyControl/控件生命周期，与 v1.3 的 `clearAllCallbacks`/`DestroyControl` 清回调表矛盾；另 13 项非阻塞含 T10 场景 B 与 §4.2 冲突、Tab onlyChild MouseDown 触发方式、probe 不能调 `getMouseCapturedChild`、外层空实例键、CppBinding 设计/手册未列入刷新、安全承诺措辞未限定归属控件/Tab 拦截路径等）。v1.4 整改：§3.2 核心允许改动边界重写为 `dispatchToChild` 目标保活/返回附着校验+`clearAllCallbacks`+DestroyControl 成功销毁前清目标 `m_cCallbacks`（不改 C ABI/其他语义）；T10 场景 B 改用预先返回的 `ownerW` 在 child 包装 weak 过期后 Destroy（不在过期后 FromHandle 期待 O）；TabControl onlyChild MouseDown 自毁改用槽控件 ListView item-click；Binding probe 改用连续 Move/Up 不崩溃/不命中已销毁控件的可观测断言（核心测试可内部断言捕获）；`takeCallbackSlots` 内层空时删外层 `UIInstance` 键；安全承诺精确定义为 `dispatchToChild` 事件回调且仅回调所属控件自身（Tab 拦截/属性 API/C++ handler/直接 handleEvent/销毁非所属控件排除并写入手册计划）；文档刷新纳入 `design/CppBinding_Design.md`/`design/CppBinding_UserManual.md`。
+- 状态：设计器项 closed；引擎项 open（设计 v1.4 已吸收第 1/2/3/4 轮独立文档检视整改，待第 5 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.5（吸收第 5 轮独立文档检视整改；待第 6 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 5 轮独立文档检视（只读新会话）：结论不通过/有阻塞问题（1 阻塞：核心改动范围/文件清单遗漏 `include/ControlBase.h` 声明 `clearAllCallbacks()`，§3.2 余条/§9 仍残留“核心仅…”旧口径；另 6 项非阻塞：FromHandle 旧死句柄仅缓存命中 stale 首次校验、核心直接断言偏弱/Tab onlyChild 槽强引用与表头高度前置、v1.1 未单独落镜像、requirements 空行、CppBinding 文档未入 §5 表/§13.3）。v1.5 整改：`include/ControlBase.h` 加入头部约束/§3.2 允许改动/§5 表（仅新增 `ControlImpl::clearAllCallbacks()` 声明，不改类布局/公共 ABI），统一 §3.2/§5 不修改清单/§6.2/§9 口径；§4.2/§7/§8.5 明确 FromHandle 只在缓存命中 stale 首次查询校验并返回无效，erase 后再次查询走无缓存路径不校验（保持 T10/热路径兼容，彻底防僵尸包装需代际 token 独立 CR）；§6.1 新增核心直接断言（`test_listview`/`test_tabcontrol`：ListView MouseDown 自毁后 `getMouseCapturedChild()==nullptr`、TabControl onlyChild ListView `header-height=0` 自摘除/引用释放保活、`clearAllCallbacks` 后 `fireCCallback` 不触发）；修正 Tab onlyChild probe 前置与可观测断言；§5/§7 补 `design/CppBinding_Design.md` 与 `CppBinding_UserManual.md`（§13.2/§13.3）刷新。
+- 状态：设计器项 closed；引擎项 open（设计 v1.5 已吸收第 1/2/3/4/5 轮独立文档检视整改，待第 6 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.6（吸收第 6 轮独立文档检视整改；待第 7 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 6 轮独立文档检视：结论有阻塞问题（2 阻塞 + 7 非阻塞：①§8.1 仍称“无公共头/仅 Binding 源码修正”且 §7 称“纯 Binding 生命周期修复”，与核心 `include/ControlBase.h`/`ControlBase.cpp`/`DestroyControl` 改动矛盾；②§6.1 第 8 项核心直接断言用 `setOnItemClick`（`m_onItemClick`）自毁，与 §3.2/§8.7 把宿主 C++ handler 排除在安全承诺外冲突；非阻塞含 Tab onlyChild 局部 `slotCtl` 保活、`clearAllCallbacks` 测试落点、CppBinding 章节拆分、行号微差等）。v1.6 整改：§8.1 改为“无 C ABI 头/导出符号/结构/类布局改动，核心仅新增内部声明/事件派发保活与 DestroyControl 清回调”，§7 改“Binding 生命周期 + 核心事件派发生命周期修复”；§6.1 第 8 项改用引擎 C 回调 `setCallbackProperty(PropertyNames::kEventItemClick, ...)`（经 `fireCCallback`，落在承诺范围内），Tab onlyChild 用例注明 `slotCtl` 局部保活仅验证返回附着校验，另增直接调用 `dispatchToChild(event,nullptr,rawChild)` 重置最后强引用的 onlyChild 保活用例；`clearAllCallbacks` 用例明确落在 `test_listview.cpp` 并说明 C++ 挂树/保活前提；§7 拆分 `CppBinding_Design.md`（§5.7.1/§5.7.3）与 `CppBinding_UserManual.md`（§13.2/§13.3）；校正 T10 行号引用 `359-401`。
+- 状态：设计器项 closed；引擎项 open（设计 v1.6 已吸收第 1/2/3/4/5/6 轮独立文档检视整改，待第 7 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.7（吸收第 7 轮独立文档检视整改；待第 8 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 7 轮独立文档检视：全局 1 阻塞属 CR29002 §10 v1.6 表格行内换行/残留 T10 引用；本 CR 无阻塞，非阻塞整改：§3.2/§8.7 补“核心直接测试用 `setCallbackProperty`/`UICornerstone_DestroyControl` 验证同一 `dispatchToChild → fireCCallback` 派发与清表机制、不扩大对外承诺（属性/API、C++ handler、直接 handleEvent 仍排除）”；§6.1 第 8 项 onlyChild 直调用例明确“除父容器外唯一测试强引用”，回调内 `removeControl`+`reset()` 后立即以 `weak.expired()==false`/析构计数 0 断言派发栈保活，返回后断言 weak 过期/析构计数 1/`getMouseCapturedChild()==nullptr`；§7 合并重复 `CppBinding_Design.md` 刷新条目、保留独立 `CppBinding_UserManual.md` §13.2/§13.3 条目。
+- 状态：设计器项 closed；引擎项 open（设计 v1.7 已吸收第 1/2/3/4/5/6/7 轮独立文档检视整改，待第 8 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.8（吸收第 8 轮独立文档检视非阻塞建议；待第 9 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 8 轮独立文档检视：结论通过（无阻塞），另 4 项非阻塞建议。v1.8 整改：§8.4(b) 明确复合键仅避免误清不同实例槽，同实例地址复用下旧包装 `Destroy()` 仍可能误销毁同键新控件并清其 `(instance,handle)` 回调槽/C 回调表、属不支持路径（根治需代际 token）；统一第 7 轮非阻塞计数为全局 7 项（本 CR 3 项 + CR29002 4 项）；§7/§6.2 明确改写 `CppBinding_Design.md §5.7.3` 旧 `vec.clear()/仅保留最新一个` 与 `CppBinding_UserManual.md §13.3` 旧“同一控件重复 SetCallback 只保留最新回调”为准确语义（每次非空调用追加槽、同事件引擎仅最新 userData/旧槽留至 Destroy、SetCallback(nullptr) 仅解绑不释放旧槽、Destroy 统一清理/活动槽返回后回收），并纳入交付核对；CR29002 §6.3 validate_layout 命令改实际产物路径。
+- 状态：设计器项 closed；引擎项 open（设计 v1.8 已吸收第 1/2/3/4/5/6/7/8 轮独立文档检视整改，待第 9 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.9（吸收第 9 轮独立文档检视非阻塞建议；待第 10 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 9 轮独立文档检视：结论通过（无阻塞，有非阻塞建议）。v1.9 整改（本 CR 4 项）：§3.1 目标限定经 Binding `Destroy()` 后重复调用 no-op/不误清新槽，非 Binding 销毁路径按 §8.4(b) 属不支持；§5 补 `test/test_listview.cpp`/`test/test_tabcontrol.cpp` 核心直接断言行；§7/§6.2/§5 将 `CppBinding_Design.md` 刷新范围扩至 §5.6.1/§5.7.1/§5.7.3/§5.9 并要求全文件检索 `callbackUserData`/旧 `MakeControl`/`Destroy` 伪代码与旧“仅保留最新回调/vec.clear”描述；§7/§8.6 精确化 `SetCallback` 语义（每次非空调用追加槽、同事件引擎仅最新 userData 而旧槽保留至 Destroy、nullptr 仅解绑引擎不释放旧槽、Destroy 统一清理/活动槽返回后回收）；CR29002 同步完成 validate_layout 完整命令、`manual_shots` 元数据名称与缩放夹具说明（见下）。
+- 状态：设计器项 closed；引擎项 open（设计 v1.9 已吸收第 1/2/3/4/5/6/7/8/9 轮独立文档检视整改，待第 10 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.10（吸收第 10 轮独立文档检视非阻塞建议；待第 11 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 10 轮独立文档检视：结论通过（无阻塞，有非阻塞建议）。v1.10 整改：§5 `test/test_tabcontrol.cpp` 行与 §6.1 第 8 项明确 TabControl onlyChild 核心用例的 `header-height=0` 依赖 CR29002 的 `setHeaderHeight(0)` 修复——同批实施应先落 CR29002，或备选使用 `setMode(ListView::Mode::Single)`/增大 TabControl 字号使槽内数据行可命中；CR29002 同步版本与评审记录（正文无改动）。
+- 状态：设计器项 closed；引擎项 open（设计 v1.10 已吸收第 1/2/3/4/5/6/7/8/9/10 轮独立文档检视整改，待第 11 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 独立文档检视闭环（第 11 轮通过，无问题；设计 v1.11；待设计器/用户评审；未实施）
+
+- 第 11 轮独立文档检视（只读新会话）：结论 **通过（无问题，0 阻塞、0 非阻塞）**，确认第 10 轮 TabControl onlyChild 核心用例跨 CR 依赖整改闭合、备选 `setMode(ListView::Mode::Single)`/增大字号经源码核对可行、两份设计自洽且覆盖原始 CR 全部需求、版本/记录/状态/编码一致；设计升 v1.11 仅记录通过结论（设计内容无变更），可提交设计器/用户评审。
+- 状态：设计器项 closed；引擎项 open（设计 v1.11 已通过第 11 轮独立文档检视（无问题），待设计器与用户评审；未实施）。
+
+#### 2026-12-29 设计器评审（通过，无阻塞项；确认项 1 接受；用户确认进入实施）
+
+- 评审对象：引擎 `design/CR20261229001_BindingHandleLifecycle_Design.md` v1.11（第 11 轮独立文档检视通过，0 阻塞/0 非阻塞）；意见 `Temp/CR20261229001_29002_设计器设计评审意见.md`；设计器只读核对未改引擎仓库。
+- 结论：通过（无阻塞项，无新增非阻塞问题）。确认项 1：接受跨视口 `FromHandle(childHandle)` 在 owner 缓存失效/weak 过期且 `DebugValidateHandle(owner,childHandle)==0` 时返回无效 Control；设计器核对现有调用点均使用对应归属实例包装，不依赖旧“复活”语义；v1.11 正文已写明“失效缓存命中首次查询校验、erase 后再次查询走无缓存路径不校验”，设计器评审通过未提出异议。
+- 设计状态：引擎设计升 v1.12 记录评审结论/确认项（技术方案无变更）；用户确认进入实施；实施完成后补实施/验证/交付与独立代码检视记录。
+- 状态：设计器项 closed（设计器侧跟踪清理规避与回归完成）；引擎项 open（实施中；设计器评审确认项 1 接受/用户确认实施）。
+
+#### 2026-12-30 引擎实施/验证/文档/发布交付（设计 v1.13；待独立代码检视闭环）
+
+- 按设计 v1.12 完成源码：`binding/src/Impl.h`（`BindingCallbackSlot`/复合键槽表/`retiredCallbacks`/`takeCallbackSlots`/`reapRetiredCallbacks`）、`binding/src/Control.cpp`（非空 SetCallback 追加槽/`CallbackThunk` activeCalls RAII guard/`Destroy` 仅清理本 `(instance,handle)` 槽与延迟回收）、`binding/src/UICornerstone.cpp`（`MakeControlWithInstance` 存活复用/失效或 weak 过期 erase 缓存 + `DebugValidateHandle` 拒绝未复用旧句柄 + 缺符号回退/T10 存活异实例保留）、`include/ControlBase.h`（`clearAllCallbacks()` 声明）、`src/ControlBase.cpp`（`dispatchToChild` onlyChild/captured/循环派发期 `shared_ptr` 保活 + 返回附着校验写回 + `clearAllCallbacks`）、`src/UICornerstoneAPI.cpp`（`DestroyControl` 销毁前清 C 回调表）。
+- 测试：`test_listview` 100/0、`test_tabcontrol` 53/0、`test_cr_listview_header_clip` Debug 37/0 / Release 32/0、`test_fromsource_cabi` 六组合通过（均三后端 Debug/Release）；`test_release_binding_probe` SDL3 Debug/Release 142/0（SFML/raylib 构建通过，探针固定 SDL3 后端）；tools `ctest` Release 79/79、Debug 79/79；全量 SDL3 Debug 回归 125 OK / 1 FAILED（test_cr_destroy_id 90s 超时，单独复跑 11/0 通过，已知偶发）。
+- 文档/发布：`docs/appendix/binding.html`、`docs/cpp-binding.html`、`design/CppBinding_Design.md`、`design/CppBinding_UserManual.md`、`README.md` 刷新；`make_release` 更新 `release/`（299 文件/docs 192 文件一致/`UICornerstone.dll` `26b68316…`），同步设计器 submodule 299 文件 0 差异（保留 `.git`/`LICENSE`/`README.md`），headers PASS 803。
+- 状态：设计器项 closed；引擎项 open（实施/验证/文档/发布交付完成，待独立代码检视闭环）。
+
+#### 2026-12-30 第 1 轮独立代码检视整改（设计 v1.14；待第 2 轮独立代码检视闭环）
+
+- 第 1 轮独立只读代码检视结论：有阻塞问题（源码实现未发现阻塞级缺陷；全局 3 阻塞 + 6 非阻塞）；本 CR 阻塞 B1：`test_release_binding_probe` 未覆盖设计 §6.1 的 weak 过期真实点击、Button 自毁重复 Destroy/属性 no-op/多事件槽、TabControl onlyChild 槽 ListView Binding 自毁。已补齐并强化旧包装属性保持、`CHECK(true)`→可观测断言、`Control.h` 注释、ownerImpl 生命周期文档；probe **142→154**（SDL3 Debug/Release 154/0；SFML/raylib 构建通过）；`test_listview` 100/0、`test_tabcontrol` 53/0、`test_cr_listview_header_clip` Debug 49/0 / Release 44/0（三后端 Debug/Release）；`make_release`/submodule 重新同步（299 文件 0 差异、headers 803 PASS）；全量 SDL3 Debug 回归 126 OK / 0 FAILED。
+- 状态：设计器项 closed；引擎项 open（第 1 轮检视问题已整改并复测，待第 2 轮独立代码检视闭环；设计 v1.14）。
+
+#### 2026-12-30 第 2 轮独立代码检视整改（设计 v1.15；待第 3 轮独立代码检视闭环）
+
+- 第 2 轮独立只读代码检视结论：有阻塞问题（源码/测试/发布无阻塞；B1 闭合；仅 1 项文档阻塞属 CR29002 B3 整改残留）；整改：CR29002 文档命令工作目录/外部完整布局示例（见下）、`test_listview` 核心自毁用例释放测试强引用并 weak_ptr 断言派发返回后析构（100/0）、像素探针 phase 1 补 hitTestRow 36px 偏移边界（49/44）、旧失败日志清理、发布脚本历史注释告警说明；release docs/submodule 重新镜像同步（DLL 哈希 `c3a3647e…` 不变、299 文件 0 差异、headers 803 PASS）；全量 SDL3 Debug 回归 126 OK / 0 FAILED。
+- 状态：设计器项 closed；引擎项 open（第 2 轮检视问题已整改并复测，待第 3 轮独立代码检视闭环；设计 v1.15）。
+
+#### 2026-12-30 第 3 轮独立代码检视通过（无阻塞）与引擎项 closed（设计 v1.16）
+
+- 第 3 轮全新独立只读代码检视结论：**通过（无阻塞）**；确认第 2 轮阻塞/非阻塞全部闭合，源码、测试、文档、资产、发布、日志、编码一致；3 项非阻塞建议已落实（§12.3 状态行更新为最终闭环、release validator 输出留存 `Temp/validate_layout_final.log`、Release `capture: ... -> FAILED` 为既有测试内诊断非断言失败）。
+- 终态：`test_listview` 100/0、`test_tabcontrol` 53/0、`test_release_binding_probe` SDL3 Debug/Release 154/0、`test_cr_listview_header_clip` Debug 49/0 / Release 44/0（三后端 Debug/Release）；tools ctest Release/Debug 79/79；全量 SDL3 Debug 回归 126 OK / 0 FAILED；`release/` 与设计器 `subModules/UICornerstone/` 299 文件 0 差异（DLL 哈希 `c3a3647e…`/`1c02f9ae…`/`e59bd1f7…`/`df595830…`，validator `427f3fa4…`），headers 803 PASS。
+- 状态：设计器项 closed；引擎项 closed（实施/验证/文档/发布交付/独立代码检视闭环完成）。未提交/推送。
+
+#### 2026-12-30 设计器只读检视引擎实施交付通过 / 镜像同步（设计 v1.17）
+
+- 设计器对引擎实施交付只读检视（`D:\GitSpace\CornerstoneDesigner\Temp\CR20261229001_29002_引擎实施设计器检视意见.md`）结论：**通过（无阻塞问题、未发现中风险回归）**；核对 CR29001 缓存/回调槽/核心派发保活/`DestroyControl` 清表、测试、文档、`release/` 与 submodule（299 文件 0 差异、`UICornerstone.dll` `c3a3647e…`）及设计器 `DialogFocus::destroyControl`/`SetCallback`/`FromHandle` 用法兼容。
+- 镜像同步自设计器 `Temp/UICornerstone_配合修改清单_2026-12.md`：设计器项保持 closed；引擎项保持 closed。引擎侧未改源码/测试/发布产物，仅设计文档 v1.17/本镜像/history 记录追加设计器验收与检视结论。
+- 状态：设计器项 closed；引擎项 closed。
+
+### CR状态
+
+#### 设计器：closed（2026-12-29 设计器侧跟踪清理规避与回归验证完成；同日设计器评审引擎设计稿 v1.11 通过，确认项 1 接受；2026-12-30 设计器只读检视引擎实施交付通过）
+#### 引擎：closed（2026-12-30 第 3 轮独立代码检视通过（无阻塞）；设计 v1.17（引擎闭环依据 v1.16，v1.17 为设计器验收/镜像同步）；实施/验证/文档/发布交付闭环）
+
+## CR20261229002 ListView 数据区绘制未裁剪到表头下方导致滚动行覆盖/污染表头
+
+### 现状
+
+- 引擎只读核对 `src/ListView.cpp::draw()`（`D:\GitSpace\UIControls\src\ListView.cpp`）：表头多列模式先绘制表头（`m_headerBgColor` 背景、列标题文本、列分隔线），随后绘制数据行；整个控件只做了 `dev->pushClipRect(SRect(ox, oy, dr.width, dr.height))`，**数据行/行背景/单元格内容/网格线未按 `dataY = m_headerHeight * sy` 裁剪到表头下方**。
+- 数据行 y 按 `oy + dataY * sy + (i * rowH - m_scrollOffsetV * sy)` 计算；当垂直滚动偏移 `m_scrollOffsetV` 不是整行高度（滚动条平滑/非整行步进）或存在向上越界的行时，行背景、选中/悬停色、单元格文字、列/水平网格线会绘制到 `[oy, oy + dataY)` 的表头区域并覆盖表头（表头先画、数据后画）。`ListView::hitTestRow` 等命中路径已按 `dataY` 扣除表头，但绘制未对应扣除，表现为滚动时内容与表头重叠。
+- 设计器实际现象：组件部件弹窗“已声明部件”列表滚动时内容覆盖/污染表头；`#752` 先用“外部独立列标题 Label + ListView `header-height=1px`”做视觉规避，`#753` 又叠加 1px `#3C4655` Panel 遮住 1px 表头带及被裁字形/滚动行首残影。该规避只是设计器侧临时措施，仍占用 1px 交互带，应待引擎根修后恢复 ListView 原生表头。
+- 另外 `ListView::setHeaderHeight` 当前仅接受 `px > 0`，宿主若要使用“无内置表头（0px）+ 自绘表头”也无法把表头高度设为 0（`setHeaderHeight(0)` 被忽略），只能压到 1px 规避。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-29 设计器提出（用户反馈 + auto=2 实测 + 只读源码核对）
+
+- 建议/接口：请引擎修复 `ListView` 绘制裁剪与无表头模式（不改 C ABI/Binding 形态，纯内部行为）：
+  1. `ListView::draw()` 在绘制数据区（行背景/行边框/选中/悬停、单元格文本/控件、列竖网格线、水平网格线、排序/拖动/编辑相关行内绘制等）前，按实际 `dataY = multi ? m_headerHeight * sy : 0` 将裁剪区压到数据区 `SRect(ox, oy + dataY, dr.width, dr.height - dataY)`（与表头裁剪独立 push/pop），确保任何 `m_scrollOffsetV`（含半行/小数偏移、首行部分可见、底部越界）下行内容不进入表头区域，也不覆盖表头列分隔线；表头自身仍裁剪在 `[oy, oy + headerH)` 内。
+  2. 允许 `header-height = 0`（`setHeaderHeight(0)` 生效，或在多列模式下 `0` 表示不绘制表头的高度为 0 的合法模式），同步核对 `dataY`、命中测试、可见行计算、滚动条、网格线、表头分隔线/列宽拖拽命中、leadingControl 布局在 headerHeight=0 时无除零/错位；保留现有正整数/小数高度行为。
+  3. 测试/验收：引擎补 ListView 单测/像素探针——多列且 `header-height > 0`（如 26px 与 1px）、滚动偏移取整行与非整行（±0.5 行、跨首行/末行）、选中/悬停行跨越表头边界、多列竖向+水平网格线开启时，验证表头区域（含表头列分隔线）不被数据行绘制覆盖，数据区内容在边界处正确截断；`header-height=0` 时验证无表头绘制且数据区从 y=0 开始、命中/滚动/列宽拖拽正常；既有 ListView 全量/三后端测试不回归。
+- 测试/验收：设计器侧当前保留 `#752/#753` 临时规避；待引擎修复并交付 release/submodule 后，设计器同步子模块、移除外部列标题/1px 遮罩并恢复 ListView 原生表头，回归组件部件弹窗滚动与 `main_layout --strict`、auto=2。
+- 状态：设计器项 open（临时规避已上线，待引擎修复后移除并回归）；引擎项 open（待引擎确认/实施/交付）。
+
+#### 2026-12-29 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261229002_ListViewHeaderClip_Design.md` v1.0（只读核对 `src/ListView.cpp:697-922,219-277,586-588,1581-1600,1295-1302`、`src/LayoutParser.cpp:908-957`、`docs/schema/declarative-ui.schema.json:1282-1285`）。
+- 根因：`ListView::draw()` 仅有整控件 `pushClipRect`，表头先绘后数据行按 `oy + dataY*sy + (i*rowH - m_scrollOffsetV*sy)` 直接绘制，非整行/越界行覆盖表头；行 leading/cell 子控件在 `ControlImpl::draw()` 中无数据区裁剪；`setHeaderHeight` 仅接受 `px>0`，无法进入 `header-height=0` 无内置表头模式；低高度/0 高度下 `syncChildControls` 列头图标槽 `headerHeight-8` 为负，`hitTestColumnDivider` 未排除 0 高度。
+- 设计结论：`setHeaderHeight` 接受有限非负值（0 合法；负/非有限忽略），归零时清理表头 hover/拖拽/cursor 状态；`draw` 保留整控件裁剪，增加表头裁剪 `headerClip`（`headerScreenH = clamp(multi ? headerHeight*sy : 0, 0, dr.height)`）与数据裁剪 `dataClip = [oy+headerScreenH, oy+dr.height]`；数据行/背景/文本/网格在 dataClip 内，表头自身在 headerClip 内；列分隔线 inset clamp（窄表头画满高、避免反向线段），列标题低高度隐藏槽时不让位；tooltip 候选与区域求交后以交后矩形登记；子控件按原 `m_children` 顺序绘制（保留 `inheritRenderer()`），列头 leadingControl 仅在 multi+slotSize>0 可见（Single/0/低高度隐藏防命中），行 leading/cell 与编辑框用 dataClip，滚动条维持原行为；`m_headerSlotControls` 成员 O(1) 分类无每帧堆分配；MouseDown/Up/Move 显式表头守卫；`hitTestColumnDivider` 0 高度返回 -1、区间 `[0, headerHeight)`，运行时拖拽关闭但程序化列宽 API 仍可用；single 模式/正数小数高度保持。
+- 测试/文档计划：扩展 `test_listview.cpp` 属性/命中/滚动/程序化列宽/模式切换断言与 CABI checks、扩展 `test_fromsource_cabi.cpp` 无表头冒烟；新增标准 C++ 像素探针 `test/test_cr_listview_header_clip.cpp` 并显式加入 `test/CMakeLists.txt` `UI_TEST_EXECUTABLES`（26px/1px/0px、整行/半行滚动（v1.2 更正：向下为负 scrollY，见下）、选中/hover/网格/子控件/缩放/tooltip 边界等像素断言）；更新 `docs/controls/listview.html`（无表头示例、4.13.9/4.13.11、同布局对比截图 `listview-header-default.png`/`listview-header-height-0.png` 与 `listview-header-clip.png`）、properties/declarative-syntax/binding 说明、schema description、`design/ListView_Design.md`；新增 `layouts/cr_listview_header_default.json`/`cr_listview_header_height_0.json`（layouts_strict 自动校验）与 `shot_layouts/cr_listview_header_clip.json` + `manual_shots` `_wheel`；三后端 Debug/Release 全矩阵、tools 79/79 不回归；实施后由设计器移除 `#752/#753` 临时规避并联调。
+- 历史更正（v1.3）：本 v1.0 记录中 `test/CMakeLists.txt` 注册/像素探针/截图布局/布局文件/负值 scrollY 等系 v1.1/v1.2/v1.3 整改内容；v1.0 初稿尚未注册新探针且滚轮配方符号有误（见下）。
+- 状态：设计器项 open（临时规避已上线，待引擎修复后移除并回归）；引擎项 open（设计 v1.0 已输出，待独立文档检视与设计器/用户评审后实施/交付）。
+
+#### 2026-12-29 引擎设计 v1.2（吸收第 1/2 轮独立文档检视整改；待第 3 轮独立文档检视与设计器/用户评审；未实施；v1.1 为第 1 轮整改过渡稿，未单独落镜像）
+
+- 第 1 轮独立文档检视：结论有阻塞问题（CR29002 新像素探针未注册 `test/CMakeLists.txt`；另全局非阻塞含测试配方/截图/性能等）。v1.1 整改：显式将 `test_cr_listview_header_clip` 加入 `UI_TEST_EXECUTABLES`（内存 JSON/C++ API 无布局拷贝依赖）；列分隔线 inset clamp（窄表头满高）、列标题槽低高度隐藏不让位、tooltip 候选求交后登记、`m_headerSlotControls` O(1) 分类无每帧堆分配、Single/低高度/0 列头槽隐藏防命中、0 高度程序化列宽 API 仍可用、MouseDown/Up/Move 显式守卫、`ListView_Design.md` 与 4.13.9/4.13.11 更新计划。
+- 第 2 轮独立文档检视：结论有阻塞问题（③滚轮 `scrollY` 符号写反：`ListView.cpp` 为 `offset - scrollY*rowHeight*3`，正值从 0 被 clamp 不滚动；④缺第 1 轮检视留痕/版本；另非阻塞含 1px 标题残影、tooltip Release 不可用、网格线颜色、Binding 路径、截图布局/外部 Label、回归脚本路径、0 高度列宽语义确认等）。v1.2 整改：统一负值滚动配方（`scrollY=-1`→72px 整行、`-0.5`→36px 1.5 行、`-2`→144px；像素探针/`_wheel` 截图/镜像/history 一致）；表头元素垂直定位改用 `headerScreenH`，`hfh > headerScreenH`（如 1px）跳过标题/箭头/阴影仅绘背景/分隔线；tooltip 边界断言仅 Debug（Release `Debug_SetMousePosition` 返回 0）；网格线按实际固定默认色采样、header=0 子用例关 gridlines；`test_release_binding_probe` 补 Binding `header-height=0` roundtrip；对比截图使用仅 `header-height` 差异的无外部 Label 同布局对，外部自绘表头另设 `layouts/cr_listview_header_external.json`；`manual_shots` 明确 `doc.erase("_wheel")` 与事件载荷 `delta@data+0/x@data+4/y@data+8`；`layout` strict 布局新增 default/height0/external；回归脚本路径差异（`run_regression.sh` 硬编码 `build/test/Debug`）改按实际 `build/sdl3/test/Debug` 等价扫描并在验收确认新 exe 输出；手册新增编号 4.13.12；列宽语义列为待设计器确认项；补记两轮检视记录/版本。
+- 状态：设计器项 open（临时规避已上线，待引擎修复后移除并回归）；引擎项 open（设计 v1.2 已吸收第 1/2 轮独立文档检视整改，待第 3 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.3（吸收第 3 轮独立文档检视整改；待第 4 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 3 轮独立文档检视：全局 3 阻塞均属 CR29001/历史记录，本 CR 无新阻塞；非阻塞整改：`m_gridlineColor` 行号改 `include/ListView.h:337`；表头/数据同色竖线增加 y 范围几何断言（分隔线仅在 inset 区间，表头带顶/底为背景色，数据竖线仅 dataClip 内）；补正向滚动 `scrollY=+0.5`（72→36px）与从 0 向上 clamp 为 0；`test_listview` 命中/列宽/槽可见断言改用已 `create()` 实例（不依赖未创建 `g_probe`）；行 leading/cell/编辑框 tooltip 候选绘制用 `pushCandidateClipRect(dataClip)`/`popCandidateClipRect`、列头 leadingControl 用 headerClip，补 tooltip 边界断言；`headerSlotVisible` 纳入 `m_rect.height>0`/`scaleY>0`；`docs/assets/controls/README.md` 登记新截图/布局与 `_wheel` 元数据白名单；§9 验收措辞与正文/设计器确认项统一（0 高度运行时拖拽关闭、程序化列宽 API 正常）；v1.1 阻塞计数口径改为“全局 3（本 CR 1）”；升 v1.3 并补第 3 轮记录。
+- 状态：设计器项 open（临时规避已上线，待引擎修复后移除并回归）；引擎项 open（设计 v1.3 已吸收第 1/2/3 轮独立文档检视整改，待第 4 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.4（吸收第 4 轮独立文档检视整改；待第 5 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 4 轮独立文档检视：1 阻塞属 CR29001 §3.2 范围矛盾，本 CR 无阻塞；非阻塞整改：`headerSlotVisible` 明确 `headerScreenH>0` 仅为必要条件（1..8px 槽不显示）；`m_headerSlotControls` 改 `std::unordered_set` 平均 O(1)；像素几何断言按半开区间明确（26px 线色 y=2..23、顶/底背景 y=0..1/24..25、数据 y>=26；1px 仅 y=0 表头，y=1 起数据）；`shot_layouts/README.md` 改为更新现有文件。
+- 状态：设计器项 open；引擎项 open（设计 v1.4 已吸收第 1/2/3/4 轮独立文档检视整改，待第 5 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.5（吸收第 5 轮独立文档检视整改；待第 6 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 5 轮独立文档检视：全局 1 阻塞属 CR29001 §3.2 范围矛盾；本 CR 无阻塞；非阻塞整改：N1 头部约束补全 `include/ListView.h`/测试/布局/截图脚本/文档/schema/release 范围并新增发布交付计划（§5 发布行 + §6.4：三后端六组合构建 → `make_release` 更新 release DLL/头/手册/截图/schema → `check_release_headers.py` PASS/内容核对 → 仅经交付通道同步设计器 `subModules/UICornerstone` 记录哈希差异 → 设计器移除 `#752/#753` 联调）；N2 表头裁剪区按半开 `[oy,oy+headerH)` 表述，`drawLine` 端点由后端决定，断言线色仅取内部 y=2..23、顶部背景 y=0..1、底部背景 y=25（y=24 不硬断言或须三后端校准）；§9 验收补发布交付；requirements 去多余空行并注明 v1.1 为第 1 轮整改过渡稿未单独落镜像（并入 v1.2 记录）。
+- 状态：设计器项 open；引擎项 open（设计 v1.5 已吸收第 1/2/3/4/5 轮独立文档检视整改，待第 6 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.6（吸收第 6 轮独立文档检视整改；待第 7 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 6 轮独立文档检视：全局 2 阻塞均属 CR29001；本 CR 无阻塞，非阻塞整改：§6.2 表头扫描排除列右缘分隔线 x 列并补单元格文本/阴影色，列分隔线仅按几何断言检验（避免同色同 x 误判）；§6.4 明确沿用既有交付通道保留子模块 `.git`/`LICENSE`/`README.md`，同步后 `python testing_scripts/check_release_headers.py --submodule-root D:\GitSpace\CornerstoneDesigner\subModules\UICornerstone` PASS；§3.2 single 正常路径不变 + Multi→Single 残留列头槽按 §4.1 修正隐藏；约束/§5 明确 `src/LayoutParser.cpp` 仅允许注释/核对不改行为；校正 `cellRectLocal` 行号引用 `1496-1515`。
+- 状态：设计器项 open；引擎项 open（设计 v1.6 已吸收第 1/2/3/4/5/6 轮独立文档检视整改，待第 7 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.7（吸收第 7 轮独立文档检视整改；待第 8 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 7 轮独立文档检视：1 阻塞属本 CR §10 v1.6 修订记录被真实换行拆断且残留 CR29001 T10 引用；非阻塞整改：§10 v1.6 合并为单行完整表格并删除 T10 残留，补 v1.7 行；§5/§6.4/v1.6 命令改为完整 `python testing_scripts/check_release_headers.py --submodule-root D:\GitSpace\CornerstoneDesigner\subModules\UICornerstone`；§4.1 列头标题让位公式改为按 X 缩放 `tx = x + (kTextLeftPad + slotSize + kIconSlotInset) * sx`，§6.2 增 `xScale=2/yScale=1` 非等比缩放断言；§6.2 补列右缘分隔线 x 列在 y=0..1/25 也须为表头背景色断言；1px 表头断言先三后端实测校准 `drawLine` 端点（允许线色/背景色之一但不得为数据像素，记录校准结果）。
+- 状态：设计器项 open；引擎项 open（设计 v1.7 已吸收第 1/2/3/4/5/6/7 轮独立文档检视整改，待第 8 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.8（吸收第 8 轮独立文档检视非阻塞建议；待第 9 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 8 轮独立文档检视：结论通过（无阻塞），另 4 项非阻塞建议（本 CR 1 项）：§6.3 校验命令改为实际构建产物 `build/tools/Debug/validate_layout.exe --strict ...`（Release 对应 `build/tools/Release/validate_layout.exe`），避免源码路径 `tools/validate_layout` 误用；§11 第 7 轮非阻塞计数口径统一为全局 7 项（本 CR 4 项）。
+- 状态：设计器项 open；引擎项 open（设计 v1.8 已吸收第 1/2/3/4/5/6/7/8 轮独立文档检视整改，待第 9 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.9（吸收第 9 轮独立文档检视非阻塞建议；待第 10 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 9 轮独立文档检视：结论通过（无阻塞，有非阻塞建议）。v1.9 整改（本 CR 3 项）：§6.3 校验命令补 `--schema=docs/schema/declarative-ui.schema.json --property-names=build/tools/generated/PropertyNames.h` 及 `ctest -R layouts_strict` 入口，实际可执行；§5/§7 将不存在的 `_manual` 元数据名称改为 `manual_shots` 探针元数据列表/白名单；§6.2 `xScale=2/yScale=1` 子用例明确 `header-height` 足够大（如 52px）或调小字号以保证 `hfh <= headerScreenH` 标题可观测。
+- 状态：设计器项 open；引擎项 open（设计 v1.9 已吸收第 1/2/3/4/5/6/7/8/9 轮独立文档检视整改，待第 10 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 引擎设计 v1.10（吸收第 10 轮独立文档检视非阻塞建议；待第 11 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 10 轮独立文档检视：结论通过（无阻塞，有非阻塞建议）；唯一非阻塞属 CR29001（其 TabControl onlyChild 核心用例依赖本 CR `header-height=0` 先落，已在 CR29001 §5/§6.1 补同批实施顺序与 `setMode(Single)`/大字号备选）；本 CR 正文无改动，仅同步版本与评审记录。
+- 状态：设计器项 open；引擎项 open（设计 v1.10 已吸收第 1/2/3/4/5/6/7/8/9/10 轮独立文档检视整改，待第 11 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-29 独立文档检视闭环（第 11 轮通过，无问题；设计 v1.11；待设计器/用户评审；未实施）
+
+- 第 11 轮独立文档检视（只读新会话）：结论 **通过（无问题，0 阻塞、0 非阻塞）**；本 CR 正文无变更，同步通过结论与评审状态，可提交设计器/用户评审。
+- 状态：设计器项 open；引擎项 open（设计 v1.11 已通过第 11 轮独立文档检视（无问题），待设计器与用户评审；未实施）。
+
+#### 2026-12-29 设计器评审（通过，无阻塞项；确认项 2 接受；用户确认进入实施）
+
+- 评审对象：引擎 `design/CR20261229002_ListViewHeaderClip_Design.md` v1.11（第 11 轮独立文档检视通过，0 阻塞/0 非阻塞）；意见 `Temp/CR20261229001_29002_设计器设计评审意见.md`；设计器只读核对 `src/ListView.cpp`、`include/ListView.h`、`src/LayoutParser.cpp`、`Tooltip` API，未改引擎仓库。
+- 结论：通过（无阻塞项，无新增非阻塞问题）。确认项 2：接受 `header-height=0` 时 `ListViewHitTestColumnDivider` 返回 -1、运行时表头分隔线拖拽关闭；外部自绘表头由调用方命中并调用程序化列宽 API（`ListViewSetColumnWidth`/`ListViewBeginColumnResize/Update/End`）；原生表头 `header-height>0`（含默认 28）分隔线 hover/拖拽保持正常，满足 CR“列宽拖拽正常”。设计器交付后将移除组件部件弹窗 `#752/#753` 外部列标题与 1px 遮罩，恢复 ListView 原生表头并回归部件弹窗滚动、`main_layout --strict`、Debug/Release auto=2 及 release 重打包。
+- 设计状态：引擎设计升 v1.12 记录评审结论/确认项（技术方案无变更）；用户确认进入实施；实施完成后补实施/验证/交付与独立代码检视记录。
+- 状态：设计器项 open（设计器评审通过，确认项 2 接受；待引擎交付后移除临时规避并回归）；引擎项 open（实施中）。
+
+#### 2026-12-30 引擎实施/验证/文档/截图/schema/发布交付（设计 v1.13；待独立代码检视闭环）
+
+- 按设计 v1.12 完成源码：`include/ListView.h` 新增私有 `m_headerSlotControls`；`src/ListView.cpp` 的 `setHeaderHeight` 接受有限非负值（0 合法，负/NaN/Inf 忽略）并在归零时清 hover/拖拽/光标，`draw()` 以 `headerClip`/`dataClip` 分层裁剪（表头低高度跳过标题/箭头/阴影、列分隔线 inset clamp、数据行/网格/行子控件/编辑框/tooltip 按数据裁剪、列头槽按分类与 `headerSlotVisible` 隐藏、标题让位按 X 缩放），Mouse 表头守卫与 `hitTestColumnDivider` 0 高度返回 -1/区间 `[0,height)`，程序化列宽 API 保持可用；`src/LayoutParser.cpp` 核对无需改动。未改 C ABI/Binding 形态/`PropertyNames.h`。
+- 测试：`test_listview` 100/0、`test_tabcontrol` 53/0、`test_cr_listview_header_clip` Debug 37/0 / Release 32/0、`test_fromsource_cabi` 六组合通过（SDL3/SFML/raylib Debug/Release）、`test_release_binding_probe` SDL3 Debug/Release 142/0；tools `ctest` Release/Debug 均 79/79（`layouts_strict` 含 `cr_listview_header_default/height_0/external`）；全量 SDL3 Debug 回归 125 OK / 1 FAILED（test_cr_destroy_id 90s 超时，单独复跑 11/0 通过，已知偶发）。
+- 文档/截图/schema：`docs/controls/listview.html`（4.13.12 + 三张 720×340 实际引擎截图 + `header-height` 0 语义）、`docs/appendix/{properties,declarative-syntax,binding,capi}.html`、`docs/cpp-binding.html`、`docs/assets/controls/README.md`、`testing_scripts/shot_layouts/README.md`、`design/ListView_Design.md`、`design/API_Mapping_Table.md`、`README.md` 刷新；新增 `layouts/cr_listview_header_{default,height_0,external}.json` 与 `testing_scripts/shot_layouts/cr_listview_header_clip.json`、`manual_shots` `_wheel`；`docs/schema/declarative-ui.schema.json` `header-height` 说明更新并由 `release/tools/validate_layout.exe --strict` 校验 3 个新布局 PASS。
+- 发布：`make_release` 更新 `release/`（299 文件/docs 192 文件一致/DLL 哈希见 CR29001 记录），同步设计器 submodule 299 文件 0 差异（保留 `.git`/`LICENSE`/`README.md`），headers PASS 803；设计器可移除 `#752/#753` 联调。
+- 状态：设计器项 open（待移除 `#752/#753` 并回归关闭）；引擎项 open（实施/验证/文档/发布交付完成，待独立代码检视闭环）。
+
+#### 2026-12-30 第 1 轮独立代码检视整改（设计 v1.14；待第 2 轮独立代码检视闭环）
+
+- 第 1 轮独立只读代码检视结论：有阻塞问题（源码无阻塞缺陷；全局 3 阻塞 + 6 非阻塞）；本 CR 阻塞 B2：像素探针缺 1px 分隔线 x 列/`header-height > 控件高`/顶部正向滚轮 clamp/末行 vMax clamp（新增 phase 10→13；Debug **37→49**、Release **32→44**，三后端六组合通过）；阻塞 B3：`docs/controls/listview.html` 4.13.12 补外部表头示例、C++/C ABI/C++ Binding 最小示例与 `manual_shots` 截图命令、4.13.4 槽宽 clamp，`docs/cpp-binding.html` 补 CR29002 说明；非阻塞 ownerImpl 生命周期/CHECK(true) 已整改；`test_listview` 100/0、`test_tabcontrol` 53/0、probe SDL3 154/0；`make_release`/submodule 重新同步；全量 SDL3 Debug 回归 126 OK / 0 FAILED。
+- 状态：设计器项 open（待移除 `#752/#753` 并回归关闭）；引擎项 open（第 1 轮检视问题已整改并复测，待第 2 轮独立代码检视闭环；设计 v1.14）。
+
+#### 2026-12-30 第 2 轮独立代码检视整改（设计 v1.15；待第 3 轮独立代码检视闭环）
+
+- 第 2 轮独立只读代码检视结论：有阻塞问题（源码/测试/发布无阻塞；B2 闭合；1 文档阻塞属本 CR B3 整改残留）；整改：`docs/controls/listview.html` 4.13.12 截图命令工作目录改为 `testing_scripts/shot_layouts/`、外部表头示例替换为与 `layouts/cr_listview_header_external.json` 逐键一致的完整可加载 JSON（经 JSON 解析相等校验）、`release/docs`/submodule 重新镜像同步（DLL/tools 哈希不变）；像素探针 phase 1 补 hitTestRow 36px 偏移边界（保持 Debug 49/0、Release 44/0）；旧失败日志清理/发布脚本告警说明/`test_listview` 强引用释放见 CR29001 记录；全量 SDL3 Debug 回归 126 OK / 0 FAILED。
+- 状态：设计器项 open（待移除 `#752/#753` 并回归关闭）；引擎项 open（第 2 轮检视问题已整改并复测，待第 3 轮独立代码检视闭环；设计 v1.15）。
+
+#### 2026-12-30 第 3 轮独立代码检视通过（无阻塞）与引擎项 closed（设计 v1.16）
+
+- 第 3 轮全新独立只读代码检视结论：**通过（无阻塞）**；确认第 2 轮文档阻塞（4.13.12 命令工作目录、外部完整可加载 JSON 与 `layouts/cr_listview_header_external.json` 逐键一致）及非阻塞（phase 1 hitTestRow 边界、旧失败日志清理、发布脚本告警说明、`test_listview` 强引用释放）全部闭合；最终记录/源码/测试/资产/发布/日志/编码一致；3 项非阻塞建议已落实（状态行最终闭环、validator 输出留存 `Temp/validate_layout_final.log`、Release `capture` 诊断说明）。
+- 终态：三后端 Debug/Release `test_cr_listview_header_clip` Debug 49/0 / Release 44/0、`test_listview` 100/0、`test_tabcontrol` 53/0、`test_release_binding_probe` SDL3 154/0；tools ctest 79/79；全量 SDL3 Debug 回归 126 OK / 0 FAILED；`release/`（299 文件/docs 192 一致/headers 803 PASS）与设计器 submodule 0 差异；设计器可移除 `#752/#753` 并回归关闭。
+- 状态：设计器项 open（待移除 `#752/#753` 并回归）；引擎项 closed（实施/验证/文档/截图/schema/发布交付/独立代码检视闭环完成）。未提交/推送。
+
+#### 2026-12-30 设计器只读检视引擎实施交付通过 + 移除 #752/#753 恢复原生表头并 closed（设计 v1.17）
+
+- 设计器对引擎实施交付只读检视结论：**通过（无阻塞问题、未发现中风险回归）**（`D:\GitSpace\CornerstoneDesigner\Temp\CR20261229001_29002_引擎实施设计器检视意见.md`）；核对 ListView 分层裁剪/低高度表头/`header-height=0`/列头槽隐藏/命中与程序化列宽/子控件与 tooltip 裁剪/测试/文档截图/schema/`release/` 与 submodule（299 文件 0 差异、`UICornerstone.dll` `c3a3647e…`）均通过。
+- 设计器实施（只读核对自设计器报告与 `Temp/UICornerstone_配合修改清单_2026-12.md`，引擎未写入设计器仓库）：`src/CanvasPane.cpp` 移除外部三列 Label、`header-height=1` 覆盖与 1px 遮罩 Panel，部件列表改为 `ListView(20, 520, 560, 132)` 默认 28px 原生表头；`include/Designer/CanvasPane.h` 移除 `m_compPartsHeaderCover`；m3 断言更新为原生表头高度≥28、列表高度≥120（计数保持 1693）；`docs/13-components.html` 更新并同步 release/docs；设计器 history 追加 #756。
+- 设计器验证（设计器报告）：Debug/Release 构建零警告；Debug/Release/发布包 auto=2 **1693/0**；Debug auto=3 REPORT-OK；Debug auto=4/5/6/7 **98/0、23/0、47/0、17/0**；`layouts/main_layout.json --strict` PASS；发布包重打包 `CornerstoneDesigner.exe` SHA-256 `3ef9b10e07676ab6603ffb67990662e16bdd6f8f4d0429530bdd7157ea7d9598`、`UICornerstone.dll` `c3a3647e…` 与引擎 release/submodule 一致、release/docs 与 docs 一致；设计器本轮任务报告：独立代码检视、独立文档检视均通过（无阻塞项）。
+- 镜像同步：引擎 requirements/设计文档 v1.17/history 记录设计器项 **closed**、引擎项 closed；设计器低风险观察转为后续事项（引擎根目录 0 字节未跟踪文件已清理）；未改引擎源码/测试/发布产物，未提交/推送。
+- 状态：设计器项 closed；引擎项 closed。
+
+### CR状态
+
+#### 设计器：closed（2026-12-30 引擎交付只读检视通过、移除 #752/#753 临时规避并恢复 ListView 原生表头，Debug/Release/发布包 auto=2 1693/0 与 Debug auto=3、Debug auto=4/5/6/7、strict、release 重打包通过）
+#### 引擎：closed（2026-12-30 第 3 轮独立代码检视通过（无阻塞）；设计 v1.17（引擎闭环依据 v1.16，v1.17 为设计器验收/镜像同步）；实施/验证/文档/发布交付闭环）

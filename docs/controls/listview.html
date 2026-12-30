@@ -48,7 +48,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 <tr><td><code>mode</code></td><td><code>kMode</code></td><td>Enum</td><td><code>kModeMulti</code></td><td><code>kModeMulti</code>（Report）/ <code>kModeSingle</code>（ListBox）</td></tr>
 <tr><td><code>multi-select</code></td><td><code>kMultiSelect</code></td><td>Bool</td><td>true</td><td>Ctrl 多选</td></tr>
 <tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td><td>初始选中行</td></tr>
-<tr><td><code>row-height</code> / <code>header-height</code></td><td><code>kRowHeight</code> / <code>kHeaderHeight</code></td><td>Float</td><td>24 / 28</td><td>行高/列头高</td></tr>
+<tr><td><code>row-height</code> / <code>header-height</code></td><td><code>kRowHeight</code> / <code>kHeaderHeight</code></td><td>Float</td><td>24 / 28</td><td>行高/列头高（<code>header-height</code> 有限非负；0=无内置表头；负值/NaN/Inf 忽略；CR20261229002）</td></tr>
 <tr><td><code>header-text</code></td><td><code>kHeaderText</code></td><td>Color</td><td>(200,200,205)</td><td>列头文字色（控件级；P0-56）</td></tr>
 <tr><td><code>header-background</code></td><td><code>kHeaderBackground</code></td><td>Color</td><td>(45,45,52)</td><td>列头背景色（控件级；P0-56）</td></tr>
 <tr><td><code>header-shadow</code> / <code>header-shadow-offset-x/y</code></td><td><code>kHeaderShadow</code> / <code>kHeaderShadowOffsetX/Y</code></td><td>Color / Float</td><td>— / 1,1</td><td>列头文字阴影（未设色=不绘制；P0-56）</td></tr>
@@ -76,7 +76,7 @@ UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
 <tr><td><code>onColumnSort</code></td><td><code>kEventColumnSort</code>（<code>"column-sort"</code>）</td><td>列头排序点击（可排序列）</td><td>grid{row=列索引, col=升序 1 / 降序 0}</td></tr>
 </table>
 <h2>4.13.4 leadingControl</h2><p>列头图标（<code>setColumnLeadingControl</code>）、行首图标（<code>setRowLeadingControl</code>）、单元格控件（<code>setCellLeadingControl</code>）——任意控件，自动挂树定位。</p>
-<p class="note">列 <code>leadingControl</code> 位于表头左侧图标区（<code>columnX + kTextLeftPad</code>，槽宽 = <code>header-height - 8</code>），不是独立列；列标题文本会为它让位。截图中第一列左上角的“C”就是该列的表头前置槽。</p>
+<p class="note">列 <code>leadingControl</code> 位于表头左侧图标区（<code>columnX + kTextLeftPad</code>，槽宽 = <code>max(0, header-height - 8)</code>；<code>header-height&lt;=8</code> 或 single 模式隐藏），不是独立列；列标题文本会为它让位。截图中第一列左上角的“C”就是该列的表头前置槽。</p>
 
 
 
@@ -191,11 +191,13 @@ ui->ListViewGetEditingCell(lv, row, col, readOnly);</code></pre>
 <h2>4.13.9 设计态列宽手势 API（P0-113 / CR20261101003）</h2>
 <table>
 <tr><th>API</th><th>说明</th></tr>
-<tr><td><code>ListViewHitTestColumnDivider(lv, x, y)</code></td><td>multi 表头分隔线命中（**8px** 半宽，与运行时同判定）；返回列索引/-1；纯查询不改光标；最后一列支持可见右边界命中</td></tr>
+<tr><td><code>ListViewHitTestColumnDivider(lv, x, y)</code></td><td>multi 表头分隔线命中（**8px** 半宽，与运行时同判定）；返回列索引/-1；纯查询不改光标；最后一列支持可见右边界命中；<code>header-height=0</code> 时恒返回 -1</td></tr>
 <tr><td><code>ListViewBeginColumnResize(lv, col, x)</code> / <code>UpdateColumnResize(lv, x)</code> / <code>EndColumnResize(lv, commit)</code> / <code>CancelColumnResize(lv)</code></td><td>引擎拥有命中/宽度/会话；设计器转发局部逻辑坐标并持久化模型</td></tr>
 <tr><td><code>ListViewSetColumnResizeCursor(lv, active)</code></td><td>设计态光标：1=EW 左右双箭头；0=恢复默认（隐藏/禁用时也允许，但仅当前 owner 生效，非 owner 不覆盖其它控件/ListView 光标）；运行时自动管理 hover 光标与 owner 仲裁</td></tr>
 </table>
 <p>事件：<code>column-resize-begin/changed/ended</code>，载荷 <code>resize{col,oldWidth,newWidth,canceled}</code>；<code>changed</code> 仅在宽度实际变化时发，成功 Begin 后 <code>ended</code> 恰好一次。坐标口径：<code>local = (screen - getDrawRect().left/top) / getScaleX/Y()</code>（已含水平滚动偏移，不含 DPI）。</p>
+<p class="note"><b>CR20261229002 <code>header-height=0</code> 语义：</b><code>header-height</code> 接受有限非负值（0 合法；负值/NaN/Inf 忽略并保持旧值）。0 高度时无内置表头（不绘制表头背景/标题/排序箭头/分隔线/列头 tooltip，数据区从 y=0 开始），<code>ListViewHitTestColumnDivider</code> 返回 -1，运行时表头分隔线 hover/拖拽关闭；外部自绘表头由调用方命中并调用程序化列宽 API（<code>ListViewSetColumnWidth</code> 或 <code>ListViewBegin/Update/EndColumnResize</code>）。原生表头 <code>header-height&gt;0</code>（含默认 28）的分隔线 hover/拖拽保持正常。</p>
+<p class="note"><b>CR20261229002 裁剪保证：</b>表头与数据区使用独立裁剪：数据行背景/边框/选中/悬停/单元格文本阴影/竖向与水平网格线/行子控件/内嵌编辑框均裁剪到表头下方，任何滚动偏移（含半行/小数偏移）不覆盖表头；表头标题/排序箭头/列头槽/阴影裁剪在表头带内；1px 等低高度表头跳过标题/阴影/箭头，列分隔线满高；列头 <code>leadingControl</code> 槽在 <code>header-height&lt;=8</code>、0 高度或 single 模式隐藏且无负尺寸。</p>
 <pre><code>int col = ui->ListViewHitTestColumnDivider(lv, lx, ly);
 if (col >= 0) {
     ui->ListViewSetColumnResizeCursor(lv, true);
@@ -222,8 +224,109 @@ ui->ListViewClearCellControl(lv, 0, 0);</code></pre>
 
 <h2>4.13.11 行/列前置槽（CR20261121001）</h2>
 <p style="text-align:center"><img src="../assets/controls/listview-slot.png" alt="ListView 列头槽、行前置槽与单元格控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。</p>
+<p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。列头槽仅在 <code>multi</code> 且 <code>header-height&gt;8</code>（槽尺寸 &gt; 0）、控件高度/纵向缩放有效时显示，否则隐藏且不产生负尺寸（CR20261229002）。</p>
 <p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
+<h2>4.13.12 表头/数据裁剪与 header-height=0 无表头示例（CR20261229002）</h2>
+<p>默认 28px 原生表头：表头先绘、数据区严格裁剪在表头下方；滚动（含半行偏移）不会覆盖表头。</p>
+<p style="text-align:center"><img src="../assets/controls/listview-header-default.png" alt="ListView 默认 28px 原生表头与数据区（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>header-height=0</code>：同布局仅将表头高度设为 0，不绘制内置表头，数据从 y=0 开始（外部自绘表头可另行放置 Label 行）。</p>
+<p style="text-align:center"><img src="../assets/controls/listview-header-height-0.png" alt="ListView header-height=0 无内置表头（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p>部分滚动（<code>_wheel</code> 注入 <code>scrollY=-0.5</code>，1.5 行偏移）：数据行在表头下沿正确截断。</p>
+<p style="text-align:center"><img src="../assets/controls/listview-header-clip.png" alt="ListView 半行滚动时表头/数据裁剪效果（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p>外部自绘表头完整示例（与 <code>layouts/cr_listview_header_external.json</code> 逐键一致，可直接通过 <code>validate_layout --strict</code> / <code>LoadLayout</code> 加载）：顶部三个 Label 作为列标题，下方 ListView <code>header-height:0</code>，含主题/颜色/网格线/选中行与 6 行数据。</p>
+<pre><code>{
+  "version": "1.0",
+  "theme": {
+    "styles": [
+      {
+        "selector": "panel#root",
+        "declarations": {
+          "background": "#10151E"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
+      "children": [
+        {
+          "type": "label",
+          "id": "extHeadName",
+          "rect": { "x": 24, "y": 24, "w": 280, "h": 28 },
+          "caption": "Name",
+          "colors": { "text": { "normal": "#E6EDF7" } }
+        },
+        {
+          "type": "label",
+          "id": "extHeadType",
+          "rect": { "x": 304, "y": 24, "w": 220, "h": 28 },
+          "caption": "Type",
+          "colors": { "text": { "normal": "#E6EDF7" } }
+        },
+        {
+          "type": "label",
+          "id": "extHeadSize",
+          "rect": { "x": 524, "y": 24, "w": 172, "h": 28 },
+          "caption": "Size",
+          "colors": { "text": { "normal": "#E6EDF7" } }
+        },
+        {
+          "type": "list-view",
+          "id": "headerExternalListView",
+          "rect": { "x": 24, "y": 52, "w": 672, "h": 264 },
+          "header-height": 0,
+          "row-height": 30,
+          "gridlines": true,
+          "horizontal-gridlines": true,
+          "colors": {
+            "background": { "normal": "#1A202A" },
+            "border": { "normal": "#3A4454" },
+            "text": { "normal": "#DCE5F2" }
+          },
+          "columns": [
+            { "title": "Name", "width": 280 },
+            { "title": "Type", "width": 220 },
+            { "title": "Size", "width": 172 }
+          ],
+          "rows": [
+            { "id": "r1", "cells": [{ "text": "main.cpp" }, { "text": "C++ source" }, { "text": "2.1 KB" }] },
+            { "id": "r2", "cells": [{ "text": "build.bat" }, { "text": "Batch script" }, { "text": "512 B" }] },
+            { "id": "r3", "cells": [{ "text": "logo.svg" }, { "text": "Vector image" }, { "text": "8 KB" }] },
+            { "id": "r4", "cells": [{ "text": "readme.md" }, { "text": "Document" }, { "text": "3 KB" }] },
+            { "id": "r5", "cells": [{ "text": "app.exe" }, { "text": "Executable" }, { "text": "96 KB" }] },
+            { "id": "r6", "cells": [{ "text": "config.json" }, { "text": "JSON data" }, { "text": "1.2 KB" }] }
+          ],
+          "selected-index": 0
+        }
+      ]
+    }
+  ]
+}</code></pre>
+<pre><code>/* C++ */
+auto lv = std::make_shared&lt;ListView&gt;(nullptr, SRect(24, 52, 672, 264));
+lv-&gt;addColumn("Name", 280.f);
+lv-&gt;addRow("r1", {"main.cpp"});
+lv-&gt;setHeaderHeight(0.f);   // 0=无内置表头；负值/NaN/Inf 忽略并保持原值
+
+/* C ABI */
+UIControlHandle lv = UICornerstone_CreateListView(instance, 24, 52, 672, 264, 1.0f, 1.0f);
+UICornerstone_SetFloat(instance, lv, "header-height", 0.0f);
+UICornerstone_ListViewAddColumn(instance, lv, "Name", 280.0f, 0);
+const char* cells[] = { "main.cpp" };
+UICornerstone_ListViewAddRow(instance, lv, "r1", 1, cells);
+
+/* C++ Binding */
+Control lv = ui-&gt;CreateListView(24.0f, 52.0f, 672.0f, 264.0f);
+lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f);
+ui-&gt;ListViewAddColumn(lv, "Name", 280.0f);</code></pre>
+<p>可复现布局：<code>layouts/cr_listview_header_default.json</code> / <code>layouts/cr_listview_header_height_0.json</code>（仅 <code>header-height</code> 28 vs 0 差异，无外部 Label）；外部自绘表头示例 <code>layouts/cr_listview_header_external.json</code>；部分滚动截图布局 <code>testing_scripts/shot_layouts/cr_listview_header_clip.json</code>（<code>_wheel</code> 元数据由 <code>manual_shots</code> 剥除并经真实 UI 滚轮事件注入）。</p>
+<p>截图复现命令（在 <code>testing_scripts/shot_layouts/</code> 目录下运行已编译的 <code>manual_shots</code>；输出 BMP 转 PNG 后覆盖 <code>docs/assets/controls/</code>）：</p>
+<pre><code>manual_shots ../../layouts/cr_listview_header_default.json listview-header-default.bmp 720 340
+manual_shots ../../layouts/cr_listview_header_height_0.json listview-header-height-0.bmp 720 340
+manual_shots cr_listview_header_clip.json listview-header-clip.bmp 720 340</code></pre>
 <div class="chapter-nav">
   <a href="label.html">← 4.12 Label</a>
   <a href="luotiani.html">下一节：4.14 LuotiAni（动画） →</a>

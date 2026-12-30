@@ -443,6 +443,111 @@ UICORNERSTONE_API int               UICornerstone_SetControlId(UIInstance instan
 typedef void (*UIActionCallback)(UIControlHandle ctl, void* userData);
 UICORNERSTONE_API void UICornerstone_RegisterAction(UIInstance instance, const char* name, UIActionCallback cb, void* userData);
 
+/* ============ CR20261228001：实例级组件包与映射表 ============ */
+#define UI_COMPONENT_PACKAGE_MAX_BYTES            16777216u
+#define UI_COMPONENT_MAP_MAX_BYTES                4194304u
+#define UI_COMPONENT_JSON_MAX_DEPTH               64
+#define UI_COMPONENT_MAX_COMPONENTS               1024
+#define UI_COMPONENT_MAX_CONTROL_NODES            16384
+#define UI_COMPONENT_MAX_PARTS                    1024
+#define UI_COMPONENT_MAX_PARTS_DEPTH              8
+#define UI_COMPONENT_MAP_MAX_GROUPS               1024
+#define UI_COMPONENT_MAP_MAX_ENTRIES              4096
+#define UI_COMPONENT_MAX_PACKAGES_PER_INSTANCE    256
+#define UI_COMPONENT_MAX_BINDINGS_PER_INSTANCE    4096
+
+typedef enum {
+    UI_COMPONENT_OK = 0,
+    UI_COMPONENT_ERR_INVALID_ARGUMENT = 1,
+    UI_COMPONENT_ERR_WRONG_THREAD = 2,
+    UI_COMPONENT_ERR_IO = 3,
+    UI_COMPONENT_ERR_LIMIT = 4,
+    UI_COMPONENT_ERR_JSON_SYNTAX = 5,
+    UI_COMPONENT_ERR_JSON_DUPLICATE_KEY = 6,
+    UI_COMPONENT_ERR_JSON_DEPTH = 7,
+    UI_COMPONENT_ERR_FORMAT = 8,
+    UI_COMPONENT_ERR_VERSION = 9,
+    UI_COMPONENT_ERR_META = 10,
+    UI_COMPONENT_ERR_IDENTITY = 11,
+    UI_COMPONENT_ERR_COMPONENTS = 12,
+    UI_COMPONENT_ERR_NAME_INVALID = 13,
+    UI_COMPONENT_ERR_TEMPLATE_ROOT = 14,
+    UI_COMPONENT_ERR_PROPS = 15,
+    UI_COMPONENT_ERR_PARTS = 16,
+    UI_COMPONENT_ERR_REFERENCE = 17,
+    UI_COMPONENT_ERR_DEPENDENCY_CYCLE = 18,
+    UI_COMPONENT_ERR_CONTENT_HASH_CONFLICT = 19,
+    UI_COMPONENT_ERR_MAP_STRUCTURE = 20,
+    UI_COMPONENT_ERR_DUPLICATE_PACKAGE_GROUP = 21,
+    UI_COMPONENT_ERR_PACKAGE_NOT_LOADED = 22,
+    UI_COMPONENT_ERR_PACKAGE_VERSION_MISMATCH = 23,
+    UI_COMPONENT_ERR_UNKNOWN_COMPONENT = 24,
+    UI_COMPONENT_ERR_TARGET_NAME_INVALID = 25,
+    UI_COMPONENT_ERR_TARGET_CONFLICT = 26,
+    UI_COMPONENT_ERR_BINDING_CONFLICT = 27,
+    UI_COMPONENT_ERR_UNSUPPORTED_API = 28,
+    UI_COMPONENT_ERR_INTERNAL = 29,
+    UI_COMPONENT_WARN_DEFAULT_BINDING_SKIPPED = 1001
+} UIComponentResultCode;
+
+typedef enum {
+    UI_COMPONENT_DIAG_INFO = 0,
+    UI_COMPONENT_DIAG_WARNING = 1,
+    UI_COMPONENT_DIAG_ERROR = 2
+} UIComponentDiagnosticSeverity;
+
+typedef enum {
+    UI_COMPONENT_RESULT_PACKAGE = 0,
+    UI_COMPONENT_RESULT_PACKAGE_VERSION = 1,
+    UI_COMPONENT_RESULT_CONTENT_HASH = 2
+} UIComponentResultField;
+
+typedef struct {
+    const char* package;         /* 生效 package（trim 后） */
+    const char* packageVersion;  /* 生效 packageVersion（trim 后） */
+    const char* sourceName;      /* 包内源组件名（规范身份） */
+    const char* targetName;      /* 实例可见名（默认原名或显式目标） */
+    int isDefault;               /* 1=原名默认绑定；0=显式映射绑定 */
+} UIComponentBindingInfo;
+
+typedef struct {
+    int severity;        /* UIComponentDiagnosticSeverity */
+    int code;            /* UIComponentResultCode（含 WARN_*） */
+    const char* path;    /* RFC 6901 JSON Pointer 路径；无则 "" */
+    const char* message; /* UTF-8；诊断文案非 ABI 稳定契约 */
+} UIComponentDiagnostic;
+
+typedef struct UIComponentResult* UIComponentResultHandle;
+
+/* 失败/非法参数也返回结果对象（仅结果对象分配失败可能返回 NULL）；调用方须 FreeComponentResult。 */
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_LoadComponentPackage(
+    UIInstance instance, const char* packageJson,
+    const char* packageIdOverride, const char* packageVersionOverride);
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_LoadComponentPackageFromFile(
+    UIInstance instance, const char* filePath,
+    const char* packageIdOverride, const char* packageVersionOverride);
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_BindComponentMap(
+    UIInstance instance, const char* mapJson);
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_BindComponentMapFromFile(
+    UIInstance instance, const char* filePath);
+UICORNERSTONE_API void UICornerstone_FreeComponentResult(UIComponentResultHandle result);
+
+/* 只读访问器：handle 为 NULL/索引越界/字段无效时安全返回 0/NULL。
+   GetString 对合法字段 0..2 在有效 handle 上始终返回非 NULL 指针（无值为 ""）；
+   仅 NULL handle 或 field 超出枚举范围返回 NULL。返回指针有效期至 FreeComponentResult。 */
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetStatus(UIComponentResultHandle result);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetErrorCode(UIComponentResultHandle result);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetIdempotent(UIComponentResultHandle result);
+UICORNERSTONE_API const char* UICornerstone_ComponentResult_GetString(
+    UIComponentResultHandle result, int field);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetBindingCount(UIComponentResultHandle result);
+UICORNERSTONE_API const UIComponentBindingInfo* UICornerstone_ComponentResult_GetBinding(
+    UIComponentResultHandle result, int index);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetDiagnosticCount(UIComponentResultHandle result);
+UICORNERSTONE_API const UIComponentDiagnostic* UICornerstone_ComponentResult_GetDiagnostic(
+    UIComponentResultHandle result, int index);
+
+
 /* ============ 编程式控件创建 ============ */
 // xScale/yScale 为初始缩放系数（内容按系数缩放渲染，默认 1.0f = 原尺寸）
 UICORNERSTONE_API UIControlHandle UICornerstone_CreateButton(UIInstance instance, const char* text,

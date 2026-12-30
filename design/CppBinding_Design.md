@@ -788,8 +788,11 @@ struct Impl {
     // Control 生命周期追踪（weak 不保活）
     std::unordered_map<UIControlHandle, std::weak_ptr<ControlState>> liveControls;
 
-    // 回调 userData 注册表（Impl 级持有，与 Control 生命周期解耦——见 §5.7.3）
-    std::unordered_map<UIControlHandle, std::vector<std::shared_ptr<void>>> callbackUserData;
+    // CR20261229001：回调槽注册表（Impl 级持有，与 Control 生命周期解耦——见 §5.7.3）
+    // 按 (UIInstance, UIControlHandle) 复合键隔离 owner/child 同裸句柄。
+    std::unordered_map<UIInstance, std::unordered_map<UIControlHandle,
+        std::vector<std::shared_ptr<BindingCallbackSlot>>>> callbackUserData;
+    std::vector<std::shared_ptr<BindingCallbackSlot>> retiredCallbacks;
 };
 ```
 
@@ -898,30 +901,34 @@ struct ControlState {
 
 > `ControlState` 不再存放 `callbackUserData`（原设计缺陷，见 §5.7.3）——`std::function` 的生命周期由 `Impl` 统一管理，避免"Control 对象析构但 C 侧控件仍存活"时 userData 悬垂。`ownerImpl` 使 `Control` 在无 `UICornerstone` 对象引用的情况下也能访问 Impl 级注册表。
 
-**工厂方法更新**——创建/查询 Control 时统一注册到 `Impl::liveControls`（`FindControl` 同样走 `MakeControl`，保证查到的 Control 与工厂创建的一致）：
+**工厂方法更新**——创建/查询 Control 时统一经 `MakeControlWithInstance` 注册/校验到 `Impl::liveControls`（`FindControl`/`FromHandle`/`Root`/`GetFocusedEditInfo` 同路径）：
 
 ```cpp
-// binding/src/UICornerstone.cpp
-Control UICornerstone::CreateButton(const std::string& text,
-                                    float x, float y, float w, float h) {
-    UIControlHandle h = Dyn::API().fnCreateButton(text.c_str(), x, y, w, h);
-    return MakeControl(h);
-}
-
-Control UICornerstone::FindControl(const std::string& id) {
-    UIControlHandle h = Dyn::API().fnFindControl(id.c_str());
-    return MakeControl(h);
-}
-
+// binding/src/UICornerstone.cpp（CR20261229001）
 Control UICornerstone::MakeControl(UIControlHandle h) {
-    if (!h) return Control();
+    return MakeControlWithInstance(m_impl->instance, h);
+}
+
+Control UICornerstone::MakeControlWithInstance(UIInstance actualInstance, UIControlHandle h) {
+    if (!h || !actualInstance) return Control();
     auto it = m_impl->liveControls.find(h);
     if (it != m_impl->liveControls.end()) {
-        if (auto state = it->second.lock()) return Control(std::move(state));
-        m_impl->liveControls.erase(it);   // 弱引用已死，重注册
+        auto existing = it->second.lock();
+        if (existing && existing->instance == actualInstance && existing->alive)
+            return Control(std::move(existing));      // 存活同实例缓存复用
+        const bool staleOrExpired = !existing || !existing->alive;
+        m_impl->liveControls.erase(it);
+        if (staleOrExpired) {
+            auto& api = Dyn::API();
+            // 旧句柄仍不属于实例（未被新控件复用）→ 返回无效 Control，不复活死句柄
+            if (api.fnDebug_ValidateHandle && api.fnDebug_ValidateHandle(actualInstance, h) == 0)
+                return Control();
+            // weak 过期不等于控件销毁：不在此清理 callbackUserData，槽由 Destroy 清理
+        }
+        // existing 存活但 instance 不同：保留既有 T10 替换语义
     }
     auto state = std::make_shared<ControlState>();
-    state->instance = m_impl->instance;
+    state->instance = actualInstance;
     state->handle = h;
     state->ownerImpl = m_impl.get();
     m_impl->liveControls[h] = state;
@@ -929,26 +936,34 @@ Control UICornerstone::MakeControl(UIControlHandle h) {
 }
 ```
 
-**`Destroy()` 方法更新**——从注册表移除并触发 Impl 级 userData 清理：
+- 旧死句柄失效判定只在缓存命中失效项的首次查询发生一次；返回空时缓存项已删除，之后再次 `FromHandle` 走既有“无缓存路径”（不调用 `DebugValidateHandle`，保持 T10 兼容）。
+- 缺 `fnDebug_ValidateHandle` 符号时按“删缓存并新建”回退，地址复用场景仍恢复新控件状态。
+
+**`Destroy()` 方法更新**——按 `(UIInstance, UIControlHandle)` 清理回调槽并支持执行中自毁延迟回收：
 
 ```cpp
 void Control::Destroy() {
-    if (!m_state || !m_state->alive) return;
-
-    UIControlHandle h = m_state->handle;
-    auto* impl = static_cast<UICornerstone::Impl*>(m_state->ownerImpl);
-
-    // 清理 Impl 级 callback userData（见 §5.7.3）
-    if (impl) impl->callbackUserData.erase(h);
-    // 通知核心库销毁控件
-    UICornerstone::Dyn::API().fnDestroyControl(h);
-
-    // 标记失效（weak_ptr 同时失效；MakeControl 命中时惰性清理注册表）
+    if (!m_state || !m_state->alive || !m_state->instance || !m_state->handle) return;
+    const UIInstance inst = m_state->instance;
+    const auto h = m_state->handle;
+    auto* impl = ownerOf(*m_state);
+    UICornerstone::Dyn::API().fnDestroyControl(inst, h);
     m_state->alive = false;
+    if (impl) {
+        auto slots = impl->takeCallbackSlots(inst, h);   // 取出并 erase 内层表项（空则删外层 UIInstance）
+        for (auto& slot : slots) {
+            if (!slot) continue;
+            if (slot->activeCalls > 0) {
+                slot->retired = true;
+                impl->retiredCallbacks.push_back(std::move(slot));
+            }
+            // activeCalls==0：随局部 vector 释放
+        }
+    }
 }
 ```
 
-**自动失效检测**：核心库在某些场景（如 Popup close）会自动销毁控件。Binding 在调用 C ABI 函数返回后检查句柄是否仍然有效。当前版本不做自动全量同步，而是通过 `UICornerstone_FindControl` 返回空来间接感知；`liveControls` 中的失效项由 `MakeControl` 命中 `weak_ptr::lock()` 失败时惰性清理（不累积泄漏）。
+**自动失效检测**：核心库在某些场景（如 Popup close）会自动销毁控件。Binding 在调用 C ABI 函数返回后检查句柄是否仍然有效。当前版本不做自动全量同步，而是通过 `UICornerstone_FindControl` 返回空来间接感知；`liveControls` 中的失效项由 `MakeControlWithInstance` 命中 `weak_ptr::lock()` 失败/失效时惰性清理（不累积泄漏）。非 Binding 销毁（布局重载/父销毁）风险与限制见 CR20261229001 设计 §8.4。
 
 #### 5.7.2 Destroy 后的行为
 
@@ -960,49 +975,64 @@ void Control::Destroy() {
 | `IsValid()` | 返回 `false` |
 | `Handle()` | 返回原始 `UIControlHandle`（可能已失效） |
 
-#### 5.7.3 回调 userData 生命周期（原设计缺陷修复）
+#### 5.7.3 回调槽生命周期与回调内自毁（CR20261229001）
 
-**原设计缺陷**：`callbackUserData` 存放在 `ControlState` 中，随 `Control` 对象析构释放。若用户写出：
+**原设计缺陷**：`callbackUserData` 存放在 `ControlState` 中且按裸 handle 单键聚合，既无释放路径，也不能区分同一 Impl 内 owner/child 不同实例的同裸 handle（T10/多视口），并且 lambda 捕获的 `Control` 会延长已销毁状态生命周期。
 
-```cpp
-ui->CreateButton("OK", 0, 0, 100, 30)   // 临时 Control 析构 → state 释放
-    .SetCallback([](Control& c){ ... }); // 回调中捕获的 userData 悬垂
-```
-
-且按钮仍存活于 C 侧，事件触发时 Binding 回调将访问已释放的 `std::function` → UB。
-
-**修复**：userData 改由 `Impl::callbackUserData` 持有，与 `Control` 对象生命周期解耦：
+**修复**：槽表移入 `Impl::callbackUserData[(UIInstance, UIControlHandle)]`，内部槽类型为 `BindingCallbackSlot`：
 
 ```cpp
-// binding/src/Impl.h
-struct UICornerstone::Impl {
-    // 回调 userData 注册表：C 侧控件存活期间持续有效
-    std::unordered_map<UIControlHandle,
-        std::vector<std::shared_ptr<void>>> callbackUserData;
+// binding/src/Impl.h（内部）
+struct BindingCallbackSlot {
+    Control::EventCallback cb;   // 用户 lambda
+    UICornerstone::Impl* owner = nullptr;
+    int  activeCalls = 0;        // 当前回调执行深度（支持嵌套/重入）
+    bool retired = false;        // 已在 Destroy 中从槽表取出且仍有活动调用
 };
 
-// Control::SetCallback 实现（节选，binding/src/Control.cpp）
-void Control::SetCallback(const char* event, EventCallback callback) {
-    if (!m_state || !m_state->alive) return;
-
-    auto impl = static_cast<UICornerstone::Impl*>(m_state->ownerImpl);
-    auto userData = std::make_shared<EventCallback>(std::move(callback));
-    if (impl) {
-        auto& vec = impl->callbackUserData[m_state->handle];
-        vec.clear();                              // 同句柄仅保留最新一个，不堆积
-        vec.push_back(userData);
-        UICornerstone::Dyn::API().fnSetCallback(
-            m_state->handle, event, &Control::CallbackThunk, userData.get());
-    }
-}
-
-// 清理时机：
-//   a) Control::Destroy()          → 通知 Impl 移除该句柄条目
-//   b) C 侧自动销毁（Popup close 等）→ 下次事件分发经 handle 时惰性清理；
-//      实例析构（~UICornerstone）    → 整体清空
+struct Impl {
+    // 按 (UIInstance, UIControlHandle) 复合键隔离；每个非空 SetCallback 追加槽
+    std::unordered_map<UIInstance, std::unordered_map<UIControlHandle,
+        std::vector<std::shared_ptr<BindingCallbackSlot>>>> callbackUserData;
+    std::vector<std::shared_ptr<BindingCallbackSlot>> retiredCallbacks;
+};
 ```
 
-> 注：同一句柄重复 SetCallback 时先 `clear()` 再 push，仅保留最新一个 `std::function`（防堆积）。`CallbackThunk` 是 `Control` 的静态成员（`static void CallbackThunk(UIControlHandle, const UIEventData*, void*)`），经 userData 反解出 `EventCallback` 后构造 `Event` 并调用；`friend class ::Control` 使 `UICornerstone` 可将其作为回调函数传入 `fnSetCallback`。
+**`SetCallback` 的准确语义**（与实现一致）：
+
+- 每次非空 `SetCallback(event, callback)` 都向 `(m_state->instance, m_state->handle)` 槽表追加一个 `BindingCallbackSlot`（同一事件重复注册也会追加）；传 `slot.get()` 给引擎 `fnSetCallback`。
+- 同一事件重复注册时，引擎侧 `m_cCallbacks[event]` 仅保存最新 `userData`，旧槽仍保留在 Binding 槽表中直到 `Destroy()`。
+- `SetCallback(event, nullptr)` 仅向引擎解绑（传 `nullptr` erase），**不释放** Binding 已存旧槽。
+- `Destroy()` 统一清理该 `(instance, handle)` 的全部槽；非活动槽立即释放，活动槽标记 `retired` 并延迟到回调返回后回收。
+
+```cpp
+void Control::CallbackThunk(UIControlHandle, const UIEventData* event, void* userData) {
+    auto* slot = static_cast<BindingCallbackSlot*>(userData);
+    if (!slot) return;
+    struct CallGuard {
+        BindingCallbackSlot* slot;
+        ~CallGuard() {
+            if (slot->activeCalls > 0) --slot->activeCalls;
+            if (slot->retired && slot->activeCalls == 0 && slot->owner)
+                slot->owner->reapRetiredCallbacks();   // 此后不再访问 slot
+        }
+    };
+    ++slot->activeCalls;
+    CallGuard guard{slot};
+    Event ev(event);
+    slot->cb(ev);
+}
+```
+
+`reapRetiredCallbacks()` 仅回收 `retired && activeCalls==0` 的槽：遍历 `retiredCallbacks` 时将待释放项 swap-pop 移入局部 `toRelease` vector，遍历结束后再 `clear()`（lambda 捕获析构可能重入，避免遍历中释放）；`CallbackThunk` guard 调用 reap 后不再访问槽。嵌套回调按各自 `activeCalls` 计数，最后一个调用退出后回收。
+
+**回调内自毁安全边界**：仅对经 `ControlImpl::dispatchToChild` 派发的引擎事件回调（`Control::SetCallback` 注册）内、且仅对**回调所属控件自身**调用 `Control::Destroy()` 提供安全承诺；核心 `dispatchToChild` 对 onlyChild/captured/普通子控件派发期持有目标 `shared_ptr`，返回后校验目标仍附着才写回 `m_capturedChild`/`consumedChild`，`DestroyControl` 清空目标 `m_cCallbacks`。属性/API 同步回调（如 `SetInt("selected-index")`）、`Bench::handleEvent` Tab 拦截→`handleTabKey`、宿主 C++ handler（`m_onClick`/`m_onItemClick`）、直接调用 `handleEvent`、销毁非所属控件等仍由调用方负责（应在 API 返回/下一帧再销毁）。核心直接测试用 `setCallbackProperty`/`UICornerstone_DestroyControl` 验证同一派发/清表机制，不扩大对外承诺。
+
+**清理时机**：
+
+- `Control::Destroy()`：清理 `(instance, handle)` 槽表；活动槽延迟至回调返回后释放；重复 `Destroy()` 由 `m_state->alive` 守卫直接 no-op。
+- 实例析构（`~UICornerstone`）整体清空 Impl。
+- C 侧非 Binding 销毁（Popup close/布局重载/父销毁）：Binding 不收到失效通知，旧槽可能残留；宿主应在销毁时使用显式 `Control::Destroy()`（完整限制见 CR20261229001 设计 §8.4）。
 
 #### 5.7.4 父-子销毁语义（明确约定）
 
@@ -1069,11 +1099,15 @@ struct UICornerstone::Impl {
         std::weak_ptr<ControlState>
     > liveControls;
 
-    // 回调 userData 注册表（Impl 级持有，见 §5.7.3）
+    // 回调槽注册表（Impl 级持有，见 §5.7.3；CR20261229001 复合键）
     std::unordered_map<
-        UIControlHandle,
-        std::vector<std::shared_ptr<void>>
+        UIInstance,
+        std::unordered_map<
+            UIControlHandle,
+            std::vector<std::shared_ptr<BindingCallbackSlot>>
+        >
     > callbackUserData;
+    std::vector<std::shared_ptr<BindingCallbackSlot>> retiredCallbacks;
 };
 ```
 

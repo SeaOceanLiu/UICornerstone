@@ -124,9 +124,24 @@ void* Control::GetPtr(const char* prop) const {
 // 回调桥接：C thunk → std::function
 // ============================================================
 void Control::CallbackThunk(UIControlHandle ctl, const UIEventData* event, void* userData) {
-    auto* fn = static_cast<EventCallback*>(userData);
+    (void)ctl;
+    auto* slot = static_cast<UICornerstone::BindingCallbackSlot*>(userData);
+    if (!slot) return;
+    struct CallGuard {
+        UICornerstone::BindingCallbackSlot* slot;
+        ~CallGuard() {
+            if (!slot) return;
+            if (slot->activeCalls > 0) --slot->activeCalls;
+            if (slot->retired && slot->activeCalls == 0) {
+                auto* owner = slot->owner;
+                if (owner) owner->reapRetiredCallbacks();   // 此后不再访问 slot
+            }
+        }
+    };
+    ++slot->activeCalls;
+    CallGuard guard{slot};
     Event ev(event);
-    (*fn)(ev);
+    slot->cb(ev);
 }
 
 void Control::SetCallback(const char* event, EventCallback callback) {
@@ -138,12 +153,14 @@ void Control::SetCallback(const char* event, EventCallback callback) {
         return;
     }
 
-    auto slot = std::make_shared<EventCallback>(std::move(callback));
-
-    // 注册到 Impl 级注册表（跨 Control 拷贝共享，与 C 端 userData 生命周期一致）
+    // CR20261229001：按 (UIInstance, handle) 复合键登记槽；每次非空调用均追加，
+    // 销毁时由 Destroy 统一清理（活动槽延迟到回调返回后回收）。
     auto* impl = ownerOf(*m_state);
     if (!impl) return;
-    impl->callbackUserData[m_state->handle].push_back(slot);
+    auto slot = std::make_shared<UICornerstone::BindingCallbackSlot>();
+    slot->cb = std::move(callback);
+    slot->owner = impl;
+    impl->callbackUserData[m_state->instance][m_state->handle].push_back(slot);
 
     UICornerstone::Dyn::API().fnSetCallback(m_state->instance, m_state->handle, event,
                               &Control::CallbackThunk, slot.get());
@@ -209,9 +226,23 @@ bool Control::RemoveChild(Control child) {
     return UICornerstone::Dyn::API().fnRemoveChild(m_state->instance, m_state->handle, child.Handle()) != 0;
 }
 void Control::Destroy() {
-    if (m_state && m_state->alive && m_state->instance && m_state->handle) {
-        UICornerstone::Dyn::API().fnDestroyControl(m_state->instance, m_state->handle);
-        m_state->alive = false;   // 悬挂检测：后续调用静默忽略
+    if (!m_state || !m_state->alive || !m_state->instance || !m_state->handle) return;
+    const UIInstance inst = m_state->instance;
+    const auto h = m_state->handle;
+    auto* impl = ownerOf(*m_state);
+    // 引擎销毁（派发栈中目标控件由 ControlImpl::dispatchToChild 的 shared_ptr 保活）
+    UICornerstone::Dyn::API().fnDestroyControl(inst, h);
+    m_state->alive = false;   // 悬挂检测：后续调用静默忽略
+    if (impl) {
+        auto slots = impl->takeCallbackSlots(inst, h);   // 取出并 erase (inst,h) 表项
+        for (auto& slot : slots) {
+            if (!slot) continue;
+            if (slot->activeCalls > 0) {                 // 当前在回调栈上：延迟释放
+                slot->retired = true;
+                impl->retiredCallbacks.push_back(std::move(slot));
+            }
+            // activeCalls==0：slot 随局部 vector 析构立即释放
+        }
     }
 }
 std::string Control::GetId() const {

@@ -667,6 +667,8 @@ public:
     int setEnumProperty(const char* prop, const char* value) override;
     int setPtrProperty(const char* prop, void* value) override;
     int setCallbackProperty(const char* event, void (*cb)(void*, const void*, void*), void* userData) override;
+    // CR20261229001：DestroyControl 清理目标全部 C 回调表（防止派发栈保活期间悬空 userData）
+    void clearAllCallbacks();
 
     struct SelectionPayload { int idx; const char* val; };
     struct TreeNodePayload { const char* id; void* userData; const char* oldText = nullptr; const char* newText = nullptr; int readOnly = 0; };

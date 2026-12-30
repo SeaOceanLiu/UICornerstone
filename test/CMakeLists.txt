@@ -134,6 +134,7 @@ set(UI_TEST_EXECUTABLES
     test_cr_embedded_v2
     test_cr_embedded_dialog
     test_cr_component_parts
+    test_cr_component_package
     test_cr_checkbox_caption
     test_cr_nested_component_parts
     test_cr_box_shadow_part
@@ -170,6 +171,7 @@ set(UI_TEST_EXECUTABLES
     test_slider
     test_shape
     test_listview
+    test_cr_listview_header_clip
     test_statusbar
     test_contextmenu
     test_tabcontrol
@@ -199,6 +201,9 @@ foreach(test_name ${UI_TEST_EXECUTABLES})
         if(${test_name} STREQUAL "test_cr_edit_undo_redo" AND _BACKEND_UPPER STREQUAL "SDL3")
             # CR20261226001 T13：性能门禁采用 SDL3 Release 参考机口径（其余后端 Release 仅记录计时）
             target_compile_definitions(${test_name} PRIVATE UICORNERSTONE_PERF_REFERENCE=1)
+        endif()
+        if(MSVC AND ${test_name} STREQUAL "test_cr_component_package")
+            target_compile_options(${test_name} PRIVATE /utf-8)
         endif()
         if(${test_name} STREQUAL "test_release_binding_probe")
             # CR20261128001：必须使用 Release 交付副本，而不是核心 include。
@@ -741,6 +746,20 @@ if(UICORNERSTONE_BUILD_DLL)
 
     if(_BACKEND_UPPER STREQUAL "RAYLIB")
         add_fromsource_target(test_cr_text_tab_indent_cabi test_cr_text_tab_indent_cabi.cpp)
+    endif()
+endif()
+
+if(UICORNERSTONE_BUILD_DLL)
+    if(_BACKEND_UPPER STREQUAL "SDL3")
+        add_fromsource_target(test_cr_component_package_cabi test_cr_component_package_cabi.cpp)
+    endif()
+
+    if(_BACKEND_UPPER STREQUAL "SFML")
+        add_fromsource_target(test_cr_component_package_cabi test_cr_component_package_cabi.cpp)
+    endif()
+
+    if(_BACKEND_UPPER STREQUAL "RAYLIB")
+        add_fromsource_target(test_cr_component_package_cabi test_cr_component_package_cabi.cpp)
     endif()
 endif()
 

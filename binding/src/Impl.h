@@ -16,6 +16,17 @@ struct ControlState;
 
 namespace UICornerstone {
 
+struct Impl;
+
+// CR20261229001：Binding 回调槽（按 (UIInstance, UIControlHandle) 分组持有；
+// activeCalls/retired 支持回调内 Destroy 的延迟回收，见 CR20261229001 设计 §4.3）
+struct BindingCallbackSlot {
+    Control::EventCallback cb;
+    Impl* owner = nullptr;
+    int activeCalls = 0;
+    bool retired = false;
+};
+
 // P0-98①：动作回调载体（捕获注册时实例——动作处理器内 Control.GetId/GetString 可用）
 struct ActionThunk {
     UICornerstone::ActionCallback cb;
@@ -58,7 +69,41 @@ struct Impl {
     std::unordered_map<UIControlHandle, std::weak_ptr<ControlState>> liveControls;
 
     // 回调 userData 注册表（Impl 级持有，与 Control 对象生命周期解耦）
-    std::unordered_map<UIControlHandle, std::vector<std::shared_ptr<void>>> callbackUserData;
+    // CR20261229001：按 (UIInstance, UIControlHandle) 复合键隔离，支持跨实例同裸句柄；
+    // 活动调用槽延迟释放，见 takeCallbackSlots/reapRetiredCallbacks。
+    std::unordered_map<UIInstance, std::unordered_map<UIControlHandle,
+        std::vector<std::shared_ptr<BindingCallbackSlot>>>> callbackUserData;
+    std::vector<std::shared_ptr<BindingCallbackSlot>> retiredCallbacks;
+
+    std::vector<std::shared_ptr<BindingCallbackSlot>> takeCallbackSlots(UIInstance inst, UIControlHandle h) {
+        std::vector<std::shared_ptr<BindingCallbackSlot>> out;
+        auto it = callbackUserData.find(inst);
+        if (it == callbackUserData.end()) return out;
+        auto jt = it->second.find(h);
+        if (jt != it->second.end()) {
+            out = std::move(jt->second);
+            it->second.erase(jt);
+        }
+        if (it->second.empty()) callbackUserData.erase(it);
+        return out;
+    }
+
+    void reapRetiredCallbacks() {
+        std::vector<std::shared_ptr<BindingCallbackSlot>> toRelease;
+        for (size_t i = 0; i < retiredCallbacks.size();) {
+            auto& slot = retiredCallbacks[i];
+            if (!slot || (slot->retired && slot->activeCalls == 0)) {
+                if (slot) toRelease.push_back(std::move(slot));
+                retiredCallbacks[i] = std::move(retiredCallbacks.back());
+                retiredCallbacks.pop_back();
+            } else {
+                ++i;
+            }
+        }
+        // 遍历结束后再清空局部 vector：lambda 捕获析构可能重入 Binding 调用，
+        // 避免在遍历 retiredCallbacks 时析构造成迭代器失效/重入修改。
+        toRelease.clear();
+    }
 };
 
 } // namespace UICornerstone

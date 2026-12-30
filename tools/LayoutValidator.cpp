@@ -4,6 +4,7 @@
 //   additionalProperties/oneOf/allOf/$ref（限 $defs 内 + 自引用，深度上限 32）
 // ============================================================================
 #include "LayoutValidator.h"
+#include "ComponentValidation.h"
 
 #include <algorithm>
 #include <fstream>
@@ -38,6 +39,51 @@ const json* findPartFieldSpec(const json& spec, const std::string& path) {
         if (f.is_object() && f.value("path", std::string()) == path) return &f;
     return nullptr;
 }
+
+// CR20261228001：tools 侧共享校验 PartCatalog 适配器（由运行时 part-types.json 构建）。
+class ToolsPartCatalog : public ui_component_validation::PartCatalog {
+public:
+    explicit ToolsPartCatalog(const json* roots) {
+        if (!roots || !roots->contains("types") || !(*roots)["types"].is_array()) return;
+        for (const auto& t : (*roots)["types"]) {
+            if (!t.is_object()) continue;
+            ui_component_validation::PartTypeInfo ti;
+            ti.schema = t.value("schema", std::string());
+            ti.root = t.value("root", false);
+            ti.child = t.value("child", true);
+            ti.propertyMap = t.value("propertyMap", false);
+            if (ti.schema.empty()) continue;
+            if (t.contains("fields") && t["fields"].is_array()) {
+                for (const auto& f : t["fields"]) {
+                    if (!f.is_object()) continue;
+                    ui_component_validation::PartFieldInfo fi;
+                    fi.path = f.value("path", std::string());
+                    fi.type = f.value("type", std::string());
+                    fi.typeRef = f.value("typeRef", std::string());
+                    fi.runtimeKey = f.value("runtimeKey", std::string());
+                    if (f.contains("enum") && f["enum"].is_array()) {
+                        for (const auto& e : f["enum"])
+                            if (e.is_string()) fi.enumValues.push_back(e.get<std::string>());
+                    }
+                    ti.fields.push_back(std::move(fi));
+                }
+            }
+            infos_.push_back(std::move(ti));
+        }
+    }
+    const ui_component_validation::PartTypeInfo* find(const std::string& schema) const override {
+        for (const auto& t : infos_)
+            if (t.schema == schema) return &t;
+        return nullptr;
+    }
+    bool selfCheck(std::string* err = nullptr) const override {
+        if (!infos_.empty()) return true;
+        if (err) *err = "part-types empty";
+        return false;
+    }
+private:
+    std::vector<ui_component_validation::PartTypeInfo> infos_;
+};
 
 bool partTypeHasField(const json& spec, const std::string& path) {
     return findPartFieldSpec(spec, path) != nullptr;
@@ -567,6 +613,23 @@ static void validateEmbeddedPart(const json& v, const json& partRule, const json
     const std::string schema = ec.value("schema", std::string());
     if (!defs.contains(schema)) {
         addIssue(issues, Level::SchemaInvalid, ptr, "x-embedded-control.schema 未知: " + schema);
+        return;
+    }
+    if (componentPart) {
+        if (!findPartTypeSpec(schema)) {
+            addIssue(issues, Level::Error, ptr,
+                     "part schema 不在 part 类型注册表: " + schema);
+            return;
+        }
+        ui_component_validation::LeafPartContext ctx;
+        ctx.schema = schema;
+        ctx.descriptor = ec;
+        ctx.legacyRectCompat = false;
+        ToolsPartCatalog catalog(g_partTypes);
+        std::vector<ui_component_validation::ValidationIssue> out;
+        ui_component_validation::validateLeafPartValue(ctx, v, catalog, ptr, out);
+        for (const auto& e : out)
+            addIssue(issues, Level::Error, e.path, e.message);
         return;
     }
     const json targetDef = defs[schema];

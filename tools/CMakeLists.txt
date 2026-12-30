@@ -20,10 +20,29 @@ add_custom_command(
     COMMENT "[tools] sync PropertyNames.h from main repo")
 add_custom_target(sync_property_names DEPENDS "${GEN_DIR}/PropertyNames.h")
 
+# CR20261228001：共享纯校验单元（构建期拷贝至 generated/，tools 保持独立可拎走）
+set(CV_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+add_custom_command(
+    OUTPUT "${GEN_DIR}/ComponentValidation.h"
+           "${GEN_DIR}/ComponentValidation.cpp"
+           "${GEN_DIR}/UnicodeNameTable.h"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CV_SRC_DIR}/ComponentValidation.h" "${GEN_DIR}/ComponentValidation.h"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CV_SRC_DIR}/ComponentValidation.cpp" "${GEN_DIR}/ComponentValidation.cpp"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CV_SRC_DIR}/UnicodeNameTable.h" "${GEN_DIR}/UnicodeNameTable.h"
+    DEPENDS "${CV_SRC_DIR}/ComponentValidation.h"
+            "${CV_SRC_DIR}/ComponentValidation.cpp"
+            "${CV_SRC_DIR}/UnicodeNameTable.h"
+    COMMENT "[tools] sync ComponentValidation/UnicodeNameTable from main repo")
+add_custom_target(sync_component_validation DEPENDS
+    "${GEN_DIR}/ComponentValidation.h"
+    "${GEN_DIR}/ComponentValidation.cpp"
+    "${GEN_DIR}/UnicodeNameTable.h")
+
 add_executable(validate_layout
     validate_layout.cpp
-    LayoutValidator.cpp)
-add_dependencies(validate_layout sync_property_names)
+    LayoutValidator.cpp
+    "${GEN_DIR}/ComponentValidation.cpp")
+add_dependencies(validate_layout sync_property_names sync_component_validation)
 add_custom_command(TARGET validate_layout POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/part-types.json"

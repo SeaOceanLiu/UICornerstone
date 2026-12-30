@@ -1,0 +1,59 @@
+{
+  "version": "1.0",
+  "theme": {
+    "styles": [
+      {
+        "selector": "panel#root",
+        "declarations": {
+          "background": "#10151E"
+        }
+      }
+    ]
+  },
+  "_wheel": [
+    { "x": 360, "y": 170, "scrollY": -0.5 }
+  ],
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
+      "children": [
+        {
+          "type": "list-view",
+          "id": "headerListView",
+          "rect": { "x": 24, "y": 24, "w": 672, "h": 292 },
+          "header-height": 28,
+          "row-height": 30,
+          "gridlines": true,
+          "horizontal-gridlines": true,
+          "header-background": "#252B36",
+          "header-text": "#E6EDF7",
+          "colors": {
+            "background": { "normal": "#1A202A" },
+            "border": { "normal": "#3A4454" },
+            "text": { "normal": "#DCE5F2" }
+          },
+          "columns": [
+            { "title": "Name", "width": 280, "sortable": true },
+            { "title": "Type", "width": 220 },
+            { "title": "Size", "width": 172, "sortable": true }
+          ],
+          "rows": [
+            { "id": "r1", "cells": [{ "text": "main.cpp" }, { "text": "C++ source" }, { "text": "2.1 KB" }] },
+            { "id": "r2", "cells": [{ "text": "build.bat" }, { "text": "Batch script" }, { "text": "512 B" }] },
+            { "id": "r3", "cells": [{ "text": "logo.svg" }, { "text": "Vector image" }, { "text": "8 KB" }] },
+            { "id": "r4", "cells": [{ "text": "readme.md" }, { "text": "Document" }, { "text": "3 KB" }] },
+            { "id": "r5", "cells": [{ "text": "app.exe" }, { "text": "Executable" }, { "text": "96 KB" }] },
+            { "id": "r6", "cells": [{ "text": "config.json" }, { "text": "JSON data" }, { "text": "1.2 KB" }] },
+            { "id": "r7", "cells": [{ "text": "icon.png" }, { "text": "Image" }, { "text": "14 KB" }] },
+            { "id": "r8", "cells": [{ "text": "package.ccomp.json" }, { "text": "Component package" }, { "text": "4.6 KB" }] },
+            { "id": "r9", "cells": [{ "text": "theme-dark.json" }, { "text": "Theme" }, { "text": "2.8 KB" }] },
+            { "id": "r10", "cells": [{ "text": "sample.md" }, { "text": "Document" }, { "text": "6 KB" }] }
+          ],
+          "selected-index": 1
+        }
+      ]
+    }
+  ]
+}

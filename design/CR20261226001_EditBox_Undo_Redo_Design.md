@@ -1,7 +1,7 @@
 ﻿# CR20261226001 设计：EditBox 系输入控件统一文本 Undo/Redo（含 TextArea/CodeEditor 与派生控件）
 
-> 状态：**设计 v1.7（2026-12-26 实施/自检/发布同步与独立代码检视闭环完成：第 4 轮全新独立只读检视通过（无阻塞）；第 1/2/3 轮问题均已修复并复检；三层次测试/三后端/全量 SDL3 Debug 回归 124 OK 0 FAILED；引擎项 closed，设计器项 open 待联调验收）**
-> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261226001（设计器 open（待联调验收）/ 引擎 closed（实施/自检/发布同步/独立代码检视第4轮通过））
+> 状态：**设计 v1.8（2026-12-30 镜像同步设计器闭环；2026-12-26 实施/自检/发布同步与独立代码检视闭环完成：第 4 轮全新独立只读检视通过（无阻塞）；三层次测试/三后端/全量 SDL3 Debug 回归 124 OK 0 FAILED；引擎项 closed，设计器项 closed）**
+> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261226001（设计器 closed（2026-12-27 联调闭环，见设计器清单）/ 引擎 closed（实施/自检/发布同步/独立代码检视第4轮通过））
 > 引擎镜像：`requirements/UICornerstone_配合修改清单_2026-12.md` → CR20261226001（本 CR 引擎分析/设计记录）
 > 类型：requirement（EditBox 系统一文本撤销/重做、多标签历史状态与焦点路由）
 > 来源：设计器月度清单 CR20261226001（2026-12-26 初次提交；用户确认口径：引擎侧统一实现）
@@ -375,6 +375,7 @@ protected:
 | v1.5 | 2026-12-26 | 吸收第五轮独立文档检视（通过、无阻塞）非阻塞建议：①T14 修正 fromsource 现状（已含通用 Set/Get 导出，仅需追加 LoadLayout/FindControl/GetInt 及实际调用子集符号/按需 Destroy，完整覆盖由独立 C ABI 测试承担）；②`show()/hide()` 直接写 `m_visible` 与 CodeEditor hide/setVisible 绕过 EditBox 的断组要求纳入合并断点；③单条超预算清空/淘汰清空后重置 `m_mergeOpen=false` 并补 T6；④明确 `commitInsertText` 无选区 `low=cursor`，补 `insertText("")` 带选区删除/无选区 no-op/CodeEditor 早退测试与 editbox/textarea 文档；⑤`commitTextEdit` 净零调用方统一改调 `commitSelectionOnly`、`EditBox::insertText` 受保护 virtual 笔误、restore 失败状态/m_mergeOpen 与禁用隐藏 save/restore允许、快照预算措辞统一、NUD 基类指针 setReadOnly 限制说明、T12 destroying 防御性检查、交叉引用版本更新 |
 | v1.6 | 2026-12-26 | 设计器评审通过（无阻塞项，§8.2 十项确认全部通过），待用户确认/实施；吸收非阻塞集成提醒：Binding `EditHistoryState` 默认构造/不可拷贝/noexcept 移动/Reset/IsValid（旧 DLL 缺符号 false）并补 T10 断言、多标签保存恢复顺序与旧快照清理、宿主路由/联调断言与 T13 帧耗时口径；未实施 |
 | v1.7 | 2026-12-26 | 实施完成记录（§11）：核心/C ABI/Binding/派生控件/三层次测试/用户手册/schema 无变更/发布同步；独立代码检视 4 轮闭环（第 1 轮 4 阻塞/7 非阻塞、第 2 轮 1 阻塞、第 3 轮 3 文档阻塞已修复，第 4 轮通过无阻塞）；引擎项 closed，设计器项 open 待联调；详见 §11 |
+| v1.8 | 2026-12-30 | 引擎镜像同步设计器侧闭环状态：设计器项 closed（2026-12-27 联调闭环：引擎交付检视通过；tabWidth/多页签历史/只读边界/焦点路由/DialogFocus/JSON prop_color/子视口 ColorPicker 接入；auto=2 Debug/Release/发布包 **1408/0**、auto=4 **98/0**、auto=1/3/5/6/7 通过、strict/release 干净、exe `f571ea03…`）；引擎项 closed；未改引擎源码/测试/发布产物。 |
 
 ## 10. 独立文档检视记录（2026-12-26）
 
@@ -409,7 +410,7 @@ protected:
 - Binding：`test/test_release_binding_probe.cpp`（`release/binding/include` 编译）Debug/Release **84/84**：`EditHistoryState` 默认构造/不可拷贝/noexcept 移动/Reset 幂等、Undo/Redo/Clear/Save/Restore、旧 DLL 缺符号安全、`GetFocusedEditInfo`、T10 多视口缓存实例一致性（owner FromHandle 缓存后 GetFocusedEditInfo 返回子视口控件并成功 GetType/GetString/owner wrapper EditBoxUndo/Redo/子视口 wrapper 方法）。
 - 回归/发布：三后端 Debug/Release 专项（`test_cr_edit_undo_redo` 185/185、`test_cr_text_tab_indent` 123/123、两个独立 C ABI 测试 59/59 与 44/44、`test_fromsource_cabi`、`test_cr_code_editor` 161/161、`test_cr_theme_explicit_text` 107/107、`test_cr_theme_bool` 16/16、`test_cr_focus_ring_source` 75/75、`test_editbox`、`test_tabcontrol` 全部通过）；全量 SDL3 Debug 回归 124 OK / 0 FAILED（`testing_scripts/run_regression.sh`）；`check_release_headers.py --submodule-root` PASS（803 常量，含 `release/include` 与子模块 `include`）；Release 三后端 DLL + tools 同步 `release/` 与设计器 `subModules/UICornerstone/`（保留 `.git`/`LICENSE`/`README.md`）；哈希：UICornerstone.dll `cfc9e979bab3511a188ae5319e637bdfd4f318d663a25cffcb7a24b4ede6b109`、UIBackend_sdl3.dll `f92d0e98d13f1140a355ce564a1d0e7208ec668798394e893adc6ff9fed68b65`、UIBackend_sfml.dll `26d8c0089e0ed764f677980161a72c9cec169d2ccc431eb0926dbf0772d86ec2`、UIBackend_raylib.dll `5e995a411716897aaa16e5032143f03ee2af20e0a31777879597bcb9f72cd9a6`、validate_layout.exe `339bc2841e3bbf7f6e3035ef28af5ed91f6b9f5971310d5173ffb58d9e633a14`、declarative-ui.schema.json `3ad7f4efcde54e11b8b484e72aa7b2c4e4068bc2a824451c3c52da3f0349b629`、part-types.json `26cc98f0692c036fda0c1fe595fded01068daaee18b9512295dd57766c454771`、PropertyNames.h `90a6a0802314dcdf6530f584bbc9a4ec945c7a40a238e9e5ff84bb530c1af32c`（803 常量）、UICornerstoneAPI.h `fbc02ce92d8470869c19e4c431c18ba33f596df36b5987246df9dccf4789d123`、UICornerstone.h `04e8e8a0d453a383ff25696b46f833b709086051b6fd0f75f0a5dab4f4686bd1`。
 - 独立代码检视：`第 4 轮全新独立只读代码检视通过（无阻塞；第 1 轮 4 阻塞/7 非阻塞、第 2 轮 1 阻塞、第 3 轮 3 文档阻塞均已按各自 §11.3 / 记录修复并复检）`。
-- CR 状态：设计器项 open（待设计器联调验收）；引擎项 closed。
+- CR 状态：设计器项 closed（2026-12-27 设计器联调/独立检视闭环，见设计器 Temp 清单）；引擎项 closed。
 
 ### 11.3 独立代码检视修复记录
 

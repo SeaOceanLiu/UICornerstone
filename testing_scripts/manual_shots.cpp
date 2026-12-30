@@ -38,9 +38,11 @@ int main(int argc, char** argv) {
     json ceSpans = doc.value("_codeEditorSpans", json::array());
     json ceSelects = doc.value("_codeEditorSelect", json::array());
     json keys = doc.value("_keys", json::array());
+    json wheels = doc.value("_wheel", json::array());
     doc.erase("_states"); doc.erase("_visible"); doc.erase("_select"); doc.erase("_expandAll"); doc.erase("_contextMenus"); doc.erase("_clicks"); doc.erase("_hover"); doc.erase("_mouseMove"); doc.erase("_texts");
     doc.erase("_codeEditorDefs"); doc.erase("_codeEditorSpans"); doc.erase("_codeEditorSelect");
     doc.erase("_keys");
+    doc.erase("_wheel");
     int w = atoi(argv[3]), h = atoi(argv[4]);
 #ifndef UICORNERSTONE_BACKEND_NAME
 #define UICORNERSTONE_BACKEND_NAME "sdl3"
@@ -176,6 +178,18 @@ int main(int argc, char** argv) {
         *reinterpret_cast<float*>(move.data) = m.value("x", 0.0f);
         *reinterpret_cast<float*>(move.data + 4) = m.value("y", 0.0f);
         UICornerstone_PushUIEvent(g, &move);
+        UICornerstone_ProcessEvents(g);
+    }
+    // CR20261229002：_wheel 真实滚轮事件（delta@data+0，x@+4，y@+8；负值向下滚动）
+    for (const auto& w : wheels) {
+        if (!w.is_object()) continue;
+        UIEvent ev;
+        std::memset(&ev, 0, sizeof(ev));
+        ev.type = UI_EVENT_MOUSE_WHEEL;
+        *reinterpret_cast<float*>(ev.data) = w.value("scrollY", 0.0f);
+        *reinterpret_cast<float*>(ev.data + 4) = w.value("x", 0.0f);
+        *reinterpret_cast<float*>(ev.data + 8) = w.value("y", 0.0f);
+        UICornerstone_PushUIEvent(g, &ev);
         UICornerstone_ProcessEvents(g);
     }
     for (const auto& sel : ceSelects) {

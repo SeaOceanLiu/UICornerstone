@@ -620,3 +620,19 @@
 | TabControl 尾部槽 `trailingControl` | JSON `tabs[].trailingControl`（`kJsonTrailingControl`）+ C ABI/Binding `UICornerstone_TabSetTabTrailingControl` / `TabSetTabTrailingControl`、`...TrailingInteractive` | 已实施（`TabPage` 新增 trailingControl/trailingInteractive 布局成员需同批重编译；旧 DLL 缺符号 Binding 返回 false；schema/validator 同步） |
 | TabControl 页签溢出滚动 | TabControl 内部自绘 5px 逻辑滚动条 + 统一逻辑 `m_tabScroll`；不新增颜色/属性键/滚动位置 API；`TabGetItemRect` 返回视觉局部矩形 | 已实施（Top/Bottom 水平、Left/Right 垂直；滑块拖动/轨道翻页/滚轮 48px/ensure-visible/裁剪/Tooltip 候选求交；无溢出零差异） |
 | 焦点环按输入来源显示 | 默认 `focus-ring-always-visible=false`（复用 `show-focus-ring`/`focus-ring-color`/`focus-ring-style`）；`FocusManager::focusControl(ctl)` 默认 false + 新增 `focusControl(ctl, byKeyboard)` 重载；事件级 `MouseDown/FingerDown` 隐藏环、键盘白名单 KeyDown 显示环；`FocusManager::EventDispatchScope`/静态通知；`Control::setFocusByKeyboard` 内部虚接口 | 已实施（无新 C ABI/Binding/PropertyNames/schema；`Control`/`ControlImpl` vtable 与默认值变化需同批重编译；旧 DLL 保持旧行为/旧默认，版本锁步；不新增 Button/CheckBox/ComboBox 指针聚焦；FocusLost 生命周期保持） |
+
+## CR20261228001 补充（2026-12-28）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| 实例级组件包加载/校验/默认绑定 | C ABI `UICornerstone_LoadComponentPackage` / `LoadComponentPackageFromFile` + 结果句柄（`UIComponentResultHandle`、`UIComponentBindingInfo`、`UIComponentDiagnostic`、`UIComponentResultCode`）；Binding `UICornerstone::LoadComponentPackage[FromFile]` + `ComponentOperationResult` | 已实施（4 操作 + 8 只读访问器 + 1 `FreeComponentResult` = 13 导出符号；DynamicApi 缺符号安全；结果/诊断所有权在 Free 前有效） |
+| 可选稀疏组件映射表原子增量绑定 | C ABI `UICornerstone_BindComponentMap` / `BindComponentMapFromFile`；Binding `BindComponentMap[FromFile]` | 已实施（trim 后包组判重、稀疏映射、默认绑定保留、冲突原子失败、幂等 no-op） |
+| 标准包严格校验/共享校验/Unicode 名称/内容指纹 | 核心 `ComponentValidation`（tools 共享叶 part/占位符校验；descriptor 严格字段表/不接受 `rect`）、`UnicodeNameTable`、`SHA-256` 规范化 `components` | 已实施（旧 `LayoutParser` 内嵌宽松行为与 tools 既有 79 项校验集保持；`LEGACY` 规则不变；不新增 PropertyNames/schema 键） |
+| 解析器集成/隔离/生命周期 | `LayoutParser` 作用域注入（包源名规范身份/可见别名/布局内嵌 parts schema 规范匹配）、每 `UIContext` 包/绑定表、`CreateViewport` 独立、UI 线程约束、上限表 | 已实施（6 处解析判断替换 + `parseComponents` 接入；无卸载/热更新；子视口需分别加载） |
+
+## CR20261229001 / CR20261229002 补充（2026-12-29）
+
+| 内容 | 通道 | 缺口 |
+|---|---|---|
+| Binding 句柄缓存失效复用修复/回调槽生命周期/回调内自毁边界 | Binding 内部行为修正（`(UIInstance, handle)` 复合键、`BindingCallbackSlot` 活跃计数延迟回收、`MakeControlWithInstance` alive/`DebugValidateHandle`）；核心最小修复 `dispatchToChild` 目标保活/附着校验、`ControlImpl::clearAllCallbacks()` + `DestroyControl` 清 `m_cCallbacks` | 已实施（无新公共 C ABI/Binding 签名/PropertyNames；`binding/include/Control.h` 布局不变） |
+| ListView 表头/数据分层裁剪、`header-height=0` 无内置表头 | 行为修正（无新 C ABI/Binding/属性键；`header-height` 仍 Float 有限非负、0 合法；`ListViewHitTestColumnDivider` 0 高度返回 -1，程序化列宽 API 保持）；schema 补 `header-height` 说明 | 已实施（手册/截图/schema/release 同步；无 PropertyNames 新增） |

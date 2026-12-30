@@ -25,7 +25,9 @@ int g_pass = 0, g_fail = 0;
          else { ++g_fail; printf("FAIL %s\n", msg); } } while (0)
 
 bool checkRegistrySchema() {
+    // 兼容 build/test/Debug（../../../docs）与 build/<backend>/test/Debug（../../../../docs）
     std::ifstream in(Platform::GetBasePath() + "../../../docs/schema/declarative-ui.schema.json");
+    if (!in) in.open(Platform::GetBasePath() + "../../../../docs/schema/declarative-ui.schema.json");
     if (!in) { CHECK(false, "E9 registry schema file"); return false; }
     nlohmann::json schema;
     in >> schema;

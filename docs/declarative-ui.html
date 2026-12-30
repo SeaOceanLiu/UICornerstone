@@ -128,6 +128,7 @@ ui->LoadLayout(layoutJson);</code></pre>
 
 <div class="note">重排时机：<code>Panel::setRect()</code> 与窗口 resize 自动触发 <code>reflowChildren()</code>；<code>visible==false</code> 的子控件被跳过。</div>
 
+<p class="note"><b>CR20261228001</b>：除布局内嵌 <code>components</code> 外，引擎支持通过 C ABI/Binding 独立加载标准组件包与可选映射表（实例级、子视口隔离、不改变旧布局解析）；详见 <a href="advanced/components.html#component-packages">5.9.9 运行时组件包与映射表</a>。</p>
 <h2>3.4.3 声明式 UI 的组件逻辑</h2>
 
 <p>通过 <code>components</code> 定义可复用组件模板，在 <code>layouts</code> 中实例化：</p>

@@ -16,6 +16,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <cstdint>
 #include <vector>
 
@@ -375,6 +376,8 @@ private:
     bool m_overDivider = false;
 
     std::set<Control*> m_attachedChildren;   // 子控件挂树去重（leadingControl/cellControls）
+    // CR20261229002：列头 leadingControl 快速分类（draw 子控件裁剪用，不含行子控件）
+    std::unordered_set<Control*> m_headerSlotControls;
 };
 
 // ── 声明式 Builder（LabelBuilder 同款惯例）──

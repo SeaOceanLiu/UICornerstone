@@ -126,7 +126,7 @@
 <tr><td><code>CodeEditorSetStyleSpans(inst, ctl, spans, count)</code></td><td>CR20261224001：替换 UTF-8 字节区间 span（<code>UICodeEditorStyleSpan{start,end,styleName,foreground}</code>；可无序/重叠，后输入覆盖；UTF-8 码点边界扩展/clamp；≤200000；未知 styleName/非法参数原子失败返回 0；<code>count=0</code> 清空 span；不触发 <code>text-changed</code>）。文本变更/<code>setText</code> 自动清空 span、保留定义表</td></tr>
 <tr><td><code>ListViewAddRow / ListViewInsertRow / ListViewRemoveRow / ListViewSetRowCells / ListViewSetCellText / ListViewGetCellText / ListViewAddColumn / ListViewInsertColumn / ListViewRemoveColumn / ListViewSetColumnWidth / ListViewSetColumnIcon / ListViewSetRowLeadingControl / ListViewSetCellLeadingControl / ListViewSetCellStyle / ListViewSetColumnSorter / ListViewSetColumnHeaderStyle / ListViewSetColumnValues / ListViewSetCellShadow / ListViewSetColumnHeaderBackground / ListViewSetColumnHeaderShadow / ListViewSetCellTextColor / ListViewSetCellFontName / ListViewSetColumnHeaderFontName / ListViewSetCellHoverBackgroundColor</code></td><td>ListView 数据/列/样式/排序/单元格阴影/文字色/字体名/显式悬停背景/表头样式专用（P0-26/P0-56/P0-62①/P0-63②③/P0-64③）</td></tr>
 <tr><td><code>ListViewBeginEditCell / ListViewCommitEdit / ListViewCancelEdit / ListViewIsEditing / ListViewGetEditingCell</code></td><td>P0-111 单元格就地编辑（GetEditingCell 输出 row/col/readOnly；失败返回 0）</td></tr>
-<tr><td><code>ListViewHitTestColumnDivider / ListViewBeginColumnResize / ListViewUpdateColumnResize / ListViewEndColumnResize / ListViewCancelColumnResize / ListViewSetColumnResizeCursor</code></td><td>P0-113 设计态列宽手势（8px 命中/最后一列可见边界；Update 返回当前宽度，无会话 -1；光标 API active=0 仅当前 owner 恢复默认，非 owner no-op）</td></tr>
+<tr><td><code>ListViewHitTestColumnDivider / ListViewBeginColumnResize / ListViewUpdateColumnResize / ListViewEndColumnResize / ListViewCancelColumnResize / ListViewSetColumnResizeCursor</code></td><td>P0-113 设计态列宽手势（8px 命中/最后一列可见边界；Update 返回当前宽度，无会话 -1；光标 API active=0 仅当前 owner 恢复默认，非 owner no-op）；CR20261229002：<code>header-height=0</code> 时 HitTest 返回 -1、运行时拖拽关闭，程序化 Begin/Update/End 仍正常</td></tr>
 <tr><td><code>ListViewSetCellControl / ListViewClearCellControl / ListViewGetCellControl</code></td><td>P0-114 通用单元格控件（FILL/LEADING；引擎接管所有权；Set 仅接受无父控件（先 RemoveChild 摘除）；Get 只读借用）</td></tr>
 <tr><td><code>TreeViewAddNode / TreeViewRemoveNode / TreeViewClearItems / TreeViewSelectNode / TreeViewGetSelectedId / TreeViewClearSelection / TreeViewExpandNode / TreeViewCollapseNode / TreeViewExpandAll / TreeViewCollapseAll / TreeViewSetNodeLabel / TreeViewSetNodeUserData</code></td><td>TreeView 节点操作（亦可走 8.4.1 item-id 属性模式）</td></tr>
 <tr><td><code>TreeViewBeginEditNode / TreeViewCommitEdit / TreeViewCancelEdit / TreeViewIsEditing / TreeViewGetEditingId</code></td><td>P0-112 节点标签就地编辑（空 id 不可进入；GetEditingId 返回完整长度，out=NULL/cap=0 仅查长度）</td></tr>
@@ -416,6 +416,168 @@ UICornerstone_CreateImage(inst, "provider:cross-up", 20, 70, 0, 0, 1.0f, 1.0f);<
 </table>
 <p><b>CR20261108001</b>：<code>UICORN_WINDOW_FLAG_NO_SHADOW</code>（0x08000000，应用层保留位）创建期请求无系统阴影；仅 SDL3 Windows best-effort，其他后端/平台诊断忽略。仅创建期生效，无运行期 API。</p>
 <p><b>CR20261109001</b>：<code>UICORN_WINDOW_FLAG_UTILITY</code> 创建期不显示在任务栏/窗口列表；SDL3 原生 <code>SDL_WINDOW_UTILITY</code>，Windows 由 backend 幂等补 <code>WS_EX_TOOLWINDOW</code>；SFML/raylib 忽略。无运行期 API。</p>
+
+<h2 id="cr20261228001">8.13 组件包与映射表（CR20261228001）</h2>
+<p>实例级组件包（<code>cornerstone.components</code>）与可选映射表（<code>cornerstone.component-map</code>）加载/绑定接口。共 4 个操作函数 + 8 个只读访问器 + 1 个释放函数（13 个新导出符号）；包/映射表语义与校验详见 <a href="../advanced/components.html#component-packages">5.9.9 运行时组件包与映射表</a>。头文件：<code>include/UICornerstoneAPI.h</code>。</p>
+
+<h3>完整 C ABI 声明</h3>
+<pre><code>#define UI_COMPONENT_PACKAGE_MAX_BYTES            16777216u
+#define UI_COMPONENT_MAP_MAX_BYTES                4194304u
+#define UI_COMPONENT_JSON_MAX_DEPTH               64
+#define UI_COMPONENT_MAX_COMPONENTS               1024
+#define UI_COMPONENT_MAX_CONTROL_NODES            16384
+#define UI_COMPONENT_MAX_PARTS                    1024
+#define UI_COMPONENT_MAX_PARTS_DEPTH              8
+#define UI_COMPONENT_MAP_MAX_GROUPS               1024
+#define UI_COMPONENT_MAP_MAX_ENTRIES              4096
+#define UI_COMPONENT_MAX_PACKAGES_PER_INSTANCE    256
+#define UI_COMPONENT_MAX_BINDINGS_PER_INSTANCE    4096
+
+typedef enum {
+    UI_COMPONENT_OK = 0,
+    UI_COMPONENT_ERR_INVALID_ARGUMENT = 1,  UI_COMPONENT_ERR_WRONG_THREAD = 2,
+    UI_COMPONENT_ERR_IO = 3,                 UI_COMPONENT_ERR_LIMIT = 4,
+    UI_COMPONENT_ERR_JSON_SYNTAX = 5,        UI_COMPONENT_ERR_JSON_DUPLICATE_KEY = 6,
+    UI_COMPONENT_ERR_JSON_DEPTH = 7,         UI_COMPONENT_ERR_FORMAT = 8,
+    UI_COMPONENT_ERR_VERSION = 9,            UI_COMPONENT_ERR_META = 10,
+    UI_COMPONENT_ERR_IDENTITY = 11,          UI_COMPONENT_ERR_COMPONENTS = 12,
+    UI_COMPONENT_ERR_NAME_INVALID = 13,      UI_COMPONENT_ERR_TEMPLATE_ROOT = 14,
+    UI_COMPONENT_ERR_PROPS = 15,             UI_COMPONENT_ERR_PARTS = 16,
+    UI_COMPONENT_ERR_REFERENCE = 17,         UI_COMPONENT_ERR_DEPENDENCY_CYCLE = 18,
+    UI_COMPONENT_ERR_CONTENT_HASH_CONFLICT = 19, UI_COMPONENT_ERR_MAP_STRUCTURE = 20,
+    UI_COMPONENT_ERR_DUPLICATE_PACKAGE_GROUP = 21, UI_COMPONENT_ERR_PACKAGE_NOT_LOADED = 22,
+    UI_COMPONENT_ERR_PACKAGE_VERSION_MISMATCH = 23, UI_COMPONENT_ERR_UNKNOWN_COMPONENT = 24,
+    UI_COMPONENT_ERR_TARGET_NAME_INVALID = 25, UI_COMPONENT_ERR_TARGET_CONFLICT = 26,
+    UI_COMPONENT_ERR_BINDING_CONFLICT = 27,  UI_COMPONENT_ERR_UNSUPPORTED_API = 28,
+    UI_COMPONENT_ERR_INTERNAL = 29,          UI_COMPONENT_WARN_DEFAULT_BINDING_SKIPPED = 1001
+} UIComponentResultCode;
+
+typedef enum { UI_COMPONENT_DIAG_INFO = 0, UI_COMPONENT_DIAG_WARNING = 1,
+               UI_COMPONENT_DIAG_ERROR = 2 } UIComponentDiagnosticSeverity;
+typedef enum { UI_COMPONENT_RESULT_PACKAGE = 0, UI_COMPONENT_RESULT_PACKAGE_VERSION = 1,
+               UI_COMPONENT_RESULT_CONTENT_HASH = 2 } UIComponentResultField;
+
+typedef struct {
+    const char* package; const char* packageVersion; const char* sourceName;
+    const char* targetName; int isDefault;
+} UIComponentBindingInfo;
+typedef struct {
+    int severity; int code; const char* path; const char* message;
+} UIComponentDiagnostic;
+typedef struct UIComponentResult* UIComponentResultHandle;
+
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_LoadComponentPackage(
+    UIInstance instance, const char* packageJson,
+    const char* packageIdOverride, const char* packageVersionOverride);
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_LoadComponentPackageFromFile(
+    UIInstance instance, const char* filePath,
+    const char* packageIdOverride, const char* packageVersionOverride);
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_BindComponentMap(
+    UIInstance instance, const char* mapJson);
+UICORNERSTONE_API UIComponentResultHandle UICornerstone_BindComponentMapFromFile(
+    UIInstance instance, const char* filePath);
+UICORNERSTONE_API void UICornerstone_FreeComponentResult(UIComponentResultHandle result);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetStatus(UIComponentResultHandle result);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetErrorCode(UIComponentResultHandle result);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetIdempotent(UIComponentResultHandle result);
+UICORNERSTONE_API const char* UICornerstone_ComponentResult_GetString(
+    UIComponentResultHandle result, int field);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetBindingCount(UIComponentResultHandle result);
+UICORNERSTONE_API const UIComponentBindingInfo* UICornerstone_ComponentResult_GetBinding(
+    UIComponentResultHandle result, int index);
+UICORNERSTONE_API int UICornerstone_ComponentResult_GetDiagnosticCount(UIComponentResultHandle result);
+UICORNERSTONE_API const UIComponentDiagnostic* UICornerstone_ComponentResult_GetDiagnostic(
+    UIComponentResultHandle result, int index);</code></pre>
+
+<h3>函数说明</h3>
+<table>
+<tr><th>函数 / 类型</th><th>说明</th></tr>
+<tr><td><code>UICornerstone_LoadComponentPackage(inst, packageJson, packageIdOverride, packageVersionOverride)</code></td><td>加载标准组件包 JSON（内存）；显式覆盖字段 NULL/空串/纯空白回退 <code>meta</code>；返回结果 handle（失败也返回结果对象，仅分配失败返回 NULL）</td></tr>
+<tr><td><code>UICornerstone_LoadComponentPackageFromFile(inst, filePath, packageIdOverride, packageVersionOverride)</code></td><td>从 UTF-8 文件路径加载（先检查大小上限；不依赖 ResourceProvider）；文件读取失败 <code>IO</code>、超 16 MiB <code>LIMIT</code></td></tr>
+<tr><td><code>UICornerstone_BindComponentMap(inst, mapJson)</code> / <code>...FromFile(inst, filePath)</code></td><td>可选稀疏映射表加载/原子增量绑定；引用包需先加载；失败不改变绑定表；超 4 MiB <code>LIMIT</code></td></tr>
+<tr><td><code>UICornerstone_FreeComponentResult(result)</code></td><td>释放结果 handle（NULL 安全）；结果内字符串/数组与实例生命周期解耦，释放前有效</td></tr>
+<tr><td><code>UICornerstone_ComponentResult_GetStatus / GetErrorCode / GetIdempotent</code></td><td>成功=1/失败=0；错误码（<code>UI_COMPONENT_ERR_*</code>，成功 0）；幂等=1（同键同哈希加载或映射全 no-op）</td></tr>
+<tr><td><code>UICornerstone_ComponentResult_GetString(result, field)</code></td><td>字段 <code>UI_COMPONENT_RESULT_PACKAGE / _PACKAGE_VERSION / _CONTENT_HASH</code>；有效 handle 上合法字段恒返回非 NULL（无值为 <code>""</code>，失败身份字段固定 <code>""</code>）；仅 NULL handle/非法字段返回 NULL；指针有效期至 Free</td></tr>
+<tr><td><code>UICornerstone_ComponentResult_GetBindingCount / GetBinding(result, index)</code></td><td>本次新增绑定（包加载=新增默认绑定；映射表=新增显式绑定；按 targetName UTF-8 字节升序）；<code>UIComponentBindingInfo</code> 字段 <code>package/packageVersion/sourceName/targetName/isDefault</code>；越界/空 handle 返回 NULL/0</td></tr>
+<tr><td><code>UICornerstone_ComponentResult_GetDiagnosticCount / GetDiagnostic(result, index)</code></td><td>诊断列表；<code>UIComponentDiagnostic</code> 字段 <code>severity(0/1/2)/code/path(RFC 6901)/message(UTF-8)</code>；失败至少一条 ERROR，成功时默认绑定冲突为 WARNING（code=1001）</td></tr>
+</table>
+
+<h3>错误码表</h3>
+<table>
+<tr><th>错误码</th><th>值</th><th>含义</th></tr>
+<tr><td><code>UI_COMPONENT_ERR_INVALID_ARGUMENT</code></td><td>1</td><td>实例/JSON/路径等参数为空或无效实例</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_WRONG_THREAD</code></td><td>2</td><td>新 API 未在实例 UI 线程调用（状态不变）</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_IO</code></td><td>3</td><td>FromFile 读取失败</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_LIMIT</code></td><td>4</td><td>字节/深度（计数）/组件/节点/parts/嵌套深度/映射/包或绑定容量超限</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_JSON_SYNTAX</code></td><td>5</td><td>JSON 语法错误、非法 UTF-8、顶层非 object</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_JSON_DUPLICATE_KEY</code></td><td>6</td><td>任意层级重复对象键（含转义后等价）</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_JSON_DEPTH</code></td><td>7</td><td>嵌套深度超过 64</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_FORMAT</code></td><td>8</td><td><code>format</code> 不匹配</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_VERSION</code></td><td>9</td><td><code>version</code> 非整型 1</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_META</code></td><td>10</td><td><code>meta</code>/<code>meta.id</code>/<code>meta.version</code> 类型非法</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_IDENTITY</code></td><td>11</td><td>trim 后生效 package/packageVersion 为空</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_COMPONENTS</code></td><td>12</td><td><code>components</code> 缺失/非 object/空</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_NAME_INVALID</code></td><td>13</td><td>组件名违反 ASCII/Unicode 15.0.0/长度/保留名规则</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_TEMPLATE_ROOT</code></td><td>14</td><td>组件定义/模板非 object 或根非 <code>panel</code></td></tr>
+<tr><td><code>UI_COMPONENT_ERR_PROPS</code></td><td>15</td><td><code>props</code> 结构/类型非法</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_PARTS</code></td><td>16</td><td>parts 声明/descriptor/目标匹配/默认值/互斥/递归等问题</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_REFERENCE</code></td><td>17</td><td>模板引用/槽结构/未知控件/非法节点</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_DEPENDENCY_CYCLE</code></td><td>18</td><td>组件依赖图自引用或环</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_CONTENT_HASH_CONFLICT</code></td><td>19</td><td>同包键已加载且 contentHash 不同（原子失败）</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_MAP_STRUCTURE</code></td><td>20</td><td>映射表 <code>bindings</code>/组/map 结构非法</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_DUPLICATE_PACKAGE_GROUP</code></td><td>21</td><td>映射表同一 (package, packageVersion) 组重复</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_PACKAGE_NOT_LOADED</code></td><td>22</td><td>映射引用的包未加载</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_PACKAGE_VERSION_MISMATCH</code></td><td>23</td><td>同包名已加载但版本不同</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_UNKNOWN_COMPONENT</code></td><td>24</td><td>映射 source 不在目标包中</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_TARGET_NAME_INVALID</code></td><td>25</td><td>映射 target 名非法/保留名</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_TARGET_CONFLICT</code></td><td>26</td><td>映射 target 已被占用（含跳过的默认名）</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_BINDING_CONFLICT</code></td><td>27</td><td>同 source 已绑定到不同显式 target</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_UNSUPPORTED_API</code></td><td>28</td><td>C++ Binding 加载的旧 DLL 缺所需符号</td></tr>
+<tr><td><code>UI_COMPONENT_ERR_INTERNAL</code></td><td>29</td><td>内部错误/异常边界/结果分配失败</td></tr>
+<tr><td><code>UI_COMPONENT_WARN_DEFAULT_BINDING_SKIPPED</code></td><td>1001</td><td>成功加载时默认原名绑定因冲突跳过（WARNING 诊断）</td></tr>
+</table>
+
+<h3>生命周期、线程与原子性</h3>
+<ul>
+<li><strong>结果所有权</strong>：4 个操作函数除分配失败返回 NULL 外始终返回结果 handle（失败也带诊断）；调用方必须且仅调用一次 <code>UICornerstone_FreeComponentResult</code>。结果内字符串与绑定/诊断数组由 handle 深拷贝持有，实例销毁后仍有效直至释放；只读访问器返回的字符串/数组指针有效期至调用 <code>UICornerstone_FreeComponentResult(result)</code>（下一次只读访问不会使既有指针失效）。</li>
+<li><strong>线程</strong>：4 个操作函数必须在实例创建所在的 UI 线程调用；非 UI 线程直接返回 <code>WRONG_THREAD</code> 失败结果且不修改任何状态。只读访问器不访问实例，任意线程读取同一 handle 需由调用方自行同步。</li>
+<li><strong>原子性</strong>：包加载/映射表绑定均在副本上校验并一次提交；任一错误（含哈希冲突、容量上限、映射后续条目冲突）均保持原包表/绑定表/既有布局不变。同键同哈希包加载与全 no-op 映射返回成功且 <code>idempotent=1</code>、空新增绑定。</li>
+<li><strong>隔离</strong>：每个 <code>UIInstance</code> 独立包作用域；<code>CreateViewport</code> 子视口继承空表；映射表仅影响所在实例后续 <code>LoadLayout</code>，不追溯旧控件。</li>
+</ul>
+
+<h3>内存与文件示例</h3>
+<pre><code>/* 1) 内存加载组件包（可选显式覆盖 package/version） */
+UIComponentResultHandle r = UICornerstone_LoadComponentPackage(inst, pkgJson, NULL, NULL);
+if (!r || !UICornerstone_ComponentResult_GetStatus(r)) {
+    if (r) {
+        const UIComponentDiagnostic* d = UICornerstone_ComponentResult_GetDiagnostic(r, 0);
+        fprintf(stderr, "%d %s: %s\n", d ? d->code : -1,
+                d ? d->path : "", d ? d->message : "alloc failed");
+    }
+}
+if (r) UICornerstone_FreeComponentResult(r);
+
+/* 2) 从文件加载包与可选映射表（不依赖 ResourceProvider；UTF-8 可带 BOM） */
+UIComponentResultHandle pf = UICornerstone_LoadComponentPackageFromFile(
+    inst, "assets/ui.ccomp.json", NULL, NULL);
+if (pf && UICornerstone_ComponentResult_GetStatus(pf)) {
+    /* 读取新增默认绑定（可选按 targetName 展示） */
+    int bc = UICornerstone_ComponentResult_GetBindingCount(pf);
+    for (int i = 0; i &lt; bc; ++i) {
+        const UIComponentBindingInfo* b = UICornerstone_ComponentResult_GetBinding(pf, i);
+        printf("%s -&gt; %s (%s)\n", b-&gt;sourceName, b-&gt;targetName,
+               b-&gt;isDefault ? "default" : "mapped");
+    }
+}
+if (pf) UICornerstone_FreeComponentResult(pf);
+
+UIComponentResultHandle mf = UICornerstone_BindComponentMapFromFile(
+    inst, "assets/ui.ccompmap.json");
+if (mf) UICornerstone_FreeComponentResult(mf);
+
+/* 3) 后续 LoadLayout 可直接使用默认原名或显式映射 target 名 */
+UICornerstone_LoadLayout(inst, layoutJson);</code></pre>
+<p>错误与边界：包/映射表未知字段静默忽略且不写回；重复 JSON 对象键拒绝（<code>UI_COMPONENT_ERR_JSON_DUPLICATE_KEY</code>，消息带字节/行位置）；顶层非 object/语法/非法 UTF-8 为 <code>UI_COMPONENT_ERR_JSON_SYNTAX</code>；新 API 在非 UI 线程调用返回 <code>WRONG_THREAD</code>；C ABI 边界捕获异常并转换为 <code>IO/JSON_SYNTAX/INTERNAL</code> 失败结果；C++ Binding 对旧 DLL 缺符号返回 <code>UNSUPPORTED_API</code> 并在诊断中给出缺失符号名。</p>
 
 <div class="chapter-nav">
   <a href="properties.html">← 7 属性速查表</a>

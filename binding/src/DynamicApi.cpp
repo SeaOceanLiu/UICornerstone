@@ -95,6 +95,20 @@ static Api& LoadInto(Api& api, void* handle) {
     RESOLVE(SetControlId);
     RESOLVE(RegisterAction);
 
+    RESOLVE(LoadComponentPackage);
+    RESOLVE(LoadComponentPackageFromFile);
+    RESOLVE(BindComponentMap);
+    RESOLVE(BindComponentMapFromFile);
+    RESOLVE(FreeComponentResult);
+    RESOLVE(ComponentResult_GetStatus);
+    RESOLVE(ComponentResult_GetErrorCode);
+    RESOLVE(ComponentResult_GetIdempotent);
+    RESOLVE(ComponentResult_GetString);
+    RESOLVE(ComponentResult_GetBindingCount);
+    RESOLVE(ComponentResult_GetBinding);
+    RESOLVE(ComponentResult_GetDiagnosticCount);
+    RESOLVE(ComponentResult_GetDiagnostic);
+
     RESOLVE(CreateButton);
     RESOLVE(CreateLabel);
     RESOLVE(CreateCheckBox);

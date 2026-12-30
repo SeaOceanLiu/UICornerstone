@@ -69,6 +69,32 @@ struct FocusedEditInfo {
     bool IsEditControl() const { return control.IsValid(); }
 };
 
+// CR20261228001：组件包/映射表加载结果（C++ Binding）
+struct ComponentBindingInfo {
+    std::string package;
+    std::string packageVersion;
+    std::string sourceName;
+    std::string targetName;
+    bool isDefault = false;
+};
+struct ComponentDiagnostic {
+    int severity = 0;
+    int code = 0;
+    std::string path;
+    std::string message;
+};
+struct ComponentOperationResult {
+    bool ok = false;
+    int errorCode = 0;
+    bool idempotent = false;
+    std::string package;
+    std::string packageVersion;
+    std::string contentHash;
+    std::vector<ComponentBindingInfo> bindings;
+    std::vector<ComponentDiagnostic> diagnostics;
+    explicit operator bool() const noexcept { return ok; }
+};
+
 class UICornerstone {
 public:
     struct Config {
@@ -186,6 +212,17 @@ public:
     // ── 布局 ──
     bool LoadLayout(const std::string& jsonContent);
     bool LoadLayoutFromFile(const std::string& filePath);
+    // CR20261228001：实例级组件包与可选组件映射表（阶段 R）
+    ComponentOperationResult LoadComponentPackage(
+        const std::string& packageJson,
+        const std::string& packageIdOverride = std::string(),
+        const std::string& packageVersionOverride = std::string());
+    ComponentOperationResult LoadComponentPackageFromFile(
+        const std::string& filePath,
+        const std::string& packageIdOverride = std::string(),
+        const std::string& packageVersionOverride = std::string());
+    ComponentOperationResult BindComponentMap(const std::string& mapJson);
+    ComponentOperationResult BindComponentMapFromFile(const std::string& filePath);
     // CR20261102001/003：CSS-like 主题 / 响应式
     bool ApplyTheme(const std::string& themeJson);
     bool SetThemeVariant(const std::string& name);

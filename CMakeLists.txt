@@ -20,6 +20,17 @@ if(WIN32)
     add_compile_options(/FS)
 endif()
 
+# CR20261228001：新 API 诊断消息按 UTF-8 输出（仅新共享/存储/API 源文件；不改旧文件执行字符集）
+if(MSVC)
+    set_source_files_properties(
+        src/ComponentValidation.cpp
+        src/ComponentPackageStore.cpp
+        src/ComponentPackageAPI.cpp
+        src/StrictJson.cpp
+        src/ComponentHash.cpp
+        PROPERTIES COMPILE_OPTIONS "/utf-8")
+endif()
+
 # ============================================================
 # Common dependency paths
 # ============================================================
@@ -102,6 +113,12 @@ set(CORE_SOURCES
     src/Theme.cpp
     src/ThemeStyle.cpp
     src/UIContext.cpp
+    src/ComponentPackageAPI.cpp
+    src/ComponentPackageStore.cpp
+    src/ComponentValidation.cpp
+    src/ComponentHash.cpp
+    src/Sha256.cpp
+    src/StrictJson.cpp
     src/UICornerstoneAPI.cpp
 )
 

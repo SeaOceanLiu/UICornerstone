@@ -40,6 +40,13 @@ static void pushMouseUp(UIInstance inst, float x, float y) {
     *reinterpret_cast<int*>(up.data + 8) = 1;
     UICornerstone::Dyn::API().fnPushUIEvent(inst, &up);
 }
+static void pushMouseMove(UIInstance inst, float x, float y) {
+    UIEvent mv; std::memset(&mv, 0, sizeof(mv));
+    mv.type = UI_EVENT_MOUSE_MOVE;
+    *reinterpret_cast<float*>(mv.data) = x;
+    *reinterpret_cast<float*>(mv.data + 4) = y;
+    UICornerstone::Dyn::API().fnPushUIEvent(inst, &mv);
+}
 static void pushTextInput(UIInstance inst, const char* text) {
     UIEvent ev; std::memset(&ev, 0, sizeof(ev));
     ev.type = UI_EVENT_TEXT_INPUT;
@@ -70,6 +77,7 @@ static const char* kLayout = R"JSON({
 } // namespace
 
 int main(int argc, char* argv[]) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
     (void)argc; (void)argv;
     // Release PropertyNames 兼容探针（保持既有编译检查）
     static const char* const kProbe[] = {
@@ -398,6 +406,41 @@ int main(int argc, char* argv[]) {
               "T10 child viewport wrapper EditBoxUndo works");
         CHECK(vp->EditBoxRedo(vpEb) && vpEb.GetString(PropertyNames::kTextContent) == "v",
               "T10 child viewport wrapper EditBoxRedo works");
+
+        // CR20261229001 T10 同 Impl 跨实例回调槽隔离：owner 状态 Destroy 不得误清 (childInst,handle) 槽
+        auto slotTok = std::make_shared<int>(0);
+        childInfo.control.SetCallback(PropertyNames::kEventClick, [slotTok](const Event&) {});
+        CHECK(slotTok.use_count() >= 2, "CR29001 T10 child callback slot registered");
+        Control ownerW = ui->FromHandle(childInfo.control.Handle());
+        CHECK(ownerW.IsValid() && ownerW.Handle() == childInfo.control.Handle(),
+              "CR29001 T10 owner FromHandle creates owner-instance state");
+        ownerW.Destroy();
+        CHECK(childInfo.control.IsValid() &&
+              childInfo.control.GetString(PropertyNames::kTextContent) == "v",
+              "CR29001 T10 owner Destroy keeps child state valid");
+        CHECK(slotTok.use_count() >= 2, "CR29001 T10 owner Destroy does not clear child slot");
+        CHECK(ui->EditBoxUndo(childInfo.control) &&
+              ui->EditBoxRedo(childInfo.control) &&
+              childInfo.control.GetString(PropertyNames::kTextContent) == "v",
+              "CR29001 T10 child state remains functional after owner Destroy");
+
+        // 场景 B：child 包装释放（weak 过期）后 owner 包装 Destroy，child 槽仍保留
+        childInfo = ui->GetFocusedEditInfo();
+        CHECK(childInfo.IsEditControl() && childInfo.control.Handle() == vpEb.Handle(),
+              "CR29001 T10 re-query focused child state");
+        Control ownerW2 = ui->FromHandle(childInfo.control.Handle());
+        CHECK(ownerW2.IsValid(), "CR29001 T10 second owner state created");
+        childInfo.control = Control();   // 释放 owner Impl 中 child 状态最后强引用
+        ownerW2.Destroy();
+        CHECK(slotTok.use_count() >= 2,
+              "CR29001 T10 weak-expired child slot survives owner Destroy");
+        auto fresh = ui->GetFocusedEditInfo();
+        CHECK(fresh.IsEditControl() && fresh.control.IsValid() &&
+              fresh.control.GetString(PropertyNames::kTextContent) == "v",
+              "CR29001 T10 re-created child state remains valid with slot");
+        CHECK(slotTok.use_count() >= 2, "CR29001 T10 re-created child slot still held");
+        fresh.control.Destroy();
+        CHECK(slotTok.use_count() == 1, "CR29001 T10 child Destroy releases (childInst,handle) slot");
     }
 
     // CR20261226001：EditBox Undo/Redo/快照/焦点 Binding 封装 + 缺符号安全
@@ -522,6 +565,385 @@ int main(int argc, char* argv[]) {
     got = savedGet && savedGet(ui->Handle(), card.Handle(), &gx, &gy);
     CHECK(got && std::fabs(gx - 2.5f) < 0.001f && std::fabs(gy - 0.5f) < 0.001f,
           "release binding missing-symbol calls leave values unchanged");
+
+    // CR20261228001：组件包/映射表 Binding 封装与缺符号/NULL handle 安全
+    {
+        const char* pkg = R"({"format":"cornerstone.components","version":1,
+            "meta":{"id":"probe.pkg","version":"1.0.0"},
+            "components":{"Badge":{"template":{"type":"panel",
+              "rect":{"x":0,"y":0,"w":80,"h":30},
+              "children":[{"type":"label","id":"t","caption":"Probe",
+                "rect":{"x":0,"y":0,"w":80,"h":30}}]}}}})";
+        const char* map = R"({"format":"cornerstone.component-map","version":1,
+            "bindings":[{"package":"probe.pkg","packageVersion":"1.0.0","map":{"Badge":"P_Badge"}}]})";
+        auto r = ui->LoadComponentPackage(pkg);
+        CHECK(r.ok && r.errorCode == UI_COMPONENT_OK && !r.idempotent &&
+              r.package == "probe.pkg" && r.packageVersion == "1.0.0" &&
+              r.contentHash.size() == 64 && r.bindings.size() == 1 &&
+              r.bindings[0].targetName == "Badge" && r.bindings[0].isDefault,
+              "release binding LoadComponentPackage success");
+        auto r2 = ui->LoadComponentPackage(pkg);
+        CHECK(r2.ok && r2.idempotent && r2.bindings.empty() && r2.diagnostics.empty(),
+              "release binding LoadComponentPackage idempotent");
+        auto m = ui->BindComponentMap(map);
+        CHECK(m.ok && !m.idempotent && m.bindings.size() == 1 &&
+              m.bindings[0].targetName == "P_Badge" && !m.bindings[0].isDefault,
+              "release binding BindComponentMap alias");
+        CHECK(ui->LoadLayout(R"({"controls":[{"type":"P_Badge","id":"pb","rect":{"x":0,"y":0,"w":80,"h":30}}]})") &&
+              ui->FindControl("pb").IsValid() && ui->FindControl("pb__t").IsValid(),
+              "release binding mapped package component expands");
+        {
+            const char* pp = "probe_pkg_tmp.ccomp.json";
+            const char* mp = "probe_map_tmp.ccompmap.json";
+            FILE* f1 = std::fopen(pp, "wb");
+            if (f1) { std::fwrite(pkg, 1, std::strlen(pkg), f1); std::fclose(f1); }
+            FILE* f2 = std::fopen(mp, "wb");
+            if (f2) { std::fwrite(map, 1, std::strlen(map), f2); std::fclose(f2); }
+            auto fp = ui->LoadComponentPackageFromFile(pp);
+            auto fm = ui->BindComponentMapFromFile(mp);
+            std::remove(pp);
+            std::remove(mp);
+            CHECK(fp.ok && fp.idempotent && fm.ok && fm.idempotent,
+                  "release binding FromFile methods work (idempotent)");
+        }
+        auto bad = ui->LoadComponentPackage("{bad json");
+        CHECK(!bad.ok && bad.errorCode == UI_COMPONENT_ERR_JSON_SYNTAX &&
+              !bad.diagnostics.empty(),
+              "release binding invalid package JSON diagnostics");
+
+        auto& a = UICornerstone::Dyn::API();
+        auto sLP = a.fnLoadComponentPackage;
+        auto sLPF = a.fnLoadComponentPackageFromFile;
+        auto sBM = a.fnBindComponentMap;
+        auto sBMF = a.fnBindComponentMapFromFile;
+        auto sFree = a.fnFreeComponentResult;
+        auto sSt = a.fnComponentResult_GetStatus;
+        auto sCo = a.fnComponentResult_GetErrorCode;
+        auto sId = a.fnComponentResult_GetIdempotent;
+        auto sGs = a.fnComponentResult_GetString;
+        auto sBc = a.fnComponentResult_GetBindingCount;
+        auto sBg = a.fnComponentResult_GetBinding;
+        auto sDc = a.fnComponentResult_GetDiagnosticCount;
+        auto sDg = a.fnComponentResult_GetDiagnostic;
+        CHECK(sLP && sLPF && sBM && sBMF && sFree && sSt && sCo && sId && sGs &&
+              sBc && sBg && sDc && sDg,
+              "DynamicApi resolves component package symbols");
+        a.fnLoadComponentPackage = nullptr;
+        a.fnLoadComponentPackageFromFile = nullptr;
+        a.fnBindComponentMap = nullptr;
+        a.fnBindComponentMapFromFile = nullptr;
+        a.fnFreeComponentResult = nullptr;
+        a.fnComponentResult_GetStatus = nullptr;
+        a.fnComponentResult_GetErrorCode = nullptr;
+        a.fnComponentResult_GetIdempotent = nullptr;
+        a.fnComponentResult_GetString = nullptr;
+        a.fnComponentResult_GetBindingCount = nullptr;
+        a.fnComponentResult_GetBinding = nullptr;
+        a.fnComponentResult_GetDiagnosticCount = nullptr;
+        a.fnComponentResult_GetDiagnostic = nullptr;
+        auto miss1 = ui->LoadComponentPackage(pkg);
+        auto miss2 = ui->BindComponentMap(map);
+        auto miss3 = ui->LoadComponentPackageFromFile("missing_probe.json");
+        auto miss4 = ui->BindComponentMapFromFile("missing_probe.json");
+        CHECK(!miss1.ok && miss1.errorCode == UI_COMPONENT_ERR_UNSUPPORTED_API &&
+              !miss2.ok && miss2.errorCode == UI_COMPONENT_ERR_UNSUPPORTED_API &&
+              !miss3.ok && miss3.errorCode == UI_COMPONENT_ERR_UNSUPPORTED_API &&
+              !miss4.ok && miss4.errorCode == UI_COMPONENT_ERR_UNSUPPORTED_API &&
+              !miss1.diagnostics.empty() &&
+              miss1.diagnostics[0].message.find("missing UICornerstone_LoadComponentPackage") !=
+                  std::string::npos,
+              "release binding old DLL missing package symbols safe unsupported + symbol name");
+        a.fnLoadComponentPackage = sLP;
+        a.fnLoadComponentPackageFromFile = sLPF;
+        a.fnBindComponentMap = sBM;
+        a.fnBindComponentMapFromFile = sBMF;
+        a.fnFreeComponentResult = sFree;
+        a.fnComponentResult_GetStatus = sSt;
+        a.fnComponentResult_GetErrorCode = sCo;
+        a.fnComponentResult_GetIdempotent = sId;
+        a.fnComponentResult_GetString = sGs;
+        a.fnComponentResult_GetBindingCount = sBc;
+        a.fnComponentResult_GetBinding = sBg;
+        a.fnComponentResult_GetDiagnosticCount = sDc;
+        a.fnComponentResult_GetDiagnostic = sDg;
+        auto fakeNull = +[](UIInstance, const char*, const char*, const char*) -> UIComponentResultHandle {
+            return nullptr;
+        };
+        a.fnLoadComponentPackage = fakeNull;
+        auto nullRes = ui->LoadComponentPackage(pkg);
+        a.fnLoadComponentPackage = sLP;
+        auto fakeNullMap = +[](UIInstance, const char*) -> UIComponentResultHandle {
+            return nullptr;
+        };
+        a.fnBindComponentMap = fakeNullMap;
+        auto nullMap = ui->BindComponentMap(map);
+        a.fnBindComponentMap = sBM;
+        CHECK(!nullRes.ok && nullRes.errorCode == UI_COMPONENT_ERR_INTERNAL &&
+              !nullRes.diagnostics.empty() &&
+              !nullMap.ok && nullMap.errorCode == UI_COMPONENT_ERR_INTERNAL &&
+              !nullMap.diagnostics.empty(),
+              "release binding NULL result handle synthesizes INTERNAL");
+    }
+
+    // ── CR20261229001：Binding 缓存复用/回调槽生命周期/回调内自毁 ──
+    {
+        auto pump = [&]() {
+            ui->ProcessEvents();
+            ui->Update(1.0 / 60.0);
+            ui->Clear();
+            ui->Render();
+            ui->Present();
+        };
+
+        // 1) 销毁后地址复用（Button + ColorPicker；旧包装强持有）
+        auto checkReuse = [&](bool colorPicker, const char* tag) {
+            const std::string prefix = std::string("CR29001 ") + tag + " ";
+            Control first = colorPicker
+                ? ui->CreateColorPicker(40.0f, 40.0f, 80.0f, 30.0f, "#ff0000")
+                : ui->CreateButton("reuse", 40.0f, 40.0f, 80.0f, 30.0f);
+            const UIControlHandle oldH = first.Handle();
+            first.Destroy();
+            CHECK(!first.IsValid(), (prefix + "first Destroy invalid").c_str());
+            std::vector<Control> stale;
+            stale.push_back(first);
+            bool sawReuse = false;
+            bool allOk = true;
+            const int loops = colorPicker ? 16 : 64;
+            for (int i = 0; i < loops; ++i) {
+                Control nb = colorPicker
+                    ? ui->CreateColorPicker(40.0f, 40.0f, 80.0f, 30.0f, "#00ff00")
+                    : ui->CreateButton("reuse", 40.0f, 40.0f, 80.0f, 30.0f);
+                bool ok = nb.IsValid();
+                if (ok) {
+                    if (colorPicker) {
+                        nb.SetColor(PropertyNames::kColor, UIColor{12, 34, 56, 255});
+                        UIColor cv = nb.GetColor(PropertyNames::kColor);
+                        ok = (cv.r == 12 && cv.g == 34 && cv.b == 56);
+                    } else {
+                        nb.SetString(PropertyNames::kCaption, "reuse-ok");
+                        ok = (nb.GetString(PropertyNames::kCaption) == "reuse-ok");
+                    }
+                }
+                if (!ok) allOk = false;
+                if (nb.Handle() == oldH) sawReuse = true;
+                nb.Destroy();
+                stale.push_back(nb);
+            }
+            CHECK(allOk, (prefix + "all reused controls valid with property roundtrip").c_str());
+            CHECK(sawReuse, (prefix + "observed handle address reuse").c_str());
+        };
+        checkReuse(false, "Button");
+        checkReuse(true, "ColorPicker");
+
+        // 2) 旧包装重复 Destroy 不误清新控件状态/回调槽
+        {
+            Control oldW = ui->CreateButton("old", 40.0f, 80.0f, 80.0f, 30.0f);
+            const UIControlHandle oldH = oldW.Handle();
+            oldW.Destroy();
+            Control newW;
+            bool saw = false;
+            for (int i = 0; i < 128 && !saw; ++i) {
+                Control c = ui->CreateButton("new", 40.0f, 80.0f, 80.0f, 30.0f);
+                if (c.Handle() == oldH) { newW = c; saw = true; }
+                else c.Destroy();
+            }
+            CHECK(saw && newW.IsValid(), "CR29001 old wrapper reuse for repeated Destroy");
+            if (newW.IsValid()) {
+                auto tok = std::make_shared<int>(0);
+                newW.SetString(PropertyNames::kCaption, "keep-new");
+                newW.SetCallback(PropertyNames::kEventClick, [tok](const Event&) {});
+                const size_t before = tok.use_count();
+                oldW.Destroy();
+                CHECK(newW.IsValid() && newW.GetString(PropertyNames::kCaption) == "keep-new" &&
+                      tok.use_count() == before && before >= 2,
+                      "CR29001 old wrapper repeated Destroy keeps new control/property/callback slot");
+                newW.Destroy();
+                CHECK(tok.use_count() == 1, "CR29001 new control Destroy releases own callback slot");
+            }
+        }
+
+        // 3) Destroy 释放回调槽与 lambda/Control 捕获
+        {
+            auto tok = std::make_shared<int>(0);
+            Control cb = ui->CreateButton("cb", 40.0f, 120.0f, 80.0f, 30.0f);
+            Control cbCopy = cb;
+            cb.SetCallback(PropertyNames::kEventClick, [tok, cbCopy](const Event&) mutable {});
+            cb.SetCallback(PropertyNames::kEventValueChanged, [tok](const Event&) {});
+            CHECK(tok.use_count() >= 3, "CR29001 callback token held by multi-event slots");
+            cb.Destroy();
+            CHECK(!cb.IsValid() && !cbCopy.IsValid(), "CR29001 Destroy invalidates all copies");
+            CHECK(tok.use_count() == 1, "CR29001 Destroy releases callback capture token");
+        }
+
+        // 4) weak 过期但控件存活：重新查询不丢回调槽且真实点击仍触发
+        {
+            auto tok = std::make_shared<int>(0);
+            int weakClicks = 0;
+            Control wb = ui->CreateButton("weak", 520.0f, 240.0f, 80.0f, 30.0f);
+            CHECK(ui->SetControlId(wb, "cr29001_weak_alive"), "CR29001 weak probe SetControlId");
+            wb.SetCallback(PropertyNames::kEventClick, [tok, &weakClicks](const Event&) { ++weakClicks; });
+            wb = Control();   // 释放包装，liveControls weak 过期
+            Control wb2 = ui->FindControl("cr29001_weak_alive");
+            CHECK(wb2.IsValid(), "CR29001 weak-expired control recreated valid wrapper");
+            CHECK(tok.use_count() >= 2, "CR29001 weak-expired live control keeps callback slot");
+            if (wb2.IsValid()) {
+                pushMouseClick(ui->Handle(), 560.0f, 255.0f);
+                pump();
+                pushMouseUp(ui->Handle(), 560.0f, 255.0f);
+                pump();
+                CHECK(weakClicks == 1, "CR29001 weak-expired live control callback fires on real click");
+                wb2.Destroy();
+                CHECK(tok.use_count() == 1, "CR29001 weak probe Destroy releases slot");
+            }
+        }
+
+        // 5) stale 缓存命中旧死句柄首次 FromHandle 返回无效
+        {
+            Control dead = ui->CreateButton("dead", 40.0f, 200.0f, 80.0f, 30.0f);
+            const UIControlHandle H = dead.Handle();
+            dead.Destroy();
+            Control invalid = ui->FromHandle(H);
+            CHECK(!invalid.IsValid(), "CR29001 FromHandle dead handle stale cache returns invalid");
+        }
+
+        // 6) fnDebug_ValidateHandle 缺符号回退：地址复用仍恢复新状态
+        {
+            auto savedValidate = UICornerstone::Dyn::API().fnDebug_ValidateHandle;
+            UICornerstone::Dyn::API().fnDebug_ValidateHandle = nullptr;
+            Control first = ui->CreateButton("novalid", 40.0f, 240.0f, 80.0f, 30.0f);
+            const UIControlHandle H = first.Handle();
+            first.Destroy();
+            bool okAll = true;
+            bool saw = false;
+            for (int i = 0; i < 64; ++i) {
+                Control c = ui->CreateButton("novalid", 40.0f, 240.0f, 80.0f, 30.0f);
+                if (!c.IsValid()) okAll = false;
+                if (c.Handle() == H) saw = true;
+                c.Destroy();
+            }
+            UICornerstone::Dyn::API().fnDebug_ValidateHandle = savedValidate;
+            CHECK(okAll && saw, "CR29001 missing DebugValidateHandle fallback restores reused state");
+        }
+
+        // 7) 回调内自毁：Button MouseUp captured 路径（Binding 事件回调）
+        {
+            auto tok = std::make_shared<int>(0);
+            int clicks = 0;
+            int otherEvents = 0;
+            bool propNoop = false;
+            Control self = ui->CreateButton("sd", 500.0f, 410.0f, 110.0f, 30.0f);
+            Control capSelf = self;
+            self.SetCallback(PropertyNames::kEventClick,
+                [&clicks, &propNoop, capSelf, tok](const Event&) mutable {
+                    ++clicks;
+                    capSelf.Destroy();
+                    capSelf.Destroy();   // 回调内重复 Destroy 幂等
+                    capSelf.SetString(PropertyNames::kCaption, "after-destroy");
+                    propNoop = !capSelf.IsValid() &&
+                               capSelf.GetString(PropertyNames::kCaption).empty();
+                });
+            self.SetCallback(PropertyNames::kEventValueChanged,
+                [&otherEvents, tok](const Event&) { ++otherEvents; });
+            pushMouseClick(ui->Handle(), 555.0f, 425.0f);
+            pump();
+            pushMouseUp(ui->Handle(), 555.0f, 425.0f);
+            pump();
+            pushMouseMove(ui->Handle(), 555.0f, 425.0f);
+            pump();
+            pushMouseUp(ui->Handle(), 555.0f, 425.0f);
+            pump();
+            CHECK(clicks == 1, "CR29001 Button MouseUp self-destroy callback runs once");
+            CHECK(propNoop, "CR29001 Button self-destroy callback property/repeat Destroy no-op");
+            CHECK(!self.IsValid(), "CR29001 Button self-destroy invalidates wrapper");
+            CHECK(tok.use_count() == 1, "CR29001 Button self-destroy releases all event slots/token");
+            CHECK(otherEvents == 0, "CR29001 Button self-destroy other event slot not invoked");
+        }
+
+        // 8) 回调内自毁：ListView item-click MouseDown 路径 + 后续 Move/Up 无崩溃
+        {
+            auto tok = std::make_shared<int>(0);
+            int items = 0;
+            Control lv = ui->CreateListView(470.0f, 90.0f, 130.0f, 100.0f);
+            CHECK(lv.IsValid(), "CR29001 ListView created for self-destroy");
+            lv.SetBool(PropertyNames::kFocusable, true);   // 确保析构时 FocusManager 注销
+            CHECK(ui->ListViewAddColumn(lv, "A", 60.0f) == 1 &&
+                  ui->ListViewAddColumn(lv, "B", 60.0f) == 1,
+                  "CR29001 ListView self-destroy columns");
+            CHECK(ui->ListViewAddRow(lv, "r0", std::vector<std::string>{"a", "b"}),
+                  "CR29001 ListView self-destroy row");
+            Control lvCap = lv;
+            lv.SetCallback(PropertyNames::kEventItemClick,
+                [&items, lvCap, tok](const Event&) mutable {
+                    ++items;
+                    lvCap.Destroy();
+                });
+            lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f);
+            CHECK(std::fabs(lv.GetFloat(PropertyNames::kHeaderHeight) - 0.0f) < 0.001f,
+                  "CR29002 Binding header-height=0 roundtrip");
+            lv.SetFloat(PropertyNames::kHeaderHeight, 28.0f);
+            CHECK(std::fabs(lv.GetFloat(PropertyNames::kHeaderHeight) - 28.0f) < 0.001f,
+                  "CR29002 Binding header-height=28 restore");
+            lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f);
+            pushMouseClick(ui->Handle(), 520.0f, 100.0f);
+            pump();
+            pushMouseMove(ui->Handle(), 520.0f, 132.0f);
+            pump();
+            pushMouseUp(ui->Handle(), 520.0f, 132.0f);
+            pump();
+            CHECK(items == 1, "CR29001 ListView MouseDown self-destroy callback runs once");
+            CHECK(!lv.IsValid() && !lvCap.IsValid(), "CR29001 ListView self-destroy invalidates wrappers");
+            CHECK(tok.use_count() == 1, "CR29001 ListView self-destroy releases callback token");
+        }
+
+        // 9) 回调内自毁：TabControl onlyChild 槽 ListView item-click MouseDown 路径
+        {
+            auto tok = std::make_shared<int>(0);
+            int tabItems = 0;
+            bool slotDestroyed = false;
+            Control tab = ui->CreateTabControl(20.0f, 300.0f, 260.0f, 130.0f);
+            CHECK(tab.IsValid(), "CR29001 TabControl created for onlyChild self-destroy");
+            CHECK(ui->TabAddPage(tab, "Only") == 0, "CR29001 TabControl page added");
+            Control page = ui->CreatePanel(0.0f, 0.0f, 240.0f, 80.0f);
+            CHECK(ui->TabSetPage(tab, 0, page), "CR29001 TabControl page attached");
+            Control slot = ui->CreateListView(0.0f, 0.0f, 60.0f, 24.0f);
+            slot.SetBool(PropertyNames::kFocusable, true);
+            CHECK(ui->ListViewAddColumn(slot, "N", 50.0f) == 1 &&
+                  ui->ListViewAddRow(slot, "r", std::vector<std::string>{"x"}),
+                  "CR29001 Tab slot ListView data");
+            slot.SetFloat(PropertyNames::kHeaderHeight, 0.0f);
+            Control tabCap = tab;
+            Control slotCap = slot;
+            auto* uiRaw = ui.get();
+            slot.SetCallback(PropertyNames::kEventItemClick,
+                [&tabItems, &slotDestroyed, uiRaw, tabCap, slotCap, tok](const Event&) mutable {
+                    ++tabItems;
+                    Control empty;
+                    if (uiRaw) uiRaw->TabSetTabLeadingControl(tabCap, 0, empty);
+                    slotCap.Destroy();
+                    slotDestroyed = !slotCap.IsValid();
+                });
+            CHECK(ui->TabSetTabLeadingControl(tab, 0, slot),
+                  "CR29001 Tab set leading ListView slot");
+            pump();
+            const UIRect tr = tab.GetRect();
+            const UIRect sr = slot.GetRect();
+            const float sx = tr.x + sr.x + sr.w * 0.5f;
+            const float sy = tr.y + sr.y + sr.h * 0.5f;
+            pushMouseClick(ui->Handle(), sx, sy);
+            pump();
+            CHECK(tabItems == 1, "CR29001 Tab onlyChild self-destroy callback runs once");
+            CHECK(slotDestroyed && !slot.IsValid() && !slotCap.IsValid(),
+                  "CR29001 Tab onlyChild self-destroy invalidates slot wrapper");
+            CHECK(tok.use_count() == 1, "CR29001 Tab onlyChild self-destroy releases callback token");
+            pushMouseMove(ui->Handle(), sx, sy);
+            pump();
+            pushMouseUp(ui->Handle(), sx, sy);
+            pump();
+            CHECK(tabItems == 1, "CR29001 Tab onlyChild self-destroy no re-fire after Move/Up");
+            page.Destroy();
+            tab.Destroy();
+        }
+    }
 
     ui->Shutdown();
     ui.reset();

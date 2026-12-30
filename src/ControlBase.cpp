@@ -4,6 +4,20 @@ std::unordered_set<const Control*>& liveControls() {
     static auto* s = new std::unordered_set<const Control*>();
     return *s;
 }
+bool isAttachedChildControl(const vector<shared_ptr<Control>>& children, const Control* target) {
+    for (const auto& c : children) {
+        if (c && c.get() == target) return true;
+    }
+    return false;
+}
+shared_ptr<ControlImpl> holdControlForDispatch(Control* target) {
+    if (!target) return nullptr;
+    if (auto* impl = dynamic_cast<ControlImpl*>(target)) {
+        try { return impl->shared_from_this(); }
+        catch (const std::bad_weak_ptr&) {}
+    }
+    return nullptr;
+}
 }
 bool ControlImpl::isLive(const Control* ctl) {
     return ctl && liveControls().count(ctl) != 0;
@@ -569,10 +583,16 @@ bool ControlImpl::dispatchToChild(shared_ptr<Event> event, Control** consumedChi
             if (oUp) clearMouseCapture(false);
             return false;
         }
+        // CR20261229001：派发期保活目标；返回后仅当仍附着才写回捕获/consumed
+        const bool attachedBefore = isAttachedChildControl(m_children, onlyChild);
+        auto hold = holdControlForDispatch(onlyChild);
         bool consumed = onlyChild->handleEvent(event);
+        const bool attachedAfter = isAttachedChildControl(m_children, onlyChild);
         if (consumed) {
-            if (oDown) m_capturedChild = onlyChild;
-            if (consumedChild) *consumedChild = onlyChild;
+            if (attachedBefore && attachedAfter) {
+                if (oDown) m_capturedChild = onlyChild;
+                if (consumedChild) *consumedChild = onlyChild;
+            }
         }
         if (oUp) clearMouseCapture(false);
         return consumed;
@@ -599,9 +619,12 @@ bool ControlImpl::dispatchToChild(shared_ptr<Event> event, Control** consumedChi
             clearMouseCapture(true);
             cap = nullptr;
         } else {
+            // CR20261229001：captured 目标派发期保活；返回后若已摘除则不写回 consumed/捕获
+            auto capHold = holdControlForDispatch(cap);
             bool consumed = cap->handleEvent(event);
+            const bool capAttached = isAttachedChildControl(m_children, cap);
             if (consumed) {
-                if (consumedChild) *consumedChild = cap;
+                if (consumedChild && capAttached) *consumedChild = cap;
                 if (isUp) clearMouseCapture(false);
                 return true;
             }
@@ -634,9 +657,12 @@ bool ControlImpl::dispatchToChild(shared_ptr<Event> event, Control** consumedChi
             }
             if (covered) continue;
         }
-        if ((*it)->handleEvent(event)) {
-            if (isDown) m_capturedChild = it->get();
-            if (consumedChild) *consumedChild = it->get();
+        auto child = *it;
+        if (child->handleEvent(event)) {
+            // CR20261229001：回调内可能自毁并摘除；仅当仍附着才写回捕获/consumed
+            const bool attached = isAttachedChildControl(m_children, child.get());
+            if (isDown && attached) m_capturedChild = child.get();
+            if (consumedChild && attached) *consumedChild = child.get();
             return true;
         }
     }
@@ -1558,6 +1584,10 @@ int ControlImpl::setCallbackProperty(const char* event, void (*cb)(void*, const 
     }
     m_cCallbacks[event] = {cb, userData};
     return 1;
+}
+
+void ControlImpl::clearAllCallbacks() {
+    m_cCallbacks.clear();
 }
 
 void ControlImpl::fireCCallback(const char* eventName, CCallbackData data, const void* ptr) {

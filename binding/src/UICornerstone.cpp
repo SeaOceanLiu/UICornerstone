@@ -325,6 +325,142 @@ bool UICornerstone::LoadLayout(const std::string& jsonContent) {
 bool UICornerstone::LoadLayoutFromFile(const std::string& filePath) {
     return m_impl->instance && Dyn::API().fnLoadLayoutFromFile(m_impl->instance, filePath.c_str()) != 0;
 }
+
+namespace {
+ComponentOperationResult componentResultError(int code, const std::string& message) {
+    ComponentOperationResult r;
+    r.ok = false;
+    r.errorCode = code;
+    ComponentDiagnostic d;
+    d.severity = UI_COMPONENT_DIAG_ERROR;
+    d.code = code;
+    d.path.clear();
+    d.message = message;
+    r.diagnostics.push_back(std::move(d));
+    return r;
+}
+
+std::string componentApiMissingSymbol(const Dyn::Api& a) {
+    if (!a.fnLoadComponentPackage) return "UICornerstone_LoadComponentPackage";
+    if (!a.fnLoadComponentPackageFromFile) return "UICornerstone_LoadComponentPackageFromFile";
+    if (!a.fnBindComponentMap) return "UICornerstone_BindComponentMap";
+    if (!a.fnBindComponentMapFromFile) return "UICornerstone_BindComponentMapFromFile";
+    if (!a.fnFreeComponentResult) return "UICornerstone_FreeComponentResult";
+    if (!a.fnComponentResult_GetStatus) return "UICornerstone_ComponentResult_GetStatus";
+    if (!a.fnComponentResult_GetErrorCode) return "UICornerstone_ComponentResult_GetErrorCode";
+    if (!a.fnComponentResult_GetIdempotent) return "UICornerstone_ComponentResult_GetIdempotent";
+    if (!a.fnComponentResult_GetString) return "UICornerstone_ComponentResult_GetString";
+    if (!a.fnComponentResult_GetBindingCount) return "UICornerstone_ComponentResult_GetBindingCount";
+    if (!a.fnComponentResult_GetBinding) return "UICornerstone_ComponentResult_GetBinding";
+    if (!a.fnComponentResult_GetDiagnosticCount) return "UICornerstone_ComponentResult_GetDiagnosticCount";
+    if (!a.fnComponentResult_GetDiagnostic) return "UICornerstone_ComponentResult_GetDiagnostic";
+    return std::string();
+}
+
+ComponentOperationResult finishComponentResult(UIComponentResultHandle h, const Dyn::Api& a) {
+    if (!h) return componentResultError(UI_COMPONENT_ERR_INTERNAL, "component result allocation failed");
+    ComponentOperationResult r;
+    try {
+        r.ok = a.fnComponentResult_GetStatus(h) != 0;
+        r.errorCode = a.fnComponentResult_GetErrorCode(h);
+        r.idempotent = a.fnComponentResult_GetIdempotent(h) != 0;
+        const char* ps = a.fnComponentResult_GetString(h, UI_COMPONENT_RESULT_PACKAGE);
+        const char* pv = a.fnComponentResult_GetString(h, UI_COMPONENT_RESULT_PACKAGE_VERSION);
+        const char* hh = a.fnComponentResult_GetString(h, UI_COMPONENT_RESULT_CONTENT_HASH);
+        r.package = ps ? ps : "";
+        r.packageVersion = pv ? pv : "";
+        r.contentHash = hh ? hh : "";
+        const int bc = a.fnComponentResult_GetBindingCount(h);
+        for (int i = 0; i < bc; ++i) {
+            const UIComponentBindingInfo* b = a.fnComponentResult_GetBinding(h, i);
+            if (!b) continue;
+            ComponentBindingInfo cb;
+            cb.package = b->package ? b->package : "";
+            cb.packageVersion = b->packageVersion ? b->packageVersion : "";
+            cb.sourceName = b->sourceName ? b->sourceName : "";
+            cb.targetName = b->targetName ? b->targetName : "";
+            cb.isDefault = b->isDefault != 0;
+            r.bindings.push_back(std::move(cb));
+        }
+        const int dc = a.fnComponentResult_GetDiagnosticCount(h);
+        for (int i = 0; i < dc; ++i) {
+            const UIComponentDiagnostic* d = a.fnComponentResult_GetDiagnostic(h, i);
+            if (!d) continue;
+            ComponentDiagnostic cd;
+            cd.severity = d->severity;
+            cd.code = d->code;
+            cd.path = d->path ? d->path : "";
+            cd.message = d->message ? d->message : "";
+            r.diagnostics.push_back(std::move(cd));
+        }
+    } catch (...) {
+        a.fnFreeComponentResult(h);
+        return componentResultError(UI_COMPONENT_ERR_INTERNAL, "component result copy failed");
+    }
+    a.fnFreeComponentResult(h);
+    return r;
+}
+} // namespace
+
+ComponentOperationResult UICornerstone::LoadComponentPackage(
+    const std::string& packageJson, const std::string& packageIdOverride,
+    const std::string& packageVersionOverride) {
+    if (!m_impl || !m_impl->instance)
+        return componentResultError(UI_COMPONENT_ERR_INVALID_ARGUMENT, "invalid instance");
+    const auto& a = Dyn::API();
+    const std::string missingSymbol = componentApiMissingSymbol(a);
+    if (!missingSymbol.empty())
+        return componentResultError(UI_COMPONENT_ERR_UNSUPPORTED_API,
+                                    "component package API not available: missing " + missingSymbol);
+    UIComponentResultHandle h = a.fnLoadComponentPackage(
+        m_impl->instance, packageJson.c_str(),
+        packageIdOverride.empty() ? nullptr : packageIdOverride.c_str(),
+        packageVersionOverride.empty() ? nullptr : packageVersionOverride.c_str());
+    return finishComponentResult(h, a);
+}
+
+ComponentOperationResult UICornerstone::LoadComponentPackageFromFile(
+    const std::string& filePath, const std::string& packageIdOverride,
+    const std::string& packageVersionOverride) {
+    if (!m_impl || !m_impl->instance)
+        return componentResultError(UI_COMPONENT_ERR_INVALID_ARGUMENT, "invalid instance");
+    const auto& a = Dyn::API();
+    const std::string missingSymbol = componentApiMissingSymbol(a);
+    if (!missingSymbol.empty())
+        return componentResultError(UI_COMPONENT_ERR_UNSUPPORTED_API,
+                                    "component package API not available: missing " + missingSymbol);
+    UIComponentResultHandle h = a.fnLoadComponentPackageFromFile(
+        m_impl->instance, filePath.c_str(),
+        packageIdOverride.empty() ? nullptr : packageIdOverride.c_str(),
+        packageVersionOverride.empty() ? nullptr : packageVersionOverride.c_str());
+    return finishComponentResult(h, a);
+}
+
+ComponentOperationResult UICornerstone::BindComponentMap(
+    const std::string& mapJson) {
+    if (!m_impl || !m_impl->instance)
+        return componentResultError(UI_COMPONENT_ERR_INVALID_ARGUMENT, "invalid instance");
+    const auto& a = Dyn::API();
+    const std::string missingSymbol = componentApiMissingSymbol(a);
+    if (!missingSymbol.empty())
+        return componentResultError(UI_COMPONENT_ERR_UNSUPPORTED_API,
+                                    "component package API not available: missing " + missingSymbol);
+    UIComponentResultHandle h = a.fnBindComponentMap(m_impl->instance, mapJson.c_str());
+    return finishComponentResult(h, a);
+}
+
+ComponentOperationResult UICornerstone::BindComponentMapFromFile(
+    const std::string& filePath) {
+    if (!m_impl || !m_impl->instance)
+        return componentResultError(UI_COMPONENT_ERR_INVALID_ARGUMENT, "invalid instance");
+    const auto& a = Dyn::API();
+    const std::string missingSymbol = componentApiMissingSymbol(a);
+    if (!missingSymbol.empty())
+        return componentResultError(UI_COMPONENT_ERR_UNSUPPORTED_API,
+                                    "component package API not available: missing " + missingSymbol);
+    UIComponentResultHandle h = a.fnBindComponentMapFromFile(m_impl->instance, filePath.c_str());
+    return finishComponentResult(h, a);
+}
 bool UICornerstone::ApplyTheme(const std::string& themeJson) {
     return m_impl->instance && Dyn::API().fnApplyTheme && Dyn::API().fnApplyTheme(m_impl->instance, themeJson.c_str()) != 0;
 }
@@ -389,10 +525,20 @@ Control UICornerstone::MakeControlWithInstance(UIInstance actualInstance, UICont
     if (!h || !actualInstance) return Control();
     auto it = m_impl->liveControls.find(h);
     if (it != m_impl->liveControls.end()) {
-        if (auto existing = it->second.lock()) {
-            if (existing->instance == actualInstance) return Control(std::move(existing));
-        }
+        auto existing = it->second.lock();
+        if (existing && existing->instance == actualInstance && existing->alive)
+            return Control(std::move(existing));      // 正常存活缓存：保持共享状态/T10 兼容
+        const bool staleOrExpired = !existing || !existing->alive;
         m_impl->liveControls.erase(it);
+        if (staleOrExpired) {
+            auto& api = Dyn::API();
+            // 若旧句柄当前不再属于实例（未被新控件复用），返回无效 Control，避免复活死句柄
+            if (api.fnDebug_ValidateHandle && api.fnDebug_ValidateHandle(actualInstance, h) == 0)
+                return Control();
+            // 注意：此处不清 callbackUserData——weak 过期不等于控件已销毁；
+            // 回调槽统一由 Control::Destroy 按 (instance,handle) 清理（见设计 §4.3）
+        }
+        // existing 存活但 instance 不同：保留既有替换语义（T10 GetFocusedEditInfo 等）
     }
     auto state = std::make_shared<ControlState>();
     state->instance = actualInstance;

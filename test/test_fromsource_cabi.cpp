@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
 #include <string>
 #include <windows.h>
 
@@ -612,6 +613,75 @@ static int runTest(const char* shortName, const char* displayName) {
         }
         printf("OK: fromsource JSON layout EditBox/TextArea/CodeEditor smoke (undo/redo/focus/Tab/CJK wide column)\n");
         fflush(stdout);
+    }
+    // CR20261228001：组件包/映射表 + JSON 布局 fromsource 冒烟
+    {
+        typedef UIComponentResultHandle (*UILoadPkgFn)(UIInstance, const char*, const char*, const char*);
+        typedef UIComponentResultHandle (*UIBindMapFn)(UIInstance, const char*);
+        typedef void (*UIFreeResFn)(UIComponentResultHandle);
+        typedef int (*UIResIntFn)(UIComponentResultHandle);
+        auto loadPkg = (UILoadPkgFn)GetProcAddress(g_uiDll, "UICornerstone_LoadComponentPackage");
+        auto bindMap = (UIBindMapFn)GetProcAddress(g_uiDll, "UICornerstone_BindComponentMap");
+        auto freeRes = (UIFreeResFn)GetProcAddress(g_uiDll, "UICornerstone_FreeComponentResult");
+        auto getStatus = (UIResIntFn)GetProcAddress(g_uiDll, "UICornerstone_ComponentResult_GetStatus");
+        const char* pkg = R"({"format":"cornerstone.components","version":1,
+          "meta":{"id":"fromsource.pkg","version":"1.0.0"},
+          "components":{"Card":{"template":{"type":"panel",
+            "rect":{"x":0,"y":0,"w":120,"h":40},
+            "children":[{"type":"label","id":"t","caption":"FS",
+              "rect":{"x":0,"y":0,"w":120,"h":40}}]}}}})";
+        const char* map = R"({"format":"cornerstone.component-map","version":1,
+          "bindings":[{"package":"fromsource.pkg","packageVersion":"1.0.0","map":{"Card":"FS_Card"}}]})";
+        if (!loadPkg || !bindMap || !freeRes || !getStatus) {
+            printf("FAIL: CR20261228001 exports missing\n"); fflush(stdout); return 1;
+        }
+        UIComponentResultHandle hp = loadPkg(g_inst, pkg, nullptr, nullptr);
+        int okPkg = hp && getStatus(hp) == 1;
+        if (hp) freeRes(hp);
+        UIComponentResultHandle hm = bindMap(g_inst, map);
+        int okMap = hm && getStatus(hm) == 1;
+        if (hm) freeRes(hm);
+        const char* lay = R"({"controls":[{"type":"FS_Card","id":"fsCard","rect":{"x":0,"y":0,"w":120,"h":40}}]})";
+        if (!okPkg || !okMap || !uiLoadLayout || !uiLoadLayout(g_inst, lay)) {
+            printf("FAIL: fromsource component package/map layout smoke\n"); fflush(stdout); return 1;
+        }
+        if (uiFindControl && !uiFindControl(g_inst, "fsCard")) {
+            printf("FAIL: fromsource mapped package control not found\n"); fflush(stdout); return 1;
+        }
+        printf("OK: fromsource component package/map LoadLayout smoke\n"); fflush(stdout);
+    }
+    // CR20261229002：ListView header-height=0 JSON 布局 + C ABI 命中/程序化列宽冒烟
+    {
+        typedef int (*UIListViewHitFn)(UIInstance, void*, float, float);
+        typedef int (*UIListViewBeginFn)(UIInstance, void*, int, float);
+        typedef float (*UIListViewUpdateFn)(UIInstance, void*, float);
+        typedef int (*UIListViewEndFn)(UIInstance, void*, int);
+        auto hitDiv = (UIListViewHitFn)GetProcAddress(g_uiDll, "UICornerstone_ListViewHitTestColumnDivider");
+        auto beginRz = (UIListViewBeginFn)GetProcAddress(g_uiDll, "UICornerstone_ListViewBeginColumnResize");
+        auto updateRz = (UIListViewUpdateFn)GetProcAddress(g_uiDll, "UICornerstone_ListViewUpdateColumnResize");
+        auto endRz = (UIListViewEndFn)GetProcAddress(g_uiDll, "UICornerstone_ListViewEndColumnResize");
+        const char* lvLayout = R"({
+          "controls":[{
+            "type":"list-view","id":"fsLv","rect":{"x":0,"y":0,"w":260,"h":120},
+            "header-height":0,
+            "columns":[{"title":"A","width":100},{"title":"B","width":120}],
+            "rows":[{"id":"r0","cells":[{"text":"a"},{"text":"b"}]}]
+          }]
+        })";
+        if (!uiLoadLayout || !uiFindControl || !uiGetFloat || !hitDiv || !beginRz || !updateRz || !endRz ||
+            !uiLoadLayout(g_inst, lvLayout)) {
+            printf("FAIL: CR20261229002 fromsource layout/exports\n"); fflush(stdout); return 1;
+        }
+        void* lv = uiFindControl(g_inst, "fsLv");
+        float hv = -1.f;
+        if (!lv || uiGetFloat(g_inst, lv, "header-height", &hv) != 1 || hv != 0.f ||
+            hitDiv(g_inst, lv, 100.f, 0.f) != -1 ||
+            beginRz(g_inst, lv, 0, 100.f) != 1 ||
+            std::fabs(updateRz(g_inst, lv, 130.f) - 130.f) > 0.01f ||
+            endRz(g_inst, lv, 1) != 1) {
+            printf("FAIL: CR20261229002 fromsource header-height=0 smoke (hv=%f)\n", hv); fflush(stdout); return 1;
+        }
+        printf("OK: fromsource JSON list-view header-height=0 / programmatic resize smoke\n"); fflush(stdout);
     }
     createAllControls();
     printf("Starting frame loop...\n"); fflush(stdout);

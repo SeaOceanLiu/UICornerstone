@@ -9,6 +9,7 @@
 #include <vector>
 #include <utility>
 #include <mutex>
+#include <thread>
 #include <functional>
 #include <cstdint>
 #include "UICornerstoneAPI.h"
@@ -26,6 +27,7 @@ class EventQueue;
 class DataContext;
 class FocusManager;
 class Popup;
+namespace ui_component_package { class ComponentPackageStore; }
 class BackendManager;
 class Control;
 class ThemeRuntime;
@@ -82,6 +84,8 @@ struct UIContext {
 
     // ── CR20261102001/003：CSS-like 主题运行时（实例级；懒创建） ──
     std::shared_ptr<ThemeRuntime> themeRuntime;
+    std::unique_ptr<ui_component_package::ComponentPackageStore> componentPackageStore; // CR20261228001
+    std::thread::id uiThreadId; // CR20261228001：UI 线程约束
     std::string themeRawJson;
 
     // ── CR20261127004：实例级截断文本 Tooltip ──

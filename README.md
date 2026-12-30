@@ -15,6 +15,9 @@
 - **WinFrame 内嵌部件**：`title-label` / `close-button` 声明式样式（字体/颜色/对齐/阴影），支持 create/recreate 回放与 `colors.close-button` 兼容别名（CR20261203005）。
 - **Dialog/ConfirmPopup 按钮样式**：`confirm-button` / `cancel-button` 支持 text/rect/visible/colors/font/font-size/border-visible，open/recreateButtons 后保持 part rect；ConfirmPopup 仅 confirm（CR20261211002）。
 - **组件实例 parts**：组件定义通过 `parts` 暴露直接子控件，实例按 part 名覆盖样式/声明属性；按实例根注册回放，多实例隔离（CR20261211003）。
+- **运行时组件包与映射表（CR20261228001 / design/19 阶段 R）**：标准 `.ccomp.json` 可加载到每个 `UIInstance` 独立包作用域（未冲突导出自动原名默认绑定，多重同名跳过并诊断），可选稀疏 `.ccompmap.json` 映射表原子增量添加显式别名；解析优先级“内建控件 > 布局内嵌 `components` > 实例可见名 > 插件（v1 空）”，包内源组件名规范身份，支持布局内嵌模板/`parts[*].schema` 可见名与子视口隔离；核心严格校验复用 `ComponentValidation`（tools 共享叶 part 校验/占位符口径）、Unicode 15.0.0 名称白名单、SHA-256 内容指纹；新增 C ABI 4 操作 + 8 只读访问器 + 1 释放函数、Binding 封装与 DynamicApi 缺符号安全（用户手册见 docs/advanced/components.html 5.9.9）。
+- **Binding 控件生命周期与回调槽修复（CR20261229001）**：`MakeControlWithInstance` 仅复用存活同实例包装（失效/weak 过期清缓存并用 `DebugValidateHandle` 拒绝未复用旧句柄，缺符号回退）；回调槽按 `(instance, handle)` 隔离并在 `Destroy()` 清理（活动槽延迟回收，支持事件派发回调内自毁）；`dispatchToChild` 派发期保活目标并在返回后校验附着（安全边界见 [docs/cpp-binding.html](docs/cpp-binding.html)）。
+- **ListView 表头/数据分层裁剪与 `header-height=0`（CR20261229002）**：表头/数据区独立裁剪（数据行/网格/行子控件/编辑框滚动不覆盖表头），低高度表头跳过标题/箭头/阴影并 clamp 分隔线；`header-height=0` 为无内置表头、数据从 y=0 开始（负值/NaN/Inf 忽略），运行时列宽分隔线命中返回 -1、程序化列宽 API 保持可用（外部自绘表头完整示例与三张实际渲染截图见用户手册 4.13.12）。
 - **嵌套组件部件**：组件目标 part 递归暴露子组件公开 parts，实例以 `{parts:{...}}` 深合并覆盖；每层仍限直接子控件，支持模板默认 parts 与 `{{prop}}`（CR20261213001）。
 - **嵌套部件运行期重放**：组件根/内层根 recreate、target/父容器 detach/reattach、target id 变更/清空/恢复由 NestedPartStore 安全重放；id 冲突拒绝，target 缺失保留配置并 warning 一次；同 id replacement 由 C19 六顺序回归固化（CR20261213002/14001）。
 - **模板根 / Panel 部件**：`parts` 支持 `$root` 模板根和直接子 Panel 叶目标，首版字段 `colors`/`border-visible`/`box-shadow`；叶 part 类型/字段由 `docs/schema/part-types.json` 注册表统一约束（CR20261214003/14004）。
@@ -54,7 +57,7 @@
 
 ![UICornerstone 分层架构图](docs/assets/architecture.svg)
 
-支持 **SDL3 / SFML / Raylib** 三种渲染后端，提供 C ABI 接口可被纯 C / C++ / 动态加载等多种集成方式调用；另附 **C++ Binding**（`binding/`，纯动态加载封装）与 6 个可直接修改的 C++ Binding 样例程序。
+支持 **SDL3 / SFML / Raylib** 三种渲染后端，提供 C ABI 接口可被纯 C / C++ / 动态加载等多种集成方式调用；另附 **C++ Binding**（`binding/`，纯动态加载封装）与 7 个可直接修改的 C++ Binding 样例程序。
 
 ## 环境要求
 
@@ -133,7 +136,7 @@ build_scripts\build.bat raylib
 cmake --build build\binding --config Debug
 ```
 
-输出：`build\binding\Debug\`（`UICornerstoneBinding.lib` + 6 个样例 exe + 运行所需核心/后端 DLL）。
+输出：`build\binding\Debug\`（`UICornerstoneBinding.lib` + 7 个样例 exe + 运行所需核心/后端 DLL）。
 
 ## 首个应用：5 分钟快速上手
 
@@ -165,6 +168,7 @@ build\sdl3_dll --config Debug --target sample_fromsource
 | `sample_cpp_multiinstance` | 双窗口独立实例双向通信（A 按钮 → B 标签），多窗口事件泵 + 能力位条件化渲染 |
 | `sample_scale` | 缩放对照组：1x/2x 按钮/图片按钮/动画按钮 rect 断言 |
 | `sample_viewport_scale` | 子视口缩放与坐标路由样例 |
+| `sample_component_packages` | CR20261228001：实例级组件包 + 可选映射表加载示例（auto/backend 参数） |
 
 构建/运行（`build\binding\Debug\` 下）：
 
@@ -221,7 +225,7 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 
 | 测试名 | 说明 |
 |--------|------|
-| test_fromsource_cabi | C ABI 编程式创建控件（Button/Label/CheckBox/EditBox/ProgressBar/Panel/Slider/ColorPicker...）+ 追加解析 CR20261226001 EditBox 撤销/重做/快照/焦点路由导出并做冒烟往返 + CR20261227001 JSON 布局中文等宽显示列 Tab 冒烟（TextArea/CodeEditor） |
+| test_fromsource_cabi | C ABI 编程式创建控件（Button/Label/CheckBox/EditBox/ProgressBar/Panel/Slider/ColorPicker...）+ 追加解析 CR20261226001 EditBox 撤销/重做/快照/焦点路由导出并做冒烟往返 + CR20261227001 JSON 布局中文等宽显示列 Tab 冒烟（TextArea/CodeEditor）+ CR20261229002 JSON `list-view header-height=0` 与程序化列宽冒烟 |
 | test_cr_edit_undo_redo_cabi | CR20261226001：JSON 布局 + 真实事件通路覆盖新 EditBox C ABI 全部函数、无效/只读句柄、回调一次、快照指纹、多视口 owner/子视口焦点与 owner 实例操作子视口控件（三后端 Debug/Release，auto=5；Debug/Release **59/59**） |
 | test_cr_text_tab_indent_cabi | CR20261226002/27001：JSON 布局 + 真实键盘事件通路覆盖 TextArea/CodeEditor Tab/Shift+Tab、中文等宽显示列/重叠组合记号/U+00AD/width 1/16/非法字节真实按键与 undo、C ABI SetBool/GetBool/SetInt/GetInt、非法值拒绝、主题显式优先（三后端 Debug/Release，auto=5；Debug/Release **262/262**） |
 | test_dialog_cabi | JSON Dialog 颜色选择器（预设色 + RGB 滑块 + Hex 输入 + Dialog 确定/取消） |
@@ -272,8 +276,12 @@ fromsource 测试使用单源文件 + 编译定义区分后端，后端源码作
 - `test_cr_treeview_label_wrap`：TreeView label-wrap / label-wrap-max-lines、行高/编辑器/resize（CR20261127005+28002，三后端 39/39）；
 - `test_cr_splitter_handle_drag`：Splitter 手柄模式多次拖动 1:1、缩放/边界/应用 SetRect（CR20261127006，三后端 12/12）；
 - `test_cr_splitter_group_boundary`：Splitter 组边界（右侧/下侧留白、external second 采样、退化/重叠）、linked-layout-mode 三模式、stretch-x/stretch-y（CR20261205001，三后端 47/47）；
-- `test_release_binding_probe`：使用 `release/binding/include` 编译引用新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001）、CodeEditor 样式/主题/选区封装（CR20261224001/24002/25001）、CR20261226001 EditHistoryState 存储契约/Undo/Redo/快照/焦点查询与旧 DLL 缺符号安全、CR20261226002 `tab-indent`/`tab-width` 属性键读写、CR20261227001 Binding 层中文等宽显示列 Tab 真实按键（Debug/Release **93/93**）；发布前运行 `testing_scripts/check_release_headers.py`；
+- `test_release_binding_probe`：使用 `release/binding/include` 编译引用新常量并验证 Binding `SetScale/SetScaleX/Y/GetScaleX/Y` 成功路径、Get 失败不部分写、DynamicApi 旧 DLL 缺符号安全（CR20261128001 + CR20261216001），以及 `Control::SetPtr` 返回 `bool`（有效绑定/清空 true、非 ContextMenu/未知属性/无效句柄/旧 DLL 缺符号 false，CR20261220001）、CodeEditor 样式/主题/选区封装（CR20261224001/24002/25001）、CR20261226001 EditHistoryState 存储契约/Undo/Redo/快照/焦点查询与旧 DLL 缺符号安全、CR20261226002 `tab-indent`/`tab-width` 属性键读写、CR20261227001 Binding 层中文等宽显示列 Tab 真实按键，CR20261228001 组件包/映射表 Binding 缺符号、NULL handle 合成与 FromFile 调用，CR20261229001 句柄地址复用/旧包装重复销毁（属性保持）/复合键槽隔离/weak 过期真实点击/回调槽释放/回调内自毁（Button MouseUp 多事件+重复销毁属性 no-op/ListView MouseDown/TabControl onlyChild ListView MouseDown）与 CR20261229002 Binding `header-height=0` 往返（Debug/Release **154/154**）；发布前运行 `testing_scripts/check_release_headers.py`；
+- `test_listview`：ListView 数据模型/排序/选择/行列控件/样式/列宽手势/CABI 与 CR20261229001 核心 `dispatchToChild` 自毁/`clearAllCallbacks` 直接断言、CR20261229002 `header-height=0`（0/1/26px、负/NaN/Inf 忽略、行命中与分隔线命中、程序化列宽、列头槽可见性）断言（**100/100**）；
+- `test_tabcontrol`：TabControl 页签/回调/CABI/焦点/缩放 + CR20261229001 TabControl `onlyChild` 槽自毁返回校验与直接 `dispatchToChild(onlyChild)` 目标 `shared_ptr` 保活/析构断言（**53/53**）；
+- `test_cr_listview_header_clip`：CR20261229002 ListView 表头/数据分层裁剪像素探针（26px 表头/半行与正向滚轮、选中/hover 跨边界、1px（含分隔线 x 列断言）/0px、header-height 大于控件高、顶部正向滚轮 clamp/末行 vMax clamp、行子控件裁剪、2x 与 xScale=2/yScale=1 非等比缩放、表头/行子控件 tooltip 裁剪；三后端 Debug/Release **49/49** Debug / **44/44** Release（Debug-only tooltip 断言））；
 - `test_editbox_offset`：EditBox 首帧 placeholder/padding 偏移；
+- `test_cr_component_package` / `test_cr_component_package_cabi`：CR20261228001 实例级组件包/映射表严格校验、内容哈希、身份/幂等/冲突、作用域解析与 parts 注入、上限边界（184/184；C ABI 探针 18/18）；Binding 探针见 `test_release_binding_probe`；
 - `test_window_visibility`：窗口 Hidden/Visible、AlwaysOnTop/Foreground、NoShadow/Utility。
 
 ## 项目结构
@@ -284,10 +292,10 @@ UICornerstone/
 │   ├── *.cpp                #   控件实现 + 基础设施
 │   └── backend/             #   后端实现（sdl3/ sfml/ raylib/）
 ├── include/                 # 头文件（含公有 C ABI 头 UICornerstoneAPI.h）
-├── binding/                 # C++ Binding（纯动态加载封装 + 6 个样例）
+├── binding/                 # C++ Binding（纯动态加载封装 + 7 个样例）
 │   ├── src/                 #   DynamicApi 层 + 主类/Control/Event 封装
 │   ├── include/             #   UICornerstone.h / PropertyNames.h 等
-│   └── samples/             #   sample_cpp_{hosted,embed,multiview,multiinstance} / scale / viewport_scale
+│   └── samples/             #   sample_cpp_{hosted,embed,multiview,multiinstance} / scale / viewport_scale / component_packages
 ├── test/                    # 测试用例（test_*.cpp）
 ├── samples/                 # 4 种集成模式示例
 │   ├── hello_uicornerstone/ #   声明式 UI（JSON 布局）
@@ -325,6 +333,7 @@ UICornerstone/
 | 文档 | 说明 |
 |------|------|
 | [docs/index.html](docs/index.html) | **用户手册（网站形式）** — 介绍 / 快速起步 / 基础入门 / 深入控件（每控件含创建、方法、属性、回调、JSON 语法、C++ Binding 样例）/ 进阶主题 / 附录 / FAQ |
+| [设计状态总览（设计器仓库）](https://github.com/SeaOceanLiu/CornerstoneDesigner/blob/main/design/设计状态总览.html) | CornerstoneDesigner 设计状态总览（全部编号设计文档状态、是否涉及引擎/设计器、基线交付时间与 2027-01 起分期滚动估算） |
 | [docs/theme.html](docs/theme.html) | CSS-like 主题、变体/classes、响应式 media/containerQueries、content-padding 与旧主题迁移 |
 | [docs/advanced/components.html](docs/advanced/components.html) | 组件系统：components 模板、props/占位符、实例 id 前缀、_comp_ 事件映射与诊断 |
 | [Tutorial.md](design/Tutorial.md) | **用户开发教程（推荐首先阅读）** — 从零开始构建 UICornerstone 应用 |
@@ -336,6 +345,7 @@ UICornerstone/
 | [CABI_Property_Design.md](design/CABI_Property_Design.md) | C ABI 属性系统设计 |
 | [CppBinding_Design.md](design/CppBinding_Design.md) | C++ Binding 设计（DynamicApi 纯动态加载、双模式循环、P1-P17） |
 | [CppBinding_UserManual.md](design/CppBinding_UserManual.md) | C++ Binding 用户手册（上手/Config/事件/多实例与子视口/FAQ/API 速查） |
+| [CR20261229001_BindingHandleLifecycle_Design.md](design/CR20261229001_BindingHandleLifecycle_Design.md) / [CR20261229002_ListViewHeaderClip_Design.md](design/CR20261229002_ListViewHeaderClip_Design.md) | CR20261229001/29002 设计与验收记录（Binding 句柄缓存/回调槽生命周期、ListView 表头/数据裁剪与 `header-height=0`；v1.17，设计器/引擎 closed） |
 | [LayoutSystem_Design.md](design/LayoutSystem_Design.md) | JSON 布局系统设计 |
 | [ControlBase_Design.md](design/ControlBase_Design.md) | 控件基类架构与绘制机制 |
 | [GraphTool_Design.md](design/GraphTool_Design.md) | 内部图形工具设计 |

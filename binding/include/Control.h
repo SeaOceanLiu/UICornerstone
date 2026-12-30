@@ -79,7 +79,7 @@ public:
 private:
     std::shared_ptr<ControlState> m_state;
 
-    // C 回调 thunk（静态，经 userData 指向 shared_ptr<EventCallback>）
+    // C 回调 thunk（静态，经 userData 指向内部 BindingCallbackSlot）
     static void CallbackThunk(UIControlHandle ctl, const UIEventData* event, void* userData);
 };
 

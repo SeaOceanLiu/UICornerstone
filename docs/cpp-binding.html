@@ -17,6 +17,7 @@
 
 <p>C++ Binding（<code>binding/</code>）是推荐的上手方式：它把 C ABI 包装成现代 C++ 接口，且<strong>纯动态加载</strong>——只链接 <code>kernel32</code>，运行时用 <code>LoadLibrary</code> 加载核心 DLL，不产生静态链接耦合。</p>
 
+<p class="note"><b>CR20261228001 组件包与映射表</b>：<code>UICornerstone</code> 新增 <code>LoadComponentPackage[FromFile]</code> / <code>BindComponentMap[FromFile]</code> 与结果结构，详见 <a href="appendix/binding.html#cr20261228001">11.9 组件包与映射表（C++ Binding）</a> 与 <a href="advanced/components.html#component-packages">5.9.9 运行时组件包与映射表</a>。</p>
 <h2>3.1.1 CMake 集成</h2>
 
 <p>在你的工程中 <code>add_subdirectory(binding)</code> 并链接 <code>UICornerstone_binding</code>：</p>
@@ -61,6 +62,9 @@ int main() {
 }</code></pre>
 
 <div class="note">工厂方法对应 C ABI 创建函数：<code>CreateButton(text,x,y,w,h)</code>、<code>CreateLabel(text,fontSize,x,y,w,h)</code>、<code>CreateCheckBox(text,x,y,w,h)</code>、<code>CreateEditBox(x,y,w,h)</code>、<code>CreateProgressBar(x,y,w,h)</code>、<code>CreateImage(image,x,y,w,h)</code> 等。</div>
+
+<p class="note"><b>CR20261229001 控件生命周期</b>：<code>Control::Destroy()</code> 幂等、不级联，销毁后所有拷贝 <code>IsValid()==false</code> 并释放该 <code>(instance,handle)</code> 的 Binding 回调槽（活动槽延迟到回调返回后回收）；地址复用不会继承旧状态，<code>FromHandle</code> 对失效缓存中的未复用旧句柄返回无效 Control（首次查询）。仅 <code>dispatchToChild</code> 派发的引擎事件回调内、对回调所属控件自身调用 <code>Destroy()</code> 有安全承诺；属性/API 同步回调、Tab 拦截、宿主 C++ handler、直接 <code>handleEvent</code> 请延后到调用返回/下一帧再销毁。<code>Control</code> 包装寿命不得超过所属 <code>UICornerstone</code> 实例（<code>Destroy()</code> 清理槽需访问共享 Impl）：先销毁/释放控件与回调，再析构实例或 <code>Shutdown()</code>。</p>
+<p class="note"><b>CR20261229002 ListView 表头裁剪/无内置表头</b>：<code>lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f)</code> 设置无内置表头（0 合法；负值/NaN/Inf 忽略并保持原值），数据从 y=0 开始；<code>header-height&gt;0</code> 时数据行/网格/行子控件严格裁剪到表头下方。运行时列宽分隔线命中在 <code>header-height=0</code> 返回 -1（外部自绘表头请用 <code>ListViewSetColumnWidth</code> / <code>ListViewBegin/Update/EndColumnResize</code>）。详见 <a href="controls/listview.html">4.13.12 表头/数据裁剪与 header-height=0 无表头示例</a>。</p>
 
 <h2>3.1.4 内存资源注册（RegisterResource / AdoptResource）</h2>
 

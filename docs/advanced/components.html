@@ -261,6 +261,62 @@ result id:    topSearch__search</code></pre>
 <li>设计器的组件模板/事件绑定属于设计器项目模型；导出为布局时仍遵循本页的 JSON 展开与 <code>_comp_</code> 映射规则。</li>
 </ul>
 
+<h2 id="component-packages">5.9.9 运行时组件包与映射表（CR20261228001 / design/19 阶段 R）</h2>
+
+<p>引擎支持在不修改布局 JSON 的前提下，把标准组件包（<code>.ccomp.json</code>）加载到指定 <code>UIInstance</code> 的实例级包作用域，并可用可选的个人/项目映射表（<code>.ccompmap.json</code>）为包内组件建立显式可见名。包定义加载后不可变；已有布局/已展开控件不会追溯改变，后续 <code>LoadLayout</code> 按当前实例绑定解析组件。</p>
+
+<h3>标准组件包示例</h3>
+<pre><code>{
+  "format": "cornerstone.components",
+  "version": 1,
+  "meta": { "id": "example.card", "name": "统计卡片", "version": "1.0.0" },
+  "components": {
+    "Badge": {
+      "props": { "label": { "type": "string", "default": "Hi" } },
+      "parts": { "txt": { "id": "txt", "schema": "label", "include": ["caption", "colors"] } },
+      "template": {
+        "type": "panel",
+        "rect": { "x": 0, "y": 0, "w": 120, "h": 30 },
+        "children": [
+          { "type": "label", "id": "txt", "rect": { "x": 0, "y": 0, "w": 120, "h": 30 },
+            "caption": "{{label}}" }
+        ]
+      }
+    }
+  }
+}</code></pre>
+
+<ul>
+<li><strong>严格校验</strong>：标准包要求 <code>format=cornerstone.components</code>、<code>version</code> 为 JSON 整数正整数且不超过支持版本（1）、JSON 任意对象不允许重复键、<code>components</code> 非空 object；模板根必须为 <code>panel</code>；<code>props</code> 值须为含 <code>type∈string/number/bool</code> 的 object；<code>parts</code> 按 <code>schema/part-types.json</code>（<code>PartTypeRegistry</code>）同口径校验（<code>include/exclude/propertyMap</code> 严格字段表，不接受 <code>rect</code>；叶/根 descriptor 禁止 <code>parts</code> 键；组件目标 part 仅 <code>id/schema</code> 且 <code>id</code> 为合法 part token；直接子控件 <code>id=="$root"</code> 无条件拒绝；模板默认 parts 值按 <code>LayoutValidator</code> 口径占位符先行放行、跨字段互斥 <code>image/image-resource</code>、<code>checked/check-state</code> 先判）。</li>
+<li><strong>自包含与依赖环</strong>：包内模板控制节点树（<code>children</code>/<code>tabs[].page</code>/槽控件 <code>leadingControl</code>/<code>trailingControl</code>/<code>editorControl</code>/<code>cellControls[].control</code> 等）与 <code>parts[*].schema</code> 只能引用内建控件或同包组件；非自包含引用与自引用/循环依赖整包拒绝。组件实例节点的 props 字段（即使名为 <code>leadingControl</code>/<code>children</code> 等）不参与结构/槽扫描；内建控件数据子树中的保留槽键必须为合法控制对象。</li>
+<li><strong>组件名规则</strong>：合法 UTF-8、1–64 Unicode 码点、UTF-8 字节精确且区分大小写、不做归一化；ASCII 仅 <code>A-Za-z0-9_-</code>，非 ASCII 仅 Unicode 15.0.0 General Category <code>L*/N*/M*</code>；禁止连续 <code>__</code>、<code>$</code>、空白/标点/符号；不得使用 28 个保留名（27 个布局内建控件类型 + 历史别名 <code>image-button</code>）；<code>menu-item</code>/<code>menu-panel</code>/<code>handle-control</code> 不列入保留集合（建议避免混淆）。</li>
+<li><strong>包身份与幂等</strong>：生效 <code>package</code>/<code>packageVersion</code> 逐字段计算：API 显式覆盖（trim 后非空）优先，否则回退 <code>meta.id</code>/<code>meta.version</code>，最终均非空；允许只覆盖一个字段。注册键 <code>(package, packageVersion)</code> + <code>contentHash</code>（仅 <code>components</code> 规范化 JSON + 域前缀 <code>cornerstone.components.v1\n</code> 的 SHA-256 小写 64 hex）；同键同哈希幂等返回（<code>idempotent=1</code>、空新增绑定/空诊断），同键异哈希拒绝 <code>UI_COMPONENT_ERR_CONTENT_HASH_CONFLICT</code>。</li>
+<li><strong>默认原名绑定与冲突</strong>：加载成功后未冲突导出组件自动以原名建立默认绑定；若原名已被其他包/绑定占用，则跳过该默认绑定并返回 WARNING 诊断（<code>code=1001</code>，非致命，<code>status=1,errorCode=0</code>）。被跳过组件仍保留在包作用域，可经显式映射绑定新名或由同包组件引用；布局引用该原名时优先解析到布局内嵌同名组件（告警）否则解析到占用该名的既有绑定，只有可见绑定与内嵌均不存在时才按未知类型处理。</li>
+<li><strong>可选稀疏映射表</strong>：不加载映射表时默认原名即可使用；映射表按 <code>(package, packageVersion)</code> 分组（trim 后判重，重复组拒绝），<code>map</code> 为 <code>源组件名 → 可见名</code> 的稀疏 object；未知字段静默忽略、不写回。增量原子应用：显式绑定目标相同幂等、不同目标冲突拒绝；仅默认绑定且目标为原名幂等；默认绑定存在时允许新增显式别名并保留默认绑定；原名被跳过时可新增显式绑定；目标名须合法且未被其他源组件默认/显式绑定占用；任一错误整表失败不修改实例。</li>
+</ul>
+
+<h3>映射表示例</h3>
+<pre><code>{
+  "format": "cornerstone.component-map",
+  "version": 1,
+  "bindings": [
+    { "package": "example.card", "packageVersion": "1.0.0",
+      "map": { "Badge": "App_Badge" } }
+  ]
+}</code></pre>
+
+<h3>解析优先级、作用域与生命周期</h3>
+<ul>
+<li><strong>优先级</strong>：内建控件类型 &gt; 布局内嵌 <code>components</code>（保持既有语义；同名遮蔽可见绑定并告警，非法内嵌定义跳过则回落到可见绑定） &gt; 实例可见名（默认原名绑定 + 显式映射绑定） &gt; 插件（v1 空）。</li>
+<li><strong>规范身份</strong>：包内源组件名是规范身份；包内模板引用/嵌套展开只解析内建或同包源组件，不受布局内嵌同名影响；包组件默认实例 id 使用源名 <code>_comp_&lt;sourceName&gt;_&lt;seq&gt;</code>（别名仅作为布局查找入口）。布局内嵌组件的模板 <code>type</code> 与 <code>parts[*].schema</code> 可引用包可见名，按规范身份匹配包源组件，嵌套 parts 覆盖沿用既有规则。</li>
+<li><strong>实例隔离</strong>：包注册表/绑定表保存在每个 <code>UIContext</code>；<code>CreateViewport</code> 创建的子视口是独立实例，不继承/共享 owner 的表，需要对每个实例分别加载；包/绑定表随实例销毁释放。</li>
+<li><strong>调用约束</strong>：新 API 仅在 UI 线程有效，其他线程返回 <code>UI_COMPONENT_ERR_WRONG_THREAD</code> 且不修改状态；v1 无卸载/解绑/热更新/跨视口隐式共享；在已有布局后加载只影响后续 <code>LoadLayout</code>/新实例化。外部资源路径不改写，资源由宿主提供。</li>
+<li><strong>与旧布局内嵌 components 的区别</strong>：旧布局顶层 <code>components</code> 仍按既有宽松行为解析（非 Panel 根告警回退、非法定义跳过），不进入实例包注册表；<code>tools/validate_layout --strict</code> 仍只做布局离线校验，不知道运行时包绑定。</li>
+<li><strong>上限</strong>：包 16 MiB / 映射表 4 MiB / JSON 深度 64 / 单包 1024 组件 / 单组件 16384 控制节点（含模板根） / 单组件 1024 parts / 嵌套 parts 深度 8 / 映射 1024 组与 4096 条 / 每实例 256 包与 4096 绑定；超限返回 <code>UI_COMPONENT_ERR_LIMIT</code>（JSON 嵌套深度为 <code>UI_COMPONENT_ERR_JSON_DEPTH</code>）。深层组件模板若展开后控制层级超过布局根 <code>max-nest-depth</code>（默认 8、可设 1..64），运行期按既有行为在超深处告警跳过，宿主需在布局根提供足够 <code>max-nest-depth</code>。</li>
+</ul>
+
+<p>C ABI 与 C++ Binding 的签名、结果/诊断结构、所有权与错误码见 <a href="../appendix/capi.html#cr20261228001">8.13 组件包与映射表（C ABI）</a> 与 <a href="../appendix/binding.html#cr20261228001">11.9 组件包与映射表（C++ Binding）</a>。</p>
+
 <p class="note">声明式语法速查中的组件小节也给出了最小示例，见 <a href="../appendix/declarative-syntax.html#components">6.9 组件与实例化</a>。</p>
 
 <div class="chapter-nav">

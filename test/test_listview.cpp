@@ -6,9 +6,11 @@
 #include <iostream>
 #include <memory>
 #include <cmath>
+#include <limits>
 #include "ListView.h"
 #include "Shape.h"
 #include "Label.h"
+#include "Panel.h"
 #include "MainWindow.h"
 #include "Bench.h"
 #include "AppCallbacks.h"
@@ -264,6 +266,151 @@ static void runAssertions() {
     TestUtil::log("---- assertions done: pass=%d fail=%d ----", g_pass, g_fail);
 }
 
+// ── CR20261229001：核心事件派发自毁/清回调表直接断言 ──
+static int g_cr29001ItemClickCalls = 0;
+static void onCr29001ItemClickSelfDestroy(void* ctl, const void*, void*) {
+    ++g_cr29001ItemClickCalls;
+    if (g_uiInstance && g_uiInstance->focusManager) g_uiInstance->focusManager->clearFocus();
+    UICornerstone_DestroyControl(g_uiInstance, ctl);
+}
+static void onCr29001ClearCb(void* user, const void*, void*) {
+    ++*static_cast<int*>(user);
+}
+
+static void runCr29001CoreChecks() {
+    TestUtil::log("---- CR20261229001 ListView core checks ----");
+    auto parent = make_shared<Panel>(nullptr, SRect(1100, 700, 220, 120));
+    parent->setContext(g_uiInstance);
+    parent->create();
+    BENCH->addControl(parent);
+
+    // 普通子控件派发：item-click 回调内 DestroyControl 自摘除；返回后不写回捕获/consumed
+    auto lv = make_shared<ListView>(nullptr, SRect(0, 0, 180, 100));
+    lv->addColumn("A", 80.f);
+    lv->addColumn("B", 80.f);
+    lv->addRow("r0", {"a", "b"});
+    lv->addRow("r1", {"c", "d"});
+    lv->create();
+    parent->addControl(lv);
+    g_cr29001ItemClickCalls = 0;
+    lv->setCallbackProperty(PropertyNames::kEventItemClick,
+        [](void* ctl, const void*, void*) { onCr29001ItemClickSelfDestroy(ctl, nullptr, nullptr); }, nullptr);
+    const SRect lvDraw = lv->getDrawRect();
+    std::weak_ptr<Control> weakLv = lv;
+    lv.reset();   // 仅父容器持有；派发栈须保活至返回
+    auto down = make_shared<Event>(EventType::MouseDown);
+    down->mouseButton = { lvDraw.left + 10.f, lvDraw.top + 35.f, MouseButton::Left };
+    Control* consumed = nullptr;
+    const bool dispatched = parent->dispatchToChild(down, &consumed);
+    CHECK(dispatched, "CR29001 ListView self-destroy dispatch consumed");
+    CHECK(g_cr29001ItemClickCalls == 1, "CR29001 ListView item-click callback entered once");
+    CHECK(parent->getMouseCapturedChild() == nullptr,
+          "CR29001 ListView self-destroy does not write back captured child");
+    CHECK(consumed == nullptr && weakLv.expired(),
+          "CR29001 ListView self-destroy no detached consumed child and released after dispatch");
+    auto mv = make_shared<Event>(EventType::MouseMove);
+    mv->mousePos = { lvDraw.left + 10.f, lvDraw.top + 35.f };
+    parent->dispatchToChild(mv);
+    auto up = make_shared<Event>(EventType::MouseUp);
+    up->mouseButton = { lvDraw.left + 10.f, lvDraw.top + 35.f, MouseButton::Left };
+    parent->dispatchToChild(up);
+    CHECK(g_cr29001ItemClickCalls == 1 && parent->getMouseCapturedChild() == nullptr,
+          "CR29001 ListView self-destroy Move/Up no crash/re-fire");
+
+    // clearAllCallbacks：DestroyControl 后即使对象被外部强引用保活，fireCCallback 也不再触发
+    int cbCalls = 0;
+    auto probe = make_shared<Label>(nullptr, SRect(0, 0, 60, 20));
+    probe->setCaption("cb-probe");
+    probe->setContext(g_uiInstance);
+    probe->create();
+    parent->addControl(probe);
+    probe->setCallbackProperty("cr29001-test",
+        [](void*, const void*, void* user) { ++*static_cast<int*>(user); }, &cbCalls);
+    probe->fireCCallback("cr29001-test", ControlImpl::CCallbackData::None, nullptr);
+    CHECK(cbCalls == 1, "CR29001 C callback fires before DestroyControl");
+    auto* probeImpl = probe.get();
+    UICornerstone_DestroyControl(g_uiInstance, static_cast<Control*>(probeImpl));
+    probeImpl->fireCCallback("cr29001-test", ControlImpl::CCallbackData::None, nullptr);
+    CHECK(cbCalls == 1, "CR29001 clearAllCallbacks prevents fireCCallback after DestroyControl");
+
+    BENCH->removeControl(parent);
+    TestUtil::log("---- CR20261229001 ListView core checks done: pass=%d fail=%d ----", g_pass, g_fail);
+}
+
+// ── CR20261229002：header-height=0 / 命中 / 程序化列宽 / 列头槽可见性 ──
+static void runCr29002Checks() {
+    TestUtil::log("---- CR20261229002 ListView checks ----");
+    auto lv = make_shared<ListView>(nullptr, SRect(0, 0, 300, 200));
+    lv->addColumn("A", 120.f);
+    lv->addColumn("B", 120.f);
+    lv->addRow("r0", {"a0", "b0"});
+    lv->addRow("r1", {"a1", "b1"});
+    lv->setVisible(true);
+    lv->setEnable(true);
+    lv->create();
+    CHECK(fabs(lv->getHeaderHeight() - 28.f) < 0.01f, "CR29002 default header-height 28");
+
+    lv->setHeaderHeight(0.f);
+    CHECK(fabs(lv->getHeaderHeight()) < 0.001f, "CR29002 header-height 0 accepted");
+    CHECK(lv->hitTestRow(0.f) == 0, "CR29002 header 0: y=0 hits row 0");
+    CHECK(lv->hitTestRow(-1.f) == -1, "CR29002 header 0: y=-1 misses");
+    lv->setSelectedRow(-1);
+    {
+        const SRect dr0 = lv->getDrawRect();
+        auto down0 = make_shared<Event>(EventType::MouseDown);
+        down0->mouseButton = { dr0.left + 10.f, dr0.top + 0.5f, MouseButton::Left };
+        lv->handleEvent(down0);
+        CHECK(lv->getSelectedRow() == 0, "CR29002 header 0: MouseDown at y=0 selects row 0");
+    }
+    CHECK(lv->hitTestColumnDivider(120.f, 0.f) == -1,
+          "CR29002 header 0: hitTestColumnDivider returns -1");
+    CHECK(lv->beginColumnResize(0, 120.f), "CR29002 header 0: programmatic resize begin");
+    float newW = lv->updateColumnResize(150.f);
+    CHECK(fabs(newW - 150.f) < 0.01f, "CR29002 header 0: programmatic resize update");
+    CHECK(lv->endColumnResize(true), "CR29002 header 0: programmatic resize end");
+    lv->setColumnWidth(0, 120.f);
+
+    lv->setHeaderHeight(26.f);
+    CHECK(fabs(lv->getHeaderHeight() - 26.f) < 0.001f, "CR29002 header-height 26");
+    lv->setHeaderHeight(-5.f);
+    CHECK(fabs(lv->getHeaderHeight() - 26.f) < 0.001f, "CR29002 negative header-height ignored");
+    lv->setHeaderHeight(std::numeric_limits<float>::quiet_NaN());
+    CHECK(fabs(lv->getHeaderHeight() - 26.f) < 0.001f, "CR29002 NaN header-height ignored");
+    lv->setHeaderHeight(std::numeric_limits<float>::infinity());
+    CHECK(fabs(lv->getHeaderHeight() - 26.f) < 0.001f, "CR29002 Inf header-height ignored");
+    CHECK(lv->hitTestRow(0.f) == -1 && lv->hitTestRow(26.f) == 0,
+          "CR29002 header 26: data starts at y=26");
+    CHECK(lv->hitTestColumnDivider(120.f, 0.f) == 0 &&
+          lv->hitTestColumnDivider(120.f, 25.f) == 0 &&
+          lv->hitTestColumnDivider(120.f, 26.f) == -1,
+          "CR29002 header divider y range [0,headerHeight)");
+
+    lv->setHeaderHeight(1.f);
+    CHECK(lv->hitTestRow(0.f) == -1 && lv->hitTestRow(1.f) == 0,
+          "CR29002 header 1: data starts at y=1");
+    CHECK(lv->hitTestColumnDivider(120.f, 0.f) == 0 &&
+          lv->hitTestColumnDivider(120.f, 1.f) == -1,
+          "CR29002 1px divider only y=0");
+
+    auto icon = make_shared<Shape>(nullptr, SRect(0, 0, 12, 12));
+    lv->setHeaderHeight(26.f);
+    lv->setColumnLeadingControl(0, icon);
+    CHECK(icon->getVisible() && icon->getRect().width > 0.f && icon->getRect().height > 0.f,
+          "CR29002 header slot visible/sized at 26px");
+    lv->setHeaderHeight(1.f);
+    CHECK(!icon->getVisible() && icon->getRect().width >= 0.f && icon->getRect().height >= 0.f,
+          "CR29002 header slot hidden/non-negative at 1px");
+    lv->setHeaderHeight(0.f);
+    CHECK(!icon->getVisible(), "CR29002 header slot hidden at 0px");
+    lv->setHeaderHeight(26.f);
+    CHECK(icon->getVisible(), "CR29002 header slot restored at 26px");
+    lv->setMode(ListView::Mode::Single);
+    CHECK(!icon->getVisible(), "CR29002 header slot hidden after Multi->Single");
+    lv->setMode(ListView::Mode::Multi);
+    CHECK(icon->getVisible(), "CR29002 header slot restored Multi");
+    TestUtil::log("---- CR20261229002 ListView checks done: pass=%d fail=%d ----", g_pass, g_fail);
+}
+
 static void addCaption(Bench* bench, int x, int y, const char* txt) {
     auto lbl = LabelBuilder(nullptr, SRect(x, y, 320, 22)).setCaption(txt).build();
     lbl->create();
@@ -296,8 +443,22 @@ static void runCabiChecks() {
           UICornerstone_ListViewGetCellText(g_uiInstance, h, 1, 1, buf, sizeof(buf)) == 1 &&
           strcmp(buf, "1 KB") == 0, "ListViewSetCellText roundtrip");
 
-    CHECK(UICornerstone_ListViewSetColumnWidth(g_uiInstance, h, 0, 200.f) == 1,
+    CHECK(UICornerstone_ListViewSetColumnWidth(g_uiInstance, h, 0, 160.f) == 1,
           "ListViewSetColumnWidth");
+    // CR20261229002：header-height=0 C ABI 路径
+    CHECK(UICornerstone_SetFloat(g_uiInstance, h, PropertyNames::kHeaderHeight, 0.f) == 1,
+          "CR29002 CABI SetFloat header-height=0");
+    float hh = -1.f;
+    CHECK(UICornerstone_GetFloat(g_uiInstance, h, PropertyNames::kHeaderHeight, &hh) == 1 &&
+          fabs(hh) < 0.001f, "CR29002 CABI GetFloat header-height readback 0");
+    CHECK(UICornerstone_ListViewHitTestColumnDivider(g_uiInstance, h, 160.f, 0.f) == -1,
+          "CR29002 CABI header 0 divider hit returns -1");
+    CHECK(UICornerstone_ListViewBeginColumnResize(g_uiInstance, h, 0, 160.f) == 1,
+          "CR29002 CABI header 0 begin resize");
+    const float resizedW = UICornerstone_ListViewUpdateColumnResize(g_uiInstance, h, 190.f);
+    CHECK(fabs(resizedW - 190.f) < 0.01f, "CR29002 CABI header 0 update resize");
+    CHECK(UICornerstone_ListViewEndColumnResize(g_uiInstance, h, 1) == 1,
+          "CR29002 CABI header 0 end resize");
 
     // 非 list-view 句柄拒绝
     CHECK(UICornerstone_ListViewAddRow(g_uiInstance, nullptr, "x", 0, nullptr) == 0,
@@ -378,6 +539,8 @@ static void testListViewVisualize(Bench* bench) {
     }
 
     runCabiChecks();
+    runCr29001CoreChecks();
+    runCr29002Checks();
 }
 
 class ListViewApp : public AppCallbacks {

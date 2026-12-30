@@ -259,19 +259,31 @@ void ListView::syncChildControls() {
             }
         }
     }
-    // 列头图标（multi）
-    if (m_viewMode == Mode::Multi) {
-        for (int c = 0; c < getColumnCount(); ++c) {
-            auto& lc = m_columns[c].leadingControl;
-            if (!lc) continue;
-            const float hs = m_headerHeight - 8.f;
-            if (m_attachedChildren.find(lc.get()) == m_attachedChildren.end()) {
+    // CR20261229002：列头 leadingControl 槽统一可见性（multi/控件高/表头高/scale/slotSize 全满足）
+    const float headerSlotSize = max(0.f, m_headerHeight - 2.f * kIconSlotInset);
+    const bool headerSlotVisible = (m_viewMode == Mode::Multi) &&
+        (m_rect.height > 0.f) && (m_headerHeight > 0.f) &&
+        (getScaleYY() > 0.f) && (headerSlotSize > 0.f);
+    for (int c = 0; c < getColumnCount(); ++c) {
+        auto& lc = m_columns[c].leadingControl;
+        if (!lc) continue;
+        const bool attached = m_attachedChildren.find(lc.get()) != m_attachedChildren.end();
+        if (headerSlotVisible) {
+            if (!attached) {
                 addControl(lc);
                 lc->setContext(getContext());
                 lc->create();
                 m_attachedChildren.insert(lc.get());
             }
-            lc->setRect(SRect(columnX(c) + kTextLeftPad, kIconSlotInset, hs, hs));
+            lc->setVisible(true);
+            lc->setRect(SRect(columnX(c) + kTextLeftPad, kIconSlotInset, headerSlotSize, headerSlotSize));
+            m_headerSlotControls.insert(lc.get());
+        } else {
+            // 0/1px 低高度、Single、零高/零 scale：隐藏且重置零尺寸（未挂树不强行挂树）
+            lc->setVisible(false);
+            lc->setRect(SRect(0.f, 0.f, 0.f, 0.f));
+            if (attached) m_headerSlotControls.insert(lc.get());
+            else m_headerSlotControls.erase(lc.get());
         }
     }
 }
@@ -352,6 +364,7 @@ void ListView::detachSlotControl(shared_ptr<Control>& slot) {
     if (getMouseCapturedChild() == slot.get()) clearMouseCapture(true);
     removeControl(slot);
     m_attachedChildren.erase(slot.get());
+    m_headerSlotControls.erase(slot.get());
     slot.reset();
 }
 
@@ -583,9 +596,20 @@ void ListView::setSelectedRow(int index) {
 void ListView::setRowHeight(float px)  {    cancelEditForMutation();
     cancelColumnResizeInternal(m_apiResizeActive);
  if (px > 0 && m_rowHeight != px) { m_rowHeight = px; rebuildLayout(); } }
-void ListView::setHeaderHeight(float px) {    cancelEditForMutation();
+void ListView::setHeaderHeight(float px) {
+    cancelEditForMutation();
     cancelColumnResizeInternal(m_apiResizeActive);
- if (px > 0 && m_headerHeight != px) { m_headerHeight = px; rebuildLayout(); } }
+    // CR20261229002：接受有限非负值（0=无内置表头）；负值/NaN/Inf 忽略并保持旧值
+    if (!std::isfinite(px) || px < 0.f) return;
+    if (m_headerHeight == px) return;
+    m_headerHeight = px;
+    if (px == 0.f) {
+        m_overDivider = false;
+        m_dragCol = -1;
+        setColumnResizeCursor(false);
+    }
+    rebuildLayout();
+}
 void ListView::setGridlines(bool on)           { m_gridlines = on; }
 void ListView::setHorizontalGridlines(bool on) { m_horizontalGridlines = on; }
 void ListView::setHoverHighlight(bool on)      { m_hoverHighlight = on; }
@@ -705,9 +729,6 @@ void ListView::draw(void) {
     ensureFont();
     if (!m_font) return;
 
-
-
-    const float fontH = renderer->getFontHeight(m_font.get());
     const bool multi = (m_viewMode == Mode::Multi);
     const float dataY = multi ? m_headerHeight : 0.f;
 
@@ -715,15 +736,25 @@ void ListView::draw(void) {
     const SRect dr = getDrawRect();
     const float sx = getScaleXX(), sy = getScaleYY();
     const float ox = dr.left, oy = dr.top;
-    const float headerH = m_headerHeight * sy;
     const float rowH = m_rowHeight * sy;
-    dev->pushClipRect(SRect(ox, oy, dr.width, dr.height));
+    // CR20261229002：表头/数据分层裁剪
+    const float headerRawH = multi ? m_headerHeight * sy : 0.f;
+    const float headerScreenH = std::clamp(headerRawH, 0.f, std::max(0.f, dr.height));
+    const SRect fullClip(ox, oy, dr.width, dr.height);
+    const SRect headerClip(ox, oy, dr.width, headerScreenH);
+    const SRect dataClip(ox, oy + headerScreenH, dr.width, std::max(0.f, dr.height - headerScreenH));
+    const float headerSlotSize = std::max(0.f, m_headerHeight - 2.f * kIconSlotInset);
+    TooltipManager* tooltip = (m_context && m_context->tooltip) ? m_context->tooltip.get() : nullptr;
 
-    // ── 列头行（仅 multi）──
-    if (multi) {
+    dev->pushClipRect(fullClip);
+
+    // ── 列头行（仅 multi 且裁剪高度 > 0）──
+    if (multi && headerScreenH > 0.f) {
+        dev->pushClipRect(headerClip);
         dev->setDrawColor(m_headerBgColor);   // P0-56：控件级 header-background（缺省内部常量）
-        dev->fillRect(SRect(ox, oy, dr.width, headerH));
+        dev->fillRect(SRect(ox, oy, dr.width, headerScreenH));
 
+        const float lineInset = kHeaderLineInset * sy;
         for (int c = 0; c < getColumnCount(); ++c) {
             const float x = ox + columnX(c) * sx;
             const float w = m_columns[c].width * sx;
@@ -735,190 +766,226 @@ void ListView::draw(void) {
             if (!hf) hf = m_font;
             const float hfh = renderer->getFontHeight(hf.get());
 
-            // 标题文本（leadingControl 槽让位） + P0-56：per-column 背景/文字色优先
+            // 标题文本（leadingControl 槽让位按 X 缩放；槽隐藏不让位）
             float tx = x + kTextLeftPad * sx;
-            if (m_columns[c].leadingControl) tx += headerH - kIconSlotInset * sx;
-            dev->pushClipRect(SRect(x, oy, w, headerH));
+            if (m_columns[c].leadingControl && headerSlotSize > 0.f)
+                tx += (headerSlotSize + kIconSlotInset) * sx;
+            dev->pushClipRect(SRect(x, oy, w, headerScreenH));
             if (st.hasBackground) {
                 dev->setDrawColor(st.background);
-                dev->fillRect(SRect(x, oy, w, headerH));
+                dev->fillRect(SRect(x, oy, w, headerScreenH));
             }
-            const SColor headerColor = st.hasTextColor ? st.textColor : m_headerTextColor;
-            const bool useShadow = st.hasShadow || m_headerShadowEnabled;
-            if (useShadow) {
-                const SColor sc = st.hasShadow ? st.shadowColor : m_headerShadowColor;
-                const SPoint so = st.hasShadow ? st.shadowOffset : m_headerShadowOffset;
-                const float ty = oy + (headerH - hfh) / 2.f;
-                TextDraw::withShadow(renderer, hf.get(), m_columns[c].title, tx, ty,
-                                     tx + so.x * sx, ty + so.y * sy, headerColor, true, sc);
-            } else {
-                renderer->drawText(hf.get(), m_columns[c].title, tx,
-                                   oy + (headerH - hfh) / 2.f, headerColor);
-            }
-            // 排序箭头（sortable 且当前排序列）
-            if (m_columns[c].sortable && c == m_sortColumn) {
-                const float ax = x + w - kSortArrowRightGap * sx, ay = oy + headerH / 2.f;
-                if (m_sortAscending)
-                    dev->drawTriangle(ax, ay + kSortArrowHalf * sx, ax + kSortArrowW * sx, ay + kSortArrowHalf * sx, ax + kSortArrowHalf * sx, ay - kSortArrowTip * sx, headerColor);
-                else
-                    dev->drawTriangle(ax, ay - kSortArrowHalf * sx, ax + kSortArrowW * sx, ay - kSortArrowHalf * sx, ax + kSortArrowHalf * sx, ay + kSortArrowTip * sx, headerColor);
-            }
-            // CR20261127004：列头水平截断 → Tooltip 候选
-            if (m_context && m_context->tooltip && renderer && hf && !m_columns[c].title.empty()) {
-                float textW = (float)renderer->measureText(hf.get(), m_columns[c].title).width;
-                float avail = std::max(0.0f, (x + w) - tx);
-                if (textW > avail + 0.01f) {
-                    m_context->tooltip->addCandidate(this, "header:" + std::to_string(c),
-                        m_columns[c].title, SRect(tx, oy, std::min(textW, avail), headerH));
+            // 极低表头：字体高于裁剪高度时跳过标题/阴影/箭头/tooltip，仅保留背景/分隔线
+            if (hfh <= headerScreenH) {
+                const SColor headerColor = st.hasTextColor ? st.textColor : m_headerTextColor;
+                const bool useShadow = st.hasShadow || m_headerShadowEnabled;
+                const float ty = oy + (headerScreenH - hfh) / 2.f;
+                if (useShadow) {
+                    const SColor sc = st.hasShadow ? st.shadowColor : m_headerShadowColor;
+                    const SPoint so = st.hasShadow ? st.shadowOffset : m_headerShadowOffset;
+                    TextDraw::withShadow(renderer, hf.get(), m_columns[c].title, tx, ty,
+                                         tx + so.x * sx, ty + so.y * sy, headerColor, true, sc);
+                } else {
+                    renderer->drawText(hf.get(), m_columns[c].title, tx, ty, headerColor);
                 }
-            }
-            dev->popClipRect();
-            // 分隔线
-            dev->setDrawColor(m_gridlineColor);
-            dev->drawLine(x + w - 1.f, oy + kHeaderLineInset * sy, x + w - 1.f, oy + headerH - kHeaderLineInset * sy);
-        }
-    }
-
-    // ── 数据区 ──
-    const int start = visibleStartRow();
-    const int end = visibleEndRow();
-    const int visColFrom = 0, visColTo = getColumnCount();   // 列裁剪经 x 越界跳过
-
-
-
-    for (int i = start; i < end; ++i) {
-        const float y = oy + dataY * sy + (i * rowH - m_scrollOffsetV * sy);
-        ListRow& row = m_rows[i];   // P032：行级样式需非 const 访问（resolveStateColor）
-        const bool selected = m_selectedRows.count(i) != 0;
-
-        // P032：行状态（disabled > pressed > hover > normal）
-        const ControlState rowSt = row.style.disabled ? ControlState::Disabled
-                                 : (i == m_pressedRow) ? ControlState::Pressed
-                                 : (i == m_hoveredRow) ? ControlState::Hover
-                                                       : ControlState::Normal;
-        // 行背景：item 样式（优先）> 选中 > hover
-        if (row.hasStyle) {
-            dev->setDrawColor(ControlImpl::resolveStateColor(row.style.bgColor, rowSt));
-            dev->fillRect(SRect(ox, y, dr.width, rowH));
-            if (row.style.borderVisible) {
-                dev->setDrawColor(ControlImpl::resolveStateColor(row.style.borderColor, rowSt));
-                dev->drawRect(SRect(ox, y, dr.width, rowH));
-            }
-        } else if (selected) {
-            dev->setDrawColor(m_selectedColor);
-            dev->fillRect(SRect(ox, y, dr.width, rowH));
-        }
-        else if (i == m_hoveredRow && m_hoverHighlight) {
-            dev->setDrawColor(m_hoverColor); dev->fillRect(SRect(ox, y, dr.width, rowH));
-        }
-
-        // 单元格
-        const int cols = getColumnCount();
-        const int effCols = (m_viewMode == Mode::Single) ? 1 : cols;
-        for (int c = 0; c < effCols; ++c) {
-            const float x = columnX(c) * sx;
-            const float w = (m_viewMode == Mode::Single) ? dr.width
-                            : (c < cols ? m_columns[c].width * sx : kDefaultColumnWidth * sx);
-            if (x + w < 0 || x > dr.width) continue;
-
-            // cellStyle 背景（覆盖高亮之上，差异着色可见）
-            auto styleIt = row.cellStyles.find(c);
-            const bool cellRowDisabled = row.style.disabled;
-            const bool cellHovered = (i == m_hoveredRow && m_hoverHighlight) && !selected && !cellRowDisabled;
-            if (styleIt != row.cellStyles.end()) {
-                const CellStyle& csC = styleIt->second;
-                const bool hasBase = csC.hasBg && csC.bgColor.alpha() > 0;   // P0-65①：hover-only 条目常态不填
-                if (hasBase) {
-                    dev->setDrawColor(csC.bgColor);
-                    dev->fillRect(SRect(ox + x, y, w, rowH));
+                // 排序箭头（sortable 且当前排序列）
+                if (m_columns[c].sortable && c == m_sortColumn) {
+                    const float ax = x + w - kSortArrowRightGap * sx, ay = oy + headerScreenH / 2.f;
+                    if (m_sortAscending)
+                        dev->drawTriangle(ax, ay + kSortArrowHalf * sx, ax + kSortArrowW * sx, ay + kSortArrowHalf * sx, ax + kSortArrowHalf * sx, ay - kSortArrowTip * sx, headerColor);
+                    else
+                        dev->drawTriangle(ax, ay - kSortArrowHalf * sx, ax + kSortArrowW * sx, ay - kSortArrowHalf * sx, ax + kSortArrowHalf * sx, ay + kSortArrowTip * sx, headerColor);
                 }
-                if (csC.hasHoverBg && cellHovered) {
-                    // P0-64③：显式 hover 背景（优先；不叠加）——无常态 bg 也可用
-                    dev->setDrawColor(csC.hoverBgColor);
-                    dev->fillRect(SRect(ox + x, y, w, rowH));
-                } else if (hasBase && !cellRowDisabled) {
-                    // P0-63①：cell bg 之上以半透明高亮叠加（selected 优先 hover），
-                    // 保证 per-cell 着色与交互反馈并存；文字/网格线绘制仍在叠加之后
-                    const SColor* tint = nullptr;
-                    if (selected) tint = &m_selectedColor;
-                    else if (i == m_hoveredRow && m_hoverHighlight) tint = &m_hoverColor;
-                    if (tint) {
-                        dev->setDrawColor(SColor(tint->red(), tint->green(), tint->blue(),
-                                                 ConstDef::LIST_HIGHLIGHT_OVERLAY_ALPHA));
-                        dev->fillRect(SRect(ox + x, y, w, rowH));
+                // CR20261127004：列头水平截断 → Tooltip 候选（与 headerClip 求交）
+                if (tooltip && renderer && hf && !m_columns[c].title.empty()) {
+                    float textW = (float)renderer->measureText(hf.get(), m_columns[c].title).width;
+                    float avail = std::max(0.0f, (x + w) - tx);
+                    if (textW > avail + 0.01f) {
+                        SRect cand(tx, oy, std::min(textW, avail), headerScreenH);
+                        SRect inter = cand.intersected(headerClip);
+                        if (inter.width > 0.0f && inter.height > 0.0f)
+                            tooltip->addCandidate(this, "header:" + std::to_string(c),
+                                                  m_columns[c].title, inter);
                     }
                 }
             }
-
-            // 文本（首列让位 leadingControl/cellControl 槽）
-            auto clit = row.cellControlLayouts.find(c);
-            const bool leadingCellCtl = (row.cellControls.count(c) != 0) &&
-                (clit == row.cellControlLayouts.end() || clit->second == (uint8_t)CellControlLayout::Leading);
-            const bool hasCtl = (c == 0 && row.leadingControl) || leadingCellCtl;
-            float tx = ox + x + kTextLeftPad * sx + (hasCtl ? rowH - kIconSlotInset * sx : 0.f);
-            const string text = (c < static_cast<int>(row.cells.size())) ? row.cells[c] : string();
-            if (text.empty()) continue;
-
-            FontName fn = m_fontName; int fs = m_fontSize;
-            SColor tc = row.hasStyle
-                      ? ControlImpl::resolveStateColor(row.style.textColor, rowSt)   // P032：行文本四态
-                      : ControlImpl::resolveStateColor(m_textColor, getState());     // P0-26：文本四态
-            const CellStyle* csPtr = nullptr;
-            if (styleIt != row.cellStyles.end()) {
-                const CellStyle& cs = styleIt->second;
-                if (cs.fontSize > 0) fs = cs.fontSize;
-                if (cs.hasTextColor) tc = cs.textColor;   // P0-62①：未设走行/控件级链
-                if (cs.hasFontName) fn = cs.fontName;     // P0-63②：字体名稀疏（未设 → 控件级）
-                csPtr = &cs;
-            }
-            SharedFont cf = fontFor(fn, fs);
-            if (!cf) cf = m_font;
-            const float fh = renderer->getFontHeight(cf.get());
-            // P032：阴影优先级 cell > row
-            const bool shadowEnabled = csPtr ? csPtr->shadowEnabled : row.style.shadowEnabled;
-            const SColor shadowColor = csPtr ? csPtr->textShadowColor
-                                             : ControlImpl::resolveStateColor(row.style.textShadowColor, rowSt);
-            const float offX = csPtr ? csPtr->shadowOffsetX : row.style.shadowOffsetX;
-            const float offY = csPtr ? csPtr->shadowOffsetY : row.style.shadowOffsetY;
-
-            dev->pushClipRect(SRect(ox + x, y, w, rowH));
-            TextDraw::withShadow(renderer, cf.get(), text,
-                                 tx, y + (rowH - fh) / 2.f,
-                                 tx + offX, y + (rowH - fh) / 2.f + offY,
-                                 tc, shadowEnabled, shadowColor);   // P0-26：cell 阴影
-            // CR20261127004：单元格水平截断 → Tooltip 候选
-            if (m_context && m_context->tooltip) {
-                float textW = (float)renderer->measureText(cf.get(), text).width;
-                float avail = std::max(0.0f, (ox + x + w) - tx);
-                if (textW > avail + 0.01f) {
-                    std::string key = "cell:" + std::to_string(i) + ":" + std::to_string(c);
-                    m_context->tooltip->addCandidate(this, key, text,
-                        SRect(tx, y, std::min(textW, avail), rowH));
-                }
-            }
             dev->popClipRect();
-        }
-
-        // 网格线
-        if (multi && m_gridlines) {
+            // 分隔线：窄表头（如 1px）clamp 为满高，端点均在 headerClip 内
             dev->setDrawColor(m_gridlineColor);
-            for (int c = 0; c < cols; ++c) {
-                const float gx = ox + (columnX(c) + ((c < cols) ? m_columns[c].width : 0.f)) * sx - 1.f;
-                if (gx >= ox && gx <= ox + dr.width)
-                    dev->drawLine(gx, y, gx, y + rowH);
-            }
+            const float dx = x + w - 1.f;
+            if (headerScreenH > 2.f * lineInset)
+                dev->drawLine(dx, oy + lineInset, dx, oy + headerScreenH - lineInset);
+            else
+                dev->drawLine(dx, oy, dx, oy + headerScreenH);
         }
-        if (m_horizontalGridlines) {
-            dev->setDrawColor(m_gridlineColor);
-            dev->drawLine(ox, y + rowH - 1.f, ox + dr.width, y + rowH - 1.f);
-        }
+        dev->popClipRect();
     }
 
-    dev->popClipRect();
+    // ── 数据区（裁剪到表头下方；超高表头时 dataClip 高度 0 跳过）──
+    if (dataClip.height > 0.f) {
+        dev->pushClipRect(dataClip);
+        const int start = visibleStartRow();
+        const int end = visibleEndRow();
+        const int visColFrom = 0, visColTo = getColumnCount();   // 列裁剪经 x 越界跳过
+        (void)visColFrom; (void)visColTo;
 
-    // 子控件（leadingControl/cellControls/滚动条）最后绘制：
-    // 必须位于行背景/表头背景之上（此前在函数开头绘制会被选中/hover 行背景覆盖）
-    ControlImpl::draw();
+        for (int i = start; i < end; ++i) {
+            const float y = oy + dataY * sy + (i * rowH - m_scrollOffsetV * sy);
+            ListRow& row = m_rows[i];   // P032：行级样式需非 const 访问（resolveStateColor）
+            const bool selected = m_selectedRows.count(i) != 0;
+
+            // P032：行状态（disabled > pressed > hover > normal）
+            const ControlState rowSt = row.style.disabled ? ControlState::Disabled
+                                     : (i == m_pressedRow) ? ControlState::Pressed
+                                     : (i == m_hoveredRow) ? ControlState::Hover
+                                                           : ControlState::Normal;
+            // 行背景：item 样式（优先）> 选中 > hover
+            if (row.hasStyle) {
+                dev->setDrawColor(ControlImpl::resolveStateColor(row.style.bgColor, rowSt));
+                dev->fillRect(SRect(ox, y, dr.width, rowH));
+                if (row.style.borderVisible) {
+                    dev->setDrawColor(ControlImpl::resolveStateColor(row.style.borderColor, rowSt));
+                    dev->drawRect(SRect(ox, y, dr.width, rowH));
+                }
+            } else if (selected) {
+                dev->setDrawColor(m_selectedColor);
+                dev->fillRect(SRect(ox, y, dr.width, rowH));
+            } else if (i == m_hoveredRow && m_hoverHighlight) {
+                dev->setDrawColor(m_hoverColor); dev->fillRect(SRect(ox, y, dr.width, rowH));
+            }
+
+            // 单元格
+            const int cols = getColumnCount();
+            const int effCols = (m_viewMode == Mode::Single) ? 1 : cols;
+            for (int c = 0; c < effCols; ++c) {
+                const float x = columnX(c) * sx;
+                const float w = (m_viewMode == Mode::Single) ? dr.width
+                                : (c < cols ? m_columns[c].width * sx : kDefaultColumnWidth * sx);
+                if (x + w < 0 || x > dr.width) continue;
+
+                // cellStyle 背景（覆盖高亮之上，差异着色可见）
+                auto styleIt = row.cellStyles.find(c);
+                const bool cellRowDisabled = row.style.disabled;
+                const bool cellHovered = (i == m_hoveredRow && m_hoverHighlight) && !selected && !cellRowDisabled;
+                if (styleIt != row.cellStyles.end()) {
+                    const CellStyle& csC = styleIt->second;
+                    const bool hasBase = csC.hasBg && csC.bgColor.alpha() > 0;   // P0-65①：hover-only 条目常态不填
+                    if (hasBase) {
+                        dev->setDrawColor(csC.bgColor);
+                        dev->fillRect(SRect(ox + x, y, w, rowH));
+                    }
+                    if (csC.hasHoverBg && cellHovered) {
+                        // P0-64③：显式 hover 背景（优先；不叠加）——无常态 bg 也可用
+                        dev->setDrawColor(csC.hoverBgColor);
+                        dev->fillRect(SRect(ox + x, y, w, rowH));
+                    } else if (hasBase && !cellRowDisabled) {
+                        // P0-63①：cell bg 之上以半透明高亮叠加（selected 优先 hover），
+                        // 保证 per-cell 着色与交互反馈并存；文字/网格线绘制仍在叠加之后
+                        const SColor* tint = nullptr;
+                        if (selected) tint = &m_selectedColor;
+                        else if (i == m_hoveredRow && m_hoverHighlight) tint = &m_hoverColor;
+                        if (tint) {
+                            dev->setDrawColor(SColor(tint->red(), tint->green(), tint->blue(),
+                                                     ConstDef::LIST_HIGHLIGHT_OVERLAY_ALPHA));
+                            dev->fillRect(SRect(ox + x, y, w, rowH));
+                        }
+                    }
+                }
+
+                // 文本（首列让位 leadingControl/cellControl 槽）
+                auto clit = row.cellControlLayouts.find(c);
+                const bool leadingCellCtl = (row.cellControls.count(c) != 0) &&
+                    (clit == row.cellControlLayouts.end() || clit->second == (uint8_t)CellControlLayout::Leading);
+                const bool hasCtl = (c == 0 && row.leadingControl) || leadingCellCtl;
+                float tx = ox + x + kTextLeftPad * sx + (hasCtl ? rowH - kIconSlotInset * sx : 0.f);
+                const string text = (c < static_cast<int>(row.cells.size())) ? row.cells[c] : string();
+                if (text.empty()) continue;
+
+                FontName fn = m_fontName; int fs = m_fontSize;
+                SColor tc = row.hasStyle
+                          ? ControlImpl::resolveStateColor(row.style.textColor, rowSt)   // P032：行文本四态
+                          : ControlImpl::resolveStateColor(m_textColor, getState());     // P0-26：文本四态
+                const CellStyle* csPtr = nullptr;
+                if (styleIt != row.cellStyles.end()) {
+                    const CellStyle& cs = styleIt->second;
+                    if (cs.fontSize > 0) fs = cs.fontSize;
+                    if (cs.hasTextColor) tc = cs.textColor;   // P0-62①：未设走行/控件级链
+                    if (cs.hasFontName) fn = cs.fontName;     // P0-63②：字体名稀疏（未设 → 控件级）
+                    csPtr = &cs;
+                }
+                SharedFont cf = fontFor(fn, fs);
+                if (!cf) cf = m_font;
+                const float fh = renderer->getFontHeight(cf.get());
+                // P032：阴影优先级 cell > row
+                const bool shadowEnabled = csPtr ? csPtr->shadowEnabled : row.style.shadowEnabled;
+                const SColor shadowColor = csPtr ? csPtr->textShadowColor
+                                                 : ControlImpl::resolveStateColor(row.style.textShadowColor, rowSt);
+                const float offX = csPtr ? csPtr->shadowOffsetX : row.style.shadowOffsetX;
+                const float offY = csPtr ? csPtr->shadowOffsetY : row.style.shadowOffsetY;
+
+                dev->pushClipRect(SRect(ox + x, y, w, rowH));
+                TextDraw::withShadow(renderer, cf.get(), text,
+                                     tx, y + (rowH - fh) / 2.f,
+                                     tx + offX, y + (rowH - fh) / 2.f + offY,
+                                     tc, shadowEnabled, shadowColor);   // P0-26：cell 阴影
+                // CR20261127004：单元格水平截断 → Tooltip 候选（与 dataClip 求交）
+                if (tooltip) {
+                    float textW = (float)renderer->measureText(cf.get(), text).width;
+                    float avail = std::max(0.0f, (ox + x + w) - tx);
+                    if (textW > avail + 0.01f) {
+                        SRect cand(tx, y, std::min(textW, avail), rowH);
+                        SRect inter = cand.intersected(dataClip);
+                        if (inter.width > 0.0f && inter.height > 0.0f) {
+                            std::string key = "cell:" + std::to_string(i) + ":" + std::to_string(c);
+                            tooltip->addCandidate(this, key, text, inter);
+                        }
+                    }
+                }
+                dev->popClipRect();
+            }
+
+            // 网格线
+            if (multi && m_gridlines) {
+                dev->setDrawColor(m_gridlineColor);
+                for (int c = 0; c < cols; ++c) {
+                    const float gx = ox + (columnX(c) + ((c < cols) ? m_columns[c].width : 0.f)) * sx - 1.f;
+                    if (gx >= ox && gx <= ox + dr.width)
+                        dev->drawLine(gx, y, gx, y + rowH);
+                }
+            }
+            if (m_horizontalGridlines) {
+                dev->setDrawColor(m_gridlineColor);
+                dev->drawLine(ox, y + rowH - 1.f, ox + dr.width, y + rowH - 1.f);
+            }
+        }
+        dev->popClipRect();
+    }
+
+    dev->popClipRect();   // fullClip
+
+    // 子控件按原 m_children 顺序绘制；按类别附加裁剪（保留滚动条/未分类子控件原行为）
+    inheritRenderer();
+    for (auto& child : m_children) {
+        if (!child) continue;
+        const bool isHeaderSlot = m_headerSlotControls.count(child.get()) != 0;
+        if (isHeaderSlot) {
+            if (headerScreenH <= 0.f || !child->getVisible()) continue;
+            dev->pushClipRect(headerClip);
+            if (tooltip) tooltip->pushCandidateClipRect(headerClip);
+            child->draw();
+            if (tooltip) tooltip->popCandidateClipRect();
+            dev->popClipRect();
+        } else if (m_attachedChildren.count(child.get()) != 0 || m_editBox.get() == child.get()) {
+            if (dataClip.height <= 0.f || !child->getVisible()) continue;
+            dev->pushClipRect(dataClip);
+            if (tooltip) tooltip->pushCandidateClipRect(dataClip);
+            child->draw();
+            if (tooltip) tooltip->popCandidateClipRect();
+            dev->popClipRect();
+        } else {
+            child->draw();
+        }
+    }
     afterDraw();  // P0-26：边框 + 焦点环（统一基类路径，替换原手动 drawFocusRing）
 }
 
@@ -966,7 +1033,7 @@ bool ListView::handleEvent(shared_ptr<Event> event) {
         if (!getFocused()) setFocused(true);
 
         const float dataYl = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
-        if (m_viewMode == Mode::Multi && ly < m_headerHeight) {
+        if (m_viewMode == Mode::Multi && m_headerHeight > 0.f && ly >= 0.f && ly < m_headerHeight) {
             if (m_apiResizeActive) return true;   // P0-113：API 会话期间运行时列头交互拒绝
             // 列头区：分隔线拖拽（含最后一列可见边界）or 排序点击
             {
@@ -1028,7 +1095,7 @@ bool ListView::handleEvent(shared_ptr<Event> event) {
         m_dragCol = -1;
         const float upLy = (event->mouseButton.y - getDrawRect().top) / (getScaleYY() != 0.f ? getScaleYY() : 1.f);
         const float upLx = (event->mouseButton.x - getDrawRect().left) / (getScaleXX() != 0.f ? getScaleXX() : 1.f);
-        const bool over = (upLy >= 0.f && upLy < m_headerHeight) && hitTestColumnDivider(upLx, upLy) >= 0;
+        const bool over = (m_headerHeight > 0.f && upLy >= 0.f && upLy < m_headerHeight) && hitTestColumnDivider(upLx, upLy) >= 0;
         if (over != m_overDivider) { m_overDivider = over; setColumnResizeCursor(over); }
         m_pressedRow = -1;   // P032：抬起清除行 pressed
         if (!wasDraggingCol && m_cellEditing && !m_editing) {
@@ -1088,7 +1155,7 @@ bool ListView::handleEvent(shared_ptr<Event> event) {
             setColumnWidth(m_dragCol, m_dragStartWidth + dx);
             return true;
         }
-        if (isContainsPoint(event->mousePos.x, event->mousePos.y) && my < hdr) {
+        if (isContainsPoint(event->mousePos.x, event->mousePos.y) && hdr > 0.f && my >= 0.f && my < hdr) {
             const bool over = hitTestColumnDivider(mx, my) >= 0;
             if (over != m_overDivider) { m_overDivider = over; setColumnResizeCursor(over); }
         } else if (m_overDivider) {
@@ -1580,7 +1647,8 @@ void ListView::applyColumnWidthInternal(int index, float width) {
 
 int ListView::hitTestColumnDivider(float localX, float localY) const {
     if (!m_visible || !m_enable || !m_isCreated || m_viewMode != Mode::Multi) return -1;
-    if (localY < 0.f || localY > m_headerHeight) return -1;
+    if (m_headerHeight <= 0.f) return -1;
+    if (localY < 0.f || localY >= m_headerHeight) return -1;
     const float vSb = (m_scrollBarV && m_scrollBarV->getVisible()) ? kScrollbarW : 0.f;
     const float contentRight = m_rect.width - vSb;
     if (localX < 0.f || localX >= contentRight) return -1;

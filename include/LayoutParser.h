@@ -43,6 +43,7 @@ class ContextMenu;   // P0-45：独立 type:"context-menu" 返回类型（前置
 struct EmbeddedConfig;
 
 class ThemeRuntime;
+namespace ui_component_package { class ComponentPackageStore; }
 
 class LayoutParser {
 public:
@@ -54,6 +55,8 @@ public:
     // 视口缩放目标实例（顶层 viewport 键的应用落点；nullptr = 忽略该键）
     void setViewportTarget(UIContext* ctx) { m_viewportTarget = ctx; }
     void setThemeRuntime(ThemeRuntime* rt) { m_themeRuntime = rt; }
+    // CR20261228001：实例组件包只读解析视图注入（nullptr = 旧行为）
+    void setComponentPackageStore(const ui_component_package::ComponentPackageStore* store) { m_componentPackageStore = store; }
     // CR20261121001：持久设置最大递归深度（非法值 warning 后忽略；JSON 根级单次覆盖优先）
     void setMaxParseDepth(int depth);
 
@@ -86,6 +89,7 @@ public:
 private:
     Theme m_theme;
     ThemeRuntime* m_themeRuntime = nullptr;
+    const ui_component_package::ComponentPackageStore* m_componentPackageStore = nullptr;
     // 数据绑定上下文（多实例：每个实例传入自己的 DataContext）
     DataContext* m_dataContext;
     // 视口缩放目标实例（顶层 viewport 键的应用落点）
@@ -188,6 +192,11 @@ private:
         string componentName;
         string pathPrefix;
         unordered_map<string, string> childSegment;
+        // CR20261228001：当前展开作用域与包身份
+        bool packageScope = false;
+        string package;
+        string packageVersion;
+        string canonicalKey;
     };
     vector<ComponentFrame> m_componentFrames;
     unordered_set<string> m_componentInstanceIds;
@@ -196,7 +205,20 @@ private:
     void buildComponentChildSegments(ComponentFrame& frame, const json& expanded,
                                      const json& compDef, const string& idPrefix);
     void parseComponents(const json& j);
-    shared_ptr<Control> instantiateComponent(const string& name, const json& instanceJ, Control* parent, int index);
+    struct ComponentResolution {
+        const json* definition = nullptr;
+        string canonicalKey;
+        string sourceName;
+        string displayName;
+        string package;
+        string packageVersion;
+        bool packageScope = false;
+    };
+    bool resolveComponentInScope(const string& type, ComponentResolution& out) const;
+    bool resolveComponentInLayoutScope(const string& type, ComponentResolution& out) const;
+    bool resolveComponentInPackageScope(const string& type, ComponentResolution& out) const;
+    bool isComponentInstanceTypeInScope(const string& type) const;
+    shared_ptr<Control> instantiateComponent(const ComponentResolution& res, const json& instanceJ, Control* parent, int index);
     // CR20261216001：模板根设计尺寸 D 与实例外部矩形 R 解析（panel 根 + 有限正数 D 才启用）
     bool extractComponentDesignSize(const json& expanded, float& outW, float& outH) const;
     void parseComponentExternalRect(const json& instanceJ, const json& templateRootRect,

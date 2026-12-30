@@ -1,7 +1,7 @@
 ﻿# CR20261226002 设计：TextArea/CodeEditor Tab/Shift+Tab 空格制表位缩进（tab-indent/tab-width）
 
-> 状态：**设计 v1.10（2026-12-27 后续修订：同步 CR20261227001 等宽显示列口径、测试与文档；CR20261226002 v1.9 实施/自检/发布同步/独立代码检视闭环记录保留；引擎项 closed，设计器项 open 待联调验收）**
-> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261226002（设计器 open（待联调验收）/ 引擎 closed（实施/自检/发布同步/独立代码检视第4轮通过））
+> 状态：**设计 v1.11（2026-12-30 镜像同步设计器闭环；保留 2026-12-27 CR20261227001 等宽显示列修订与 v1.9 实施闭环记录；引擎项 closed，设计器项 closed）**
+> CR：`D:/GitSpace/CornerstoneDesigner/Temp/UICornerstone_配合修改清单_2026-12.md` → CR20261226002（设计器 closed（2026-12-27 联调闭环，见设计器清单）/ 引擎 closed（实施/自检/发布同步/独立代码检视第4轮通过））
 > 引擎镜像：`requirements/UICornerstone_配合修改清单_2026-12.md` → CR20261226002（本 CR 引擎分析/设计记录）
 > 类型：requirement（TextArea/CodeEditor 可配置空格制表位缩进/反缩进及焦点导航边界）
 > 来源：设计器月度清单 CR20261226002（2026-12-26 初次提交；用户确认口径：TextArea 共享实现，CodeEditor 默认开启）
@@ -301,6 +301,7 @@
 | v1.8 | 2026-12-26 | 设计器评审通过（无阻塞项，§7 八项确认全部通过），待用户确认/实施；记录非阻塞实施/集成提醒（设计器 `codeEditor.tabWidth`/选项接入、`PropertyNames` 801→803 与发布头/子模块同步、旧 Tab 焦点测试改 Ctrl+Tab 或显式关闭、混合前导 `\t` 字节级语义与已有 `\t` 不展开需手册写明、20k 行 >100ms 批处理优化、`_keys` 截图与文档归档）；未实施 |
 | v1.9 | 2026-12-26 | 实施完成记录（§11）：TextArea/CodeEditor Tab/Shift+Tab 空格制表位、属性/主题/schema/part-types/PropertyNames(801→803)/validator、20k 行批处理性能、三层次测试、`_keys` 截图、文档与发布同步；独立代码检视 4 轮闭环（第 1 轮 4 阻塞/7 非阻塞、第 2 轮 1 阻塞、第 3 轮 3 文档阻塞已修复，第 4 轮通过无阻塞）；引擎项 closed，设计器项 open 待联调；详见 §11 |
 | v1.10 | 2026-12-27 | 同步 CR20261227001 宽字符等宽显示列修订：§2.1/§3.2.1/§3.2.2/§3.2.3/§4/§5 第 3/4 项/§5.6/§6.1 T2/T5/§7 第 2/4 项统一改为等宽显示列口径（Unicode 15.0.0 表、O(1) 分页表；Mn/Me/Cf=0 优先、EAW W/F=2、其余=1；emoji/VS16 按码点求和）；更新 `"你"`/`"你a"` 期望为 2 空格/字段 5；文档/截图计划补 CJK 截图与等宽字体；新增 §11.4 记录实施/验证 |
+| v1.11 | 2026-12-30 | 引擎镜像同步设计器侧闭环状态：设计器项 closed（2026-12-27 联调闭环：tabWidth 设置/选项/引擎属性接入、CodeEditor Tab/Shift+Tab 空格制表位与多页签历史/焦点路由；auto=2 Debug/Release/发布包 **1408/0**、auto=4 **98/0**、auto=1/3/5/6/7 通过、strict/release 干净、exe `f571ea03…`）；引擎项 closed；未改引擎源码/测试/发布产物。 |
 
 ## 10. 独立文档检视记录（2026-12-26）
 
@@ -341,7 +342,7 @@
 - 主题/回归：`test_cr_theme_explicit_text` 107/107、`test_cr_theme_bool` 16/16、`test_cr_focus_ring_source` 75/75、`test_cr_code_editor` 161/161、`test_editbox`/`test_tabcontrol` 通过；`build/tools` Debug/Release ctest **79/79**；`--strict` 正例 1 个 PASS、负例 5 个（range/zero/type/float/string）均退出码 1 并报对应错误（共 6 个新增 ctest，总 79/79）；两截图布局剥离元数据后 release validator strict PASS。
 - 发布：三后端 Debug/Release 专项通过；全量 SDL3 Debug 回归 124 OK / 0 FAILED（`testing_scripts/run_regression.sh`）；`check_release_headers.py --submodule-root` PASS（803 常量）；Release 三后端 DLL + tools 同步 `release/` 与设计器 `subModules/UICornerstone/`（保留 `.git`/`LICENSE`/`README.md`）；哈希：UICornerstone.dll `cfc9e979bab3511a188ae5319e637bdfd4f318d663a25cffcb7a24b4ede6b109`、UIBackend_sdl3.dll `f92d0e98d13f1140a355ce564a1d0e7208ec668798394e893adc6ff9fed68b65`、UIBackend_sfml.dll `26d8c0089e0ed764f677980161a72c9cec169d2ccc431eb0926dbf0772d86ec2`、UIBackend_raylib.dll `5e995a411716897aaa16e5032143f03ee2af20e0a31777879597bcb9f72cd9a6`、validate_layout.exe `339bc2841e3bbf7f6e3035ef28af5ed91f6b9f5971310d5173ffb58d9e633a14`、declarative-ui.schema.json `3ad7f4efcde54e11b8b484e72aa7b2c4e4068bc2a824451c3c52da3f0349b629`、part-types.json `26cc98f0692c036fda0c1fe595fded01068daaee18b9512295dd57766c454771`、PropertyNames.h `90a6a0802314dcdf6530f584bbc9a4ec945c7a40a238e9e5ff84bb530c1af32c`（803 常量）、UICornerstoneAPI.h `fbc02ce92d8470869c19e4c431c18ba33f596df36b5987246df9dccf4789d123`、UICornerstone.h `04e8e8a0d453a383ff25696b46f833b709086051b6fd0f75f0a5dab4f4686bd1`。
 - 独立代码检视：`第 4 轮全新独立只读代码检视通过（无阻塞；第 1 轮 4 阻塞/7 非阻塞、第 2 轮 1 阻塞、第 3 轮 3 文档阻塞均已按各自 §11.3 / 记录修复并复检）`。
-- CR 状态：设计器项 open（待设计器联调验收）；引擎项 closed。
+- CR 状态：设计器项 closed（2026-12-27 设计器联调/独立检视闭环，见设计器 Temp 清单）；引擎项 closed。
 
 ### 11.3 独立代码检视修复记录
 

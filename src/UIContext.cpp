@@ -1,4 +1,5 @@
 ﻿#include "UIContext.h"
+#include "ComponentPackageStore.h"
 #include "EmbeddedConfig.h"
 #include "ShadowRenderer.h"
 #include "ThemeStyle.h"
@@ -135,6 +136,8 @@ void UIContext::releaseLayout() {
 
 bool UIContext::initialize() {
     instanceId = s_nextInstanceId++;
+    uiThreadId = std::this_thread::get_id();
+    if (!componentPackageStore) componentPackageStore = std::make_unique<ui_component_package::ComponentPackageStore>();
     setLastInstance(this);
     registerActive(this);
     if (debugLabel.empty()) {
@@ -254,6 +257,7 @@ void UIContext::destroy() {
     resourceProvider = nullptr;
     callbacks = nullptr;
     if (embeddedConfigStore) embeddedConfigStore.reset();   // CR20261203005
+    if (componentPackageStore) componentPackageStore.reset();   // CR20261228001
     initialized = false;
     unregisterActive(this);
 }
