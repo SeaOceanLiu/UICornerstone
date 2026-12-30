@@ -333,7 +333,6 @@ UICornerstone/
 | 文档 | 说明 |
 |------|------|
 | [docs/index.html](docs/index.html) | **用户手册（网站形式）** — 介绍 / 快速起步 / 基础入门 / 深入控件（每控件含创建、方法、属性、回调、JSON 语法、C++ Binding 样例）/ 进阶主题 / 附录 / FAQ |
-| [设计状态总览（设计器仓库）](https://github.com/SeaOceanLiu/CornerstoneDesigner/blob/main/design/设计状态总览.html) | CornerstoneDesigner 设计状态总览（全部编号设计文档状态、是否涉及引擎/设计器、基线交付时间与 2027-01 起分期滚动估算） |
 | [docs/theme.html](docs/theme.html) | CSS-like 主题、变体/classes、响应式 media/containerQueries、content-padding 与旧主题迁移 |
 | [docs/advanced/components.html](docs/advanced/components.html) | 组件系统：components 模板、props/占位符、实例 id 前缀、_comp_ 事件映射与诊断 |
 | [Tutorial.md](design/Tutorial.md) | **用户开发教程（推荐首先阅读）** — 从零开始构建 UICornerstone 应用 |
