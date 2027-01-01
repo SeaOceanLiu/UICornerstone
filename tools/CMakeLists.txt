@@ -74,6 +74,24 @@ add_test(NAME layouts_strict
 set_tests_properties(layouts_strict PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 # ③ 负例回归：坏布局必须被抓（validate_layout 退出码非 0 → WILL_FAIL 反转为通过）
+add_test(NAME cr_embedded_scrollbar_good
+    COMMAND validate_layout --strict
+        "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+        "--property-names=${GEN_DIR}/PropertyNames.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/cr_embedded_scrollbar_good.json")
+set(BAD_SCROLLBAR_LAYOUTS
+    bad_host_scrollbar_thickness.json
+    bad_part_scrollbar_thickness.json
+    bad_hscrollbar_thickness.json
+    bad_part_scrollbar_fields.json)
+foreach(bad ${BAD_SCROLLBAR_LAYOUTS})
+    add_test(NAME "negative_${bad}"
+        COMMAND validate_layout --strict
+            "--schema=${CMAKE_CURRENT_SOURCE_DIR}/../docs/schema/declarative-ui.schema.json"
+            "--property-names=${GEN_DIR}/PropertyNames.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/${bad}")
+    set_tests_properties("negative_${bad}" PROPERTIES WILL_FAIL TRUE)
+endforeach()
 set(BAD_LAYOUTS
     bad_missing_type.json   # 缺 type
     bad_unknown_key.json    # 全局/控件级未知键

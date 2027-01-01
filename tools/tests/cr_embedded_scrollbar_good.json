@@ -1,0 +1,16 @@
+{
+  "controls": [
+    { "type": "tree-view", "id": "tv", "rect": {"x":10,"y":10,"w":200,"h":120}, "items": [],
+      "scroll-bar": {"thickness": 8, "track": "#112233FF", "thumb": "#445566"},
+      "h-scroll-bar": {"track": {"r":1,"g":2,"b":3,"a":255},"thumb-hover":"#778899"} },
+    { "type": "list-view", "id": "lv", "rect": {"x":10,"y":140,"w":200,"h":120}, "columns": [{"title":"A","width":80}], "rows": [],
+      "scroll-bar": {"thickness": 9}, "h-scroll-bar": {"thumb-pressed": "#AABBCC"} },
+    { "type": "combo-box", "id": "cb", "rect": {"x":10,"y":270,"w":200,"h":28}, "items": [],
+      "list-scroll-bar": {"thickness": 7, "track": "#010203"} },
+    { "type": "text-area", "id": "ta", "rect": {"x":230,"y":10,"w":200,"h":120},
+      "scroll-bar": {"thickness": 10, "thumb": "#123456"}, "h-scroll-bar": {"track": "#654321"} },
+    { "type": "code-editor", "id": "ce", "rect": {"x":230,"y":140,"w":200,"h":120},
+      "scroll-bar": {"thickness": 11}, "h-scroll-bar": {"thumb-pressed": "#ABCDEF"} },
+    { "type": "scroll-bar", "id": "sb", "rect": {"x":450,"y":10,"w":16,"h":120}, "thickness": 16 }
+  ]
+}

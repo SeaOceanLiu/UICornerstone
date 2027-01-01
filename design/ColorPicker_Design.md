@@ -1,5 +1,8 @@
 ﻿# ColorPicker 颜色选择器控件设计文档
 
+> **CR20261230003 实施同步说明（2027-01-01）**：ColorPicker 弹窗子树在 `ensurePopupBuilt`/`recreatePopupContent` 后与 `openPopup` 打开前自动 `ThemeRuntime::applySubtree` 主题化（缓存戳 runtime+generation+activeMedia+variant）；弹窗内 Label 不再硬编码默认灰（保留 Slider 深色 track 兜底、色块 `themeEligible=false`）；`popup-bg` 支持字符串/对象并优先于 `dialog` 主题背景（内部显式覆盖经 `setInternalExplicitColor/eraseExplicit` 保持打开态切主题）；详见 `design/CR20261230003_ColorPicker_PopupTheme_Design.md` v1.6。
+
+
 ## 1. 概述
 
 ColorPicker（颜色选择器）是一种允许用户从预设色面板选择颜色、通过十六进制输入精确设定、或使用 RGB 滑块微调颜色的 UI 控件。包含闭合状态（色块预览 + 十六进制文本）和弹窗状态（调色板）两种视觉形态。

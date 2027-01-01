@@ -11,6 +11,9 @@
 #include "EditBox.h"
 #include "UIContext.h"
 #include "PlatformUtils.h"
+#include "StrictColor.h"
+#include "Menu.h"
+#include "ContextMenu.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -38,7 +41,7 @@ string lower(string s) {
 bool parseColorValue(const string& raw, SColor& out) {
     string v = trim(raw);
     if (v.empty()) return false;
-    if (v[0] == '#') return SColor::fromHex(v, out);
+    if (v[0] == '#') return StrictColor::parseString(v, out);
     string l = lower(v);
     if (l == "transparent") { out = SColor(0,0,0,0); return true; }
     if (l == "white") { out = SColor::White(); return true; }
@@ -205,12 +208,45 @@ void applyFontToControl(Control* ctl, const string& name, int size) {
     } else if (auto* btn = dynamic_cast<Button*>(ctl)) {
         if (!name.empty()) btn->setFont(fn);
         if (size > 0) btn->setCaptionSize((float)size);
+    } else if (auto* mb = dynamic_cast<MenuBar*>(ctl)) {
+        if (!name.empty()) mb->setEnumProperty(PropertyNames::kFont, name.c_str());
+        if (size > 0) mb->setFloatProperty(PropertyNames::kFontSize, (float)size);
+    } else if (auto* mp = dynamic_cast<MenuPanel*>(ctl)) {
+        if (!name.empty()) mp->setEnumProperty(PropertyNames::kFont, name.c_str());
+        if (size > 0) mp->setFloatProperty(PropertyNames::kFontSize, (float)size);
     } else {
         if (!name.empty()) ctl->setStringProperty(PropertyNames::kFont, name.c_str());
         if (size > 0) ctl->setIntProperty(PropertyNames::kFontSize, size);
     }
 }
 
+
+// CR20261230004：统一“主题子节点”枚举（普通 children + ContextMenu + 菜单逻辑树）
+void forEachThemeChild(Control* c, const std::function<void(Control*)>& fn) {
+    if (!c || !fn) return;
+    auto* impl = dynamic_cast<ControlImpl*>(c);
+    if (!impl) return;
+    for (auto& ch : impl->getChildren())
+        if (ch) fn(ch.get());
+    if (auto cm = impl->getContextMenu()) fn(cm.get());
+    if (auto* mb = dynamic_cast<MenuBar*>(c)) {
+        for (int i = 0; ; ++i) {
+            auto p = mb->getMenuPanel(i);
+            if (!p) break;
+            fn(p.get());
+        }
+    }
+    if (auto* mp = dynamic_cast<MenuPanel*>(c)) {
+        for (auto& item : mp->getItems()) {
+            if (!item) continue;
+            fn(item.get());
+            if (auto sm = item->getSubMenu()) fn(sm.get());
+        }
+    }
+    if (auto* mi = dynamic_cast<MenuItem*>(c)) {
+        if (auto sm = mi->getSubMenu()) fn(sm.get());
+    }
+}
 } // namespace
 
 // ==================== ThemeStyleSheet ====================
@@ -556,24 +592,27 @@ void ThemeRuntime::applyAll(Control* root, const ActiveConditions& active) {
 
 // CR20261116002：主题状态生命周期——只清主题写过的槽，normal/显式由 replay 处理
 void ThemeRuntime::clearThemeShadowStates(Control* root) {
+    std::unordered_set<Control*> visited;
     std::function<void(Control*)> walk = [&](Control* c) {
-        if (!c) return;
+        if (!c || !visited.insert(c).second) return;
         auto* impl = dynamic_cast<ControlImpl*>(c);
         if (!impl) return;
         uint32_t mask = impl->takeBoxShadowThemeMask();
         if (mask) impl->clearThemeBoxShadowStates(mask);
-        for (auto& ch : impl->getChildren()) walk(ch.get());
+        forEachThemeChild(c, [&](Control* ch) { walk(ch); });
     };
     walk(root);
 }
 
 void ThemeRuntime::applySet(Control* root, const ThemeStyleSheet::StyleSet* set, bool includeResponsive, const ActiveConditions& active) {
     if (!root || !set) return;
+    std::unordered_set<Control*> visited;
     std::function<void(Control*)> walk = [&](Control* c) {
+        if (!c || !visited.insert(c).second) return;
         auto* impl = dynamic_cast<ControlImpl*>(c);
         if (!impl || !impl->isThemeEligible()) return;
         applyOne(c, set, includeResponsive, {}, active);
-        for (auto& ch : impl->getChildren()) walk(ch.get());
+        forEachThemeChild(c, [&](Control* ch) { walk(ch); });
     };
     walk(root);
 }
@@ -656,7 +695,14 @@ void ThemeRuntime::applyOne(Control* ctl, const ThemeStyleSheet::StyleSet* set, 
     std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
         return boxShadowApplyRank(a.first) < boxShadowApplyRank(b.first);
     });
-    for (auto& kv : ordered) { applyValue(ctl, kv.first, resolveActive(kv.second.value), kv.second.isBool); mergedList.push_back(kv.second); }
+    ++m_applyingThemeRuleDepth;
+    try {
+        for (auto& kv : ordered) { applyValue(ctl, kv.first, resolveActive(kv.second.value), kv.second.isBool); mergedList.push_back(kv.second); }
+    } catch (...) {
+        --m_applyingThemeRuleDepth;
+        throw;
+    }
+    --m_applyingThemeRuleDepth;
     collectKeys(ctl, mergedList);
     replayExplicit(ctl);
 }
@@ -775,9 +821,11 @@ void ThemeRuntime::applyValue(Control* ctl, const std::string& rawKey, const std
     ctl->setStringProperty(key.c_str(), value.c_str());
 }
 
-void ThemeRuntime::inheritPass(Control* ctl, bool parentEligible,
+void ThemeRuntime::inheritPassImpl(Control* ctl, bool parentEligible,
                                const std::unordered_map<std::string, std::string>& parentFont,
-                               bool parentTextValid, SColor parentText) {
+                               bool parentTextValid, SColor parentText,
+                               std::unordered_set<Control*>& visited) {
+    if (!ctl || !visited.insert(ctl).second) return;
     auto* impl = dynamic_cast<ControlImpl*>(ctl);
     if (!impl || !impl->isThemeEligible()) return;
     auto expIt = m_explicit.find(ctl);
@@ -800,7 +848,14 @@ void ThemeRuntime::inheritPass(Control* ctl, bool parentEligible,
     if (m_cssTextNormal.count(ctl) || (hasExp && expIt->second.contains(PropertyNames::kText))) {
         SColor c; if (ctl->getColorProperty(PropertyNames::kText, c)) text = c;
     }
-    for (auto& ch : impl->getChildren()) inheritPass(ch.get(), true, font, textValid, text);
+    forEachThemeChild(ctl, [&](Control* ch) { inheritPassImpl(ch, true, font, textValid, text, visited); });
+}
+
+void ThemeRuntime::inheritPass(Control* ctl, bool parentEligible,
+                               const std::unordered_map<std::string, std::string>& parentFont,
+                               bool parentTextValid, SColor parentText) {
+    std::unordered_set<Control*> visited;
+    inheritPassImpl(ctl, parentEligible, parentFont, parentTextValid, parentText, visited);
 }
 
 void ThemeRuntime::applyControl(Control* ctl) {
@@ -809,10 +864,50 @@ void ThemeRuntime::applyControl(Control* ctl) {
 
 void ThemeRuntime::applyControl(Control* ctl, const ActiveConditions& active) {
     if (!ctl || !hasThemableData()) return;
+    if (dynamic_cast<MenuBar*>(ctl) || dynamic_cast<MenuPanel*>(ctl) || dynamic_cast<MenuItem*>(ctl)) {
+        applySubtree(ctl, active);
+        return;
+    }
     clearThemeShadowStates(ctl);   // CR20261116002
     if (auto* set = m_sheet.base()) applyOne(ctl, set, true, {}, active);
     if (auto* v = m_sheet.variant(m_variant)) applyOne(ctl, v, true, {}, active);
     replayExplicit(ctl);
+}
+
+void ThemeRuntime::applySubtree(Control* root) {
+    applySubtree(root, m_benchActive);
+}
+
+void ThemeRuntime::applySubtree(Control* root, const ActiveConditions& active) {
+    if (!root || !hasThemableData()) return;
+    auto savedName = m_cssFontName;
+    auto savedSize = m_cssFontSize;
+    auto savedText = m_cssTextNormal;
+    m_cssFontName.clear(); m_cssFontSize.clear(); m_cssTextNormal.clear();
+    // 检视加固：异常时也恢复 CSS 归属集合（避免全局集合停留在被清空状态）
+    try {
+        clearThemeShadowStates(root);
+        applySet(root, m_sheet.base(), true, active);
+        if (auto* v = m_sheet.variant(m_variant)) applySet(root, v, true, active);
+        inheritPass(root, false, {}, false, SColor());
+    } catch (...) {
+        m_cssFontName = std::move(savedName);
+        m_cssFontSize = std::move(savedSize);
+        m_cssTextNormal = std::move(savedText);
+        throw;
+    }
+    m_cssFontName = std::move(savedName);
+    m_cssFontSize = std::move(savedSize);
+    m_cssTextNormal = std::move(savedText);
+}
+
+void ThemeRuntime::setInternalExplicitColor(Control* ctl, const char* prop, SColor color) {
+    if (!ctl || !prop) return;
+    m_explicit[ctl][prop] = StrictColor::toHex(color);
+}
+
+void ThemeRuntime::eraseExplicit(Control* ctl) {
+    if (ctl) m_explicit.erase(ctl);
 }
 
 void ThemeRuntime::setVariant(Control* root, const std::string& name) {
@@ -851,13 +946,25 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
     const char* direct[] = {"background","border","text-shadow",
                             PropertyNames::kGutterBackground, PropertyNames::kGutterTextColor,
                             PropertyNames::kGutterBorderColor, PropertyNames::kCurrentLineBackground,
-                            PropertyNames::kSelectionBackground};
+                            PropertyNames::kSelectionBackground,
+                            PropertyNames::kJsonPopupBGColor,
+                            PropertyNames::kArrow, PropertyNames::kArrowHover, PropertyNames::kArrowPressed,
+                            PropertyNames::kArrowBg, PropertyNames::kArrowBgHover,
+                            PropertyNames::kArrowBgPressed, PropertyNames::kArrowSeparator};
     const char* directProp[] = {PropertyNames::kBackground, PropertyNames::kBorder, PropertyNames::kTextShadow,
                                 PropertyNames::kGutterBackground, PropertyNames::kGutterTextColor,
                                 PropertyNames::kGutterBorderColor, PropertyNames::kCurrentLineBackground,
-                                PropertyNames::kSelectionBackground};
-    for (int i=0;i<static_cast<int>(sizeof(direct)/sizeof(direct[0]));++i) if (j.contains(direct[i]) && j[direct[i]].is_string()) {
-        SColor c; if (parseColorValue(j[direct[i]].get<string>(), c)) e[directProp[i]] = colorToStr(c);
+                                PropertyNames::kSelectionBackground,
+                                PropertyNames::kPopupBG,
+                                PropertyNames::kArrow, PropertyNames::kArrowHover, PropertyNames::kArrowPressed,
+                                PropertyNames::kArrowBg, PropertyNames::kArrowBgHover,
+                                PropertyNames::kArrowBgPressed, PropertyNames::kArrowSeparator};
+    for (int i=0;i<static_cast<int>(sizeof(direct)/sizeof(direct[0]));++i) {
+        const char* key = direct[i];
+        if (!j.contains(key)) continue;
+        SColor c;
+        const bool ok = StrictColor::parseJson(j[key], c);
+        if (ok) e[directProp[i]] = colorToStr(c);
     }
     if (j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object()) {
         const json& f = j[PropertyNames::kFont];
@@ -867,7 +974,7 @@ void ThemeRuntime::captureExplicitFromJson(Control* ctl, const json& j) {
     if (j.contains(PropertyNames::kFontSize) && j[PropertyNames::kFontSize].is_number()) e[PropertyNames::kFontSize] = to_string(j[PropertyNames::kFontSize].get<int>());
     {
         const char* numericKeys[] = {
-            PropertyNames::kLineHeight, PropertyNames::kJsonScrollBarThickness,
+            PropertyNames::kLineHeight,
             PropertyNames::kGutterWidth, PropertyNames::kGutterMinWidth,
             PropertyNames::kGutterPadding, PropertyNames::kGutterBorderWidth,
             PropertyNames::kTabWidth
@@ -953,15 +1060,19 @@ void ThemeRuntime::recordExplicitBool(Control* ctl, const char* prop, bool v) {
 
 void ThemeRuntime::clearOverrides(Control* ctl) {
     if (!ctl) return;
-    auto* impl = dynamic_cast<ControlImpl*>(ctl);
-    if (impl) {
-        m_explicit.erase(ctl);
+    std::unordered_set<Control*> visited;
+    std::function<void(Control*)> walk = [&](Control* c) {
+        if (!c || !visited.insert(c).second) return;
+        auto* impl = dynamic_cast<ControlImpl*>(c);
+        if (!impl) return;
+        m_explicit.erase(c);
         // CR20261116002：显式覆盖清除后，状态槽回到“仅主题值”；
         // 清全部状态槽 + 掩码，后续 applyAll 会按当前主题重算。
         impl->takeBoxShadowThemeMask();
         impl->clearThemeBoxShadowStates(0x7FFFu);
-        for (auto& ch : impl->getChildren()) clearOverrides(ch.get());
-    }
+        forEachThemeChild(c, [&](Control* ch) { walk(ch); });
+    };
+    walk(ctl);
 }
 
 static bool sameColor(const SColor& a, const SColor& b) {
@@ -1100,7 +1211,9 @@ ThemeRuntime::ActiveConditions ThemeRuntime::evaluateConditions(Control* root, f
     const ThemeStyleSheet::StyleSet* variantSet = m_sheet.variant(m_variant);
     if (variantSet) addMedia(*variantSet);
     if (root) {
+        std::unordered_set<Control*> scanVisited;
         std::function<void(Control*)> scanContainers = [&](Control* c) {
+            if (!c || !scanVisited.insert(c).second) return;
             auto* impl = dynamic_cast<ControlImpl*>(c);
             if (!impl || !impl->isThemeEligible()) return;
             auto scanSet = [&](const ThemeStyleSheet::StyleSet& set) {
@@ -1124,7 +1237,7 @@ ThemeRuntime::ActiveConditions ThemeRuntime::evaluateConditions(Control* root, f
             };
             scanSet(*m_sheet.base());
             if (variantSet) scanSet(*variantSet);
-            for (auto& ch : impl->getChildren()) scanContainers(ch.get());
+            forEachThemeChild(c, [&](Control* ch) { scanContainers(ch); });
         };
         scanContainers(root);
     }

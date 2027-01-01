@@ -1,0 +1,15 @@
+{
+  "controls": [
+    { "type": "color-picker", "id": "cpLight", "rect": { "x": 30, "y": 30, "w": 160, "h": 28 }, "color": "#3366CC", "popup-bg": "#F7F8FA" }
+  ],
+  "theme": {
+    "styles": [
+      { "selector": "dialog", "declarations": { "background": "#F7F8FA", "border-color": "#C8CDD6" } },
+      { "selector": "button", "declarations": { "background": "#E8ECF3", "border-color": "#B8C0CC", "text-color": "#20242B" } },
+      { "selector": "edit-box", "declarations": { "background": "#FFFFFF", "border-color": "#B8C0CC", "text-color": "#20242B" } },
+      { "selector": "label", "declarations": { "text-color": "#3A4250" } },
+      { "selector": "slider", "declarations": { "track": "#D5DAE3", "track-fill": "#4C7DF0", "thumb": "#4C7DF0", "thumb-border": "#2F5BD0", "label": "#3A4250" } },
+      { "selector": "color-picker", "declarations": { "popup-bg": "#F7F8FA" } }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "controls": [
+    { "type": "tree-view", "id": "tvSb", "rect": { "x": 20, "y": 20, "w": 220, "h": 130 },
+      "default-expand": true,
+      "items": [
+        { "id": "n1", "label": "Project", "expanded": true, "children": [
+          { "id": "n1a", "label": "src" }, { "id": "n1b", "label": "docs" }, { "id": "n1c", "label": "tests" }
+        ] },
+        { "id": "n2", "label": "Assets" }, { "id": "n3", "label": "Build" }, { "id": "n4", "label": "Config" },
+        { "id": "n5", "label": "Readme" }, { "id": "n6", "label": "License" }
+      ],
+      "scroll-bar": { "thickness": 8, "track": "#2B2B30", "thumb": "#6A6A75" },
+      "h-scroll-bar": { "track": "#2B2B30" } },
+    { "type": "list-view", "id": "lvSb", "rect": { "x": 260, "y": 20, "w": 220, "h": 130 },
+      "mode": "multi", "row-height": 24, "header-height": 26,
+      "columns": [ { "title": "Name", "width": 120 }, { "title": "Size", "width": 180 } ],
+      "rows": [
+        { "id": "r1", "cells": [ "main.cpp", "2.1 KB" ] }, { "id": "r2", "cells": [ "docs", "DIR" ] },
+        { "id": "r3", "cells": [ "build", "DIR" ] }, { "id": "r4", "cells": [ "config.json", "1.2 KB" ] },
+        { "id": "r5", "cells": [ "readme.md", "4.0 KB" ] }, { "id": "r6", "cells": [ "license", "1.0 KB" ] },
+        { "id": "r7", "cells": [ "notes.txt", "3 KB" ] }
+      ],
+      "scroll-bar": { "thickness": 8, "track": "#2B2B30", "thumb": "#6A6A75" },
+      "h-scroll-bar": { "track": "#2B2B30" } },
+    { "type": "combo-box", "id": "cbSb", "rect": { "x": 500, "y": 20, "w": 190, "h": 30 },
+      "items": [ { "label": "Alpha", "value": "a" }, { "label": "Beta", "value": "b" },
+                 { "label": "Gamma", "value": "g" }, { "label": "Delta", "value": "d" } ],
+      "selected-index": 0, "list-scroll-bar": { "thickness": 8, "track": "#2B2B30", "thumb": "#6A6A75" } },
+    { "type": "text-area", "id": "taSb", "rect": { "x": 20, "y": 175, "w": 300, "h": 135 },
+      "word-wrap": false, "line-height": 18,
+      "text": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12",
+      "scroll-bar": { "thickness": 8, "track": "#2B2B30", "thumb": "#6A6A75" },
+      "h-scroll-bar": { "track": "#2B2B30" } },
+    { "type": "code-editor", "id": "ceSb", "rect": { "x": 350, "y": 175, "w": 340, "h": 135 },
+      "line-height": 18,
+      "text": "int main() {\n    int value = 42;\n    return value;\n}\n// line 5\n// line 6\n// line 7\n// line 8\n// line 9\n// line 10",
+      "scroll-bar": { "thickness": 8, "track": "#2B2B30", "thumb": "#6A6A75" },
+      "h-scroll-bar": { "track": "#2B2B30" } },
+    { "type": "scroll-bar", "id": "sbStandalone", "rect": { "x": 700, "y": 20, "w": 8, "h": 120 },
+      "orientation": "vertical", "value": 20, "range": { "min": 0, "max": 100 }, "page-size": 30, "step-size": 5, "thickness": 8 }
+  ],
+  "theme": {
+    "styles": [
+      { "selector": "scroll-bar", "declarations": { "track": "#323232", "thumb": "#8A8A96", "thumb-hover": "#9A9AA6", "thumb-pressed": "#A8A8B4" } }
+    ]
+  }
+}

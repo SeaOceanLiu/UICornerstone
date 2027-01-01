@@ -1,0 +1,107 @@
+﻿{
+  "controls": [
+    {
+      "type": "panel",
+      "id": "menuBg",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 340
+      },
+      "colors": {
+        "background": "#F5F7FA"
+      }
+    },
+    {
+      "type": "menu-bar",
+      "id": "menuLight",
+      "manual-position": true,
+      "bar-height": 30,
+      "menus": [
+        {
+          "caption": "File",
+          "items": [
+            {
+              "caption": "New",
+              "shortcut": "Ctrl+N"
+            },
+            {
+              "caption": "Recent",
+              "shortcut": "Ctrl+R",
+              "items": [
+                {
+                  "caption": "demo.csproj"
+                },
+                {
+                  "caption": "theme.json"
+                }
+              ]
+            },
+            {
+              "type": "separator"
+            },
+            {
+              "caption": "Exit",
+              "shortcut": "Alt+F4"
+            }
+          ]
+        },
+        {
+          "caption": "Edit",
+          "items": [
+            {
+              "caption": "Undo",
+              "shortcut": "Ctrl+Z"
+            }
+          ]
+        }
+      ],
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "w": 420,
+        "h": 30
+      }
+    }
+  ],
+  "theme": {
+    "styles": [
+      {
+        "selector": "menu-bar",
+        "declarations": {
+          "background": "#E8ECF3",
+          "text-color": "#20242B"
+        }
+      },
+      {
+        "selector": "menu-panel",
+        "declarations": {
+          "background": "#F7F8FA",
+          "border-color": "#C8CDD6",
+          "text-color": "#20242B",
+          "border-visible": true
+        }
+      },
+      {
+        "selector": "menu-panel:hover",
+        "declarations": {
+          "background": "#DCE6F7",
+          "text-color": "#111111"
+        }
+      }
+    ]
+  },
+  "_clicks": [
+    {
+      "x": 35,
+      "y": 35
+    }
+  ],
+  "_mouseMove": [
+    {
+      "x": 70,
+      "y": 98
+    }
+  ]
+}

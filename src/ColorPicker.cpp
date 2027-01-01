@@ -4,6 +4,7 @@
 #include "PropertyNames.h"
 #include "FocusManager.h"
 #include "Bench.h"
+#include "ThemeStyle.h"
 #include <algorithm>
 #include <cctype>
 
@@ -15,6 +16,7 @@ ColorPicker::PresetCell::PresetCell(Control* parent, SRect rect,
 {
     setRect(rect);
     setFocusable(true);
+    setThemeEligible(false);
 }
 
 void ColorPicker::PresetCell::draw() {
@@ -78,10 +80,53 @@ ColorPicker::ColorPicker(Control* parent, SRect rect,
 }
 
 ColorPicker::~ColorPicker() {
-    if (m_dialog) {                    // P0-34②：回收已打开的弹窗（挂 BENCH 共享持有）
+    if (m_dialog) {
+        if (UIContext* dctx = m_dialog->getContext()) {
+            if (dctx->themeRuntime) dctx->themeRuntime->eraseExplicit(m_dialog.get());
+        }
         if (m_dialog->getVisible()) m_dialog->close();
         m_dialog.reset();
     }
+}
+
+void ColorPicker::syncDialogBGOverride() {
+    if (!m_dialog || !m_popupBGColorSet) return;
+    UIContext* ctx = m_dialog->getContext();
+    if (!ctx) ctx = getContext();
+    if (!ctx || !ctx->themeRuntime) return;
+    ctx->themeRuntime->setInternalExplicitColor(m_dialog.get(), PropertyNames::kBackground, m_popupBGColor);
+}
+
+void ColorPicker::setPopupBGColor(SColor color) {
+    m_popupBGColor = color;
+    m_popupBGColorSet = true;
+    if (m_dialog) m_dialog->setNormalStateBGColor(color);
+    syncDialogBGOverride();
+}
+
+void ColorPicker::applyPopupTheme(bool force) {
+    if (!m_dialog) return;
+    UIContext* ctx = m_dialog->getContext();
+    if (!ctx) ctx = getContext();
+    if (!ctx || !ctx->themeRuntime) return;
+    ThemeRuntime* rt = ctx->themeRuntime.get();
+    if (!rt->hasThemableData()) return;
+    const bool same = m_popupThemeApplied &&
+        m_popupThemeRuntime == (const void*)rt &&
+        m_popupThemeGeneration == rt->generation() &&
+        m_popupThemeActiveMedia == rt->getActiveMedia() &&
+        m_popupThemeVariant == rt->getVariant();
+    if (!force && same) return;
+    rt->applySubtree(m_dialog.get());
+    if (m_popupBGColorSet) {
+        m_dialog->setNormalStateBGColor(m_popupBGColor);
+        syncDialogBGOverride();
+    }
+    m_popupThemeRuntime = (const void*)rt;
+    m_popupThemeGeneration = rt->generation();
+    m_popupThemeActiveMedia = rt->getActiveMedia();
+    m_popupThemeVariant = rt->getVariant();
+    m_popupThemeApplied = true;
 }
 
 void ColorPicker::setState(ControlState state) {
@@ -134,6 +179,7 @@ void ColorPicker::ensurePopupBuilt() {
     m_dialog->setPadding(0);
     m_dialog->create();
     m_dialog->setVisible(false);
+    if (m_popupBGColorSet) syncDialogBGOverride();
     recreatePopupContent();
 }
 
@@ -153,6 +199,7 @@ void ColorPicker::recreatePopupContent() {
     createHexInput();
     createSliders();
     layoutButtons();
+    applyPopupTheme(true);
 }
 
 void ColorPicker::setRect(SRect rect) {
@@ -181,6 +228,7 @@ void ColorPicker::createClosedStateControls() {
     m_closedSwatch->setBorderVisible(true);
     m_closedSwatch->setNormalStateBDColor(SColor(100, 100, 100, 255));
     m_closedSwatch->setEnable(false);
+    m_closedSwatch->setThemeEligible(false);
     m_closedSwatch->create();
     addControl(m_closedSwatch);
 
@@ -315,6 +363,7 @@ void ColorPicker::openPopup(bool byKeyboard) {
     pr.top = (pr.top - br.top) / bsy;
     m_dialog->setAbsolute(pr);
     layoutButtons();
+    applyPopupTheme(false);
     m_committedColor = m_color;
     m_committedExpression = m_colorExpression;   // P0-110：打开时记录基线
     syncUIFromColor();
@@ -390,6 +439,8 @@ void ColorPicker::createHexInput() {
     m_previewSwatch->setBorderVisible(true);
     m_previewSwatch->setNormalStateBDColor(ConstDef::COLORPICKER_POPUP_BORDER);
     m_previewSwatch->setEnable(false);
+    if (auto* previewImpl = dynamic_cast<ControlImpl*>(m_previewSwatch.get()))
+        previewImpl->setThemeEligible(false);
     m_previewSwatch->create();
     m_dialog->addControl(m_previewSwatch);
 
@@ -402,8 +453,6 @@ void ColorPicker::createHexInput() {
     hashLabel->setFontSize(ConstDef::COLORPICKER_HEX_FONT_SIZE);
     hashLabel->setMargin({1, 1, 1, 1});
     hashLabel->setTooltipHost(this);   // CR20261129003：对话框内部 Label 归宿主
-    hashLabel->setTextNormalStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
-    hashLabel->setTextDisabledStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
     hashLabel->setEnable(false);
     hashLabel->create();
     m_dialog->addControl(hashLabel);
@@ -453,8 +502,6 @@ void ColorPicker::createSliders() {
         lb->setFontSize(ConstDef::COLORPICKER_HEX_FONT_SIZE);
         lb->setTooltipHost(this);   // CR20261129003：对话框内部 Label 归宿主
         lb->setMargin({1, 1, 1, 1});
-        lb->setTextNormalStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
-        lb->setTextDisabledStateColor(ConstDef::DEFAULT_TEXT_NORMAL_COLOR);
         lb->setEnable(false);
         lb->create();
         m_dialog->addControl(lb);

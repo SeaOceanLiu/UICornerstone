@@ -5,7 +5,10 @@
 #include "MainWindow.h"
 #include "EventQueue.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include "UIContext.h"
+#include "ThemeStyle.h"
 
 ScrollBar::ScrollBar(Control *parent, SRect rect, ScrollBarOrientation orientation, float xScale, float yScale)
     : ControlImpl(parent, xScale, yScale)
@@ -425,8 +428,15 @@ int ScrollBar::setFloatProperty(const char* prop, float value) {
     if (strcmp(prop, PropertyNames::kRangeMax) == 0)           { m_maxValue = value; setValue(m_value); return 1; }
     if (strcmp(prop, PropertyNames::kPageSize) == 0)           { setPageSize(value);        return 1; }
     if (strcmp(prop, PropertyNames::kStepSize) == 0)           { setStepSize(value);        return 1; }
-    if (strcmp(prop, PropertyNames::kScrollbarThickness) == 0) { setThickness(value);       return 1; }
-    if (strcmp(prop, PropertyNames::kThickness) == 0) {   // P0-40①：外观厚度 = rect 短边（垂直→width / 水平→height）
+    if (strcmp(prop, PropertyNames::kThickness) == 0) {
+        if (m_ownerManaged) {
+            if (!std::isfinite(value) || value <= 0.0f) return 0;
+            UIContext* ctx = getContext();
+            bool fromTheme = ctx && ctx->themeRuntime && ctx->themeRuntime->isApplyingThemeRule();
+            if (!m_onThicknessRequest) return 0;
+            m_onThicknessRequest(value, fromTheme);
+            return 1;
+        }
         SRect r = getRect();
         if (m_orientation == ScrollBarOrientation::Vertical) r.width = value; else r.height = value;
         setRect(r);
@@ -458,7 +468,6 @@ int ScrollBar::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kRangeMax) == 0)           { out = m_maxValue; return 1; }
     if (strcmp(prop, PropertyNames::kPageSize) == 0)           { out = m_pageSize; return 1; }
     if (strcmp(prop, PropertyNames::kStepSize) == 0)           { out = m_stepSize; return 1; }
-    if (strcmp(prop, PropertyNames::kScrollbarThickness) == 0) { out = m_thickness; return 1; }
     if (strcmp(prop, PropertyNames::kThickness) == 0) {   // P0-40①：读回 rect 短边
         SRect r = getRect();
         out = (m_orientation == ScrollBarOrientation::Vertical) ? r.width : r.height;

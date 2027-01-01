@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.6 ColorPicker - UICornerstone v1.3.0 用户手册</title>
+<title>4.6 ColorPicker - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/colorpicker.html"></script>
 </head>
@@ -33,6 +33,16 @@
 </figure>
 
 <p class="note"><b>CR20261127002</b>：颜色选择器的 Dialog 空白区吸收鼠标/触摸事件，不再下传画布；子控件（预设/滑块/hex/确定/取消）与 outside-click/Esc 关闭语义不变。底层 hover 可能保留，已文档化。</p>
+<figure>
+  <img src="../assets/controls/colorpicker-popup-theme-light.png" alt="ColorPicker 弹窗亮色主题（CR20261230003，弹窗/按钮/Hex/标签/Slider 均由主题着色）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>ColorPicker 展开弹窗亮色主题（CR20261230003；<code>testing_scripts/shot_layouts/cr_colorpicker_popup_theme_light.json</code>）：按钮/Hex/标签/Slider/弹窗背景按主题绘制，<code>popup-bg</code> 与 dialog 背景优先级及缓存重开/重建均由探针覆盖。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/colorpicker-popup-theme-dark.png" alt="ColorPicker 弹窗暗色主题（CR20261230003）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>ColorPicker 展开弹窗暗色主题（同布局另一主题；保留 Slider 无主题深色 track 兜底与色块 <code>themeEligible=false</code> 语义）。</figcaption>
+</figure>
+
 <h2>4.6.1 控件的创建</h2>
 
 <pre><code>// C++
@@ -55,6 +65,7 @@ UIControlHandle cp = UICornerstone_CreateColorPicker(g_inst, 240, 498, 96, 24, "
 <h2>4.6.2 控件的属性</h2>
 <p class="note"><b>CR20261130001 颜色读回</b>：<code>color</code> 支持 <code>GetColor</code> / <code>GetString</code> 读回（8 位大写 <code>#RRGGBBAA</code>）；<code>SetString("color", hex)</code> 接受 1..8 位（6 位补 FF、alpha 保留），程序化写入不触发 <code>color-changed</code>（仅用户确认取色触发）；非法 hex 返回 0 且不修改颜色。读回为“当前显示色”（含未确认的滑块调整），已提交信号以 <code>color-changed</code> 为准。</p>
 <p class="note"><b>CR20261130003 文字阴影</b>：<code>shadow</code> / <code>shadow-offset-x/y</code> / <code>text-shadow-blur</code>（0~64）由宿主持久化并转发关闭态 Label，<code>recreateClosedState</code> 后恢复；主题规则使用 type 选择器 <code>color-picker</code>。</p>
+<div class="note"><b>CR20261230003 弹窗主题化</b>：弹窗子树惰性构建/重建（<code>ensurePopupBuilt/recreatePopupContent</code>）及每次打开自动套用当前实例主题（<code>dialog</code>/<code>button</code>/<code>edit-box</code>/<code>label</code>/<code>slider</code> 规则），按 runtime/generation/activeMedia/variant 缓存戳检测主题切换，关闭期间切换主题后再次打开自动更新，打开期间切换主题由 <code>bench</code> 遍历立即更新；无需宿主调用 <code>RefreshResponsiveTheme</code> 轮询。内部 <code>#</code>/<code>R</code>/<code>G</code>/<code>B</code>/<code>A</code> 标签不再硬编码默认灰，无主题时保留 Slider 原始深色 track 兜底（<code>45,45,48</code>，主题可覆盖），通道 fill/thumb-border 仅作无主题兜底；预览色块/预设色块标记 <code>themeEligible=false</code> 保护颜色语义。<code>popup-bg</code> 支持字符串与 <code>{r,g,b,a}</code> 对象显式声明，显式/主题 <code>color-picker popup-bg</code> 优先于通用 <code>dialog</code> 背景，并通过内部显式背景覆盖在打开态切主题后保持；主题仅声明 <code>dialog</code> 背景且无 popup-bg 时使用 dialog 背景；主题应显式声明所需 popup-bg（未声明不重置旧主题值）。ColorPicker 内部控件本批仅支持主题规则着色，不提供逐实例 <code>x-embedded-control</code>/GetPtr 显式部件（审计见 CR30002 §2.5，后续独立 CR 评估）。</div>
 
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>

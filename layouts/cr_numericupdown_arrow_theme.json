@@ -1,0 +1,19 @@
+{
+  "controls": [
+    { "type": "numeric-up-down", "id": "nudArrow",
+      "rect": { "x": 20, "y": 20, "w": 180, "h": 32 },
+      "value": 5, "step": 1, "button-width": 28,
+      "arrow": "#F00", "arrow-hover": "#00FF00", "arrow-pressed": "#0000FF80",
+      "arrow-bg": "#111213", "arrow-bg-hover": {"r":20,"g":30,"b":40,"a":255},
+      "arrow-bg-pressed": "#222324", "arrow-separator": "#333435" }
+  ],
+  "theme": {
+    "styles": [
+      { "selector": "numeric-up-down", "declarations": {
+        "background": "#FAFAFA", "border-color": "#112233", "text-color": "#111111",
+        "arrow": "#ABCDEF", "arrow-hover": "#010203", "arrow-pressed": "#040506",
+        "arrow-bg": "#102030", "arrow-bg-hover": "#405060", "arrow-bg-pressed": "#708090",
+        "arrow-separator": "#A0B0C0" } }
+    ]
+  }
+}

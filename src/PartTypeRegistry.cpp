@@ -45,6 +45,7 @@ ControlType controlTypeFromName(const std::string& name) {
     if (name == "CodeEditor") return ControlType::CodeEditor;
     if (name == "ProgressBar") return ControlType::ProgressBar;
     if (name == "ColorPicker") return ControlType::ColorPicker;
+    if (name == "ScrollBar") return ControlType::ScrollBar;
     return ControlType::None;
 }
 

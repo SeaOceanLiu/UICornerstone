@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <string>
 
 #include "Bench.h"
@@ -32,6 +33,7 @@ bool checkRegistrySchema() {
     nlohmann::json schema;
     in >> schema;
     bool ok = true;
+    std::set<std::string> seen;
     for (const auto& d : embeddedDescriptorSnapshot()) {
         if (!schema["$defs"].contains(d.host)) {
             CHECK(false, "E9 registry schema host"); ok = false; continue;
@@ -49,10 +51,18 @@ bool checkRegistrySchema() {
         };
         bool same = ec.value("schema", string()) == d.schema &&
                     ec.value("persist", string()) == d.persist &&
+                    ec.value("handle", string()) == d.key &&
                     ec.value("lazy", true) == d.lazy &&
+                    ec.value("owned", true) == true &&
+                    ec.value("serializable", true) == true &&
                     sameArray(ec.value("include", nlohmann::json::array()), d.include) &&
                     sameArray(ec.value("exclude", nlohmann::json::array()), d.exclude) &&
                     sameArray(ec.value("hostForwarded", nlohmann::json::array()), d.hostForwarded);
+        for (const char* req : {"schema", "persist", "handle", "group", "ownership",
+                                "apply", "include", "exclude", "hostForwarded",
+                                "propertyMap", "lazy", "owned", "serializable"}) {
+            if (!ec.contains(req)) same = false;
+        }
         if (same && ec.contains("propertyMap")) {
             for (const auto& kv : d.propertyMap)
                 same = same && ec["propertyMap"].contains(kv.first) &&
@@ -61,6 +71,23 @@ bool checkRegistrySchema() {
         }
         CHECK(same, (string("E9 registry/schema ") + d.key).c_str());
         ok = ok && same;
+        seen.insert(d.host + "|" + d.key);
+    }
+    // 反向检查：schema 注解 ↔ M2 descriptors（V1 caption-label 例外清单明确排除）
+    for (auto hostIt = schema["$defs"].begin(); hostIt != schema["$defs"].end(); ++hostIt) {
+        const string host = hostIt.key();
+        if (!hostIt.value().is_object() || !hostIt.value().contains("properties")) continue;
+        const auto& props = hostIt.value()["properties"];
+        for (auto propIt = props.begin(); propIt != props.end(); ++propIt) {
+            if (!propIt.value().is_object() ||
+                !propIt.value().contains("x-embedded-control")) continue;
+            const string key = propIt.key();
+            // V1 例外：Button/CheckBox caption-label 走 V1 路径（无 M2 descriptor）
+            if (key == "caption-label" && (host == "button" || host == "check-box")) continue;
+            const bool found = seen.count(host + "|" + key) != 0;
+            CHECK(found, (string("E9 schema/registry reverse ") + host + "." + key).c_str());
+            ok = ok && found;
+        }
     }
     return ok;
 }

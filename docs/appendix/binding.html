@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11 C++ Binding 速查表 - UICornerstone v1.3.0 用户手册</title>
+<title>11 C++ Binding 速查表 - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/binding.html"></script>
 </head>
@@ -17,6 +17,7 @@
 
 <p>头文件：<code>binding/include/UICornerstone.h</code>（含 <code>Control.h</code>、<code>Event.h</code>、<code>UIEventFactory.h</code>）。
 C++ Binding 是 C ABI 的类型安全封装，仅依赖 C ABI 头，跨后端 DLL 动态加载。所有 UI 调用在主线程。</p>
+<div class="note"><b>CR20261230001~31001 补充</b>：NumericUpDown 新增 <code>arrow-bg</code>/<code>arrow-bg-hover</code>/<code>arrow-bg-pressed</code>/<code>arrow-separator</code> 四个颜色键，经通用 <code>SetColor/GetColor</code> 可用（无新 Binding 函数）；五宿主内建滚动条经 <code>GetPtr("scroll-bar"/"h-scroll-bar"/"list-scroll-bar")</code> 返回 <code>Control</code>，可 <code>SetFloat("thickness", n)</code> 与 <code>SetColor("track"/"thumb"/"thumb-hover"/"thumb-pressed", ...)</code>；旧 <code>scrollbar-thickness</code> 键已删除（<code>PropertyNames.h</code> 批次 805）。</div>
 
 <h2>11.1 实例创建</h2>
 

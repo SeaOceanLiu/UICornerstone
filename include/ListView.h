@@ -243,6 +243,7 @@ public:
     int getEnumProperty(const char* prop, const char*& out) override;
     int getBoolProperty(const char* prop, int& out) override;
     int getFloatProperty(const char* prop, float& out) override;
+    int getPtrProperty(const char* prop, void*& out) override;
     int getIntProperty(const char* prop, int& out) override;
     int setColorProperty(const char* prop, SColor color) override;                  // P032：item 色单态
     int getColorProperty(const char* prop, SColor& out) override;
@@ -317,6 +318,13 @@ private:
 
     shared_ptr<ScrollBar> m_scrollBarV;
     shared_ptr<ScrollBar> m_scrollBarH;
+    float m_scrollbarThicknessExplicit = 14.0f;
+    bool  m_scrollbarThicknessExplicitSet = false;
+    float m_scrollbarThicknessTheme = 14.0f;
+    bool  m_scrollbarThicknessThemeSet = false;
+    void applyScrollbarThickness(float v, bool fromTheme);
+    float getStoredScrollbarThickness() const;
+    float getEffectiveScrollbarThickness() const;
 
     // ── 字体（仿 TreeView：控件级缺省 + 逐格覆盖缓存）──
     FontName m_fontName = FontName::HarmonyOS_Sans_SC_Regular;

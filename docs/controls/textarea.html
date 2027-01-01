@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.25 TextArea - UICornerstone v1.3.0 用户手册</title>
+<title>4.25 TextArea - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/textarea.html"></script>
 </head>
@@ -38,6 +38,11 @@
   <figcaption>中文等宽显示列（CR20261227001，截图显式使用 MapleMono 等宽字体）：左侧初始 <code>中x</code>；右侧光标置于 <code>中</code> 后按 Tab，按显示列 2 补 2 空格得 <code>中  x</code>（<code>x</code> 位于显示列 4）；旧实现按中文 1 列会补 3 空格（<code>中   x</code>，仅作文字对照）。</figcaption>
 </figure>
 
+<figure>
+  <img src="../assets/controls/editor-corner-scrollbar.png" alt="TextArea 与 CodeEditor 圆角滚动条内缩对比（左 corner-radius=0，右 28/24；CR20261231001）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>圆角滚动条内缩（CR20261231001 + CR20261230002 D4；布局 <code>layouts/cr_editor_corner_scrollbar.json</code>）：上排 TextArea 左 0 / 右 28，下排 CodeEditor 左 0 / 右 24；圆角外角区无滚动条像素，文本可用区仍按有效厚度预留。</figcaption>
+</figure>
+
 <h2>4.25.1 控件的创建</h2>
 
 <pre><code>// C++
@@ -56,6 +61,8 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
   "auto-scroll": false,
   "tab-indent": false,
   "tab-width": 4,
+  "scroll-bar": { "thickness": 10, "track": "#323232FF", "thumb": "#787878FF" },
+  "h-scroll-bar": { "track": "#323232FF" },
   "font": { "size": 12 },
   "colors": { "background": { "normal": "#353535FF" }, "border": { "normal": "#606060FF" } },
   "events": { "onTextChanged": "onNotesChanged" } }</code></pre>
@@ -68,7 +75,6 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 <tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>—</td><td>行高</td></tr>
 <tr><td><code>scroll-x</code></td><td><code>kScrollX</code></td><td>Int</td><td>0</td><td>滚动位置</td></tr>
 <tr><td><code>scroll-y</code></td><td><code>kScrollY</code></td><td>Int</td><td>0</td><td>滚动位置</td></tr>
-<tr><td><code>scrollbar-thickness</code></td><td><code>kScrollbarThickness</code></td><td>Float</td><td>16</td><td>滚动条粗细</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
 <tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>多行占位符：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap（超宽裁剪）；颜色规则见 4.25.2.2 / <a href="editbox.html">4.10 EditBox</a></td></tr>
 <tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>多类型</td><td>—</td><td>见 <a href="editbox.html">4.25 EditBox</a></td></tr>
@@ -82,6 +88,7 @@ UIControlHandle ta = UICornerstone_CreateTextArea(g_inst, 5, 5, 750, 160, 1.0f, 
 <tr><td><code>tab-width</code></td><td><code>kTabWidth</code></td><td>Int</td><td>4</td><td>等宽显示列制表位宽度 1..16；修改只影响后续按键，不改已有文本/不展开已有 <code>\t</code></td></tr>
 </table>
 <p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<div class="note"><b>内建滚动条（CR20261230002 D4 + CR20261231001）</b>：宿主顶层 <code>scrollbar-thickness</code> 与公开 <code>set/getScrollBarThickness</code> 已移除（strict 校验拒绝旧键并提示迁移；布局请改用 <code>"scroll-bar": {"thickness": 10}</code> 与 <code>"h-scroll-bar": {"track": ...}</code> 内嵌部件，横向仅 4 色）。默认厚度 16；GetPtr <code>scroll-bar</code>/<code>h-scroll-bar</code> 可直控 <code>thickness</code>/4 色；主题 <code>scroll-bar { thickness / 颜色 }</code> 与 <code>scroll-bar.textarea-scrollbar</code> class 生效，显式（embedded/GetPtr）优先。圆角（<code>corner-radius</code>/<code>border-radius</code> 主题）下滚动条两端按与背景圆角一致的口径内缩：<code>R = min(cornerRadius * min(sx,sy), min(w*sx, h*sy)/2)</code>，<code>insetX = R/sx</code>、<code>insetY = R/sy</code>；竖向条上下内缩、横向条左右内缩，<code>corner-radius=0</code> 行为逐位兼容旧版；圆角过大导致轨道长度 ≤0 时隐藏对应条并重置其偏移（单调隐藏，不绘制到越角位置）；文本裁剪/光标/滚动范围仍按有效厚度预留。属性/JSON/主题/C ABI 修改 <code>corner-radius</code> 即时刷新；直接调用基类 <code>setCornerRadius</code> 最迟在下一次 update/draw 自动同步。</div>
 
 <h3>4.25.2.1 Tab/Shift+Tab 制表位缩进（CR20261226002；列宽口径 CR20261227001）</h3>
 <ul>

@@ -713,7 +713,7 @@ void runChecks() {
             "current-line-background": "#AABBCC",
             "selection-background": "#DDEEFF",
             "line-height": 22,
-            "scrollbar-thickness": 10,
+            "scroll-bar": { "thickness": 10 },
             "font-size": 18,
             "colors": { "background": "#010203", "border": "#040506", "text": "#070809" }
           }]
@@ -736,8 +736,14 @@ void runChecks() {
             CHECK(ceLayout->getFloatProperty(PropertyNames::kGutterMinWidth, fv) && std::fabs(fv - 40.0f) < 0.01f,
                   "T11 layout gutter-min-width");
             CHECK(ceLayout->getIntProperty(PropertyNames::kLineHeight, iv) && iv == 22, "T11 layout line-height");
-            CHECK(ceLayout->getFloatProperty(PropertyNames::kJsonScrollBarThickness, fv) &&
-                  std::fabs(fv - 10.0f) < 0.01f, "T11 layout scrollbar-thickness");
+            void* layoutBar = nullptr;
+            float barThickness = 0.0f;
+            auto* layoutBarImpl = (ceLayout->getPtrProperty(PropertyNames::kScrollBarProp, layoutBar) && layoutBar)
+                ? dynamic_cast<ControlImpl*>(static_cast<Control*>(layoutBar)) : nullptr;
+            CHECK(layoutBarImpl &&
+                  layoutBarImpl->getFloatProperty(PropertyNames::kThickness, barThickness) &&
+                  std::fabs(barThickness - 10.0f) < 0.01f,
+                  "T11 layout embedded scroll-bar.thickness");
             CHECK(ceLayout->getColorProperty(PropertyNames::kGutterBackground, cv) &&
                   cv.redByte() == 0x11 && cv.greenByte() == 0x22 && cv.blueByte() == 0x33,
                   "T11 layout gutter-background");

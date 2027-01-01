@@ -1,4 +1,4 @@
-{
+﻿{
   "version": 1,
   "controls": [
     {
@@ -19,7 +19,7 @@
       "current-line-background": "#212B3A",
       "selection-background": "#2A4A7A",
       "line-height": 22,
-      "scrollbar-thickness": 10,
+      "scroll-bar": { "thickness": 10 },
       "font-size": 16,
       "border-visible": true,
       "colors": {

@@ -126,6 +126,14 @@ private:
     std::shared_ptr<ScrollBar> m_hScrollBar;
     float m_hScrollOffset = 0;
     float m_contentWidth = 0;
+    // CR20261230002：受管内建滚动条厚度状态（无宿主顶层属性）
+    float m_scrollbarThicknessExplicit = ConstDef::SCROLLBAR_WIDTH;
+    bool  m_scrollbarThicknessExplicitSet = false;
+    float m_scrollbarThicknessTheme = ConstDef::SCROLLBAR_WIDTH;
+    bool  m_scrollbarThicknessThemeSet = false;
+    void applyScrollbarThickness(float v, bool fromTheme);
+    float getStoredScrollbarThickness() const;
+    float getEffectiveScrollbarThickness() const;
 
     float m_indentWidth;
     float m_rowHeight;

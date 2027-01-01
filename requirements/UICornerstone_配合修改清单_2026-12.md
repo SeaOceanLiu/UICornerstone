@@ -3190,3 +3190,631 @@ TabControl 当前仅提供 `leadingControl` 前置槽（JSON `tabs[].leadingCont
 
 #### 设计器：closed（2026-12-30 引擎交付只读检视通过、移除 #752/#753 临时规避并恢复 ListView 原生表头，Debug/Release/发布包 auto=2 1693/0 与 Debug auto=3、Debug auto=4/5/6/7、strict、release 重打包通过）
 #### 引擎：closed（2026-12-30 第 3 轮独立代码检视通过（无阻塞）；设计 v1.17（引擎闭环依据 v1.16，v1.17 为设计器验收/镜像同步）；实施/验证/文档/发布交付闭环）
+
+## CR20261230001 NumericUpDown 箭头区域绘制未使用主题颜色属性
+
+### 现状
+
+- 设计器明亮主题验收：属性面板/对话框 NumericUpDown 上下箭头仍为默认深灰块（背景 #373737、箭头 #B4B4B4），与亮色输入框不协调；主题规则 `numeric-up-down` 已设置 `arrow` / `arrow-hover` / `arrow-pressed`，但视觉无变化。
+- 引擎只读核对 `src/NumericUpDown.cpp::draw()`：
+  - 三角与箭头区域背景直接使用 `ConstDef::NUMERICUPDOWN_ARROW_BG/_HOVER/_PRESS`、`NUMERICUPDOWN_ARROW_COLOR/_HOVER/_PRESS_COLOR`、`NUMERICUPDOWN_SEPARATOR_COLOR` 常量；
+  - 成员 `m_arrowColor/m_arrowHoverColor/m_arrowPressColor` 仅在 setter/getter 中读写，绘制完全未引用，`numeric-up-down` 主题色属性实际无效；
+  - 颜色属性键仅有 `arrow`/`arrow-hover`/`arrow-pressed`，缺少箭头区域背景/分隔线主题键或按控件的派生规则。
+- 设计器实测（release DLL `c3a3647e…` + `layouts/designer_theme_light.json`）：NumericUpDown 30px 高捕获箭头区像素为 (55,55,55) 背景与 (180,180,180) 三角，证实绘制未取主题色。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-30 设计器提出（亮色主题视觉验收 + 只读源码/像素实测核对）
+
+- 建议/接口（不改 C ABI/Binding/JSON schema 形态；如需新增属性键请同步 `PropertyNames`/schema/文档）：
+  1. `NumericUpDown::draw()` 三角色改取 `m_arrowColor/m_arrowHoverColor/m_arrowPressColor`（`kArrow`/`kArrowHover`/`kArrowPressed` 已存在并已主题接入）；
+  2. 箭头区域背景/分隔线支持随主题/控件配色派生：可直接由控件背景+状态派生（如正常背景/箭头色混合）或新增可主题颜色键（如 `arrow-bg`/`arrow-bg-hover`/`arrow-bg-pressed`/`arrow-separator`，如新增键请同步主题 schema/文档与默认值）；明亮主题下应为浅色底/深色箭头、暗色保持现状；
+  3. 保留按下/悬停状态、禁用态与 1px 分隔线绘制；补单测/像素探针验证 `arrow`/`arrow-hover`/`arrow-pressed` 及暗/亮主题切换实际生效。
+- 验收：亮色主题 NumericUpDown 箭头区不再出现深灰默认块，箭头色与主题声明一致；暗色主题不回归；三后端与既有 NumericUpDown 交互测试通过。
+- 设计器侧：已完成主题规则声明与滚动条/输入框其它修复；NumericUpDown 箭头视觉待引擎交付后回归。不修改引擎仓库、未提交/推送。
+- 状态：设计器项 open（待引擎修复后同步子模块复验亮/暗主题箭头）；引擎项 open（待确认/实施/交付）。
+
+#### 2026-12-31 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261230001_NumericUpDown_ArrowTheme_Design.md` v1.0（只读核对 `src/NumericUpDown.cpp:52-111,20-24,278-319`、`src/ConstDef.cpp:186-193`、`src/ThemeStyle.cpp:664-755`、`docs/controls/numericupdown.html:57-59`）。
+- 根因：主题通用颜色通道已将 `arrow`/`arrow-hover`/`arrow-pressed` 写入 `m_arrowColor*`，但 `NumericUpDown::draw()` 仍直接使用 `NUMERICUPDOWN_ARROW_*_COLOR` 与 `NUMERICUPDOWN_ARROW_BG*`/`SEPARATOR_COLOR` 常量，成员颜色未被绘制消费；箭头区背景/分隔线无主题派生。
+- 设计结论：不改 ABI/Binding/PropertyNames/schema、不新增 `arrow-bg`/`arrow-separator` 键；`draw()` 三角改用 `m_arrowColor/m_arrowHoverColor/m_arrowPressColor`；箭头区背景按 `blend(当前状态背景B, 当前箭头色, t)` 派生（normal/hover/press 系数 10/135、20/210、30/175，默认暗色 B=(45,45,45) 精确还原旧值 55/65/75），分隔线 `B*40/45`（默认 40）；禁用态忽略 hover/press、背景取 disabled 背景按正常系数混合、三角取 `arrow`、`update()` 禁用清零瞬时标志；1px 分隔线/几何/交互不变。
+- 测试/文档计划：新增 `test_cr_numericupdown_arrow_theme` 像素探针（默认暗色基线精确像素、主题三态色、亮暗切换、禁用态、几何/缩放、C++/CABI/Binding 三入口，六组合矩阵）；扩展属性/交互回归；更新 numericupdown 手册（主题生效/派生/禁用/示例）、亮暗对比截图与可复现布局、设计文档、API 映射/README；发布同步与设计器验收闭环。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.0 已输出，待独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 1 轮独立文档检视整改（设计 v1.1；待第 2 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 1 轮全新独立只读文档检视结论：有阻塞问题（2 阻塞 + 非阻塞）；已修改 `design/CR20261230001_NumericUpDown_ArrowTheme_Design.md` v1.1：①澄清“默认无主题精确还原旧常量”与“设计器暗色主题（`designer_theme.json` 声明 background=#171B22/arrow=#9AA7B8/arrow-hover=#4C8DFF/arrow-pressed=#3B73D1）声明开始生效、暗色箭头像素变化约 `(33,37,45)`/`(154,167,184)`，设计器需更新暗色验收基线”并补真实主题值测试与确认项；②`arrowState` 显式映射 `m_btnUpPressed/m_btnDownPressed→Pressed`、箭头悬停→Hover、禁用→Disabled（修正 `handleArrowPress` 不置 `ControlState::Pressed` 导致 `background.pressed` 不生效），改用 `ControlImpl::resolveStateColor`；③分隔线 `shade` 保持背景 alpha；④修正 ThemeStyle 行号 `768-770`、测试/修订记录同步。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.1 已吸收第 1 轮独立文档检视整改，待第 2 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 2 轮独立文档检视整改（设计 v1.2；待第 3 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 2 轮全新独立只读文档检视结论：有阻塞问题（§6.2 缺设计器暗色主题真实值像素用例而 §8 声称覆盖 + 非阻塞）；已修改设计 v1.2：§6.2 新增用例 7，明确 `background=#171B22`/`arrow=#9AA7B8`/hover `#4C8DFF`/pressed `#3B73D1` 下正常/悬停/按下箭头区背景 `(33,37,45)`/`(28,38,55)`/`(29,42,64)`、三角 `(154,167,184)`/`(76,141,255)`/`(59,115,209)`、分隔线 `(20,24,30)` 及禁用态预期；§4.1 明确 `activeArrowColor` 与局部 `StateColor` 副本伪代码；修正 v1.1 修订记录表格 `||` 破损。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.2 已吸收第 2 轮独立文档检视整改，待第 3 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 3 轮独立文档检视整改（设计 v1.3；待第 4 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视结论：有阻塞问题（仅 5 份文档 §11/§12 末尾过期“待第 2 轮…”占位行 + 全局记录；本 CR 第 2 轮阻塞复核通过，另非阻塞建议）；已修改设计 v1.3：删除过期占位行；§6.2 用例 7 禁用态写死设计器暗色主题真实值（`numeric-up-down:disabled` 背景 `var(--ds-button-disabled-bg)=#2B3038`=(43,48,56)，箭头区底 `(51,57,65)`、分隔线 `(38,43,50)`、三角 `(154,167,184)`）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.3 已吸收第 3 轮独立文档检视整改，待第 4 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 4 轮独立文档检视整改（设计 v1.4；待第 5 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 4 轮全新独立只读文档检视结论：有阻塞问题（2 项全局/其他文档阻塞，本 CR 无阻塞，另非阻塞：主题行号应精确为 136-143、§11 第 3 轮记录层级）；已修改设计 v1.4：`designer_theme_light.json`/`designer_theme.json` 引用行号改 `136-143`（主规则 136-140 + disabled 141-143）；§11 第 3 轮记录提升为顶层条目；第 2/3 轮整改复核通过。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.4 已吸收第 4 轮独立文档检视整改，待第 5 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 5 轮独立文档检视通过（设计 v1.5；待设计器与用户评审；未实施）
+
+- 第 5 轮全新独立只读文档检视结论：**通过（无阻塞）**；第 4 轮两项阻塞（CR31001 §11 缺第 3 轮记录、CR30004 打开态切主题 ContextMenu popup 边框/背景重开）均闭环，其余文档/镜像/格式一致；非阻塞文字澄清已顺手同步（CR30002 回调补 `fromTheme`、CR31001 缓存/辅助声明 protected/统一 flush 后 sync）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.5 已通过第 5 轮独立文档检视（无阻塞），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 引擎设计 v2.0 按用户评审意见修订（取消自动派生，新增显式颜色键；待全新独立文档检视与设计器/用户评审；未实施）
+
+- 用户评审意见（2026-12-31）：NUD 箭头背景色/分隔线使用自动派生色不能确保让开发者满意。
+- 已修订 `design/CR20261230001_NumericUpDown_ArrowTheme_Design.md` v2.0：取消 v1.x 的“背景+箭头色混合/亮度”自动派生，新增 4 个显式颜色属性键 `arrow-bg`/`arrow-bg-hover`/`arrow-bg-pressed`/`arrow-separator`（默认沿用旧常量 `#373737`/`#414141`/`#4B4B4B`/`#282828`，无自动派生；与既有 `arrow`/`arrow-hover`/`arrow-pressed` 共 7 键全部由 `draw()` 直接取成员）；同步 `include/PropertyNames.h`（803→807 常量）、`NumericUpDown` 私有成员/可选 Builder 方法、`setColorProperty/getColorProperty`、`LayoutParser::parseNumericUpDown` 解析 7 键、`ThemeStyle::captureExplicitFromJson` 7 键显式采集、`docs/schema/declarative-ui.schema.json` `numeric-up-down` 新增 7 个颜色字段、`update()` 禁用清理瞬时标志、手册/属性速查/截图/测试/发布交付计划；三态优先级/禁用复用 `arrow-bg`+`arrow-separator`+`arrow`、1px 分隔线、几何/交互保持不变；设计器亮/暗主题集成时需在 `numeric-up-down` 规则显式补充 4 新键（引擎不再自动派生，见设计 §9 依赖项）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.0 已按用户评审意见修订为显式颜色键方案，待全新独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 6 轮独立文档检视整改（设计 v2.1；待第 7 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 6 轮全新独立只读文档检视（针对 v2.0）结论：CR30001 v2.0 无阻塞；另若干项必须整改的事实/示例/边界问题；已修订 `design/CR20261230001_NumericUpDown_ArrowTheme_Design.md` v2.1：①主题示例 `--ds-field-alt`（设计器主题未定义）改既有 `--ds-panel-alt`；②`LayoutParser::parseNumericUpDown` 改为严格颜色解析（`SColor::fromHex`/对象字段校验，失败 warn 跳过保留默认，不直接使用失败返回白色的 `parseColor`）；③`captureExplicitFromJson` 的 7 键显式采集同时支持字符串与 `{r,g,b,a}` 对象，§6.1 补对象形式显式优先与非法颜色保留默认断言；④删除 §9“退回自动派生”表述，明确显式主题声明是唯一配套；⑤`check_release_headers.py` 描述修正为以核心头为基准同步/比对（`--fix`）并确认输出 `count=807`，非硬编码期望值；⑥修正 `NumericUpDown.cpp` draw/初始化与 `LayoutParser.cpp` 行号。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.1 已吸收第 6 轮独立文档检视整改，待第 7 轮全新独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 7 轮独立文档检视通过（设计 v2.1）与非阻塞订正（v2.2；待第 8 轮复核与设计器/用户评审；未实施）
+
+- 第 7 轮全新独立只读文档检视（针对 v2.1）结论：**通过（无阻塞）**；非阻塞事实性建议：`LayoutParser.cpp` `parseNumericUpDown` 行号 `3006-3057`、严格颜色解析需明确 `#RRGGBB[AA]` 预校验（`SColor::fromHex` 自身不严格）及对象分量范围、第 6 轮记录项数措辞；已在 v2.2 订正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.2 已吸收第 7 轮独立文档检视非阻塞订正，待第 8 轮独立文档检视复核与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 8 轮独立文档检视通过（设计 v2.2）与非阻塞订正（v2.3；待第 9 轮复核与设计器/用户评审；未实施）
+
+- 第 8 轮全新独立只读文档检视（针对 v2.2）结论：**通过（无阻塞）**；仅 3 处非阻塞记录/措辞一致性建议：`parseOptionalColor` 明确为拟新增/暂名严格颜色解析辅助函数、第 6 轮记录“若干项”措辞同步 requirements/history、CR30002 第 7 轮记录使用无关决策点编号/省略编号的措辞；已全部在 v2.3 订正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.3 已吸收第 8 轮独立文档检视非阻塞订正，待第 9 轮独立文档检视复核与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 9 轮独立文档检视通过（设计 v2.3）与版本记录措辞订正（v2.4；待第 10 轮复核与设计器/用户评审；未实施）
+
+- 第 9 轮全新独立只读文档检视（针对 v2.3）结论：**通过（无阻塞）**；仅 2 处非阻塞版本记录一致性措辞：CR30001 §9 第 5 条漏列 v2.3/第 8 轮订正、§9 第 2 条“v2.0/v2.1”范围过期；已订正为 v2.0–v2.4（v2.x）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.4 已订正版本记录一致性措辞，待第 10 轮独立文档检视复核与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 10 轮独立文档检视通过（设计 v2.4；待设计器与用户评审；未实施）
+
+- 第 10 轮全新独立只读文档检视（针对 v2.4）结论：**通过（无问题）**；无阻塞、无遗留问题或明显错别字；可提交设计器与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.4 已通过第 10 轮独立文档检视（无问题），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审修订（设计 v2.5；待设计器快速确认复核与用户评审；未实施）
+
+- 设计器评审意见（`Temp/CR20261230001-004_31001_设计评审意见.md`）：需修订（1 阻塞：严格颜色解析拒绝契约化的 `#RGB`；另非阻塞：4 个主题文件集成口径、定稿 Builder `setArrowStyleColors`、跨文档 PropertyNames 批次计数统一）。
+- 已修订 `design/CR20261230001_NumericUpDown_ArrowTheme_Design.md` v2.5：严格解析支持 `#RGB`（逐位双写）/`#RRGGBB`/`#RRGGBBAA`/`{r,g,b,a}` 对象，明确拒绝 4 位 `#RGBA`，与 CR30003 共用解析/显式采集辅助；定稿 `NumericUpDownBuilder::setArrowStyleColors(...)` 公共方法并同步头文件/API 映射/测试；§9 记录设计器确认（不新增禁用键、四个主题文件 `layouts/designer_theme_light.json`/`layouts/designer_theme.json`/`themes/theme_light.json`/`themes/theme_dark.json` 与 auto=2 断言）；批次 PropertyNames 最终 805（本 CR +4、CR30002 -2）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已按设计器评审修订，待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审后第 1 轮独立文档检视（设计 v2.5；待第 2 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 1 轮全新独立只读文档检视（针对设计器评审修订版）结论：**通过（无阻塞）**；无阻塞级事实错误或内部矛盾；5 项非阻塞事实/笔误已在本轮同版本修正（CR30002/CR31001 主题 class 选择器 `scrollbar.codeeditor-scrollbar`→`scroll-bar.codeeditor-scrollbar`；CR30002 `现实无`→`现状无`；CR31001 `角落属性`→`圆角属性`；CR30003 设计器主题行号 `color-picker:144-146`/`dialog:205-207` 与 §6.2.5 对象形式像素说明）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已按设计器评审修订并完成第 1 轮独立文档检视非阻塞修正，待第 2 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 2 轮独立文档检视（设计 v2.5；待第 3 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 2 轮全新独立只读文档检视（针对设计器评审修订版修正）结论：**通过（无阻塞）**；设计器评审要求与第 1 轮修正均已核对通过；CR30002 另指出 2 处编辑/版本引用残留（§3.1 `SetFloat("thickness"/"thickness")` 重复键、§2.2 `见 v2.4 审计`），已在同版本修正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已通过第 2 轮独立文档检视复核（无阻塞）并完成两处笔误修正，待第 3 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 3 轮独立文档检视通过（设计 v2.5；待设计器快速确认复核与用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视（针对设计器评审修订版及其修正）结论：**通过（无问题）**；设计器评审意见及第八/九节最终方向全部落实，无阻塞级事实错误、内部矛盾或版本/状态/记录不一致；可提交设计器快速确认与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已按设计器评审修订并通过设计器评审后第 3 轮独立文档检视（无问题），待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器快速确认复核通过（设计 v2.5；待用户评审；未实施）
+
+- 设计器快速确认复核（`Temp/CR20261230001-004_31001_设计评审意见.md` §十）：结论 **通过（无阻塞）**；5 份修订版设计文档及 requirements/history 符合评审意见（CR30001 #RGB/Builder/四主题/805；CR30002 B+D7+D4/移除宿主旧键与 2 常量/part-scroll-bar 单键/全量审计/迁移/snapshot；CR30003 popup-bg 对象显式/保留 Slider track/后续 CR；CR30004 共享 ThemeRuntime；CR31001 §4.6 合并契约/批次 805）；可提交用户评审后启动实施。
+- 状态：设计器项 open（快速确认已通过，待引擎交付后按既定计划联调/移除兜底/更新主题与 D7 部件行/迁移脚本）；引擎项 open（设计 v2.5 设计器快速确认复核通过（无阻塞），待用户评审；未实施）。
+
+#### 2027-01-01 设计器复检/集成闭环（引擎交付已同步）
+
+- 引擎交付只读复检通过（无阻塞）：`NumericUpDown::draw` 改取 7 个箭头颜色成员、PropertyNames 新增 4 键（最终批次 805），DLL 与子模块一致；详见 `Temp/CR20261230001-004_31001_引擎代码检视意见.md` §六。
+- 设计器：4 个主题文件 `numeric-up-down` 均补齐 `arrow-bg`/`arrow-bg-hover`/`arrow-bg-pressed`/`arrow-separator`（与既有 `arrow`/`arrow-hover`/`arrow-pressed` 共 7 键；设计器亮主题映射 `--ds-panel-alt`/`--ds-tab-hover`/`--ds-tab-selected`/`--ds-line`，设计器暗主题对应 ds 变量；项目明亮/暗模板使用模板变量/色值）；`Temp/verify_theme_templates.py` 校验 7 键并把 4 新键加入 COLOR_KEYS；`auto=2` 视觉契约校验 4 文件 7 键与运行时动态 NumericUpDown 亮色 7 色读回。
+- 验证：Debug/Release 构建零警告；`auto=2` **1736/0**（Debug/Release）；主题模板脚本通过；详见 `design/08` v1.6、`design/05` v3.202。
+- 状态：设计器项 closed；引擎项以引擎仓库 `requirements/UICornerstone_配合修改清单_2026-12.md` 为准（已 closed），本清单不代改引擎项。
+
+### CR状态
+
+#### 设计器：closed（2027-01-01 交付复检通过；4 主题 7 色键 + auto=2 视觉契约/运行时 7 色断言通过）
+#### 2027-01-01 引擎实施/测试/文档/schema/发布/子模块同步（用户已批准实施；已完成实施/验证/发布与三轮独立代码检视闭环）
+
+- 按设计 v2.5 实施 CR30001：`StrictColor.h` 严格解析（`#RGB`/`#RRGGBB`/`#RRGGBBAA`/`{r,g,b,a}`，拒绝 `#RGBA`）；PropertyNames +4 键（kArrowBg/kArrowBgHover/kArrowBgPressed/kArrowSeparator）；NumericUpDown 7 色 set/get/draw/禁用清标志 + Builder `setArrowStyleColors`；LayoutParser 7 键严格解析；ThemeStyle 显式采集 7 键字符串/对象；schema 7 字段与 LayoutValidator/ComponentValidation `#RGB` 支持；新增 `test_cr_numericupdown_arrow_theme` 14/14、布局 `layouts/cr_numericupdown_arrow_theme.json` strict PASS、截图 `numericupdown-arrow-theme.png`；手册/README/API 映射/CABI 文档同步。
+- 状态：设计器项 open（原状态未改）；引擎项 closed（设计器检视 B1 已修复并补回归测试，非阻塞建议已处置；第 4 轮通过（无阻塞）、第 5 轮独立代码检视通过（无问题）；实施/验证/文档/schema/发布/子模块同步与独立代码检视闭环完成，待设计器 B1 复检与后续集成；设计器项保持 open 未改）。
+
+#### 引擎：closed（2027-01-01 实施/验证/发布/子模块同步完成；第 1~5 轮独立代码检视通过，设计器检视 B1 已修复并补测（embedded 77/77、menu 38/38）、非阻塞建议已处置；最终 Release DLL md5 `cef1629f1103ba507aa7b43dd38c1463`；待设计器 B1 复检与后续集成；设计器项保持 open）
+
+- 2027-01-01 独立代码检视第 1 轮（全新只读会话）：**通过（无阻塞）**；非阻塞项 F1–F7 已整改/登记（F1 StrictColor/SColor/LayoutParser/validator 统一严格颜色；F2 ListView 数据裁剪与滚动条带派发守卫；F3 ComboBox 隐藏条保留厚度；F4 MenuPanel/MenuBar 字号主题/inheritPass；F5 测试覆盖 14/54/54/30/35 + validator 负例；F6 手册/schema/内部设计文档同步；F7 ComboBox 偏移保留已修，TreeView scaleX/弱引用清理/warning 去重登记后续）。修复后复测：tools ctest Debug/Release 84/84；SDL3 Debug 全量回归 105 OK / 0 FAILED（`Temp/regression_sdl3_round2.log`）；`make_release` 重建三后端 Release 并同步 `release/`/子模块，headers PASS 805，release/子模块 `UICornerstone.dll` md5 一致 `cef1629f1103ba507aa7b43dd38c1463`。引擎项保持 open 待第 2 轮全新独立只读会话复核；设计器项保持 open 未改。
+
+- 2027-01-01 独立代码检视第 2 轮（全新只读会话）：**通过（无阻塞）**；确认 F1–F7 整改、测试/文档/发布同步（306 文件零差异、headers 805 PASS、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、docs/release docs 199 文件一致）符合事实；非阻塞建议 4 项已处置（requirements 状态标题统一、README 计数分隔符、`StrictColor.h` 显式 `<cstdio>` 并重建 Release 验证、`make_release` 既有批处理回显噪声记录）；引擎项保持 open 待第 3 轮全新独立只读会话最终复核。
+- 2027-01-01 独立代码检视第 3 轮（全新只读会话最终复核）：**通过（无问题）**；确认第 2 轮 4 项非阻塞建议全部落实、`StrictColor.h` 修改后 `make_release` clean rebuild 并重同步、最终 Release 哈希与同步一致（release/子模块 306 文件零差异、headers 805 PASS、docs/release docs 199 文件一致、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`）、tools schema 一致、回归日志 105 OK / 0 FAILED、文档/requirements/history 记录一致且无 `5fb` 旧哈希残留；引擎项置 closed，设计器项保持 open 未改。
+
+- 2027-01-01 设计器代码检视（`CornerstoneDesigner/Temp/CR20261230001-004_31001_引擎代码检视意见.md`）：结论 1 阻塞（CR20261230002 B1）+ 非阻塞建议；引擎已修复 B1（ListView 滚轮 `vMax/hMax` 改用滚动条 max 与 `rangeV/rangeH` 一致）并补 6 组滚轮边界回归（`test_cr_embedded_scrollbar` 77/77）；ComboBox 重建偏移仅打开态保留（关闭重开重置 0）；ThemeStyle `applySubtree` 异常安全恢复；ListView 行子控件越出数据视口/滚动条带整体隐藏（跨表头边界由数据区裁剪显示）已文档化；Menu 补隐藏 contextMenu/menuPool 游离 MenuItem/applyControl 结构用例（38/38）；ColorPicker/Menu 自动像素探针以实际引擎截图手工验证替代并登记后续；README/文档计数同步；全量回归 105 OK / 0 FAILED、tools ctest 84/84；`make_release` 重建并同步 `release/`/子模块，最终 DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、headers 805 PASS、release/子模块 306 文件零差异；引擎项 open 待第 4 轮全新独立只读会话复核与设计器复检（设计器项保持 open 未改）。
+
+- 2027-01-01 独立代码检视第 4 轮（全新只读会话）：**通过（无阻塞）**；确认 B1 修复（ListView 滚轮取滚动条 max 与 rangeV/rangeH 一致）与 6 组滚轮边界回归有效（旧实现会失败）、非阻塞项处置落实、测试计数 77/77 与 38/38、发布同步/headers/docs 一致；2 项文档措辞/编号建议已修正（ListView 行子控件越出数据视口/滚动条带整体隐藏精确表述；CR30002 `#4 ComboBox` 编号），同步 release/docs 与设计器 submodule docs；引擎项保持 open 待第 5 轮全新独立只读会话复核与设计器复检。
+
+- 2027-01-01 独立代码检视第 5 轮（全新只读会话最终复核）：**通过（无阻塞问题）**；确认 2 项文档措辞/编号修正准确、docs/release docs 199 文件与 release/设计器 submodule 306 文件零差异、docs/schema 与 release/tools/schema 一致、headers 805 PASS、最终哈希一致（`cef1629f1103ba507aa7b43dd38c1463` 等）、文档/requirements/history 状态与测试计数 14/77/54/30/38 一致、无旧哈希残留；README 全角括号已补齐；引擎项置 closed（待设计器 B1 复检与后续集成），设计器项保持 open 未改。
+
+## CR20261230002 TreeView/ListView/ComboBox 内建滚动条宽度硬编码且不可由主题/属性调小
+
+### 现状
+
+- 设计器亮色主题视觉验收：要求统一并调小设计器内所有滚动条厚度（当前画布/属性动态条 12px、CodeEditor 12px、TextArea 16px、左侧 TreeView 16px、ListView 14px、ComboBox 下拉 16px），不一致且动态行/侧栏占位偏厚。
+- 引擎只读核对：
+  - `TreeView::create()`/`updateScrollBar()` 与 `draw()` 固定使用 `ConstDef::SCROLLBAR_WIDTH = 16.0f` 作为滚动条 rect 宽度与内容预留（`draw()` 每次重设 rect，属性 `thickness` 也会在下一帧被覆盖）；
+  - `ListView::create()/draw()` 固定 `kScrollbarW = 14.0f`（与 `ConstDef::SCROLLBAR_WIDTH=16` 亦不一致），`updateScrollBars()` 不提供宽度配置；
+  - `ComboBox::create()/rebuildPopupContent()/draw()` 固定使用 `ConstDef::SCROLLBAR_WIDTH` 作为下拉滚动条 rect 宽度与文本裁剪扣除；
+  - `TreeView/ListView/ComboBox` 的 `setFloatProperty` 均未处理 `scrollbar-thickness`；主题 `scroll-bar` 的 `thickness` 只改 standalone ScrollBar rect，无法影响三者布局预留/每帧重置后的内建条；`ScrollBar::setThickness` 仅影响 minThumbLength，不改绘制宽度。
+- 设计器侧已把自建滚动条（画布、属性动态区、CodeEditor、属性行 TextArea）统一为 8px，并对设计器主界面 TreeView 采用“内建条同背景色遮罩 + 叠加 8px 细条”的临时兜底；ListView/ComboBox 内建条仍为引擎固定宽度，需引擎根修后去除兜底。
+
+### CR类型：requirement
+
+### 修订记录
+
+#### 2026-12-30 设计器提出（亮色主题视觉验收 + 只读源码核对）
+
+- 建议/接口（优先属性/主题化，保持旧布局默认 16px 兼容）：
+  1. 为 `TreeView`/`ListView`/`ComboBox` 提供可配置的内建滚动条厚度（建议通用属性 `scrollbar-thickness` Float，默认 16；`ListView` 硬编码 14 同步改为默认 16 或保留 `scrollbar-thickness` 可覆盖），布局预留、滚动条 rect、文本/内容裁剪、命中/滚轮/拖动全部按该厚度计算；
+  2. 允许主题 `scroll-bar` 声明的 `thickness`/`scrollbar-thickness` 作用于内建滚动条（或在上述三控件主题规则透传到内建条），主题切换/缩放/重建/弹出下拉后保持（不每帧重置回常量）；
+  3. 补 TreeView/ListView/ComboBox 滚动条宽度单测/像素探针（默认值兼容、自定义 8px 下内容预留/绘制/命中/滚动范围正确、暗/亮主题与三后端不回归）。
+- 验收：三控件可在布局/属性中统一设 8px 并保持，视觉条宽与内容预留一致；设计器同步子模块后移除 TreeView 遮罩/叠加兜底并统一全部滚动条厚度。
+- 设计器侧：自建滚动条已统一 8px 并验证；内建 TreeView 兜底已上线，ListView/ComboBox 最终宽度待引擎交付。不修改引擎仓库、未提交/推送。
+- 状态：设计器项 open（待引擎交付后移除兜底并统一复验）；引擎项 open（待确认/实施/交付）。
+
+#### 2026-12-31 引擎全量滚动条审计与设计 v1.0（方案 A/B/C 对比与 D1-D6 待用户/设计器评审决策；未实施）
+
+- 设计文档：`design/CR20261230002_InternalScrollbar_Thickness_Design.md` v1.0。
+- 全量审计（只读源码）：§2 逐一核对独立 `ScrollBar`（`thickness`=rect 短边 vs `scrollbar-thickness`=最小滑块长的语义分叉，`LayoutParser.cpp:3321-3379`）、TreeView（`ConstDef::SCROLLBAR_WIDTH=16` 硬编码，布局/裁剪/命中/getNodeRect 全耦合，已有 GetPtr `scroll-bar`/`h-scroll-bar`）、ListView（`kScrollbarW=14` 硬编码，`updateScrollBars()` 不更新 rect、resize 后 bar 不跟随，无 GetPtr）、ComboBox（`SCROLLBAR_WIDTH=16` 硬编码，popup 懒构建/关闭期不在主题遍历池，已有 `list-scroll-bar` 但首次打开前 `ownsControl` 可能拒绝句柄操作，无 `scrollbar-thickness`）、TextArea/CodeEditor（已有 `scrollbar-thickness` 属性，内建条为 ScrollBar 子控件但无 GetPtr，主题 `scroll-bar thickness` 不联动宿主），以及 TabControl 自绘 5px 悬浮滚动条（CR20261223001/23003 契约，明确不纳入本次）与设计器自建条（非引擎范围）。
+- 方案对比（§4）：A=仅控件级 `scrollbar-thickness` 属性（JSON 布局/schema/主题控件规则可用，实现小，但无法 GetPtr 直控内嵌条、ListView/TextArea/CodeEditor 句柄空白）；B=仅 GetPtr 暴露内嵌 ScrollBar 并 embedded 受管控件直控（直觉统一、不新增控件属性，但布局 JSON 逐控件属性无法声明，主题 JSON 只支持 `scroll-bar`/class 选择器且无后代选择器，ComboBox 首次打开前归属/弹窗主题/按实例区分受限）；C=双入口统一（控件 `scrollbar-thickness` 属性 + GetPtr 内嵌受管控件，共享宿主厚度状态、显式覆盖优先级明确、主题 JSON 可用并可按 D6 加内建条主题 class；实现/测试面最大）——引擎推荐 C，待用户与设计器决策。
+- JSON 支持边界（§4.4 补充）：主题样式 JSON（含布局顶层 `theme`）可支持——通过 `scroll-bar` 选择器（可选按宿主 class 如 `scroll-bar.treeview-scrollbar`）作用于内嵌 ScrollBar（embedded 厚度声明经回调宿主重排）；布局 JSON 的控件对象逐实例声明内嵌条属性在仅 GetPtr 方案不支持（无引用内嵌子控件属性语法），需方案 A/C 的 `scrollbar-thickness` 控件属性；GetPtr 属运行期代码/脚本入口，显式设置可被 ThemeRuntime 记录并保持，并非仅静态。
+- 实施/测试/文档计划：§5-§9 给出以 C 为基线的宿主厚度状态/校验、TreeView/ListView/ComboBox 常量替换与 rect 同步（ListView resize 修复）、`ScrollBar` embedded 回调、`ThemeRuntime::applySubtree` 与 ComboBox popup 主题代际、GetPtr 暴露/归属（ComboBox 首次打开前修复；可选 D4 TextArea/CodeEditor 暴露）、双入口优先级、结构/像素/三后端测试、schema 三控件 `scrollbar-thickness`、手册/截图/发布交付与设计器移除 TreeView 遮罩兜底计划。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.0 已输出，含方案 A/B/C 优缺点对比与决策点 D1-D6，待用户/设计器评审选定方案及独立文档检视；未实施）。
+
+#### 2026-12-31 第 1 轮独立文档检视整改（设计 v1.1；待第 2 轮独立文档检视与设计器/用户评审决策方案 A/B/C；未实施）
+
+- 第 1 轮全新独立只读文档检视结论：有阻塞问题（ListView 布局/裁剪口径未定案 + 非阻塞）；已修改 `design/CR20261230002_InternalScrollbar_Thickness_Design.md` v1.1：①§5.1 定稿 ListView 双 pass 互斥布局——`sb=getScrollbarThickness()`、`vVis/hVis` 双 pass、`vAreaH=max(0,dataHFull-(hVis?sb:0))`、`hAreaW=max(0,viewW-(vVis?sb:0))`、`rangeV/rangeH` 与 `pageSize`、竖条 `{viewW-sb,0,sb,max(0,viewH-(hVis?sb:0))}`、横条 `{0,viewH-sb,max(0,viewW-(vVis?sb:0)),sb}`、表头/数据裁剪扣除右/底滚动条带并裁剪全部表头数据内容、`cellFullyVisible`/`hitTestColumnDivider`/`visibleStartRow/EndRow`/`syncChildControls`/滚轮 vMax/hMax 统一、明确单条默认 rect 兼容与双条同显互斥行为修正纳入基线；§5.3 删除未决分支同步引用；②§5.2 定稿显式/主题双槽与 `ThemeRuntime::isApplyingThemeRule()` 来源路由（显式槽 > 主题槽，布局/API/GetPtr 显式写入、主题规则经标记写主题槽、replayExplicit 恢复显式，取代二选一），新增测试断言；③D6 主题 class 常量化（`ScrollBarThemeClasses::*`）；④ComboBox popup 主题缓存戳补 runtime 指针+/+generation+activeMedia+variant（覆盖 RefreshResponsiveTheme 等不递增 generation 场景）；⑤修正 §4.3 引用 §5.2、TreeView 公开 `getScrollBar/getHScrollBar`、§4.4 状态行嵌套粗体、§6 影响表。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.1 已吸收第 1 轮独立文档检视整改；含方案 A/B/C 对比与 D1-D6；待第 2 轮独立文档检视与用户/设计器评审决策；未实施）。
+
+#### 2026-12-31 第 2 轮独立文档检视整改（设计 v1.2；待第 3 轮独立文档检视与设计器/用户评审决策方案 A/B/C；未实施）
+
+- 第 2 轮全新独立只读文档检视结论：无阻塞（非阻塞建议已整改）；已修改设计 v1.2：①§5.1 明确存储值 `getScrollBarThickness()` 与生效值 `getEffectiveScrollbarThickness()`（窄控件 clamp，`sb` 统一用于布局/rect/裁剪/命中/bar thickness），补极端大厚度测试（存储 200/生效 80/无负尺寸）；②§5.2/§7.1 定稿同一主题槽内控件规则与 `scroll-bar` 规则冲突顺序（父先子后→`scroll-bar` 后写覆盖宿主控件规则，测试 10/8→8，仅控件 10→10；显式槽仍优先）；③D4 说明纳入 TextArea/CodeEditor 时同步接入显式/主题双槽与优先级测试；④§5.1 ListView `ensureRowVisible()` 纳入 `vAreaH` 统一；⑤§7.1 重复编号修正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.2 已吸收第 2 轮独立文档检视整改（无阻塞）；含方案 A/B/C 对比与 D1-D6；待第 3 轮独立文档检视与用户/设计器评审决策；未实施）。
+
+#### 2026-12-31 第 3 轮独立文档检视整改（设计 v1.3；待第 4 轮独立文档检视与设计器/用户评审决策方案 A/B/C；未实施）
+
+- 第 3 轮全新独立只读文档检视结论：有阻塞问题（阻塞属全局过期“待第 2 轮…”占位行；本 CR 无阻塞，全量滚动条审计/方案 A/B/C 对比/JSON 支持边界/D1-D6 复核完整，另非阻塞建议）；已修改设计 v1.3：删除过期占位行；§5.2 第 1 条明确 `getScrollBarThickness()` 返回存储请求值（有效槽值，不按尺寸 clamp）、布局统一使用 `getEffectiveScrollbarThickness()`；公共/既有 `setScrollBarThickness(float)` 保留单参数签名并委托私有 `applyScrollbarThickness(float v, bool fromTheme)`；D4 明确 TextArea/CodeEditor 既有公开 `void setScrollBarThickness(float)` 签名不变（委托私有双参重载）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.3 已吸收第 3 轮独立文档检视整改（本 CR 无阻塞）；含方案 A/B/C 对比与 D1-D6；待第 4 轮独立文档检视与用户/设计器评审决策；未实施）。
+
+#### 2026-12-31 第 4 轮独立文档检视整改（设计 v1.4；待第 5 轮独立文档检视与设计器/用户评审决策方案 A/B/C；未实施）
+
+- 第 4 轮全新独立只读文档检视结论：有阻塞问题（2 项全局/其他文档阻塞，本 CR 无阻塞，另非阻塞：§5.2 私有入口命名与公开签名不一致）；已修改设计 v1.4：§5.2 嵌入回调/宿主路由统一使用私有 `applyScrollbarThickness(v, fromTheme)`（公开/既有 `setScrollBarThickness(float)` 仅委托单参数封装），初始化写 `applyScrollbarThickness(default, false)`；全量审计/方案 A/B/C 对比/JSON 支持边界/D1-D6 完整保留。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.4 已吸收第 4 轮独立文档检视整改（本 CR 无阻塞）；含方案 A/B/C 对比与 D1-D6；待第 5 轮独立文档检视与用户/设计器评审决策；未实施）。
+
+#### 2026-12-31 第 5 轮独立文档检视通过（设计 v1.5；待设计器与用户评审；未实施）
+
+- 第 5 轮全新独立只读文档检视结论：**通过（无阻塞）**；第 4 轮两项阻塞（CR31001 §11 缺第 3 轮记录、CR30004 打开态切主题 ContextMenu popup 边框/背景重开）均闭环，其余文档/镜像/格式一致；非阻塞文字澄清已顺手同步（CR30002 回调补 `fromTheme`、CR31001 缓存/辅助声明 protected/统一 flush 后 sync）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.5 已通过第 5 轮独立文档检视（无阻塞），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 引擎设计 v2.0 按用户评审意见修订（方案 B 复用设计 14 通用内嵌控件能力提供声明式 JSON；待全新独立文档检视与设计器/用户评审；未实施）
+
+- 用户评审意见（2026-12-31）：方案 B 不能通过设计 14 通用内嵌控件/组件部件能力扩展设计来提供声明式 JSON 的设置能力吗？
+- 已只读核对设计器 `design/14_通用内嵌控件能力扩展设计.md`（v1.34）与引擎 M2 现状（`include/EmbeddedConfig.h`、`src/EmbeddedConfig.cpp`、`include/UIContext.h`、`src/LayoutParser.cpp` 内 `static registerEmbeddedParts` 与 `applyEmbeddedConfigs`、schema `x-embedded-control`、`docs/schema/part-types.json`、`PartTypeRegistry`、`test_cr_embedded_v2.cpp::checkRegistrySchema`）。结论：**可以**。设计 14 的 `x-embedded-control` schema 注解 + C++ descriptor registry + 通用 applier/回放 + 设计器部件行可复用，在宿主控件 JSON 节点下声明命名部件对象（`scroll-bar`/`h-scroll-bar`/`list-scroll-bar`，含 `thickness`/`scrollbar-thickness`（仅主句柄）与 `track`/`thumb`/`thumb-hover`/`thumb-pressed` 颜色）即可提供布局 JSON 声明式配置；需新增 `part-scroll-bar` part schema/`part-types.json` 类型与 `PartTypeRegistry` `ScrollBar` 映射、schema 宿主 `x-embedded-control` 注解、`EmbeddedConfig` descriptor/`hostName`、`LayoutParser` 注册/回放、validator 正负例与设计器部件行协同（设计器仓只读，CR 协同）。
+- 已修订 `design/CR20261230002_InternalScrollbar_Thickness_Design.md` v2.0：撤销 v1.5“方案 B 无法用布局 JSON 逐控件声明式设置”的结论；重写 §4.2 方案 B（GetPtr 暴露 + 设计 14 通用内嵌部件声明式配置，说明它不是宿主顶层 `scrollbar-thickness` 属性、无宿主 C ABI/Binding `SetFloat(host,"scrollbar-thickness")`）；新增 §2.4 设计 14 机制现状与缺口、§4.4 能力面对照表/JSON 支持边界修订、§4.5 对比矩阵更新、§4.6 D7（设计 14 fixture 协同，B 必选/C 建议）、§5.4 实施要点（`part-scroll-bar`/schema 注解/part-types/descriptor/parser 回放/主题显式保留/ComboBox 弹窗/validator 正负例/设计器部件行）、§6 影响表、§7.1 第 7 项测试、§8-§10 同步；方案 C 仍推荐，并建议 D7 纳入同套 fixture（顶层宿主属性 > 内嵌部件厚度 > 主题槽；`h-scroll-bar` 白名单不含厚度）；D1–D7 待用户/设计器评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.0 已按用户评审意见修订，待全新独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 6 轮独立文档检视整改（设计 v2.1；待第 7 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 6 轮全新独立只读文档检视（针对 v2.0）结论：有阻塞问题（1 项阻塞）；已修订 `design/CR20261230002_InternalScrollbar_Thickness_Design.md` v2.1：①阻塞修正——`part-scroll-bar` 的 `part-types.json` 配置由 `root:false, child:false` 改为 `root:false, child:true`（`PartTypeRegistry::parseRegistry` 硬校验非 root 必须 child，否则整表解析失败；`child:true` 使该 schema 在注册表层面对组件模板直接子 part 可见（`part-scroll-bar` 与控件 token 不同实际不命中；如需禁止另立规则））；②事实修正——`makeNestedPartConfig` 改 `makeComponentPartConfig` 并补 `EmbeddedDescriptorView`；`LayoutParser::registerEmbeddedParts` 统一为 `LayoutParser.cpp` 内 `static registerEmbeddedParts`（文件内静态自由函数）；`checkRegistrySchema` 明确现为单向（`schema/persist/lazy/include/exclude/hostForwarded/propertyMap`），本 CR 补反向/required 检查；③行号修正——`ThemeStyle.cpp:342-375`、`1134-1143`；④明确新增 part 专用 `$defs/part-scroll-bar` 理由（不复用独立 `$defs/scroll-bar`）与 `part-types.schema.json` 补 `controlType` 属性/约束；⑤§10 风险补充 `child:true` 硬校验与一致性说明。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.1 已吸收第 6 轮独立文档检视整改，待第 7 轮全新独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 7 轮独立文档检视通过（设计 v2.1）与非阻塞订正（v2.2；待第 8 轮复核与设计器/用户评审；未实施）
+
+- 第 7 轮全新独立只读文档检视（针对 v2.1）结论：**通过（无阻塞）**；非阻塞事实性建议：`ThemeStyle.cpp` 行号应为 `parseRules:342-375`/`refreshResponsive:1134-1143`、`child:true` 对组件模板直接子 part/设计器 part 目录的注册表可见副作用需如实说明、`part-scroll-bar` 命名理据与 `minimum:1` 引用/`§CR` 措辞、`parseScrollBar` 行号 `3321-3379`；已在 v2.2 订正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.2 已吸收第 7 轮独立文档检视非阻塞订正，待第 8 轮独立文档检视复核与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 8 轮独立文档检视通过（设计 v2.2）与非阻塞订正（v2.3；待第 9 轮复核与设计器/用户评审；未实施）
+
+- 第 8 轮全新独立只读文档检视（针对 v2.2）结论：**通过（无阻塞）**；仅 3 处非阻塞记录/措辞一致性建议：§12 第 7 轮记录中 `part-scroll-bar` 使用无关决策点编号/省略编号的措辞且与 `minimum:1` 引用不符、CR30001 第 6 轮“若干项”措辞同步 requirements/history、`parseOptionalColor` 拟新增措辞；本 CR 第 7 轮记录已在 v2.3 订正为“`part-scroll-bar` 命名理据与 `minimum:1` 引用/`CR20261230003` 多余 `§` 措辞”。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.3 已吸收第 8 轮独立文档检视非阻塞订正，待第 9 轮独立文档检视复核与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 9 轮独立文档检视通过（设计 v2.3）与版本记录措辞订正（v2.4；待第 10 轮复核与设计器/用户评审；未实施）
+
+- 第 9 轮全新独立只读文档检视（针对 v2.3）结论：**通过（无阻塞）**；本 CR 无内容问题，配合 CR30001 §9 两处版本记录一致性措辞订正及 requirements/history 第 8 轮记录重复措辞润色；已同步设计 v2.4。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.4 已同步版本记录措辞，待第 10 轮独立文档检视复核与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 10 轮独立文档检视通过（设计 v2.4；待设计器与用户评审；未实施）
+
+- 第 10 轮全新独立只读文档检视（针对 v2.4）结论：**通过（无问题）**；无阻塞、无遗留问题或明显错别字；可提交设计器与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.4 已通过第 10 轮独立文档检视（无问题），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审与补充决策修订（设计 v2.5；待设计器快速确认复核与用户评审；未实施）
+
+- 设计器评审意见与第八/九节补充决策（`Temp/CR20261230001-004_31001_设计评审意见.md`）：最终只采用方案 B + D7（设计 14 内嵌部件必选）；D4 纳入 TextArea/CodeEditor；彻底移除宿主 `scrollbar-thickness`（含 T/E 既有公开方法/属性/解析/schema/part-types/主题采集与独立 ScrollBar 分支），`PropertyNames` 移除 `kScrollbarThickness`/`kJsonScrollBarThickness` 2 键（基础 801；与 CR30001 +4 合并后批次最终 **805**）；`part-scroll-bar` 仅单一规范键 `thickness`+4 色（`root:false, child:true`）；新增全量内嵌控件审计 §2.5（Button/CheckBox V1 保持、ColorPicker 本批仅主题后续独立 CR、其余边界列明）；D1–D7 最终落定（D1 B+D7、D2 14、D3 独立 ScrollBar 仅 thickness、D4 纳入、D5 embedded/GetPtr 显式 > 主题、D6 五 class、D7 必选+设计器部件行/过滤）；旧布局 strict 拒绝并提示迁移、无运行期迁移（设计器一次性脚本 `Temp/migrate_scrollbar_thickness.py`）。
+- 已重写修订 `design/CR20261230002_InternalScrollbar_Thickness_Design.md` v2.5（取代 A/C 与宿主属性兼容保留方向）：五宿主 9 个新 descriptor（总 14）、`part-scroll-bar` 单一 `thickness`、T/E GetPtr/受管/embedded 部件与 CR31001 合并 `updateV/H`/`setFloatProperty` 流程、主题 class 五宿主、strict 正负例与迁移提示、共享 ThemeRuntime 统一、测试/文档/截图/发布计划与验收口径同步；待设计器快速确认复核与用户评审；未实施。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已按设计器评审与补充决策修订，待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审后第 1 轮独立文档检视（设计 v2.5；待第 2 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 1 轮全新独立只读文档检视（针对设计器评审修订版）结论：**通过（无阻塞）**；无阻塞级事实错误或内部矛盾；5 项非阻塞事实/笔误已在本轮同版本修正（CR30002/CR31001 主题 class 选择器 `scrollbar.codeeditor-scrollbar`→`scroll-bar.codeeditor-scrollbar`；CR30002 `现实无`→`现状无`；CR31001 `角落属性`→`圆角属性`；CR30003 设计器主题行号 `color-picker:144-146`/`dialog:205-207` 与 §6.2.5 对象形式像素说明）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已按设计器评审修订并完成第 1 轮独立文档检视非阻塞修正，待第 2 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 2 轮独立文档检视（设计 v2.5；待第 3 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 2 轮全新独立只读文档检视（针对设计器评审修订版修正）结论：**通过（无阻塞）**；设计器评审要求与第 1 轮修正均已核对通过；CR30002 另指出 2 处编辑/版本引用残留（§3.1 `SetFloat("thickness"/"thickness")` 重复键、§2.2 `见 v2.4 审计`），已在同版本修正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已通过第 2 轮独立文档检视复核（无阻塞）并完成两处笔误修正，待第 3 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 3 轮独立文档检视通过（设计 v2.5；待设计器快速确认复核与用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视（针对设计器评审修订版及其修正）结论：**通过（无问题）**；设计器评审意见及第八/九节最终方向全部落实，无阻塞级事实错误、内部矛盾或版本/状态/记录不一致；可提交设计器快速确认与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v2.5 已按设计器评审修订并通过设计器评审后第 3 轮独立文档检视（无问题），待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器快速确认复核通过（设计 v2.5；待用户评审；未实施）
+
+- 设计器快速确认复核（`Temp/CR20261230001-004_31001_设计评审意见.md` §十）：结论 **通过（无阻塞）**；5 份修订版设计文档及 requirements/history 符合评审意见（CR30001 #RGB/Builder/四主题/805；CR30002 B+D7+D4/移除宿主旧键与 2 常量/part-scroll-bar 单键/全量审计/迁移/snapshot；CR30003 popup-bg 对象显式/保留 Slider track/后续 CR；CR30004 共享 ThemeRuntime；CR31001 §4.6 合并契约/批次 805）；可提交用户评审后启动实施。
+- 状态：设计器项 open（快速确认已通过，待引擎交付后按既定计划联调/移除兜底/更新主题与 D7 部件行/迁移脚本）；引擎项 open（设计 v2.5 设计器快速确认复核通过（无阻塞），待用户评审；未实施）。
+
+#### 2027-01-01 设计器复检/集成闭环（B1 修复复检通过；最终方案 B + D7 + D4）
+
+- 引擎交付复检通过：B1（ListView `MouseWheel` 范围）已改用 `m_scrollBarV/H->getMaxValue()`，`test_cr_embedded_scrollbar` 77/77 通过（含默认 14 / 内嵌 8px、仅竖/仅横/双显滚轮边界）；`ThemeStyle::applySubtree` 异常安全、`ComboBox::rebuildPopupContent` 仅打开态保留偏移、Menu 测试 38/38；release/submodule 306 文件零差异、headers 805 PASS、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`；详见 `Temp/CR20261230001-004_31001_引擎代码检视意见.md` §六。
+- 设计器集成：`layouts/designer_theme*.json` 的 `scroll-bar` 增加 `thickness: 8`；`DesignerPalette::ConfigureDesignerScrollBars` 对动态 TextArea/TreeView/ListView/ComboBox/CodeEditor 经 GetPtr（`scroll-bar`/`h-scroll-bar`/`list-scroll-bar`）统一主条 `thickness=8` 并应用当前主题；移除 TreeView 遮罩/叠加（`TreeScrollOverlay`/`hideInternalTreeScrollBar`）与 ComboBox 下拉滚动条显式着色/槽跟踪；CanvasPane/CodeEditor 8 处旧 `kScrollbarThickness` 调用迁移至 `kThickness`/GetPtr（PropertyNames 已删旧键），selftest 旧 `scrollbar-thickness` 样本移除。
+- D7 通用内嵌部件行：`CanvasPane` 按 `x-embedded-control` 递归行支持 `$ref:#/$defs/color` 颜色字段（ColorPicker 行，含 `part-scroll-bar` 的 `thickness` + `track`/`thumb`/`thumb-hover`/`thumb-pressed`）；共享分组“内嵌滚动条”加入默认折叠组且同组多部件只生成一次分组标题（防树模式重复节点 id 重建死循环），字段标签以 `handle.path` 区分；字段编辑写 `extended[persist]` 单对象，`applyModelToEngine` 通用回放（跳过 caption-label/title-label/close-button/confirm-button/cancel-button 专用路径），导出原样输出单对象；`LoadPartTypes` 过滤 `part-scroll-bar` 不出现在组件部件类型/字段目录。
+- 迁移与验证：工作区非 Temp 目录旧 `scrollbar-thickness` 0 命中；`Temp/migrate_scrollbar_thickness.py` 一次性脚本保留供旧工程迁移（不进入发布包），strict 校验拒绝旧键并提示；`auto=2` **1736/0**（新增 NUD 7 色 1 项 + D7 内嵌滚动条组默认折叠/字段行生成/颜色读回/厚度写回/模型回放/单对象导出/保存重载/重置默认值清除 15 项）；Debug/Release 构建零警告，`auto=1/3` 通过。
+- 状态：设计器项 closed；引擎项以引擎仓库 `requirements/UICornerstone_配合修改清单_2026-12.md` 为准（已 closed），本清单不代改引擎项。
+
+### CR状态
+
+#### 设计器：closed（2027-01-01 B1 复检通过；最终方案 B+D7+D4 集成、临时兜底移除、D7 行/导出/重载与迁移提示验证通过）
+#### 2027-01-01 引擎实施/测试/文档/schema/发布/子模块同步（用户已批准实施；已完成实施/验证/发布与三轮独立代码检视闭环）
+
+- 按设计 v2.5（仅 B+D7+D4）实施 CR30002：ScrollBar 受管模式/厚度回调/移除 `scrollbar-thickness`/仅 `thickness`；五宿主显式/主题双槽/默认厚度 16/14/16/16/16/有效厚度 clamp/GetPtr/主题 class 常量/embedded 回放/ComboBox 弱引用归属/popup 主题缓存；ListView 双 pass 布局与裁剪/命中/rect 统一；T/E D4 统一 updateV/H/GetPtr/移除公开厚度方法与旧属性；PropertyNames 删除 kScrollbarThickness/kJsonScrollBarThickness（批次 805）；EmbeddedConfig 9 新 descriptors（总 14）、part-scroll-bar、part-types.json/part-types.schema.json、PartTypeRegistry ScrollBar、schema 五宿主嵌入字段与 T/E 删除旧字段、LayoutValidator strict 迁移提示与 #RGB 颜色、tools fixtures 5 项（ctest 84/84）；新增 `test_cr_embedded_scrollbar` 54/54、`test_cr_embedded_v2` 双向/required 53/53、corner 合并 54/54；旧测试/布局迁移；手册/README/API 映射/CABI/CodeEditor/LeafPart 设计文档同步、布局/截图入库；release 三后端 Release DLL + 子模块同步、headers 805 PASS、DLL md5 一致。
+- 状态：设计器项 open（原状态未改）；引擎项 closed（设计器检视 B1 已修复并补回归测试，非阻塞建议已处置；第 4 轮通过（无阻塞）、第 5 轮独立代码检视通过（无问题）；实施/验证/文档/schema/发布/子模块同步与独立代码检视闭环完成，待设计器 B1 复检与后续集成；设计器项保持 open 未改）。
+
+#### 引擎：closed（2027-01-01 实施/验证/发布/子模块同步完成；第 1~5 轮独立代码检视通过，设计器检视 B1 已修复并补测（embedded 77/77、menu 38/38）、非阻塞建议已处置；最终 Release DLL md5 `cef1629f1103ba507aa7b43dd38c1463`；待设计器 B1 复检与后续集成；设计器项保持 open）
+
+- 2027-01-01 独立代码检视第 1 轮（全新只读会话）：**通过（无阻塞）**；F1 严格颜色统一；F2 ListView 数据视口裁剪/滚动条带派发守卫；F3 ComboBox 隐藏条保留有效厚度 + 重建保留滚动偏移；F5 `test_cr_embedded_scrollbar` 54/54（默认厚度/五宿主+独立条旧键/行子控件裁剪/隐藏条厚度）与 validator 负例补强；F7 残余登记后续。修复后复测：`test_cr_embedded_scrollbar` 54/54、`test_cr_embedded_v2` 53/53、tools ctest Debug/Release 84/84、SDL3 Debug 全量回归 105 OK / 0 FAILED；`make_release` 重建三后端并同步 `release/`/子模块，headers PASS 805，DLL md5 一致 `cef1629f1103ba507aa7b43dd38c1463`。引擎项保持 open 待第 2 轮全新独立只读会话复核；设计器项保持 open 未改。
+
+- 2027-01-01 独立代码检视第 2 轮（全新只读会话）：**通过（无阻塞）**；确认 F1–F7 整改、测试/文档/发布同步（306 文件零差异、headers 805 PASS、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、docs/release docs 199 文件一致）符合事实；非阻塞建议 4 项已处置（requirements 状态标题统一、README 计数分隔符、`StrictColor.h` 显式 `<cstdio>` 并重建 Release 验证、`make_release` 既有批处理回显噪声记录）；引擎项保持 open 待第 3 轮全新独立只读会话最终复核。
+- 2027-01-01 独立代码检视第 3 轮（全新只读会话最终复核）：**通过（无问题）**；确认第 2 轮 4 项非阻塞建议全部落实、`StrictColor.h` 修改后 `make_release` clean rebuild 并重同步、最终 Release 哈希与同步一致（release/子模块 306 文件零差异、headers 805 PASS、docs/release docs 199 文件一致、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`）、tools schema 一致、回归日志 105 OK / 0 FAILED、文档/requirements/history 记录一致且无 `5fb` 旧哈希残留；引擎项置 closed，设计器项保持 open 未改。
+
+- 2027-01-01 设计器代码检视（`CornerstoneDesigner/Temp/CR20261230001-004_31001_引擎代码检视意见.md`）：结论 1 阻塞（CR20261230002 B1）+ 非阻塞建议；引擎已修复 B1（ListView 滚轮 `vMax/hMax` 改用滚动条 max 与 `rangeV/rangeH` 一致）并补 6 组滚轮边界回归（`test_cr_embedded_scrollbar` 77/77）；ComboBox 重建偏移仅打开态保留（关闭重开重置 0）；ThemeStyle `applySubtree` 异常安全恢复；ListView 行子控件越出数据视口/滚动条带整体隐藏（跨表头边界由数据区裁剪显示）已文档化；Menu 补隐藏 contextMenu/menuPool 游离 MenuItem/applyControl 结构用例（38/38）；ColorPicker/Menu 自动像素探针以实际引擎截图手工验证替代并登记后续；README/文档计数同步；全量回归 105 OK / 0 FAILED、tools ctest 84/84；`make_release` 重建并同步 `release/`/子模块，最终 DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、headers 805 PASS、release/子模块 306 文件零差异；引擎项 open 待第 4 轮全新独立只读会话复核与设计器复检（设计器项保持 open 未改）。
+
+- 2027-01-01 独立代码检视第 4 轮（全新只读会话）：**通过（无阻塞）**；确认 B1 修复（ListView 滚轮取滚动条 max 与 rangeV/rangeH 一致）与 6 组滚轮边界回归有效（旧实现会失败）、非阻塞项处置落实、测试计数 77/77 与 38/38、发布同步/headers/docs 一致；2 项文档措辞/编号建议已修正（ListView 行子控件越出数据视口/滚动条带整体隐藏精确表述；CR30002 `#4 ComboBox` 编号），同步 release/docs 与设计器 submodule docs；引擎项保持 open 待第 5 轮全新独立只读会话复核与设计器复检。
+
+- 2027-01-01 独立代码检视第 5 轮（全新只读会话最终复核）：**通过（无阻塞问题）**；确认 2 项文档措辞/编号修正准确、docs/release docs 199 文件与 release/设计器 submodule 306 文件零差异、docs/schema 与 release/tools/schema 一致、headers 805 PASS、最终哈希一致（`cef1629f1103ba507aa7b43dd38c1463` 等）、文档/requirements/history 状态与测试计数 14/77/54/30/38 一致、无旧哈希残留；README 全角括号已补齐；引擎项置 closed（待设计器 B1 复检与后续集成），设计器项保持 open 未改。
+
+## CR20261230003 ColorPicker 弹窗子树惰性构建未应用主题且内部标签固定默认灰
+
+### 现状
+
+- 设计器亮色主题验收：ColorPicker 展开后两个按钮与 Hex EditBox 仍为暗色默认样式，`#`/`R`/`G`/`B`/`A` 标签为默认灰（#DBDBDB），在浅色弹窗底上对比度不足。
+- 引擎只读核对 `src/ColorPicker.cpp`：
+  - 关闭态仅建 swatch+Label；`ensurePopupBuilt()` 在首次 `openPopup()` 时才创建 `Dialog`、按钮、Hex `EditBox`、预览块、`#/R/G/B/A` Label、Slider；该 Dialog 不进入 `popupPool/layoutPopupPool/layoutRootPool/menuPool`，创建/打开时不会触发主题应用；主题遍历仅在显式 `ApplyTheme`/刷新时遍历 bench 子树，首次打开时弹窗刚挂 bench 不会被即时主题化；
+  - `createHexInput()` 的 `#` Label 与 `createSliders()` 的 `R/G/B/A` Label 用 `ConstDef::DEFAULT_TEXT_NORMAL_COLOR` 硬编码；Slider track 在 `makeSlider()` 硬编码深色 `SColor(45,45,48)`；`Dialog` 按钮/EditBox 依赖主题 `button/edit-box` 规则但同样因懒构建未应用；
+  - `ColorPicker::recreatePopupContent()` 重建控件后也不重新套用主题；`popup-bg` 只设置 Dialog 背景。
+- 设计器侧已验证临时兜底：检测到已跟踪 ColorPicker `popup-visible=true` 时调用 `RefreshResponsiveTheme` 可把 Dialog/按钮/EditBox/标签/Slider 主题化；但每次依赖设计器轮询且仅覆盖设计器跟踪的实例，项目预览/其它宿主仍受影响。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-30 设计器提出（亮色主题视觉验收 + 只读源码核对）
+
+- 建议/接口（不改 ABI/JSON 形态）：
+  1. `ensurePopupBuilt()`/`recreatePopupContent()` 完成后、`openPopup()` 前/时对弹窗子树套用当前实例主题（等价于对该 Dialog 执行 `applyControl`/子树主题应用），包括按钮/EditBox/Label/Slider，且主题切换后已缓存弹窗在下次打开或应用时更新；
+  2. 内部 Label/Slider 使用主题可覆盖颜色（或创建后允许主题 `label`/`slider` 规则覆盖，不得硬编码默认灰阻断）；弹窗背景/边框/按钮正常响应 `dialog`/`button`/`edit-box`/`label`/`slider` 主题规则；圆形/矩形 Slider 保持视觉；
+  3. 补引擎测试/像素探针：暗/亮主题下首次打开与主题切换后再次打开 ColorPicker，按钮/Hex 输入框/`#`/`R/G/B/A` 文字/Slider 均按主题绘制，旧弹窗缓存不保留旧主题；既有 ColorPicker 焦点/确定取消/表达式测试不回归。
+- 验收：任意宿主应用主题后 ColorPicker 展开即可见亮/暗主题一致样式，无需宿主额外调用刷新；设计器同步后可移除弹窗轮询兜底。
+- 设计器侧：已上线 `DialogFocus::refreshOpenColorPickerPopups` 临时兜底并验证亮色弹窗像素转浅色；待引擎交付后移除。不修改引擎仓库、未提交/推送。
+- 状态：设计器项 open（兜底已上线，待引擎修复后移除并回归）；引擎项 open（待确认/实施/交付）。
+
+#### 2026-12-31 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261230003_ColorPicker_PopupTheme_Design.md` v1.0（只读核对 `src/ColorPicker.cpp:100-158,305-323,373-502`、`src/Dialog.cpp:584-600`、`src/ThemeStyle.cpp:544-607,806-816`、`layouts/designer_theme_light.json`）。
+- 根因：ColorPicker 弹窗首次 `openPopup()` 才创建 `Dialog(nullptr)` 并写死 `setContext(GET_CONTEXT)`，不在 bench/popup/layout/menu 池，首次构建/打开前无主题遍历；`recreatePopupContent()` 重建控件/按钮后也不重套主题；关闭期间主题切换后缓存弹窗打开不重刷；`#`/`R/G/B/A` Label 硬编码 `DEFAULT_TEXT_NORMAL_COLOR`，Slider track 硬编码深色 `(45,45,48)`；`ThemeRuntime::applyControl` 只单控件、`applyAll` 会清全局 `m_css*` 集合。
+- 设计结论：新增内部 `ThemeRuntime::applySubtree(Control* root)`（隔离/保存恢复 CSS 集合，clearThemeShadowStates + base/variant applySet + inheritPass + replayExplicit）；ColorPicker 记录 `m_popupThemeGeneration/m_popupThemeApplied/m_popupBGColorSet`，在 `recreatePopupContent()` 末尾强制 `applyPopupTheme(true)`、`openPopup()` 打开前按代际 `applyPopupTheme(false)`（打开中主题切换由 bench 遍历覆盖）；删除内部 `#`/`R/G/B/A` Label 默认灰硬编码（保留 Label 默认态/主题/inheritPass），移除 Slider track 深色硬编码（保留 R/G/B/A fill/thumb-border 兜底，`slider` 规则覆盖），`previewSwatch`/`PresetCell` 标记 `themeEligible=false` 保护颜色语义；`popup-bg`（显式/主题 `color-picker` 属性置 flag）优先于 `dialog` 背景，未设时用 `dialog` 主题背景/默认；不改 ABI/Binding/PropertyNames/schema。
+- 测试/文档计划：新增 `test_cr_colorpicker_popup_theme` 结构/像素探针（首次打开亮/暗、缓存关闭切主题再打开、打开中切主题、`recreatePopupContent` 重建、`popup-bg` 优先级、色块保持、三后端六组合、Binding 探针）；既有 ColorPicker 焦点/确定取消/表达式/回读测试回归；更新 colorpicker 手册与亮/暗弹窗对比截图/布局、设计文档/API 映射/README；发布同步后设计器移除 `DialogFocus::refreshOpenColorPickerPopups` 轮询兜底闭环。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.0 已输出，待独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 1 轮独立文档检视整改（设计 v1.1；待第 2 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 1 轮全新独立只读文档检视结论：有阻塞问题（布局显式 `popup-bg` 未采集且被主题覆盖）+ 非阻塞；已修改 `design/CR20261230003_ColorPicker_PopupTheme_Design.md` v1.1：①§4.4 增加显式覆盖补齐——`ThemeRuntime::captureExplicitFromJson` 直接颜色列表加入 `PropertyNames::kPopupBG`，`LayoutParser::parseColorPicker` 的 `popup-bg` 改走 `setColorProperty(kPopupBG,...)`，确保布局/API 显式 `popup-bg` 在主题 `color-picker { popup-bg }`/`dialog` 背景之上经 `replayExplicit` 保留；§6.1.4 补布局显式+主题 popup-bg+主题 dialog 竞争用例及另两组对照；§5 增加 `LayoutParser.cpp`/`ThemeStyle.cpp` 行；②主题缓存戳扩展为 runtime 指针+generation+activeMedia+variant（覆盖 `RefreshResponsiveTheme` 媒体条件变化与上下文切换）；③`m_closedSwatch` 一并 `setThemeEligible(false)`；④补全 designer_theme_light 规则行号（label/button/edit-box/slider/dialog/color-picker）、测试访问定稿 `ColorPickerTestAccess` 测试友元（沿用 `EditBoxTestAccess` 模式，不新增公共 API/导出符号）；⑤修订记录同步。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.1 已吸收第 1 轮独立文档检视整改，待第 2 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 2 轮独立文档检视整改（设计 v1.2；待第 3 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 2 轮全新独立只读文档检视结论：有阻塞问题（弹窗打开期间切换主题时 `dialog` 背景覆盖 `popup-bg` + 非阻塞）；已修改设计 v1.2：§4.4 定稿将 `m_popupBGColor` 登记为内部 Dialog 的 ThemeRuntime 内部显式背景覆盖（新增内部 `setInternalExplicitColor/eraseExplicit`），`setPopupBGColor`/`ensurePopupBuilt`/`applyPopupTheme` 同步登记，Dialog `replayExplicit` 在 `dialog` 规则后回写，ColorPicker 析构清理；§4.5/§6.1.4/§6.2.3 增加打开态切主题三子例测试（布局显式/主题 popup-bg/无 popup-bg 仅 dialog）与像素断言；§2 行号修正 `105-138`/`140-156`；§4.2/§5 同步。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.2 已吸收第 2 轮独立文档检视整改，待第 3 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 3 轮独立文档检视整改（设计 v1.3；待第 4 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视结论：有阻塞问题（全局过期占位行；本 CR 第 2 轮阻塞经源码可行性核对通过，另非阻塞建议）；已修改设计 v1.3：删除过期占位行；§2 行号修正 Dialog `recreateButtons` `579-595`、`createHexInput` `373-426`、`createSliders` `428-504`；§4.4 析构清理条件明确为 `m_dialog && m_dialog->getContext() && m_dialog->getContext()->themeRuntime` 判断后再 `eraseExplicit(m_dialog.get())`。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.3 已吸收第 3 轮独立文档检视整改，待第 4 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 4 轮独立文档检视整改（设计 v1.4；待第 5 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 4 轮全新独立只读文档检视结论：有阻塞问题（2 项全局/其他文档阻塞，本 CR 无阻塞，另非阻塞：§11 第 3 轮记录缩进层级）；已修改设计 v1.4：§11 第 3 轮记录提升为顶层条目；第 2/3 轮阻塞与行号/析构清理复核通过。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.4 已吸收第 4 轮独立文档检视整改，待第 5 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 5 轮独立文档检视通过（设计 v1.5；待设计器与用户评审；未实施）
+
+- 第 5 轮全新独立只读文档检视结论：**通过（无阻塞）**；第 4 轮两项阻塞（CR31001 §11 缺第 3 轮记录、CR30004 打开态切主题 ContextMenu popup 边框/背景重开）均闭环，其余文档/镜像/格式一致；非阻塞文字澄清已顺手同步（CR30002 回调补 `fromTheme`、CR31001 缓存/辅助声明 protected/统一 flush 后 sync）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.5 已通过第 5 轮独立文档检视（无阻塞），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审修订（设计 v1.6；待设计器快速确认复核与用户评审；未实施）
+
+- 设计器评审意见（`Temp/CR20261230001-004_31001_设计评审意见.md`）：需修订（1 阻塞：`popup-bg` 布局显式对象 `{r,g,b,a}` 未被 `captureExplicitFromJson` 采集；待确认项 Q1 建议保留 Slider 深色 track 兜底；Q2–Q4 接受）。
+- 已修订 `design/CR20261230003_ColorPicker_PopupTheme_Design.md` v1.6：`captureExplicitFromJson` 与 CR30001 共用严格解析/显式采集辅助，支持 `popup-bg` 字符串（`#RGB`/`#RRGGBB`/`#RRGGBBAA`）与 `{r,g,b,a}` 对象；`LayoutParser::parseColorPicker` 走统一严格解析；§4.4/§6.1.4/§6.2 补对象形式显式 + 主题竞争/打开态切主题断言；Q1 改为保留 Slider 原始深色 track 兜底（主题可覆盖、无主题外观零变化）；Q2–Q4 记录接受；ColorPicker 内部控件本批不纳入内嵌部件（登记 CR30002 §2.5 审计与手册说明，后续独立 CR）；共享 ThemeRuntime 统一实现；批次 PropertyNames 805（本 CR 不改键）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订，待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审后第 1 轮独立文档检视（设计 v1.6；待第 2 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 1 轮全新独立只读文档检视（针对设计器评审修订版）结论：**通过（无阻塞）**；无阻塞级事实错误或内部矛盾；5 项非阻塞事实/笔误已在本轮同版本修正（CR30002/CR31001 主题 class 选择器 `scrollbar.codeeditor-scrollbar`→`scroll-bar.codeeditor-scrollbar`；CR30002 `现实无`→`现状无`；CR31001 `角落属性`→`圆角属性`；CR30003 设计器主题行号 `color-picker:144-146`/`dialog:205-207` 与 §6.2.5 对象形式像素说明）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订并完成第 1 轮独立文档检视非阻塞修正，待第 2 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 2 轮独立文档检视（设计 v1.6；待第 3 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 2 轮全新独立只读文档检视（针对设计器评审修订版修正）结论：**通过（无阻塞）**；设计器评审要求与第 1 轮修正均已核对通过；CR30002 另指出 2 处编辑/版本引用残留（§3.1 `SetFloat("thickness"/"thickness")` 重复键、§2.2 `见 v2.4 审计`），已在同版本修正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已通过第 2 轮独立文档检视复核（无阻塞）并完成两处笔误修正，待第 3 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 3 轮独立文档检视通过（设计 v1.6；待设计器快速确认复核与用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视（针对设计器评审修订版及其修正）结论：**通过（无问题）**；设计器评审意见及第八/九节最终方向全部落实，无阻塞级事实错误、内部矛盾或版本/状态/记录不一致；可提交设计器快速确认与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订并通过设计器评审后第 3 轮独立文档检视（无问题），待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器快速确认复核通过（设计 v1.6；待用户评审；未实施）
+
+- 设计器快速确认复核（`Temp/CR20261230001-004_31001_设计评审意见.md` §十）：结论 **通过（无阻塞）**；5 份修订版设计文档及 requirements/history 符合评审意见（CR30001 #RGB/Builder/四主题/805；CR30002 B+D7+D4/移除宿主旧键与 2 常量/part-scroll-bar 单键/全量审计/迁移/snapshot；CR30003 popup-bg 对象显式/保留 Slider track/后续 CR；CR30004 共享 ThemeRuntime；CR31001 §4.6 合并契约/批次 805）；可提交用户评审后启动实施。
+- 状态：设计器项 open（快速确认已通过，待引擎交付后按既定计划联调/移除兜底/更新主题与 D7 部件行/迁移脚本）；引擎项 open（设计 v1.6 设计器快速确认复核通过（无阻塞），待用户评审；未实施）。
+
+#### 2027-01-01 设计器复检/集成闭环
+
+- 引擎交付只读复检通过：`applySubtree` 主题应用/缓存戳覆盖首次打开、主题切换、重建与缓存弹窗；内部 Label/Slider 主题可覆盖；release/submodule 一致；详见 `Temp/CR20261230001-004_31001_引擎代码检视意见.md` §六。
+- 设计器：移除 `DialogFocus` 的弹窗主题代际/轮询 API（`colorPickerPopupThemeGeneration`/`invalidateColorPickerPopupThemes`/`refreshOpenColorPickerPopups`）与 CanvasPane `TickLayout` 调用；`auto=2` 主题视觉断言改为首次打开 ColorPicker 弹窗即由引擎完成主题化（弹窗暗色默认底像素 0，无设计器补刷调用）；`DialogFocus` 的 ColorPicker 句柄跟踪与关闭后隐藏 hex 焦点守卫保留。
+- 验证：Debug/Release 构建零警告；`auto=2` **1736/0**；`auto=1/3` 通过。
+- 状态：设计器项 closed；引擎项以引擎仓库 `requirements/UICornerstone_配合修改清单_2026-12.md` 为准（已 closed），本清单不代改引擎项。
+
+### CR状态
+
+#### 设计器：closed（2027-01-01 弹窗轮询兜底已移除，首次打开主题断言通过）
+#### 2027-01-01 引擎实施/测试/文档/schema/发布/子模块同步（用户已批准实施；已完成实施/验证/发布与三轮独立代码检视闭环）
+
+- 按设计 v1.6 实施 CR30003：ThemeRuntime 共享 `applySubtree`/`isApplyingThemeRule`/`setInternalExplicitColor`/`eraseExplicit`；captureExplicitFromJson 增 popup-bg 严格字符串/对象；LayoutParser popup-bg strict + setColorProperty；ColorPicker 缓存戳 runtime/generation/activeMedia/variant、`applyPopupTheme`（recreate/open）与内部 dialog 显式背景覆盖（析构清理）；移 Label 默认灰、保留 Slider 深色 track 兜底、色块 themeEligible=false；新增 `test_cr_colorpicker_popup_theme` 30/30、布局/截图 light/dark 与探针布局；手册/声明式附录同步；既有 ColorPicker 读回/rebuild/焦点回归通过。
+- 状态：设计器项 open（原状态未改）；引擎项 closed（设计器检视 B1 已修复并补回归测试，非阻塞建议已处置；第 4 轮通过（无阻塞）、第 5 轮独立代码检视通过（无问题）；实施/验证/文档/schema/发布/子模块同步与独立代码检视闭环完成，待设计器 B1 复检与后续集成；设计器项保持 open 未改）。
+
+#### 引擎：closed（2027-01-01 实施/验证/发布/子模块同步完成；第 1~5 轮独立代码检视通过，设计器检视 B1 已修复并补测（embedded 77/77、menu 38/38）、非阻塞建议已处置；最终 Release DLL md5 `cef1629f1103ba507aa7b43dd38c1463`；待设计器 B1 复检与后续集成；设计器项保持 open）
+
+- 2027-01-01 独立代码检视第 1 轮（全新只读会话）：**通过（无阻塞）**；F1 严格颜色统一；F5 `test_cr_colorpicker_popup_theme` 30/30（新增打开态 dialog-only 切主题/主题-only popup-bg）；F6 内部设计文档同步。修复后复测：tools ctest Debug/Release 84/84、SDL3 Debug 全量回归 105 OK / 0 FAILED；`make_release` 重建三后端并同步 `release/`/子模块，headers PASS 805，DLL md5 一致 `cef1629f1103ba507aa7b43dd38c1463`。引擎项保持 open 待第 2 轮全新独立只读会话复核；设计器项保持 open 未改。
+
+- 2027-01-01 独立代码检视第 2 轮（全新只读会话）：**通过（无阻塞）**；确认 F1–F7 整改、测试/文档/发布同步（306 文件零差异、headers 805 PASS、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、docs/release docs 199 文件一致）符合事实；非阻塞建议 4 项已处置（requirements 状态标题统一、README 计数分隔符、`StrictColor.h` 显式 `<cstdio>` 并重建 Release 验证、`make_release` 既有批处理回显噪声记录）；引擎项保持 open 待第 3 轮全新独立只读会话最终复核。
+- 2027-01-01 独立代码检视第 3 轮（全新只读会话最终复核）：**通过（无问题）**；确认第 2 轮 4 项非阻塞建议全部落实、`StrictColor.h` 修改后 `make_release` clean rebuild 并重同步、最终 Release 哈希与同步一致（release/子模块 306 文件零差异、headers 805 PASS、docs/release docs 199 文件一致、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`）、tools schema 一致、回归日志 105 OK / 0 FAILED、文档/requirements/history 记录一致且无 `5fb` 旧哈希残留；引擎项置 closed，设计器项保持 open 未改。
+
+- 2027-01-01 设计器代码检视（`CornerstoneDesigner/Temp/CR20261230001-004_31001_引擎代码检视意见.md`）：结论 1 阻塞（CR20261230002 B1）+ 非阻塞建议；引擎已修复 B1（ListView 滚轮 `vMax/hMax` 改用滚动条 max 与 `rangeV/rangeH` 一致）并补 6 组滚轮边界回归（`test_cr_embedded_scrollbar` 77/77）；ComboBox 重建偏移仅打开态保留（关闭重开重置 0）；ThemeStyle `applySubtree` 异常安全恢复；ListView 行子控件越出数据视口/滚动条带整体隐藏（跨表头边界由数据区裁剪显示）已文档化；Menu 补隐藏 contextMenu/menuPool 游离 MenuItem/applyControl 结构用例（38/38）；ColorPicker/Menu 自动像素探针以实际引擎截图手工验证替代并登记后续；README/文档计数同步；全量回归 105 OK / 0 FAILED、tools ctest 84/84；`make_release` 重建并同步 `release/`/子模块，最终 DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、headers 805 PASS、release/子模块 306 文件零差异；引擎项 open 待第 4 轮全新独立只读会话复核与设计器复检（设计器项保持 open 未改）。
+
+- 2027-01-01 独立代码检视第 4 轮（全新只读会话）：**通过（无阻塞）**；确认 B1 修复（ListView 滚轮取滚动条 max 与 rangeV/rangeH 一致）与 6 组滚轮边界回归有效（旧实现会失败）、非阻塞项处置落实、测试计数 77/77 与 38/38、发布同步/headers/docs 一致；2 项文档措辞/编号建议已修正（ListView 行子控件越出数据视口/滚动条带整体隐藏精确表述；CR30002 `#4 ComboBox` 编号），同步 release/docs 与设计器 submodule docs；引擎项保持 open 待第 5 轮全新独立只读会话复核与设计器复检。
+
+- 2027-01-01 独立代码检视第 5 轮（全新只读会话最终复核）：**通过（无阻塞问题）**；确认 2 项文档措辞/编号修正准确、docs/release docs 199 文件与 release/设计器 submodule 306 文件零差异、docs/schema 与 release/tools/schema 一致、headers 805 PASS、最终哈希一致（`cef1629f1103ba507aa7b43dd38c1463` 等）、文档/requirements/history 状态与测试计数 14/77/54/30/38 一致、无旧哈希残留；README 全角括号已补齐；引擎项置 closed（待设计器 B1 复检与后续集成），设计器项保持 open 未改。
+
+## CR20261230004 MenuPanel 子菜单未继承主题/颜色，菜单主面板亮色时子菜单仍为暗色默认
+
+### 现状
+
+- 设计器亮色主题验收：主菜单/最近文件二级子菜单弹出时，主菜单面板为亮色而子菜单（`最近文件` 动态面板）仍为深色默认背景/文字，与亮色主题不一致；ContextMenu/MenuBar 嵌套子菜单在项目预览同样受影响。
+- 引擎只读核对 `src/Menu.cpp`：
+  - `MenuPanel::setColorProperty()` 只改当前面板成员，不向 `m_items` 中的 `subMenu` 传播；`MenuBar::applyStateToPanel()/setColorProperty()` 只传播到顶层 `m_entries[].panel`，不到子菜单；
+  - `ThemeRuntime::applyAll(bench)` 沿 `ControlImpl::getChildren()` 遍历，但 `MenuPanel::m_items`（及子菜单 `MenuItem::m_subMenu`）不在 `m_children` 中；菜单关闭时子菜单更不在 bench 子树；引擎在菜单打开时也不重新应用主题；`MenuPanel` 自身 `/menu-panel` 主题规则仅在该面板位于遍历树时生效；
+  - 设计器主菜单 `recentMenu` 子菜单经 C API 创建并 `MenuItemSetSubMenu` 后脱离 `menuPool`，既不挂 bench 也不入 `menuPool`，因此主题应用完全不可达；设计器已临时 `styleRecentMenuPanel` 显式设色兜底，但项目预览/LayoutParser 嵌套子菜单仍暗色。
+- 另：子菜单 `MenuPanel` 默认背景 `MenuColors::PANEL_BG`（37,37,38）、文字 `204,204,204`、hover `9,71,113`，在亮色主题下与主菜单割裂；菜单项快捷键/箭头色亦为固定常量，未随主题。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-30 设计器提出（亮色主题视觉验收 + 只读源码核对）
+
+- 建议/接口（不改 ABI/JSON 形态）：
+  1. `MenuPanel` 颜色属性（背景/边框/文字/hover/disabled/item 级）变更时递归传播到子菜单面板（含 `m_items[].m_subMenu`），`MenuBar` 状态/字体/缩放/主题传播覆盖嵌套子菜单；
+  2. 主题应用（`applyThemeAllRoots`/`applyControl`）覆盖 MenuPanel 的 `m_items` 与子菜单/菜单项（或弹出打开时对链上子菜单套用当前主题），使 `menu-panel` / `menu-panel:hover` 等规则对子菜单及菜单项生效；菜单项快捷键/箭头色支持随主题/面板文字色派生或可配；
+  3. 补引擎测试/像素探针：亮色主题下打开 MenuBar 顶层菜单并悬停展开子菜单、ContextMenu 子菜单、主题运行时切换后已缓存子菜单，背景/边框/文字/hover/快捷键均亮色可读；暗色不回归；菜单尺寸/命中/事件不回归。
+- 验收：主菜单与其子菜单在亮/暗主题下同套样式，无暗色子菜单残留；设计器同步后可移除 `styleRecentMenuPanel` 显式兜底。
+- 设计器侧：已临时对最近文件子菜单显式套用设计器调色板并随主题切换刷新（`styleRecentMenuPanel`），主应用验收可见修复；其余嵌套子菜单待引擎根修。不修改引擎仓库、未提交/推送。
+- 状态：设计器项 open（主应用兜底已上线，待引擎修复后移除并回归）；引擎项 open（待确认/实施/交付）。
+
+#### 2026-12-31 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261230004_MenuPanel_SubMenuTheme_Design.md` v1.0（只读核对 `src/Menu.cpp`、`include/Menu.h`、`src/ThemeStyle.cpp`、`src/UICornerstoneAPI.cpp:1828-1864,2311-2415`、`src/LayoutParser.cpp:2386-2388`）。
+- 根因：`MenuPanel::m_items` 与 `MenuItem::m_subMenu` 不在 `ControlImpl::m_children`，`ThemeRuntime` 全部遍历只走 `getChildren()`（`MenuBar` 的 `m_entries[].panel` 也不在 children），导致 menu-panel/menu-bar/items/子菜单主题不可达；`MenuPanel` 颜色/字体/行高比/阴影 setter 不向子菜单传播，`MenuBar` 仅传播顶层 entry panel；动态 C API 子菜单经 `menuPoolTake` 脱离池且未挂 bench，完全脱离主题根；`MenuItem::draw` 快捷键/箭头/勾选色使用 `MenuColors::SHORTCUT_TEXT/ARROW_COLOR/ITEM_TEXT` 固定常量。
+- 设计结论：在 `ThemeStyle.cpp` 增加菜单感知遍历辅助（普通 children + MenuBar entries + MenuPanel items/子菜单，visited 去重）用于 clearThemeShadowStates/applySet/inheritPass/clearOverrides/evaluateConditions 及 CR30003 共享 `applySubtree`；`MenuPanel` 面板级颜色/StateColor/字体/字号/行高比/阴影/box-shadow/边框可见性 setter 递归传播到后代子菜单，item 级颜色按目标 id 本地及后代同 id 项递归应用；`MenuItem::setSubMenu`/`MenuPanel::addItem` 挂接时按“先主题 applySubtree、后继承父面板当前面板级样式快照”处理，覆盖 LayoutParser 嵌套与 C API 主题后动态子菜单；`MenuItem::draw` 快捷键按 `mix(itemColor,bgColor,0.425)` 派生、箭头/勾选取 item 当前态文本色（无面板回退常量），不新增键/schema；不改尺寸/命中/事件语义。
+- 测试/文档计划：新增 `test_cr_menu_submenu_theme` 结构/像素探针（MenuBar 顶层+子菜单亮暗、ContextMenu 子菜单、主题已应用后动态创建 recent submenu、关闭缓存子菜单切换主题/再打开、快捷键/箭头/勾选/禁用/hover 可读、尺寸/命中回归；六组合+Binding）；既有 menu/contextmenu 测试回归；更新 menu/contextmenu 手册、亮暗子菜单截图/布局、设计文档/README；发布同步后设计器移除 `styleRecentMenuPanel` 兜底闭环。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.0 已输出，待独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 1 轮独立文档检视整改（设计 v1.1；待第 2 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 1 轮全新独立只读文档检视结论：有阻塞问题（3 阻塞 + 非阻塞）；已修改 `design/CR20261230004_MenuPanel_SubMenuTheme_Design.md` v1.1：①§4.1 `forEachThemeChild` 增加 `MenuItem*` 分支（`getSubMenu()`）并补 `menuPool` 中游离 MenuItem 已 setSubMenu 未 addItem 的遍历测试；②`ThemeRuntime::applyControl` 对 MenuBar/MenuPanel/MenuItem 根覆盖菜单逻辑树（visited 去重，逐节点 clearThemeShadowStates+base/variant applyOne+replayExplicit），普通控件保持单控件语义；§6.1.3/§8 补 `applyControl`/`SetString(classes/theme-role)` 路径测试；③§4.4 `MenuItem::draw` 派生背景补 item 显式 normal/hover 背景（disabled > hovered(hover 显式 > normal 显式 > 面板 hover) > normal(显式 > 面板)），新增 `MenuPanel::getItemBackgroundColor()/getItemHoverBgColor()`；④§4.2 定稿 item 级本地命中/返回 0 语义与后代同 id 递归、字体/行高比同值也下发子级、阴影/边框传播；§4.3 定稿继承快照复制+整链递归+末尾刷新并更正 LayoutParser 解析期 context 为空故 applySubtree no-op 的事实；⑤§4.5/§6.2 明确独立 `type:"context-menu"` 嵌套 items 不支持（`LayoutParser.cpp:3457`），测试/截图走 C++/C API 或控件级 `contextMenu` 属性；明确暗色 normal 基线保持、hover 快捷键按派生更新基线；⑥修正 MenuColors 行号 `src/Menu.cpp:16-36`、属性读回笔误、补 `testing_scripts/shot_layouts/README.md` 登记；⑦修订记录同步。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.1 已吸收第 1 轮独立文档检视整改，待第 2 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 2 轮独立文档检视整改（设计 v1.2；待第 3 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 2 轮全新独立只读文档检视结论：有阻塞问题（2 阻塞 + 非阻塞）；已修改设计 v1.2：①§4.4 派生背景改为与 `MenuPanel::draw`（`src/Menu.cpp:1105-1125`）严格一致：disabled > hovered(显式 hover > 面板 hover，normal 显式被 hover 覆盖) > normal(显式 normal > 面板 normal)，同步边界表/测试；②新增 §4.5 ContextMenu/控件级 contextMenu 主题可达性：`forEachThemeChild` 对所有 ControlImpl 追加 `getContextMenu()`（拥有/有效绑定）覆盖隐藏期控件级 contextMenu；独立 C++ ContextMenu 在 `ContextMenu::show()` 经私有主题缓存戳 `applyThemeIfStale()` 调 `applySubtree(this)`（`Popup::open`+`applyChromeSuppression` 后、二次 recalc 前），纳入 `include/ContextMenu.h`/`src/ContextMenu.cpp` 改动清单与测试；③§4.2 补 MenuBar `setFontSize/setItemHeightRatio/setEnumProperty(kFont)` 同值仍下发顶层 panel 再递归与测试；④修正 §1.2 验收“子菜单”笔误与章节引用。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.2 已吸收第 2 轮独立文档检视整改，待第 3 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 3 轮独立文档检视整改（设计 v1.3；待第 4 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视结论：有阻塞问题（1 本 CR 阻塞 + 全局过期占位行 + 非阻塞）；已修改设计 v1.3：①§4.5 第 2 点修正 `ContextMenu::show()` 顺序为 `Popup::open()` → `applyThemeIfStale()` → `applyChromeSuppression()` → 二次 `recalculateSize()`——因 ContextMenu `control-type="popup"` 主题 `popup` 规则会重开 `border-visible:true`/background，若主题在 chrome 抑制之后应用会形成 Popup 方框 + MenuPanel 圆角边框双框线；§5 `ContextMenu.cpp` 行同步，§6.1.3/§6.2.2 增加外层 `transparent=true`/`borderVisible=false`/无 Popup 方框像素断言；②§4.5 第 1/2 点统一“隐藏期已主题化，show 最多幂等重放一次”措辞；③删除过期占位行；第 2 轮两项阻塞复核通过（派生背景优先级/MenuBar 同值下发/ContextMenu 可达性结构成立）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.3 已吸收第 3 轮独立文档检视整改，待第 4 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 4 轮独立文档检视整改（设计 v1.4；待第 5 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 4 轮全新独立只读文档检视结论：有阻塞问题（本 CR 打开态切主题时 bench 遍历对 ContextMenu 自身应用 `popup { border-visible:true }`/background 重开 Popup 边框/非透明背景与 §4.5 第 3 点及测试承诺矛盾；另一阻塞为 CR31001 §11 缺第 3 轮记录；非阻塞：§4.5 第 1 点措辞、§11 记录层级）；已修改设计 v1.4：§4.5 第 3 点新增打开态 chrome 强制抑制——ContextMenu 覆写既有虚接口 `setTransparent`/`setBorderVisible`/`setShowFocusRing` 强制 true/false/false（仅覆写既有虚槽，不新增 API/ABI 槽）并在 `setBoolProperty` 拦截 `kTransparent`/`kBorderVisible`/`kShowFocusRing` 键，`background` 启用透明被虚覆写强制回 true，边框/焦点绘制关闭；§5 ContextMenu 行同步；§6.1.3(d)/§6.2.2(d) 增打开态切主题 flags/像素无双框线断言；§4.5 第 1 点统一“隐藏期已主题化，show 最多幂等重放一次”措辞；§11 第 3 轮记录改顶层条目。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.4 已吸收第 4 轮独立文档检视整改，待第 5 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 5 轮独立文档检视通过（设计 v1.5；待设计器与用户评审；未实施）
+
+- 第 5 轮全新独立只读文档检视结论：**通过（无阻塞）**；第 4 轮两项阻塞（CR31001 §11 缺第 3 轮记录、CR30004 打开态切主题 ContextMenu popup 边框/背景重开）均闭环，其余文档/镜像/格式一致；非阻塞文字澄清已顺手同步（CR30002 回调补 `fromTheme`、CR31001 缓存/辅助声明 protected/统一 flush 后 sync）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.5 已通过第 5 轮独立文档检视（无阻塞），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审通过修订（设计 v1.6；待设计器快速确认复核与用户评审；未实施）
+
+- 设计器评审意见（`Temp/CR20261230001-004_31001_设计评审意见.md`）：**通过（无阻塞；待确认项可接受）**；非阻塞要求共享 `applySubtree`/菜单感知遍历与 CR30002/30003 统一签名/visited/clearThemeShadowStates 行为，并统一批次 PropertyNames 805。
+- 已修订 `design/CR20261230004_MenuPanel_SubMenuTheme_Design.md` v1.6：§4.1/§5/§6.1/§9 记录共享 ThemeRuntime 统一实现口径（同一 `ThemeStyle.cpp`、同一签名/visited/clearThemeShadowStates/CSS 集合隔离/replay 语义）；§9 记录设计器接受的待确认项答复；全文档 PropertyNames/headers 计数统一为批次最终 805（本 CR 不改键）；头部/§10/§11 记录评审结论。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审通过意见修订，待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审后第 1 轮独立文档检视（设计 v1.6；待第 2 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 1 轮全新独立只读文档检视（针对设计器评审修订版）结论：**通过（无阻塞）**；无阻塞级事实错误或内部矛盾；5 项非阻塞事实/笔误已在本轮同版本修正（CR30002/CR31001 主题 class 选择器 `scrollbar.codeeditor-scrollbar`→`scroll-bar.codeeditor-scrollbar`；CR30002 `现实无`→`现状无`；CR31001 `角落属性`→`圆角属性`；CR30003 设计器主题行号 `color-picker:144-146`/`dialog:205-207` 与 §6.2.5 对象形式像素说明）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订并完成第 1 轮独立文档检视非阻塞修正，待第 2 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 2 轮独立文档检视（设计 v1.6；待第 3 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 2 轮全新独立只读文档检视（针对设计器评审修订版修正）结论：**通过（无阻塞）**；设计器评审要求与第 1 轮修正均已核对通过；CR30002 另指出 2 处编辑/版本引用残留（§3.1 `SetFloat("thickness"/"thickness")` 重复键、§2.2 `见 v2.4 审计`），已在同版本修正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已通过第 2 轮独立文档检视复核（无阻塞）并完成两处笔误修正，待第 3 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 3 轮独立文档检视通过（设计 v1.6；待设计器快速确认复核与用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视（针对设计器评审修订版及其修正）结论：**通过（无问题）**；设计器评审意见及第八/九节最终方向全部落实，无阻塞级事实错误、内部矛盾或版本/状态/记录不一致；可提交设计器快速确认与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订并通过设计器评审后第 3 轮独立文档检视（无问题），待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器快速确认复核通过（设计 v1.6；待用户评审；未实施）
+
+- 设计器快速确认复核（`Temp/CR20261230001-004_31001_设计评审意见.md` §十）：结论 **通过（无阻塞）**；5 份修订版设计文档及 requirements/history 符合评审意见（CR30001 #RGB/Builder/四主题/805；CR30002 B+D7+D4/移除宿主旧键与 2 常量/part-scroll-bar 单键/全量审计/迁移/snapshot；CR30003 popup-bg 对象显式/保留 Slider track/后续 CR；CR30004 共享 ThemeRuntime；CR31001 §4.6 合并契约/批次 805）；可提交用户评审后启动实施。
+- 状态：设计器项 open（快速确认已通过，待引擎交付后按既定计划联调/移除兜底/更新主题与 D7 部件行/迁移脚本）；引擎项 open（设计 v1.6 设计器快速确认复核通过（无阻塞），待用户评审；未实施）。
+
+#### 2027-01-01 设计器复检/集成闭环
+
+- 引擎交付只读复检通过：MenuPanel/MenuBar/ContextMenu 菜单项与子菜单递归主题/颜色传播及打开态应用；Menu 专项 38/38（含隐藏 contextMenu、`menuPool` 游离 MenuItem、`applyControl` 路径）；详见 `Temp/CR20261230001-004_31001_引擎代码检视意见.md` §六。
+- 设计器：移除 `App::styleRecentMenuPanel` 及 `App.h` 声明/主题切换/刷新调用；`auto=2` 主题视觉断言中 ComboBox 下拉滚动条首次打开即由引擎按主题着色且主条厚度 8px（移除 `RefreshOpenComboBoxScrollbars` 显式刷新调用）；最近文件子菜单与嵌套菜单由引擎继承主题。
+- 验证：Debug/Release 构建零警告；`auto=2` **1736/0**；`auto=1/3` 通过。
+- 状态：设计器项 closed；引擎项以引擎仓库 `requirements/UICornerstone_配合修改清单_2026-12.md` 为准（已 closed），本清单不代改引擎项。
+
+### CR状态
+
+#### 设计器：closed（2027-01-01 最近文件子菜单显式配色与 ComboBox 滚动条兜底已移除并通过回归）
+#### 2027-01-01 引擎实施/测试/文档/schema/发布/子模块同步（用户已批准实施；已完成实施/验证/发布与三轮独立代码检视闭环）
+
+- 按设计 v1.6 实施 CR30004：ThemeRuntime 统一 `forEachThemeChild`（children+ContextMenu+MenuBar entries/MenuPanel items/submenus/MenuItem submenu）与 visited 覆盖 clearThemeShadowStates/applySet/inheritPass/clearOverrides/evaluateConditions；菜单根 applyControl→applySubtree；MenuPanel 全量递归属性/item-id 递归/挂接主题+父样式快照继承/同值重同步；MenuBar 同值下发；MenuItem 派生色（shortcut mix 0.425、arrow/check=itemColor、背景优先级与绘制一致）；MenuPanel 只读 getter；ContextMenu 缓存戳/show 顺序/chrome 虚接口与 setBool 拦截；新增 `test_cr_menu_submenu_theme` 35/35、布局/截图 light/dark；手册/README/API 映射同步；ContextMenu 既有回归通过。
+- 状态：设计器项 open（原状态未改）；引擎项 closed（设计器检视 B1 已修复并补回归测试，非阻塞建议已处置；第 4 轮通过（无阻塞）、第 5 轮独立代码检视通过（无问题）；实施/验证/文档/schema/发布/子模块同步与独立代码检视闭环完成，待设计器 B1 复检与后续集成；设计器项保持 open 未改）。
+
+#### 引擎：closed（2027-01-01 实施/验证/发布/子模块同步完成；第 1~5 轮独立代码检视通过，设计器检视 B1 已修复并补测（embedded 77/77、menu 38/38）、非阻塞建议已处置；最终 Release DLL md5 `cef1629f1103ba507aa7b43dd38c1463`；待设计器 B1 复检与后续集成；设计器项保持 open）
+
+- 2027-01-01 独立代码检视第 1 轮（全新只读会话）：**通过（无阻塞）**；F4 MenuPanel/MenuBar 主题 font-size 与 inheritPass 补齐；F5 `test_cr_menu_submenu_theme` 35/35（主题字号递归/LayoutParser 嵌套菜单）；F6 内部菜单设计文档同步。修复后复测：tools ctest Debug/Release 84/84、SDL3 Debug 全量回归 105 OK / 0 FAILED；`make_release` 重建三后端并同步 `release/`/子模块，headers PASS 805，DLL md5 一致 `cef1629f1103ba507aa7b43dd38c1463`。引擎项保持 open 待第 2 轮全新独立只读会话复核；设计器项保持 open 未改。
+
+- 2027-01-01 独立代码检视第 2 轮（全新只读会话）：**通过（无阻塞）**；确认 F1–F7 整改、测试/文档/发布同步（306 文件零差异、headers 805 PASS、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、docs/release docs 199 文件一致）符合事实；非阻塞建议 4 项已处置（requirements 状态标题统一、README 计数分隔符、`StrictColor.h` 显式 `<cstdio>` 并重建 Release 验证、`make_release` 既有批处理回显噪声记录）；引擎项保持 open 待第 3 轮全新独立只读会话最终复核。
+- 2027-01-01 独立代码检视第 3 轮（全新只读会话最终复核）：**通过（无问题）**；确认第 2 轮 4 项非阻塞建议全部落实、`StrictColor.h` 修改后 `make_release` clean rebuild 并重同步、最终 Release 哈希与同步一致（release/子模块 306 文件零差异、headers 805 PASS、docs/release docs 199 文件一致、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`）、tools schema 一致、回归日志 105 OK / 0 FAILED、文档/requirements/history 记录一致且无 `5fb` 旧哈希残留；引擎项置 closed，设计器项保持 open 未改。
+
+- 2027-01-01 设计器代码检视（`CornerstoneDesigner/Temp/CR20261230001-004_31001_引擎代码检视意见.md`）：结论 1 阻塞（CR20261230002 B1）+ 非阻塞建议；引擎已修复 B1（ListView 滚轮 `vMax/hMax` 改用滚动条 max 与 `rangeV/rangeH` 一致）并补 6 组滚轮边界回归（`test_cr_embedded_scrollbar` 77/77）；ComboBox 重建偏移仅打开态保留（关闭重开重置 0）；ThemeStyle `applySubtree` 异常安全恢复；ListView 行子控件越出数据视口/滚动条带整体隐藏（跨表头边界由数据区裁剪显示）已文档化；Menu 补隐藏 contextMenu/menuPool 游离 MenuItem/applyControl 结构用例（38/38）；ColorPicker/Menu 自动像素探针以实际引擎截图手工验证替代并登记后续；README/文档计数同步；全量回归 105 OK / 0 FAILED、tools ctest 84/84；`make_release` 重建并同步 `release/`/子模块，最终 DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、headers 805 PASS、release/子模块 306 文件零差异；引擎项 open 待第 4 轮全新独立只读会话复核与设计器复检（设计器项保持 open 未改）。
+
+- 2027-01-01 独立代码检视第 4 轮（全新只读会话）：**通过（无阻塞）**；确认 B1 修复（ListView 滚轮取滚动条 max 与 rangeV/rangeH 一致）与 6 组滚轮边界回归有效（旧实现会失败）、非阻塞项处置落实、测试计数 77/77 与 38/38、发布同步/headers/docs 一致；2 项文档措辞/编号建议已修正（ListView 行子控件越出数据视口/滚动条带整体隐藏精确表述；CR30002 `#4 ComboBox` 编号），同步 release/docs 与设计器 submodule docs；引擎项保持 open 待第 5 轮全新独立只读会话复核与设计器复检。
+
+- 2027-01-01 独立代码检视第 5 轮（全新只读会话最终复核）：**通过（无阻塞问题）**；确认 2 项文档措辞/编号修正准确、docs/release docs 199 文件与 release/设计器 submodule 306 文件零差异、docs/schema 与 release/tools/schema 一致、headers 805 PASS、最终哈希一致（`cef1629f1103ba507aa7b43dd38c1463` 等）、文档/requirements/history 状态与测试计数 14/77/54/30/38 一致、无旧哈希残留；README 全角括号已补齐；引擎项置 closed（待设计器 B1 复检与后续集成），设计器项保持 open 未改。
+
+## CR20261231001 TextArea/CodeEditor 大圆角时内建滚动条越出圆角边框
+
+### 现状
+
+- 用户反馈：TextArea 设置较大圆角后，背景/边框已按圆角绘制，但内建滚动条仍按完整矩形边贴边绘制，在边角处越过圆角轮廓（视觉上冲出边框圆角区域）。
+- 引擎只读源码核对：
+  - `TextArea::updateVScrollBar()`（`src/TextArea.cpp:238-303`）将竖条放在 `x=rect.width-vThickness, y=0, h=rect.height-(hVisible?hThickness:0)`；`TextArea::updateHScrollBar()`（`src/TextArea.cpp:305-380`）将横条放在 `x=0, y=rect.height-hThickness, w=rect.width-(vVisible?vThickness:0)`，均完全未考虑 `getCornerRadius()`。
+  - `CodeEditor::updateVScrollBar()`/`updateHScrollBar()`（`src/CodeEditor.cpp:1518-1591`）同理，竖条从 `margin.top` 到 `rect.height-margin.bottom`，横条从 `margin.left+gutterLogical` 到 `rect.width-margin.right`，未按圆角内缩；CodeEditor 继承 TextArea，问题同样存在。
+  - `ControlImpl::drawBackground/drawBorder`（`src/ControlBase.cpp:332-334,480-489`）按 `m_cornerRadius * min(scaleX,scaleY)` 绘制圆角背景/边框；`ScrollBar::draw()`（`src/ScrollBar.cpp:149-179`）用 `fillRect` 直接画整块 track 与 thumb，TextArea 未将滚动条裁剪到圆角内部（`beforeDraw` 仅画控件背景，`pushClipRect` 只作用于文本区且是矩形）。
+  - `TextArea` 未在 `getPtrProperty` 暴露内建滚动条句柄（设计器侧 `GetPtr("scroll-bar")`/`GetPtr("h-scroll-bar")` 返回 0），设计器无法对 TextArea/CodeEditor 内建条做移位或遮罩兜底。
+- 设计器侧像素探针（`Temp/probe_textarea_corner.py`，使用当前锁定 DLL `c3a3647e…`）：220×120 TextArea、`corner-radius=28`、默认滚动条厚度 16，同时出现竖/横滚动条；截图可见左上/右上/右下/左下圆角矩形外包区域被滚动条 track `(50,50,50)`、thumb `(120,120,120)` 填充，越出圆角边框轮廓。
+
+### CR类型：bug
+
+### 修订记录
+
+#### 2026-12-31 设计器提出（用户反馈 + 只读源码核对 + 像素探针）
+
+- 建议/接口（不改 ABI/JSON 形态，不新增公开属性）：
+  1. 在 `TextArea::updateVScrollBar()/updateHScrollBar()` 与 `CodeEditor::updateVScrollBar()/updateHScrollBar()` 计算滚动条 rect 时读取当前 `corner-radius`：`r = min(getCornerRadius() * min(getScaleXX(), getScaleYY()), min(rect.width, rect.height) * 0.5f)`（与 `ControlImpl` 圆角缩放口径一致；`r<=0` 时保持现行为）。
+  2. 竖向滚动条在纵向两端各内缩 `r`：`top = max(baseTop, r)`、`bottom = min(baseBottom, rect.height - r)`（CodeEditor 基底线为 `margin.top` / `rect.height - margin.bottom`）；横向同理 `left = max(baseLeft, r)`、`right = min(baseRight, rect.width - r)`；长度 `max(0, right-left)` / `max(0, bottom-top)`，并同步更新文本可用区/裁剪使用的滚动条占位（保持现有厚度预留，避免文本被滚动条覆盖）。当圆角过大导致可用轨道长度为 0 时隐藏对应滚动条。
+  3. 让 `ScrollBar` 的 track/thumb 命中与拖拽基于内缩后的 rect（现依赖 `getRect()`，setRect 后自动正确）；竖/横同时出现时各自的圆角端不进入对角圆角区，右下角交叉处也不越出圆角轮廓；如需拇指自身圆角可作为可选项，但根因是轨道两端未随容器圆角内缩。
+  4. 补引擎测试/像素探针：`corner-radius=0` 时滚动条 rect/像素与现行为完全一致（兼容回归）；较大圆角（如 16/24/28）且仅有竖条、仅有横条、竖横同显三种情况，四角圆角外区域无 track/thumb 像素、文本不按旧占位被错误覆盖、滚动条点击/拖拽/滚轮命中与新 rect 一致；TextArea 与 CodeEditor、缩放 ×1/×1.5、三后端均回归。
+- 验收：TextArea/CodeEditor 任意合法 `corner-radius` 下内建滚动条完整落在圆角边框内部，无越角像素；`corner-radius=0`、既有滚动/选区/光标/未换行横滚/换行竖滚/CodeEditor gutter/语法高亮回归通过；不改变公开 API/ABI/JSON/PropertyNames。
+- 设计器侧：已登记 CR，未改引擎仓库/子模块；设计器侧 TextArea 内建条无可访问句柄，暂无法做无侵入兜底。临时规避仅能建议用户将 TextArea `corner-radius` 调小（或 0）直至引擎修复；引擎交付后设计器用像素探针复验并回归主题/导出。
+- 状态：设计器项 open（待引擎交付后复验、移除临时规避建议）；引擎项 open（待确认/实施/交付）。
+
+#### 2026-12-31 引擎分析与设计 v1.0（待独立文档检视与设计器/用户评审；未实施）
+
+- 设计文档：`design/CR20261231001_TextArea_CodeEditor_CornerScrollbar_Design.md` v1.0（只读核对 `src/TextArea.cpp:238-380,1707-1727,1746-1756,475-540,1630-1645`、`src/CodeEditor.cpp:1518-1591,1801-1850,1420-1455`、`src/ControlBase.cpp:300-341,451-494`、`src/ScrollBar.cpp:145-180,200-320`、`src/LayoutParser.cpp:3815-3816`、`src/ThemeStyle.cpp:741-755`）。
+- 根因：TextArea/CodeEditor 的 `updateVScrollBar()/updateHScrollBar()` 以控件外矩形贴边计算滚动条 rect，未读取 `getCornerRadius()`；`setCornerRadius` 为 `ControlImpl` 非虚内联且无刷新通知，JSON `parseCommonProperties` 直接调用它、主题/属性路径才走 `setFloatProperty`；`ScrollBar` 的绘制/命中/拖拽均基于自身 rect，setRect 后自动正确但宿主需及时重算。
+- 设计结论（几何口径校正）：`drawBackground/drawBorder` 圆角物理半径 `R = min(cornerRadius*min(scaleX,scaleY), min(rect.width*scaleX,rect.height*scaleY)*0.5)`；滚动条 rect 为父本地逻辑坐标，应按 `insetX=R/scaleX`、`insetY=R/scaleY` 内缩（等比缩放时等于 cornerRadius clamp 短边半，纠正 CR 建议 `cornerRadius*min(scale)` 直接当逻辑量在缩放>1 时过缩的问题）；`corner-radius=0` 保留旧公式逐位兼容；TextArea 竖条 `top=max(0,insetY)`、`bottom=min(rect.height-(hVisible?hThickness:0), rect.height-insetY)`，横条 `left=max(0,insetX)`、`right=min(rect.width-(vVisible?vThickness:0), rect.width-insetX)`；CodeEditor 基底线 `margin.top`/`rect.height-margin.bottom`、横条左基线 `margin.left+gutter`、右基线 `rect.width-margin.right-(vVisible?vThickness:0)` 后同样 max/min 内缩；长度<=0 隐藏对应条并重算另一条可见性/范围/rect（单调隐藏不振荡），文本可用区/裁剪仍按厚度预留；`setFloatProperty(kCornerRadius)` 拦截刷新、TextArea 新增隐藏 `setCornerRadius` 刷新、`LayoutParser::parseCommonProperties` 改走 `setFloatProperty(kCornerRadius)`、缩放 refresh/flush 刷新滚动条；不改 ABI/PropertyNames/schema/ScrollBar API。
+- 测试/文档计划：新增 `test_cr_editor_corner_scrollbar` 像素/几何/交互探针（0 圆角基线逐像素兼容、16/24/28 四角无 track/thumb 越角、仅竖/仅横/双显、缩放 ×1/×1.5/非等比、CodeEditor gutter/margin、极限圆角隐藏、文本裁剪占位、点击/拖拽/滚轮命中、圆角属性/主题切换、六组合）；既有 TextArea/CodeEditor 回归；更新 textarea/code-editor 手册与 0 vs 28 对比截图/布局、设计文档/README；发布同步后设计器用 `Temp/probe_textarea_corner.py` 复验四角无越角并移除临时规避建议闭环。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.0 已输出，待独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 1 轮独立文档检视整改（设计 v1.1；待第 2 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 1 轮全新独立只读文档检视结论：有阻塞问题（新增 public `TextArea::setCornerRadius` 与“不改公开 API”冲突）+ 非阻塞；已修改 `design/CR20261231001_TextArea_CodeEditor_CornerScrollbar_Design.md` v1.1：①删除公开隐藏 `TextArea::setCornerRadius` 方案，改为 `setFloatProperty(kCornerRadius)` 即时刷新 + 私有缓存 `m_lastInsetX/Y`/`syncCornerScrollBarInsets()` 在 `update()/draw()` 兜底同步直接基类 `setCornerRadius`（不新增公共方法；`include/TextArea.h` 仅私有成员 + `friend struct TextAreaTestAccess/CodeEditorTestAccess` 测试友元，沿用 `EditBoxTestAccess` 模式）；②校正行号引用（LayoutParser `3797-3798`、ThemeStyle `754`、TextArea flush `421-428`/refresh `1707-1709`、CodeEditor `ceFlushLayoutDirty` `1127-1148` 已调用 updateV/H `1145-1146`）；③设计文档路径改 `design/CR20261224001_CodeEditor_Design.md`，`build_scripts/make_release.bat` 补全；④明确 NaN/负值按基类 ternary clamp 0，非等比缩放断言与测试访问定稿；⑤§4.4/§5/§6/§8/§9/修订记录同步。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.1 已吸收第 1 轮独立文档检视整改，待第 2 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 2 轮独立文档检视整改（设计 v1.2；待第 3 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 2 轮全新独立只读文档检视结论：无阻塞（非阻塞建议已整改）；已修改设计 v1.2：校正 `flushScaleLayout` 行号 `421-435`（`:432-433` 调用 updateV/H）；§9 隐藏阈值定稿（长度<=0 或 `vThickness/hThickness<=0` 均隐藏并清零对应偏移，删除未决二选一）；§6.2 非等比缩放由“可选”改为必测；明确 `TextAreaTestAccess`/`CodeEditorTestAccess` 测试友元分工（CodeEditor 经 TextAreaTestAccess 代理读取基类私有缓存）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.2 已吸收第 2 轮独立文档检视整改（无阻塞），待第 3 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 3 轮独立文档检视整改（设计 v1.3；待第 4 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视结论：有阻塞问题（全局过期占位行；本 CR 无阻塞，另非阻塞建议）；已修改设计 v1.3：删除过期占位行；§4.4 第 1 条定稿 `syncCornerScrollBarInsets()` 统一在 `flushScaleLayout()`/`ceFlushLayoutDirty()` 之后、更新/绘制前调用（避免 flush 前后重复与旧字体重算）；§9 第 5 条明确 `TextAreaTestAccess` 仅作 `TextArea` 的 friend（访问受保护滚动条成员/私有缓存）、`CodeEditorTestAccess` 仅作 `CodeEditor` 的 friend 并委托 `TextAreaTestAccess` 静态函数访问基类私有缓存。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.3 已吸收第 3 轮独立文档检视整改（本 CR 无阻塞），待第 4 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 4 轮独立文档检视整改（设计 v1.4；待第 5 轮独立文档检视与设计器/用户评审；未实施）
+
+- 第 4 轮全新独立只读文档检视结论：有阻塞问题（本 CR §11 缺第 3 轮独立文档检视记录，与头部 v1.3/§10 v1.3 状态矛盾；另一阻塞属 CR30004；技术内容复核通过）；已修改设计 v1.4：§11 补记第 3 轮结论与整改（同步位置定稿、测试友元分工、删除过期占位行），修正第 2 轮记录结尾“待第 3 轮”表述。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.4 已吸收第 4 轮独立文档检视整改，待第 5 轮独立文档检视与设计器/用户评审；未实施）。
+
+#### 2026-12-31 第 5 轮独立文档检视通过（设计 v1.5；待设计器与用户评审；未实施）
+
+- 第 5 轮全新独立只读文档检视结论：**通过（无阻塞）**；第 4 轮两项阻塞（CR31001 §11 缺第 3 轮记录、CR30004 打开态切主题 ContextMenu popup 边框/背景重开）均闭环，其余文档/镜像/格式一致；非阻塞文字澄清已顺手同步（CR30002 回调补 `fromTheme`、CR31001 缓存/辅助声明 protected/统一 flush 后 sync）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.5 已通过第 5 轮独立文档检视（无阻塞），待设计器与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审通过与 D4 同批合并修订（设计 v1.6；待设计器快速确认复核与用户评审；未实施）
+
+- 设计器评审意见（`Temp/CR20261230001-004_31001_设计评审意见.md` 第五/八/九节）：**通过（无阻塞；待确认项可接受）**；补充 CR30002 D4 纳入 TextArea/CodeEditor 并与 CR31001 同批合并、移除宿主 `scrollbar-thickness`、新增 GetPtr/embedded 厚度+圆角组合测试；批次 PropertyNames 805。
+- 已修订 `design/CR20261231001_TextArea_CodeEditor_CornerScrollbar_Design.md` v1.6：新增 §4.6 合并契约（`getPtrProperty` 暴露 `scroll-bar`/`h-scroll-bar` 稳定句柄、受管回调/embedded 部件 `thickness`+4 色、主题 class `textarea-scrollbar`/`codeeditor-scrollbar`、默认 16；T/E 旧宿主 `scrollbar-thickness`/公开 `set/getScrollBarThickness` 由 CR30002 移除）；统一 `updateV/H` 流程（`sb=getEffectiveScrollbarThickness()` → 基底线 → 圆角 `R/scaleX,R/scaleY` 内缩 → 隐藏/重算 → `setRect`+`setThickness(sb)`），`setFloatProperty` 仅拦截 `kCornerRadius`；`applyScrollbarThickness` 触发 updateV/H、`syncCornerScrollBarInsets` 使用有效厚度；可见性优先级（圆角/厚度隐藏单调不重显到越角）；§6/§7 补 GetPtr/embedded/主题 + 圆角 16/24/28 组合测试与文档迁移说明；§9 记录接受项与 D4 合并；批次 PropertyNames 805。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审通过与 D4 合并要求修订，待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器评审后第 1 轮独立文档检视（设计 v1.6；待第 2 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 1 轮全新独立只读文档检视（针对设计器评审修订版）结论：**通过（无阻塞）**；无阻塞级事实错误或内部矛盾；5 项非阻塞事实/笔误已在本轮同版本修正（CR30002/CR31001 主题 class 选择器 `scrollbar.codeeditor-scrollbar`→`scroll-bar.codeeditor-scrollbar`；CR30002 `现实无`→`现状无`；CR31001 `角落属性`→`圆角属性`；CR30003 设计器主题行号 `color-picker:144-146`/`dialog:205-207` 与 §6.2.5 对象形式像素说明）。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订并完成第 1 轮独立文档检视非阻塞修正，待第 2 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 2 轮独立文档检视（设计 v1.6；待第 3 轮独立文档检视复核与设计器快速确认；未实施）
+
+- 第 2 轮全新独立只读文档检视（针对设计器评审修订版修正）结论：**通过（无阻塞）**；设计器评审要求与第 1 轮修正均已核对通过；CR30002 另指出 2 处编辑/版本引用残留（§3.1 `SetFloat("thickness"/"thickness")` 重复键、§2.2 `见 v2.4 审计`），已在同版本修正。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已通过第 2 轮独立文档检视复核（无阻塞）并完成两处笔误修正，待第 3 轮独立文档检视复核与设计器快速确认；未实施）。
+
+#### 2026-12-31 设计器评审后第 3 轮独立文档检视通过（设计 v1.6；待设计器快速确认复核与用户评审；未实施）
+
+- 第 3 轮全新独立只读文档检视（针对设计器评审修订版及其修正）结论：**通过（无问题）**；设计器评审意见及第八/九节最终方向全部落实，无阻塞级事实错误、内部矛盾或版本/状态/记录不一致；可提交设计器快速确认与用户评审。
+- 状态：设计器项 open（原状态未改）；引擎项 open（设计 v1.6 已按设计器评审修订并通过设计器评审后第 3 轮独立文档检视（无问题），待设计器快速确认复核与用户评审；未实施）。
+
+#### 2026-12-31 设计器快速确认复核通过（设计 v1.6；待用户评审；未实施）
+
+- 设计器快速确认复核（`Temp/CR20261230001-004_31001_设计评审意见.md` §十）：结论 **通过（无阻塞）**；5 份修订版设计文档及 requirements/history 符合评审意见（CR30001 #RGB/Builder/四主题/805；CR30002 B+D7+D4/移除宿主旧键与 2 常量/part-scroll-bar 单键/全量审计/迁移/snapshot；CR30003 popup-bg 对象显式/保留 Slider track/后续 CR；CR30004 共享 ThemeRuntime；CR31001 §4.6 合并契约/批次 805）；可提交用户评审后启动实施。
+- 状态：设计器项 open（快速确认已通过，待引擎交付后按既定计划联调/移除兜底/更新主题与 D7 部件行/迁移脚本）；引擎项 open（设计 v1.6 设计器快速确认复核通过（无阻塞），待用户评审；未实施）。
+
+#### 2027-01-01 设计器复检/集成闭环
+
+- 引擎交付只读复检通过：TextArea/CodeEditor `updateV/HScrollBar` 按有效圆角内缩、四角极值隐藏、`GetPtr("scroll-bar"/"h-scroll-bar")` 暴露；`test_cr_editor_corner_scrollbar` 54/54；详见 `Temp/CR20261230001-004_31001_引擎代码检视意见.md` §六。
+- 设计器：CodeEditor/TextArea 内嵌主条经 GetPtr `thickness` 统一 8px 并应用主题（旧顶层 `scrollbar-thickness` 与公共 setter/getter 已移除）；`auto=2` CodeEditor 主条厚度断言改为 `GetPtr("scroll-bar").GetFloat("thickness") == 8`（旧属性读回移除）；重新用 `Temp/probe_textarea_corner.py`（新 DLL）复验大圆角无越角像素，用户手册不再建议调小圆角。
+- 验证：Debug/Release 构建零警告；`auto=2` **1736/0**；`probe_textarea_corner.py` PASS；strict/release 同步通过。
+- 状态：设计器项 closed；引擎项以引擎仓库 `requirements/UICornerstone_配合修改清单_2026-12.md` 为准（已 closed），本清单不代改引擎项。
+
+### CR状态
+
+#### 设计器：closed（2027-01-01 大圆角滚动条内缩交付复验通过；设计器移除旧顶层属性与规避建议）
+#### 2027-01-01 引擎实施/测试/文档/schema/发布/子模块同步（用户已批准实施；已完成实施/验证/发布与三轮独立代码检视闭环）
+
+- 按设计 v1.6 与 CR30002 D4 合并实施 CR31001：TextArea/CodeEditor 圆角内缩（`R/scaleX`、`R/scaleY`）、与受管厚度统一 `updateV/H`/`ceRecomputeScrollBars`/极端半径单调隐藏/`setFloatProperty` 仅 `kCornerRadius` 刷新/惰性 `syncCornerScrollBarInsets`/`LayoutParser::parseCommonProperties` corner-radius 属性通道/GetPtr `scroll-bar`/`h-scroll-bar`/公开旧方法移除；新增 `test_cr_editor_corner_scrollbar` 54/54（几何/四角+横竖条像素/非等比缩放/主题）；布局/截图 `editor-corner-scrollbar.png`；手册/README/API 映射同步；release 三后端 DLL + 子模块同步 headers 805 PASS、DLL md5 一致。
+- 状态：设计器项 open（原状态未改）；引擎项 closed（设计器检视 B1 已修复并补回归测试，非阻塞建议已处置；第 4 轮通过（无阻塞）、第 5 轮独立代码检视通过（无问题）；实施/验证/文档/schema/发布/子模块同步与独立代码检视闭环完成，待设计器 B1 复检与后续集成；设计器项保持 open 未改）。
+
+#### 引擎：closed（2027-01-01 实施/验证/发布/子模块同步完成；第 1~5 轮独立代码检视通过，设计器检视 B1 已修复并补测（embedded 77/77、menu 38/38）、非阻塞建议已处置；最终 Release DLL md5 `cef1629f1103ba507aa7b43dd38c1463`；待设计器 B1 复检与后续集成；设计器项保持 open）
+
+- 2027-01-01 独立代码检视第 1 轮（全新只读会话）：**通过（无阻塞）**；F1 严格颜色统一；F5 `test_cr_editor_corner_scrollbar` 54/54（四角+横竖条内侧像素）；修复后复测：tools ctest Debug/Release 84/84、SDL3 Debug 全量回归 105 OK / 0 FAILED；`make_release` 重建三后端并同步 `release/`/子模块，headers PASS 805，DLL md5 一致 `cef1629f1103ba507aa7b43dd38c1463`。引擎项保持 open 待第 2 轮全新独立只读会话复核；设计器项保持 open 未改。
+
+- 2027-01-01 独立代码检视第 2 轮（全新只读会话）：**通过（无阻塞）**；确认 F1–F7 整改、测试/文档/发布同步（306 文件零差异、headers 805 PASS、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、docs/release docs 199 文件一致）符合事实；非阻塞建议 4 项已处置（requirements 状态标题统一、README 计数分隔符、`StrictColor.h` 显式 `<cstdio>` 并重建 Release 验证、`make_release` 既有批处理回显噪声记录）；引擎项保持 open 待第 3 轮全新独立只读会话最终复核。
+- 2027-01-01 独立代码检视第 3 轮（全新只读会话最终复核）：**通过（无问题）**；确认第 2 轮 4 项非阻塞建议全部落实、`StrictColor.h` 修改后 `make_release` clean rebuild 并重同步、最终 Release 哈希与同步一致（release/子模块 306 文件零差异、headers 805 PASS、docs/release docs 199 文件一致、DLL md5 `cef1629f1103ba507aa7b43dd38c1463`）、tools schema 一致、回归日志 105 OK / 0 FAILED、文档/requirements/history 记录一致且无 `5fb` 旧哈希残留；引擎项置 closed，设计器项保持 open 未改。
+
+- 2027-01-01 设计器代码检视（`CornerstoneDesigner/Temp/CR20261230001-004_31001_引擎代码检视意见.md`）：结论 1 阻塞（CR20261230002 B1）+ 非阻塞建议；引擎已修复 B1（ListView 滚轮 `vMax/hMax` 改用滚动条 max 与 `rangeV/rangeH` 一致）并补 6 组滚轮边界回归（`test_cr_embedded_scrollbar` 77/77）；ComboBox 重建偏移仅打开态保留（关闭重开重置 0）；ThemeStyle `applySubtree` 异常安全恢复；ListView 行子控件越出数据视口/滚动条带整体隐藏（跨表头边界由数据区裁剪显示）已文档化；Menu 补隐藏 contextMenu/menuPool 游离 MenuItem/applyControl 结构用例（38/38）；ColorPicker/Menu 自动像素探针以实际引擎截图手工验证替代并登记后续；README/文档计数同步；全量回归 105 OK / 0 FAILED、tools ctest 84/84；`make_release` 重建并同步 `release/`/子模块，最终 DLL md5 `cef1629f1103ba507aa7b43dd38c1463`、headers 805 PASS、release/子模块 306 文件零差异；引擎项 open 待第 4 轮全新独立只读会话复核与设计器复检（设计器项保持 open 未改）。
+
+- 2027-01-01 独立代码检视第 4 轮（全新只读会话）：**通过（无阻塞）**；确认 B1 修复（ListView 滚轮取滚动条 max 与 rangeV/rangeH 一致）与 6 组滚轮边界回归有效（旧实现会失败）、非阻塞项处置落实、测试计数 77/77 与 38/38、发布同步/headers/docs 一致；2 项文档措辞/编号建议已修正（ListView 行子控件越出数据视口/滚动条带整体隐藏精确表述；CR30002 `#4 ComboBox` 编号），同步 release/docs 与设计器 submodule docs；引擎项保持 open 待第 5 轮全新独立只读会话复核与设计器复检。
+
+- 2027-01-01 独立代码检视第 5 轮（全新只读会话最终复核）：**通过（无阻塞问题）**；确认 2 项文档措辞/编号修正准确、docs/release docs 199 文件与 release/设计器 submodule 306 文件零差异、docs/schema 与 release/tools/schema 一致、headers 805 PASS、最终哈希一致（`cef1629f1103ba507aa7b43dd38c1463` 等）、文档/requirements/history 状态与测试计数 14/77/54/30/38 一致、无旧哈希残留；README 全角括号已补齐；引擎项置 closed（待设计器 B1 复检与后续集成），设计器项保持 open 未改。

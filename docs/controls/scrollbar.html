@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.19 ScrollBar - UICornerstone v1.3.0 用户手册</title>
+<title>4.19 ScrollBar - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/scrollbar.html"></script>
 </head>
@@ -15,11 +15,17 @@
 
 <h1>4.19 ScrollBar（滚动条）</h1>
 
-<p>ScrollBar 是独立滚动条控件：滑块 + 轨道，支持垂直 / 水平方向、页大小（决定滑块长度，点击轨道翻一页）、步长与拖拽。也可内嵌于 TextArea / ComboBox 等控件内部。继承链：<code>ScrollBar → ControlImpl → Control</code>。</p>
+<p>ScrollBar 是滚动条控件：滑块 + 轨道，支持垂直 / 水平方向、页大小（决定滑块长度，点击轨道翻一页）、步长与拖拽。继承链：<code>ScrollBar → ControlImpl → Control</code>。</p>
+<div class="note"><b>CR20261230002 内建滚动条受管化</b>：独立 ScrollBar 仅保留 <code>thickness</code>（外观厚度 = rect 短边；旧 <code>scrollbar-thickness</code> 键与分支已彻底移除，strict 校验拒绝并提示迁移）。TreeView / ListView / ComboBox / TextArea / CodeEditor 的五个内建滚动条统一经设计 14 内嵌部件对象声明：<code>"scroll-bar": {"thickness": 8, "track": ..., "thumb": ..., "thumb-hover": ..., "thumb-pressed": ...}</code> 与 <code>"h-scroll-bar": {"track": ..., ...}</code>（横向仅 4 色，无 thickness；ComboBox 使用 <code>list-scroll-bar</code>），schema <code>part-scroll-bar</code> 仅含 <code>thickness</code> + 4 色，<code>root:false, child:true, propertyMap:true</code>。五宿主默认厚度：TreeView 16、ListView 14、ComboBox 16、TextArea/CodeEditor 16；GetPtr 键 <code>scroll-bar</code>/<code>h-scroll-bar</code>/<code>list-scroll-bar</code> 可直控 <code>SetFloat("thickness", v)</code> 与 <code>SetColor("track"/"thumb"/"thumb-hover"/"thumb-pressed", ...)</code>。显式（embedded/GetPtr）优先于主题槽；主题 <code>scroll-bar { thickness / 颜色 }</code> 及 D6 class（<code>scroll-bar.treeview-scrollbar</code> / <code>listview-scrollbar</code> / <code>combobox-scrollbar</code> / <code>textarea-scrollbar</code> / <code>codeeditor-scrollbar</code>）生效；主题未声明不重置。<code>h-scroll-bar</code> 不允许 <code>thickness</code>、部件不允许 <code>rect/orientation/value/events</code> 等字段，strict 拒绝。旧宿主 <code>scrollbar-thickness</code> 运行期不迁移（仅 LayoutValidator 给出迁移提示；设计器一次性脚本 <code>Temp/migrate_scrollbar_thickness.py</code> 处理旧 .csd/布局）。ColorPicker 内部控件本批仅支持主题规则着色，不提供逐实例内嵌部件（见 CR30002 §2.5 审计）。</div>
 
 <figure>
   <img src="../assets/controls/scrollbar-overview.png" alt="ScrollBar 横向与纵向" style="max-width:100%;border:1px solid #333;border-radius:8px;">
   <figcaption>水平滚动条 value=30，垂直滚动条 value=60。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/scrollbar-embedded-8.png" alt="五宿主内嵌受管滚动条 8px 与配色（TreeView/ListView/ComboBox/TextArea/CodeEditor，CR20261230002）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>五宿主内嵌受管滚动条统一 8px（CR20261230002；布局 <code>layouts/cr_embedded_scrollbar.json</code>，含独立 ScrollBar 仅 thickness 示例；GetPtr/部件/主题 class 同口径）。</figcaption>
 </figure>
 
 <h2>4.19.1 控件的创建</h2>
@@ -54,7 +60,7 @@ UIControlHandle sb = UICornerstone_CreateScrollBar(g_inst, 440, 472, 200, 16, 1,
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0 / 100</td><td>范围</td></tr>
 <tr><td><code>range-max</code></td><td><code>kRangeMax</code></td><td>Float</td><td>0 / 100</td><td>范围</td></tr>
 <tr><td><code>step-size</code></td><td><code>kStepSize</code></td><td>Float</td><td>—</td><td>步长</td></tr>
-<tr><td><code>thickness</code></td><td><code>kThickness</code></td><td>Float</td><td>16</td><td>滚动条宽度</td></tr>
+<tr><td><code>thickness</code></td><td><code>kThickness</code></td><td>Float</td><td>16</td><td>滚动条外观厚度（独立条 = rect 短边；受管内建条经宿主回调更新布局；无 <code>scrollbar-thickness</code> 别名）</td></tr>
 <tr><td><code>track</code></td><td><code>kTrack</code></td><td>Color</td><td>(50,50,50) / (120,120,120) / (150,150,150) / (100,100,100)</td><td>各部件颜色</td></tr>
 <tr><td><code>thumb</code></td><td><code>kThumb</code></td><td>Color</td><td>(50,50,50) / (120,120,120) / (150,150,150) / (100,100,100)</td><td>各部件颜色</td></tr>
 <tr><td><code>thumb-hover</code></td><td><code>kThumbHover</code></td><td>Color</td><td>(50,50,50) / (120,120,120) / (150,150,150) / (100,100,100)</td><td>各部件颜色</td></tr>

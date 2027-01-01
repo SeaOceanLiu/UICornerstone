@@ -1,4 +1,4 @@
-{
+﻿{
   "controls": [
     {
       "type": "panel",
@@ -69,7 +69,7 @@
           "gutter-min-width": 48,
           "gutter-padding": 8,
           "gutter-border-width": 1,
-          "scrollbar-thickness": 10,
+          "scroll-bar": { "thickness": 10 },
           "font-size": 16,
           "colors": {
             "background": "#FFFFFF",

@@ -1,337 +1,338 @@
-﻿<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.13 ListView（列表） - UICornerstone v1.3.0 用户手册</title>
-<link rel="stylesheet" href="../css/style.css">
-<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/listview.html"></script>
-</head>
-<body>
-<div id="sidebar"></div>
-<div id="content">
-
-<h1>4.13 ListView（列表）</h1>
-
-<p>ListView 提供多列详情视图（Report）与单列模式（List，ListBox 替代）：列头/排序/网格线/选中高亮/hover/行列图标/滚动。继承链：<code>ListView → ControlImpl → Control</code>。设计文档见 <code>design/ListView_Design.md</code>。</p>
-
-<figure>
-  <img src="../assets/controls/listview-overview.png" alt="ListView 多列列表与选中行" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>上方为多列 Report 模式（含列头/选中行），下方为单列 List 模式。</figcaption>
-</figure>
-
-<h2>4.13.1 控件的创建</h2>
-
-<pre><code>// C++
-auto lv = ListViewBuilder(nullptr, SRect(30, 60, 420, 240))
-              .addColumn(u8"名称", 180, true).addColumn(u8"大小", 90)
-              .addRow("f1", {u8"main.cpp", u8"2.1 KB"}).build();
-
-// C ABI
-UIControlHandle lv = UICornerstone_CreateListView(g_inst, 30, 60, 420, 240, 1, 1);
-UICornerstone_ListViewAddColumn(g_inst, lv, u8"名称", 180, 1);
-UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
-
-// JSON
-{ "type": "list-view", "rect": {"x":30,"y":60,"w":420,"h":240}, "mode": "multi",
-  "columns": [ {"title": "名称", "width": 180, "sortable": true} ],
-  "rows": [ {"id": "f1", "cells": ["main.cpp", "2.1 KB"]} ],
-  "events": { "onSelectionChanged": "onSel" } }</code></pre>
-
-<h2>4.13.2 控件的属性</h2>
-
-<table>
-<tr><th>属性/字段</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>font</code> / <code>font-size</code></td><td><code>kFont</code> / <code>kFontSize</code></td><td>Enum / Int</td><td>继承</td><td>字体声明 <code>{name,size,style}</code> 或便捷 <code>font-size</code>（属性系统键，C ABI/Binding 可访问）；未声明时沿父控件链继承最近显式字体（默认 <code>HarmonyOS_Sans_SC_Regular</code> / 14，v1.1.1 起支持）</td></tr>
-<tr><td><code>mode</code></td><td><code>kMode</code></td><td>Enum</td><td><code>kModeMulti</code></td><td><code>kModeMulti</code>（Report）/ <code>kModeSingle</code>（ListBox）</td></tr>
-<tr><td><code>multi-select</code></td><td><code>kMultiSelect</code></td><td>Bool</td><td>true</td><td>Ctrl 多选</td></tr>
-<tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td><td>初始选中行</td></tr>
-<tr><td><code>row-height</code> / <code>header-height</code></td><td><code>kRowHeight</code> / <code>kHeaderHeight</code></td><td>Float</td><td>24 / 28</td><td>行高/列头高（<code>header-height</code> 有限非负；0=无内置表头；负值/NaN/Inf 忽略；CR20261229002）</td></tr>
-<tr><td><code>header-text</code></td><td><code>kHeaderText</code></td><td>Color</td><td>(200,200,205)</td><td>列头文字色（控件级；P0-56）</td></tr>
-<tr><td><code>header-background</code></td><td><code>kHeaderBackground</code></td><td>Color</td><td>(45,45,52)</td><td>列头背景色（控件级；P0-56）</td></tr>
-<tr><td><code>header-shadow</code> / <code>header-shadow-offset-x/y</code></td><td><code>kHeaderShadow</code> / <code>kHeaderShadowOffsetX/Y</code></td><td>Color / Float</td><td>— / 1,1</td><td>列头文字阴影（未设色=不绘制；P0-56）</td></tr>
-<tr><td><code>columns[].header-text/-background/-shadow</code> / <code>header-shadow-offset-x/y</code></td><td>同上（作用域=该列）</td><td>Color/Float</td><td>—</td><td>per-column 表头样式（稀疏；未设继承控件级；P0-56）</td></tr>
-<tr><td><code>columns[].header-font-size</code> / <code>header-font-name</code></td><td>Number / String</td><td>—</td><td>—</td><td>per-column 列头字号/字体名（P0-66①；字号 0/缺省=继承控件级，字体名置 hasFontName）</td></tr>
-<tr><td><code>rows[].cells[]</code> 对象形态</td><td>Object</td><td>—</td><td>—</td><td>单元格样式（P0-66②）：<code>{text, background-color(串/对象四态 normal+hover), hover-background-color, text-color, font-size, font-name, text-shadow, text-shadow-offset-x/y}</code>；字符串形态保持兼容</td></tr>
-<tr><td><code>ListViewSetCellTextColor(lv,row,col,rgba)</code></td><td>API</td><td>—</td><td>—</td><td>单元格文字色（P0-62①；稀疏——未设继承行/控件级；既有 <code>SetCellStyle</code> 仅设背景不再覆盖文字色）</td></tr>
-<tr><td><code>ListViewSetCellFontName(lv,row,col,name)</code> / <code>ListViewSetColumnHeaderFontName(lv,col,name)</code></td><td>API</td><td>—</td><td>—</td><td>单元格/列头字体名（P0-63②③；稀疏——未设继承控件级）</td></tr>
-<tr><td><code>hover</code> / <code>selected</code></td><td>Color</td><td>—</td><td>—</td><td>控件级行悬停/选中高亮色（P0-64②，通用键与 TreeView 一致）</td></tr>
-<tr><td><code>ListViewSetCellHoverBackgroundColor(lv,row,col,rgba)</code></td><td>API</td><td>—</td><td>—</td><td>单元格显式悬停背景（P0-64③；优先于叠加；selected 优先）。<b>hover-only</b>（未设常态背景）时常态不填、与 <code>SetCellStyle</code> 合并使用常态保留（P0-65①）</td></tr>
-<tr><td colspan="5">cell 背景行 hover/选中：以半透明高亮叠加于 cell bg 之上（P0-63①；选中优先 hover、disabled 不叠加）——per-cell 着色与交互反馈并存</td></tr>
-<tr><td><code>gridlines</code></td><td><code>kGridlines</code></td><td>Bool</td><td>true / false</td><td>网格线开关</td></tr>
-<tr><td><code>hover</code></td><td><code>kHoverHighlight</code></td><td>Bool</td><td>true</td><td>hover 高亮</td></tr>
-<tr><td><code>min-column-width</code></td><td><code>kMinColumnWidth</code></td><td>Float</td><td>20</td><td>列宽拖拽下限</td></tr>
-<tr><td><code>cycle-navigation</code></td><td><code>kCycleNavigation</code></td><td>Bool</td><td>true</td><td>键盘上下循环</td></tr>
-<tr><td><code>sort-column</code> / <code>sort-ascending</code></td><td><code>kSortColumn</code> / <code>kSortAscending</code></td><td>Int/Bool</td><td>-1 / true</td><td>初始排序状态</td></tr>
-</table>
-
-<h2>4.13.3 控件的回调 / 事件</h2>
-
-<table>
-<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>onSelectionChanged</code></td><td><code>kEventListSelectionChanged</code>（<code>"list-selection-changed"</code>）</td><td>选中集合变化（setSelectedRow / 点击 / Ctrl 多选）</td><td>grid{row=当前行（无选中 -1）, col=选中数}</td></tr>
-<tr><td><code>onItemClick</code></td><td><code>kEventItemClick</code>（<code>"item-click"</code>）</td><td>数据区行点击</td><td>grid{row, col}</td></tr>
-<tr><td><code>onColumnSort</code></td><td><code>kEventColumnSort</code>（<code>"column-sort"</code>）</td><td>列头排序点击（可排序列）</td><td>grid{row=列索引, col=升序 1 / 降序 0}</td></tr>
-</table>
-<h2>4.13.4 leadingControl</h2><p>列头图标（<code>setColumnLeadingControl</code>）、行首图标（<code>setRowLeadingControl</code>）、单元格控件（<code>setCellLeadingControl</code>）——任意控件，自动挂树定位。</p>
-<p class="note">列 <code>leadingControl</code> 位于表头左侧图标区（<code>columnX + kTextLeftPad</code>，槽宽 = <code>max(0, header-height - 8)</code>；<code>header-height&lt;=8</code> 或 single 模式隐藏），不是独立列；列标题文本会为它让位。截图中第一列左上角的“C”就是该列的表头前置槽。</p>
-
-
-
-
-
-
-<h2>4.13.4.1 item（行级）属性（item-id 定位模式）</h2>
-<p>先 <code>SetString("item-id", 行id)</code> 定位目标行，随后 set/get 作用于该行；样式优先级 <b>cell（CellStyle）&gt; item（行）&gt; 控件级</b>。</p>
-<table>
-<tr><th>属性</th><th>属性常量</th><th>类型</th><th>说明</th></tr>
-<tr><td><code>item-background</code> / <code>item-border</code> / <code>item-text</code> / <code>item-text-shadow</code></td><td><code>kItemBackground</code> / <code>kItemBorder</code> / <code>kItemText</code> / <code>kTreeItemTextShadow</code></td><td>StateColor</td><td>行级四态色（normal/hover/pressed/disabled）</td></tr>
-<tr><td><code>item-shadow</code> / <code>item-shadow-offset-x</code> / <code>item-shadow-offset-y</code></td><td><code>kItemShadow</code> / <code>kTreeItemShadowOffsetX</code> / <code>kTreeItemShadowOffsetY</code></td><td>Bool / Float</td><td>行级阴影开关与偏移</td></tr>
-<tr><td><code>item-border-visible</code> / <code>item-disabled</code></td><td><code>kItemBorderVisible</code> / <code>kItemDisabled</code></td><td>Bool</td><td>行边框可见 / 行禁用（disabled 态可达）</td></tr>
-</table>
-
-<h2>4.13.5 JSON 语法</h2>
-
-<pre><code>{
-  "type": "list-view", "id": "lv", "rect": { "x": 30, "y": 60, "w": 420, "h": 240 },
-  "mode": "multi", "multi-select": true, "selected-index": 0,
-  "row-height": 28, "header-height": 28, "gridlines": true, "hover": true,
-  "columns": [
-    { "title": "名称", "width": 180, "sortable": true, "icon": "provider:icons/name" },
-    { "title": "大小", "width": 80, "sortable": true },
-    { "title": "操作", "width": 80 }
-  ],
-  "rows": [
-    { "id": "f1", "cells": ["main.cpp", "2.1 KB", ""], "icon": "provider:icons/file",
-      "cellControls": [ { "col": 2, "layout": "fill", "control": { "type": "button", "caption": "编辑" } } ] }
-  ],
-  "events": { "onSelectionChanged": "onSel", "onColumnSort": "onSort" }
-}</code></pre>
-<p><code>cellControls[].layout</code>：缺省 <code>leading</code>（图标槽，控件按行高定位并只偏移该单元格文本）；<code>fill</code> 让控件填满单元格（适合按钮/编辑框，不偏移单元格文本）。新增于 CR20261121001 联调补充。</p>
-
-<h2>4.13.6 C++ Binding 样例</h2>
-
-<pre><code>auto lv = ui->CreateListView(30, 60, 420, 240);
-lv.SetEnum(PropertyNames::kMode, "multi");
-lv.SetFloat(PropertyNames::kRowHeight, 28);
-lv.SetCallback(PropertyNames::kEventSelectionChanged, onSel);</code></pre>
-
-<h2>4.13.7 C ABI 调用样例</h2>
-
-<pre><code>UIControlHandle lv = UICornerstone_CreateListView(g_inst, 30, 60, 420, 240, 1.0f, 1.0f);
-UICornerstone_ListViewAddColumn(g_inst, lv, u8"名称", 180, 1);
-const char* cells[] = { u8"main.cpp", u8"2.1 KB" };
-UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
-UICornerstone_SetInt(g_inst, lv, "selected-index", 0);</code></pre>
-
-
-
-<details class="methods">
-<summary>4.13.8 控件的方法（核心引擎内部 API，点击展开）</summary>
-
-<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
-<table>
-<tr><th>方法</th><th>参数</th></tr>
-<tr><td><code>addRow(id, cells)</code> / <code>insertRow(index, …)</code> / <code>removeRow(index)</code> / <code>removeRowById(id)</code></td><td>行写（自动补足列数）</td></tr>
-<tr><td><code>getRowCount()</code> / <code>getRow(index)</code> / <code>getRowById(id)</code> / <code>getRowCells(index)</code> / <code>setRowCells(index, cells)</code></td><td>行读写</td></tr>
-<tr><td><code>addColumn(title,width,sortable)</code> / <code>insertColumn</code> / <code>removeColumn</code> / <code>getColumnCount</code></td><td>列写/读（行列同步调整）</td></tr>
-<tr><td><code>getColumnValues(col)</code> / <code>setColumnValues(col, values)</code></td><td>整列读写（恒=行数对齐）</td></tr>
-<tr><td><code>getCell(row,col)</code> / <code>setCell(row,col,text)</code></td><td>单元格读写</td></tr>
-<tr><td><code>setRowLeadingControl</code> / <code>setColumnLeadingControl</code> / <code>setCellLeadingControl</code></td><td>三级图标/控件</td></tr>
-<tr><td><code>setCellStyle</code> / <code>getCellStyle</code> / <code>clearCellStyle</code></td><td>单元格样式（稀疏，缺省继承）</td></tr>
-<tr><td><code>setMode</code> / <code>setMultiSelect</code> / <code>setSelectedRow</code> / <code>setCycleNavigation</code></td><td>选择模型</td></tr>
-<tr><td><code>setRowHeight</code> / <code>setHeaderHeight</code> / <code>setGridlines</code> / <code>setHorizontalGridlines</code> / <code>setHoverHighlight</code> / <code>setMinColumnWidth</code></td><td>外观</td></tr>
-<tr><td><code>setSortColumn</code> / <code>setSortAscending</code> / <code>setColumnSorter</code> / <code>sortByColumn</code></td><td>排序</td></tr>
-<tr><td><code>setOnSelectionChanged / setOnItemClick / setOnColumnSort</code></td><td>事件回调</td></tr>
-<tr><td><code>setXxxProperty / getXxxProperty</code>（override）</td><td>属性分发</td></tr>
-</table>
-
-</details>
-
-
-
-<h2>4.13.8 单元格就地编辑（P0-111 / CR20261101001）</h2>
-<table>
-<tr><th>属性键</th><th>类型</th><th>默认</th><th>说明</th></tr>
-<tr><td><code>cell-editing</code></td><td>Bool</td><td>false</td><td>开启双击单元格就地编辑</td></tr>
-<tr><td><code>editable-columns</code></td><td>String</td><td>""</td><td>可编辑列索引逗号串；空=全部；single 模式仅列 0</td></tr>
-<tr><td><code>read-only-columns</code></td><td>String</td><td>""</td><td>只读列；仍可进入编辑，EditBox 只读（可全选/复制）</td></tr>
-<tr><td><code>read-only-row-ids</code></td><td>String</td><td>""</td><td>只读行 id；同样进入只读 EditBox</td></tr>
-<tr><td><code>edit-old-text</code> / <code>edit-new-text</code></td><td>String（只读）</td><td>—</td><td>编辑会话前值/新值；begin/cancel 时 new 为空</td></tr>
-</table>
-<p>交互：双击单元格（仅<strong>完全可见</strong>的单元格）进入编辑；Enter 或失焦提交；Esc 取消；滚动、列宽变化、行/列增删移、排序、刷新、隐藏/禁用/销毁时取消（销毁不回调）。只读行/列仍可进入编辑，但 EditBox 只读；其 Enter/失焦记为 <code>cancel</code>（<code>readOnly=1</code>）。Tab=失焦提交并继续焦点遍历。</p>
-<table>
-<tr><th>事件名</th><th>载荷</th><th>说明</th></tr>
-<tr><td><code>cell-edit-begin</code></td><td>grid{row,col} + oldText</td><td>进入编辑（newText 为空）</td></tr>
-<tr><td><code>cell-edited</code></td><td>grid{row,col} + oldText + newText</td><td>可写会话提交（数据已写回）</td></tr>
-<tr><td><code>cell-edit-cancel</code></td><td>grid{row,col} + oldText</td><td>Esc / 只读提交 / 生命周期取消（未写回）</td></tr>
-</table>
-<pre><code>{ "type": "list-view", "id": "lv", "rect": { "x": 20, "y": 60, "w": 400, "h": 200 },
-  "cell-editing": true, "editable-columns": "0,1",
-  "read-only-columns": "1", "read-only-row-ids": "ro1",
-  "columns": [ { "title": "Name", "width": 180, "sortable": true } ],
-  "rows": [ { "id": "r1", "cells": ["a"] }, { "id": "ro1", "cells": ["b"] } ],
-  "events": { "onCellEdited": "onCellEdited", "onCellEditCancel": "onCellCancel" } }</code></pre>
-<pre><code>/* C ABI */
-UICornerstone_SetBool(g_inst, lv, "cell-editing", 1);
-UICornerstone_SetString(g_inst, lv, "editable-columns", "0,1");
-UICornerstone_SetCallback(g_inst, lv, "cell-edited", onCellEdited, NULL);
-UICornerstone_ListViewBeginEditCell(g_inst, lv, 0, 0);   /* 程序化开始 */
-UICornerstone_ListViewCommitEdit(g_inst, lv);            /* 提交 */
-/* Binding */
-lv.SetBool(PropertyNames::kCellEditing, true);
-lv.SetCallback(PropertyNames::kEventCellEdited, [](const Event& e) {
-    e.GetEditRow(); e.GetEditCol(); e.GetEditOldText(); e.GetEditNewText(); e.IsEditReadOnly();
-});
-ui->ListViewBeginEditCell(lv, 0, 0);
-ui->ListViewGetEditingCell(lv, row, col, readOnly);</code></pre>
-
-<h2>4.13.9 设计态列宽手势 API（P0-113 / CR20261101003）</h2>
-<table>
-<tr><th>API</th><th>说明</th></tr>
-<tr><td><code>ListViewHitTestColumnDivider(lv, x, y)</code></td><td>multi 表头分隔线命中（**8px** 半宽，与运行时同判定）；返回列索引/-1；纯查询不改光标；最后一列支持可见右边界命中；<code>header-height=0</code> 时恒返回 -1</td></tr>
-<tr><td><code>ListViewBeginColumnResize(lv, col, x)</code> / <code>UpdateColumnResize(lv, x)</code> / <code>EndColumnResize(lv, commit)</code> / <code>CancelColumnResize(lv)</code></td><td>引擎拥有命中/宽度/会话；设计器转发局部逻辑坐标并持久化模型</td></tr>
-<tr><td><code>ListViewSetColumnResizeCursor(lv, active)</code></td><td>设计态光标：1=EW 左右双箭头；0=恢复默认（隐藏/禁用时也允许，但仅当前 owner 生效，非 owner 不覆盖其它控件/ListView 光标）；运行时自动管理 hover 光标与 owner 仲裁</td></tr>
-</table>
-<p>事件：<code>column-resize-begin/changed/ended</code>，载荷 <code>resize{col,oldWidth,newWidth,canceled}</code>；<code>changed</code> 仅在宽度实际变化时发，成功 Begin 后 <code>ended</code> 恰好一次。坐标口径：<code>local = (screen - getDrawRect().left/top) / getScaleX/Y()</code>（已含水平滚动偏移，不含 DPI）。</p>
-<p class="note"><b>CR20261229002 <code>header-height=0</code> 语义：</b><code>header-height</code> 接受有限非负值（0 合法；负值/NaN/Inf 忽略并保持旧值）。0 高度时无内置表头（不绘制表头背景/标题/排序箭头/分隔线/列头 tooltip，数据区从 y=0 开始），<code>ListViewHitTestColumnDivider</code> 返回 -1，运行时表头分隔线 hover/拖拽关闭；外部自绘表头由调用方命中并调用程序化列宽 API（<code>ListViewSetColumnWidth</code> 或 <code>ListViewBegin/Update/EndColumnResize</code>）。原生表头 <code>header-height&gt;0</code>（含默认 28）的分隔线 hover/拖拽保持正常。</p>
-<p class="note"><b>CR20261229002 裁剪保证：</b>表头与数据区使用独立裁剪：数据行背景/边框/选中/悬停/单元格文本阴影/竖向与水平网格线/行子控件/内嵌编辑框均裁剪到表头下方，任何滚动偏移（含半行/小数偏移）不覆盖表头；表头标题/排序箭头/列头槽/阴影裁剪在表头带内；1px 等低高度表头跳过标题/阴影/箭头，列分隔线满高；列头 <code>leadingControl</code> 槽在 <code>header-height&lt;=8</code>、0 高度或 single 模式隐藏且无负尺寸。</p>
-<pre><code>int col = ui->ListViewHitTestColumnDivider(lv, lx, ly);
-if (col >= 0) {
-    ui->ListViewSetColumnResizeCursor(lv, true);
-    ui->ListViewBeginColumnResize(lv, col, lx);
-    ui->ListViewUpdateColumnResize(lv, lx + dx);   /* 引擎钳制/relayout */
-    ui->ListViewEndColumnResize(lv, true);         /* false/取消恢复旧宽 */
-}
-ui->ListViewSetColumnResizeCursor(lv, false);      /* 离开/结束恢复默认 */</code></pre>
-
-<h2>4.13.10 单元格控件（cell control，P0-114 / CR20261101004）</h2>
-<table>
-<tr><th>API</th><th>说明</th></tr>
-<tr><td><code>ListViewSetCellControl(lv, row, col, ctl, layout)</code></td><td>放入单元格控件（引擎接管所有权）；layout=<code>UI_LIST_CELL_LAYOUT_FILL</code>（默认，内容区 2/1px 内缩）或 <code>LEADING</code>（既有图标槽）</td></tr>
-<tr><td><code>ListViewClearCellControl(lv, row, col)</code></td><td>移除并释放单元格控件</td></tr>
-<tr><td><code>ListViewGetCellControl(lv, row, col)</code></td><td>只读借用句柄；移除后返回 NULL，不得 Destroy</td></tr>
-</table>
-<p>约定：仅接受**无父控件**且属于同一实例的控件，已有父容器/跨实例 → 失败；Set/Clear/替换/行删/列删/缩列/销毁后宿主代理不得再使用（借用语义，不承诺 IsValid）。FILL 仅完整可见时显示；FILL 区域双击不进入 P0-111 编辑；按钮/子控件消费鼠标时不触发行选择，FILL 空白未消费时回落行选择。复合按钮用 Panel 组合。</p>
-<pre><code>auto panel = ui->CreatePanel(0, 0, 100, 24);
-auto btn = ui->CreateButton(0, 0, 60, 20, "Open");
-panel.AddChild(btn);
-ui->RemoveChild(ui->Root(), panel);   // Set 仅接受无父控件；先摘除再移交
-ui->ListViewSetCellControl(lv, 0, 0, panel, UI_LIST_CELL_LAYOUT_FILL);
-ui->ListViewClearCellControl(lv, 0, 0);</code></pre>
-
-<h2>4.13.11 行/列前置槽（CR20261121001）</h2>
-<p style="text-align:center"><img src="../assets/controls/listview-slot.png" alt="ListView 列头槽、行前置槽与单元格控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。列头槽仅在 <code>multi</code> 且 <code>header-height&gt;8</code>（槽尺寸 &gt; 0）、控件高度/纵向缩放有效时显示，否则隐藏且不产生负尺寸（CR20261229002）。</p>
-<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
-<h2>4.13.12 表头/数据裁剪与 header-height=0 无表头示例（CR20261229002）</h2>
-<p>默认 28px 原生表头：表头先绘、数据区严格裁剪在表头下方；滚动（含半行偏移）不会覆盖表头。</p>
-<p style="text-align:center"><img src="../assets/controls/listview-header-default.png" alt="ListView 默认 28px 原生表头与数据区（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p><code>header-height=0</code>：同布局仅将表头高度设为 0，不绘制内置表头，数据从 y=0 开始（外部自绘表头可另行放置 Label 行）。</p>
-<p style="text-align:center"><img src="../assets/controls/listview-header-height-0.png" alt="ListView header-height=0 无内置表头（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p>部分滚动（<code>_wheel</code> 注入 <code>scrollY=-0.5</code>，1.5 行偏移）：数据行在表头下沿正确截断。</p>
-<p style="text-align:center"><img src="../assets/controls/listview-header-clip.png" alt="ListView 半行滚动时表头/数据裁剪效果（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p>外部自绘表头完整示例（与 <code>layouts/cr_listview_header_external.json</code> 逐键一致，可直接通过 <code>validate_layout --strict</code> / <code>LoadLayout</code> 加载）：顶部三个 Label 作为列标题，下方 ListView <code>header-height:0</code>，含主题/颜色/网格线/选中行与 6 行数据。</p>
-<pre><code>{
-  "version": "1.0",
-  "theme": {
-    "styles": [
-      {
-        "selector": "panel#root",
-        "declarations": {
-          "background": "#10151E"
-        }
-      }
-    ]
-  },
-  "controls": [
-    {
-      "type": "panel",
-      "id": "root",
-      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
-      "children": [
-        {
-          "type": "label",
-          "id": "extHeadName",
-          "rect": { "x": 24, "y": 24, "w": 280, "h": 28 },
-          "caption": "Name",
-          "colors": { "text": { "normal": "#E6EDF7" } }
-        },
-        {
-          "type": "label",
-          "id": "extHeadType",
-          "rect": { "x": 304, "y": 24, "w": 220, "h": 28 },
-          "caption": "Type",
-          "colors": { "text": { "normal": "#E6EDF7" } }
-        },
-        {
-          "type": "label",
-          "id": "extHeadSize",
-          "rect": { "x": 524, "y": 24, "w": 172, "h": 28 },
-          "caption": "Size",
-          "colors": { "text": { "normal": "#E6EDF7" } }
-        },
-        {
-          "type": "list-view",
-          "id": "headerExternalListView",
-          "rect": { "x": 24, "y": 52, "w": 672, "h": 264 },
-          "header-height": 0,
-          "row-height": 30,
-          "gridlines": true,
-          "horizontal-gridlines": true,
-          "colors": {
-            "background": { "normal": "#1A202A" },
-            "border": { "normal": "#3A4454" },
-            "text": { "normal": "#DCE5F2" }
-          },
-          "columns": [
-            { "title": "Name", "width": 280 },
-            { "title": "Type", "width": 220 },
-            { "title": "Size", "width": 172 }
-          ],
-          "rows": [
-            { "id": "r1", "cells": [{ "text": "main.cpp" }, { "text": "C++ source" }, { "text": "2.1 KB" }] },
-            { "id": "r2", "cells": [{ "text": "build.bat" }, { "text": "Batch script" }, { "text": "512 B" }] },
-            { "id": "r3", "cells": [{ "text": "logo.svg" }, { "text": "Vector image" }, { "text": "8 KB" }] },
-            { "id": "r4", "cells": [{ "text": "readme.md" }, { "text": "Document" }, { "text": "3 KB" }] },
-            { "id": "r5", "cells": [{ "text": "app.exe" }, { "text": "Executable" }, { "text": "96 KB" }] },
-            { "id": "r6", "cells": [{ "text": "config.json" }, { "text": "JSON data" }, { "text": "1.2 KB" }] }
-          ],
-          "selected-index": 0
-        }
-      ]
-    }
-  ]
-}</code></pre>
-<pre><code>/* C++ */
-auto lv = std::make_shared&lt;ListView&gt;(nullptr, SRect(24, 52, 672, 264));
-lv-&gt;addColumn("Name", 280.f);
-lv-&gt;addRow("r1", {"main.cpp"});
-lv-&gt;setHeaderHeight(0.f);   // 0=无内置表头；负值/NaN/Inf 忽略并保持原值
-
-/* C ABI */
-UIControlHandle lv = UICornerstone_CreateListView(instance, 24, 52, 672, 264, 1.0f, 1.0f);
-UICornerstone_SetFloat(instance, lv, "header-height", 0.0f);
-UICornerstone_ListViewAddColumn(instance, lv, "Name", 280.0f, 0);
-const char* cells[] = { "main.cpp" };
-UICornerstone_ListViewAddRow(instance, lv, "r1", 1, cells);
-
-/* C++ Binding */
-Control lv = ui-&gt;CreateListView(24.0f, 52.0f, 672.0f, 264.0f);
-lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f);
-ui-&gt;ListViewAddColumn(lv, "Name", 280.0f);</code></pre>
-<p>可复现布局：<code>layouts/cr_listview_header_default.json</code> / <code>layouts/cr_listview_header_height_0.json</code>（仅 <code>header-height</code> 28 vs 0 差异，无外部 Label）；外部自绘表头示例 <code>layouts/cr_listview_header_external.json</code>；部分滚动截图布局 <code>testing_scripts/shot_layouts/cr_listview_header_clip.json</code>（<code>_wheel</code> 元数据由 <code>manual_shots</code> 剥除并经真实 UI 滚轮事件注入）。</p>
-<p>截图复现命令（在 <code>testing_scripts/shot_layouts/</code> 目录下运行已编译的 <code>manual_shots</code>；输出 BMP 转 PNG 后覆盖 <code>docs/assets/controls/</code>）：</p>
-<pre><code>manual_shots ../../layouts/cr_listview_header_default.json listview-header-default.bmp 720 340
-manual_shots ../../layouts/cr_listview_header_height_0.json listview-header-height-0.bmp 720 340
-manual_shots cr_listview_header_clip.json listview-header-clip.bmp 720 340</code></pre>
-<div class="chapter-nav">
-  <a href="label.html">← 4.12 Label</a>
-  <a href="luotiani.html">下一节：4.14 LuotiAni（动画） →</a>
-</div>
-
-</div>
-</body>
-</html>
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.13 ListView（列表） - UICornerstone v1.4.0 用户手册</title>
+<link rel="stylesheet" href="../css/style.css">
+<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/listview.html"></script>
+</head>
+<body>
+<div id="sidebar"></div>
+<div id="content">
+
+<h1>4.13 ListView（列表）</h1>
+
+<p>ListView 提供多列详情视图（Report）与单列模式（List，ListBox 替代）：列头/排序/网格线/选中高亮/hover/行列图标/滚动。继承链：<code>ListView → ControlImpl → Control</code>。设计文档见 <code>design/ListView_Design.md</code>。</p>
+
+<figure>
+  <img src="../assets/controls/listview-overview.png" alt="ListView 多列列表与选中行" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>上方为多列 Report 模式（含列头/选中行），下方为单列 List 模式。</figcaption>
+</figure>
+
+<h2>4.13.1 控件的创建</h2>
+
+<pre><code>// C++
+auto lv = ListViewBuilder(nullptr, SRect(30, 60, 420, 240))
+              .addColumn(u8"名称", 180, true).addColumn(u8"大小", 90)
+              .addRow("f1", {u8"main.cpp", u8"2.1 KB"}).build();
+
+// C ABI
+UIControlHandle lv = UICornerstone_CreateListView(g_inst, 30, 60, 420, 240, 1, 1);
+UICornerstone_ListViewAddColumn(g_inst, lv, u8"名称", 180, 1);
+UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
+
+// JSON
+{ "type": "list-view", "rect": {"x":30,"y":60,"w":420,"h":240}, "mode": "multi",
+  "columns": [ {"title": "名称", "width": 180, "sortable": true} ],
+  "rows": [ {"id": "f1", "cells": ["main.cpp", "2.1 KB"]} ],
+  "events": { "onSelectionChanged": "onSel" } }</code></pre>
+
+<h2>4.13.2 控件的属性</h2>
+
+<table>
+<tr><th>属性/字段</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>font</code> / <code>font-size</code></td><td><code>kFont</code> / <code>kFontSize</code></td><td>Enum / Int</td><td>继承</td><td>字体声明 <code>{name,size,style}</code> 或便捷 <code>font-size</code>（属性系统键，C ABI/Binding 可访问）；未声明时沿父控件链继承最近显式字体（默认 <code>HarmonyOS_Sans_SC_Regular</code> / 14，v1.1.1 起支持）</td></tr>
+<tr><td><code>mode</code></td><td><code>kMode</code></td><td>Enum</td><td><code>kModeMulti</code></td><td><code>kModeMulti</code>（Report）/ <code>kModeSingle</code>（ListBox）</td></tr>
+<tr><td><code>multi-select</code></td><td><code>kMultiSelect</code></td><td>Bool</td><td>true</td><td>Ctrl 多选</td></tr>
+<tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td><td>初始选中行</td></tr>
+<tr><td><code>row-height</code> / <code>header-height</code></td><td><code>kRowHeight</code> / <code>kHeaderHeight</code></td><td>Float</td><td>24 / 28</td><td>行高/列头高（<code>header-height</code> 有限非负；0=无内置表头；负值/NaN/Inf 忽略；CR20261229002）</td></tr>
+<tr><td><code>header-text</code></td><td><code>kHeaderText</code></td><td>Color</td><td>(200,200,205)</td><td>列头文字色（控件级；P0-56）</td></tr>
+<tr><td><code>header-background</code></td><td><code>kHeaderBackground</code></td><td>Color</td><td>(45,45,52)</td><td>列头背景色（控件级；P0-56）</td></tr>
+<tr><td><code>header-shadow</code> / <code>header-shadow-offset-x/y</code></td><td><code>kHeaderShadow</code> / <code>kHeaderShadowOffsetX/Y</code></td><td>Color / Float</td><td>— / 1,1</td><td>列头文字阴影（未设色=不绘制；P0-56）</td></tr>
+<tr><td><code>columns[].header-text/-background/-shadow</code> / <code>header-shadow-offset-x/y</code></td><td>同上（作用域=该列）</td><td>Color/Float</td><td>—</td><td>per-column 表头样式（稀疏；未设继承控件级；P0-56）</td></tr>
+<tr><td><code>columns[].header-font-size</code> / <code>header-font-name</code></td><td>Number / String</td><td>—</td><td>—</td><td>per-column 列头字号/字体名（P0-66①；字号 0/缺省=继承控件级，字体名置 hasFontName）</td></tr>
+<tr><td><code>rows[].cells[]</code> 对象形态</td><td>Object</td><td>—</td><td>—</td><td>单元格样式（P0-66②）：<code>{text, background-color(串/对象四态 normal+hover), hover-background-color, text-color, font-size, font-name, text-shadow, text-shadow-offset-x/y}</code>；字符串形态保持兼容</td></tr>
+<tr><td><code>ListViewSetCellTextColor(lv,row,col,rgba)</code></td><td>API</td><td>—</td><td>—</td><td>单元格文字色（P0-62①；稀疏——未设继承行/控件级；既有 <code>SetCellStyle</code> 仅设背景不再覆盖文字色）</td></tr>
+<tr><td><code>ListViewSetCellFontName(lv,row,col,name)</code> / <code>ListViewSetColumnHeaderFontName(lv,col,name)</code></td><td>API</td><td>—</td><td>—</td><td>单元格/列头字体名（P0-63②③；稀疏——未设继承控件级）</td></tr>
+<tr><td><code>hover</code> / <code>selected</code></td><td>Color</td><td>—</td><td>—</td><td>控件级行悬停/选中高亮色（P0-64②，通用键与 TreeView 一致）</td></tr>
+<tr><td><code>ListViewSetCellHoverBackgroundColor(lv,row,col,rgba)</code></td><td>API</td><td>—</td><td>—</td><td>单元格显式悬停背景（P0-64③；优先于叠加；selected 优先）。<b>hover-only</b>（未设常态背景）时常态不填、与 <code>SetCellStyle</code> 合并使用常态保留（P0-65①）</td></tr>
+<tr><td colspan="5">cell 背景行 hover/选中：以半透明高亮叠加于 cell bg 之上（P0-63①；选中优先 hover、disabled 不叠加）——per-cell 着色与交互反馈并存</td></tr>
+<tr><td><code>gridlines</code></td><td><code>kGridlines</code></td><td>Bool</td><td>true / false</td><td>网格线开关</td></tr>
+<tr><td><code>hover</code></td><td><code>kHoverHighlight</code></td><td>Bool</td><td>true</td><td>hover 高亮</td></tr>
+<tr><td><code>min-column-width</code></td><td><code>kMinColumnWidth</code></td><td>Float</td><td>20</td><td>列宽拖拽下限</td></tr>
+<tr><td><code>cycle-navigation</code></td><td><code>kCycleNavigation</code></td><td>Bool</td><td>true</td><td>键盘上下循环</td></tr>
+<tr><td><code>sort-column</code> / <code>sort-ascending</code></td><td><code>kSortColumn</code> / <code>kSortAscending</code></td><td>Int/Bool</td><td>-1 / true</td><td>初始排序状态</td></tr>
+</table>
+
+<h2>4.13.3 控件的回调 / 事件</h2>
+<div class="note"><b>内建滚动条（CR20261230002）</b>：默认厚度 14；内嵌部件 <code>"scroll-bar": {"thickness": n, "track": ..., "thumb": ..., "thumb-hover": ..., "thumb-pressed": ...}</code> 与 <code>"h-scroll-bar": {"track": ..., ...}</code>（横向仅 4 色不含 thickness）。GetPtr 键 <code>scroll-bar</code>/<code>h-scroll-bar</code> 可读写 <code>thickness</code> 与颜色；主题 <code>scroll-bar { thickness / 颜色 }</code> 及 <code>scroll-bar.listview-scrollbar</code> 生效，显式（embedded/GetPtr）优先、主题未声明不重置；无宿主顶层 <code>scrollbar-thickness</code> 属性（旧键 strict 拒绝并提示迁移，运行期不迁移）；行 leading/cell 子控件越出数据视口或与滚动条带相交时整体隐藏（对滚动条带非裁剪），不参与绘制与命中交互；跨表头边界的项由数据区裁剪显示。</div>
+
+<table>
+<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>onSelectionChanged</code></td><td><code>kEventListSelectionChanged</code>（<code>"list-selection-changed"</code>）</td><td>选中集合变化（setSelectedRow / 点击 / Ctrl 多选）</td><td>grid{row=当前行（无选中 -1）, col=选中数}</td></tr>
+<tr><td><code>onItemClick</code></td><td><code>kEventItemClick</code>（<code>"item-click"</code>）</td><td>数据区行点击</td><td>grid{row, col}</td></tr>
+<tr><td><code>onColumnSort</code></td><td><code>kEventColumnSort</code>（<code>"column-sort"</code>）</td><td>列头排序点击（可排序列）</td><td>grid{row=列索引, col=升序 1 / 降序 0}</td></tr>
+</table>
+<h2>4.13.4 leadingControl</h2><p>列头图标（<code>setColumnLeadingControl</code>）、行首图标（<code>setRowLeadingControl</code>）、单元格控件（<code>setCellLeadingControl</code>）——任意控件，自动挂树定位。</p>
+<p class="note">列 <code>leadingControl</code> 位于表头左侧图标区（<code>columnX + kTextLeftPad</code>，槽宽 = <code>max(0, header-height - 8)</code>；<code>header-height&lt;=8</code> 或 single 模式隐藏），不是独立列；列标题文本会为它让位。截图中第一列左上角的“C”就是该列的表头前置槽。</p>
+
+
+
+
+
+
+<h2>4.13.4.1 item（行级）属性（item-id 定位模式）</h2>
+<p>先 <code>SetString("item-id", 行id)</code> 定位目标行，随后 set/get 作用于该行；样式优先级 <b>cell（CellStyle）&gt; item（行）&gt; 控件级</b>。</p>
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>说明</th></tr>
+<tr><td><code>item-background</code> / <code>item-border</code> / <code>item-text</code> / <code>item-text-shadow</code></td><td><code>kItemBackground</code> / <code>kItemBorder</code> / <code>kItemText</code> / <code>kTreeItemTextShadow</code></td><td>StateColor</td><td>行级四态色（normal/hover/pressed/disabled）</td></tr>
+<tr><td><code>item-shadow</code> / <code>item-shadow-offset-x</code> / <code>item-shadow-offset-y</code></td><td><code>kItemShadow</code> / <code>kTreeItemShadowOffsetX</code> / <code>kTreeItemShadowOffsetY</code></td><td>Bool / Float</td><td>行级阴影开关与偏移</td></tr>
+<tr><td><code>item-border-visible</code> / <code>item-disabled</code></td><td><code>kItemBorderVisible</code> / <code>kItemDisabled</code></td><td>Bool</td><td>行边框可见 / 行禁用（disabled 态可达）</td></tr>
+</table>
+
+<h2>4.13.5 JSON 语法</h2>
+
+<pre><code>{
+  "type": "list-view", "id": "lv", "rect": { "x": 30, "y": 60, "w": 420, "h": 240 },
+  "mode": "multi", "multi-select": true, "selected-index": 0,
+  "row-height": 28, "header-height": 28, "gridlines": true, "hover": true,
+  "columns": [
+    { "title": "名称", "width": 180, "sortable": true, "icon": "provider:icons/name" },
+    { "title": "大小", "width": 80, "sortable": true },
+    { "title": "操作", "width": 80 }
+  ],
+  "rows": [
+    { "id": "f1", "cells": ["main.cpp", "2.1 KB", ""], "icon": "provider:icons/file",
+      "cellControls": [ { "col": 2, "layout": "fill", "control": { "type": "button", "caption": "编辑" } } ] }
+  ],
+  "events": { "onSelectionChanged": "onSel", "onColumnSort": "onSort" }
+}</code></pre>
+<p><code>cellControls[].layout</code>：缺省 <code>leading</code>（图标槽，控件按行高定位并只偏移该单元格文本）；<code>fill</code> 让控件填满单元格（适合按钮/编辑框，不偏移单元格文本）。新增于 CR20261121001 联调补充。</p>
+
+<h2>4.13.6 C++ Binding 样例</h2>
+
+<pre><code>auto lv = ui->CreateListView(30, 60, 420, 240);
+lv.SetEnum(PropertyNames::kMode, "multi");
+lv.SetFloat(PropertyNames::kRowHeight, 28);
+lv.SetCallback(PropertyNames::kEventSelectionChanged, onSel);</code></pre>
+
+<h2>4.13.7 C ABI 调用样例</h2>
+
+<pre><code>UIControlHandle lv = UICornerstone_CreateListView(g_inst, 30, 60, 420, 240, 1.0f, 1.0f);
+UICornerstone_ListViewAddColumn(g_inst, lv, u8"名称", 180, 1);
+const char* cells[] = { u8"main.cpp", u8"2.1 KB" };
+UICornerstone_ListViewAddRow(g_inst, lv, "f1", 2, cells);
+UICornerstone_SetInt(g_inst, lv, "selected-index", 0);</code></pre>
+
+
+
+<details class="methods">
+<summary>4.13.8 控件的方法（核心引擎内部 API，点击展开）</summary>
+
+<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
+<table>
+<tr><th>方法</th><th>参数</th></tr>
+<tr><td><code>addRow(id, cells)</code> / <code>insertRow(index, …)</code> / <code>removeRow(index)</code> / <code>removeRowById(id)</code></td><td>行写（自动补足列数）</td></tr>
+<tr><td><code>getRowCount()</code> / <code>getRow(index)</code> / <code>getRowById(id)</code> / <code>getRowCells(index)</code> / <code>setRowCells(index, cells)</code></td><td>行读写</td></tr>
+<tr><td><code>addColumn(title,width,sortable)</code> / <code>insertColumn</code> / <code>removeColumn</code> / <code>getColumnCount</code></td><td>列写/读（行列同步调整）</td></tr>
+<tr><td><code>getColumnValues(col)</code> / <code>setColumnValues(col, values)</code></td><td>整列读写（恒=行数对齐）</td></tr>
+<tr><td><code>getCell(row,col)</code> / <code>setCell(row,col,text)</code></td><td>单元格读写</td></tr>
+<tr><td><code>setRowLeadingControl</code> / <code>setColumnLeadingControl</code> / <code>setCellLeadingControl</code></td><td>三级图标/控件</td></tr>
+<tr><td><code>setCellStyle</code> / <code>getCellStyle</code> / <code>clearCellStyle</code></td><td>单元格样式（稀疏，缺省继承）</td></tr>
+<tr><td><code>setMode</code> / <code>setMultiSelect</code> / <code>setSelectedRow</code> / <code>setCycleNavigation</code></td><td>选择模型</td></tr>
+<tr><td><code>setRowHeight</code> / <code>setHeaderHeight</code> / <code>setGridlines</code> / <code>setHorizontalGridlines</code> / <code>setHoverHighlight</code> / <code>setMinColumnWidth</code></td><td>外观</td></tr>
+<tr><td><code>setSortColumn</code> / <code>setSortAscending</code> / <code>setColumnSorter</code> / <code>sortByColumn</code></td><td>排序</td></tr>
+<tr><td><code>setOnSelectionChanged / setOnItemClick / setOnColumnSort</code></td><td>事件回调</td></tr>
+<tr><td><code>setXxxProperty / getXxxProperty</code>（override）</td><td>属性分发</td></tr>
+</table>
+
+</details>
+
+
+
+<h2>4.13.8 单元格就地编辑（P0-111 / CR20261101001）</h2>
+<table>
+<tr><th>属性键</th><th>类型</th><th>默认</th><th>说明</th></tr>
+<tr><td><code>cell-editing</code></td><td>Bool</td><td>false</td><td>开启双击单元格就地编辑</td></tr>
+<tr><td><code>editable-columns</code></td><td>String</td><td>""</td><td>可编辑列索引逗号串；空=全部；single 模式仅列 0</td></tr>
+<tr><td><code>read-only-columns</code></td><td>String</td><td>""</td><td>只读列；仍可进入编辑，EditBox 只读（可全选/复制）</td></tr>
+<tr><td><code>read-only-row-ids</code></td><td>String</td><td>""</td><td>只读行 id；同样进入只读 EditBox</td></tr>
+<tr><td><code>edit-old-text</code> / <code>edit-new-text</code></td><td>String（只读）</td><td>—</td><td>编辑会话前值/新值；begin/cancel 时 new 为空</td></tr>
+</table>
+<p>交互：双击单元格（仅<strong>完全可见</strong>的单元格）进入编辑；Enter 或失焦提交；Esc 取消；滚动、列宽变化、行/列增删移、排序、刷新、隐藏/禁用/销毁时取消（销毁不回调）。只读行/列仍可进入编辑，但 EditBox 只读；其 Enter/失焦记为 <code>cancel</code>（<code>readOnly=1</code>）。Tab=失焦提交并继续焦点遍历。</p>
+<table>
+<tr><th>事件名</th><th>载荷</th><th>说明</th></tr>
+<tr><td><code>cell-edit-begin</code></td><td>grid{row,col} + oldText</td><td>进入编辑（newText 为空）</td></tr>
+<tr><td><code>cell-edited</code></td><td>grid{row,col} + oldText + newText</td><td>可写会话提交（数据已写回）</td></tr>
+<tr><td><code>cell-edit-cancel</code></td><td>grid{row,col} + oldText</td><td>Esc / 只读提交 / 生命周期取消（未写回）</td></tr>
+</table>
+<pre><code>{ "type": "list-view", "id": "lv", "rect": { "x": 20, "y": 60, "w": 400, "h": 200 },
+  "cell-editing": true, "editable-columns": "0,1",
+  "read-only-columns": "1", "read-only-row-ids": "ro1",
+  "columns": [ { "title": "Name", "width": 180, "sortable": true } ],
+  "rows": [ { "id": "r1", "cells": ["a"] }, { "id": "ro1", "cells": ["b"] } ],
+  "events": { "onCellEdited": "onCellEdited", "onCellEditCancel": "onCellCancel" } }</code></pre>
+<pre><code>/* C ABI */
+UICornerstone_SetBool(g_inst, lv, "cell-editing", 1);
+UICornerstone_SetString(g_inst, lv, "editable-columns", "0,1");
+UICornerstone_SetCallback(g_inst, lv, "cell-edited", onCellEdited, NULL);
+UICornerstone_ListViewBeginEditCell(g_inst, lv, 0, 0);   /* 程序化开始 */
+UICornerstone_ListViewCommitEdit(g_inst, lv);            /* 提交 */
+/* Binding */
+lv.SetBool(PropertyNames::kCellEditing, true);
+lv.SetCallback(PropertyNames::kEventCellEdited, [](const Event& e) {
+    e.GetEditRow(); e.GetEditCol(); e.GetEditOldText(); e.GetEditNewText(); e.IsEditReadOnly();
+});
+ui->ListViewBeginEditCell(lv, 0, 0);
+ui->ListViewGetEditingCell(lv, row, col, readOnly);</code></pre>
+
+<h2>4.13.9 设计态列宽手势 API（P0-113 / CR20261101003）</h2>
+<table>
+<tr><th>API</th><th>说明</th></tr>
+<tr><td><code>ListViewHitTestColumnDivider(lv, x, y)</code></td><td>multi 表头分隔线命中（**8px** 半宽，与运行时同判定）；返回列索引/-1；纯查询不改光标；最后一列支持可见右边界命中；<code>header-height=0</code> 时恒返回 -1</td></tr>
+<tr><td><code>ListViewBeginColumnResize(lv, col, x)</code> / <code>UpdateColumnResize(lv, x)</code> / <code>EndColumnResize(lv, commit)</code> / <code>CancelColumnResize(lv)</code></td><td>引擎拥有命中/宽度/会话；设计器转发局部逻辑坐标并持久化模型</td></tr>
+<tr><td><code>ListViewSetColumnResizeCursor(lv, active)</code></td><td>设计态光标：1=EW 左右双箭头；0=恢复默认（隐藏/禁用时也允许，但仅当前 owner 生效，非 owner 不覆盖其它控件/ListView 光标）；运行时自动管理 hover 光标与 owner 仲裁</td></tr>
+</table>
+<p>事件：<code>column-resize-begin/changed/ended</code>，载荷 <code>resize{col,oldWidth,newWidth,canceled}</code>；<code>changed</code> 仅在宽度实际变化时发，成功 Begin 后 <code>ended</code> 恰好一次。坐标口径：<code>local = (screen - getDrawRect().left/top) / getScaleX/Y()</code>（已含水平滚动偏移，不含 DPI）。</p>
+<p class="note"><b>CR20261229002 <code>header-height=0</code> 语义：</b><code>header-height</code> 接受有限非负值（0 合法；负值/NaN/Inf 忽略并保持旧值）。0 高度时无内置表头（不绘制表头背景/标题/排序箭头/分隔线/列头 tooltip，数据区从 y=0 开始），<code>ListViewHitTestColumnDivider</code> 返回 -1，运行时表头分隔线 hover/拖拽关闭；外部自绘表头由调用方命中并调用程序化列宽 API（<code>ListViewSetColumnWidth</code> 或 <code>ListViewBegin/Update/EndColumnResize</code>）。原生表头 <code>header-height&gt;0</code>（含默认 28）的分隔线 hover/拖拽保持正常。</p>
+<p class="note"><b>CR20261229002 裁剪保证：</b>表头与数据区使用独立裁剪：数据行背景/边框/选中/悬停/单元格文本阴影/竖向与水平网格线/行子控件/内嵌编辑框均裁剪到表头下方，任何滚动偏移（含半行/小数偏移）不覆盖表头；表头标题/排序箭头/列头槽/阴影裁剪在表头带内；1px 等低高度表头跳过标题/阴影/箭头，列分隔线满高；列头 <code>leadingControl</code> 槽在 <code>header-height&lt;=8</code>、0 高度或 single 模式隐藏且无负尺寸。</p>
+<pre><code>int col = ui->ListViewHitTestColumnDivider(lv, lx, ly);
+if (col >= 0) {
+    ui->ListViewSetColumnResizeCursor(lv, true);
+    ui->ListViewBeginColumnResize(lv, col, lx);
+    ui->ListViewUpdateColumnResize(lv, lx + dx);   /* 引擎钳制/relayout */
+    ui->ListViewEndColumnResize(lv, true);         /* false/取消恢复旧宽 */
+}
+ui->ListViewSetColumnResizeCursor(lv, false);      /* 离开/结束恢复默认 */</code></pre>
+
+<h2>4.13.10 单元格控件（cell control，P0-114 / CR20261101004）</h2>
+<table>
+<tr><th>API</th><th>说明</th></tr>
+<tr><td><code>ListViewSetCellControl(lv, row, col, ctl, layout)</code></td><td>放入单元格控件（引擎接管所有权）；layout=<code>UI_LIST_CELL_LAYOUT_FILL</code>（默认，内容区 2/1px 内缩）或 <code>LEADING</code>（既有图标槽）</td></tr>
+<tr><td><code>ListViewClearCellControl(lv, row, col)</code></td><td>移除并释放单元格控件</td></tr>
+<tr><td><code>ListViewGetCellControl(lv, row, col)</code></td><td>只读借用句柄；移除后返回 NULL，不得 Destroy</td></tr>
+</table>
+<p>约定：仅接受**无父控件**且属于同一实例的控件，已有父容器/跨实例 → 失败；Set/Clear/替换/行删/列删/缩列/销毁后宿主代理不得再使用（借用语义，不承诺 IsValid）。FILL 仅完整可见时显示；FILL 区域双击不进入 P0-111 编辑；按钮/子控件消费鼠标时不触发行选择，FILL 空白未消费时回落行选择。复合按钮用 Panel 组合。</p>
+<pre><code>auto panel = ui->CreatePanel(0, 0, 100, 24);
+auto btn = ui->CreateButton(0, 0, 60, 20, "Open");
+panel.AddChild(btn);
+ui->RemoveChild(ui->Root(), panel);   // Set 仅接受无父控件；先摘除再移交
+ui->ListViewSetCellControl(lv, 0, 0, panel, UI_LIST_CELL_LAYOUT_FILL);
+ui->ListViewClearCellControl(lv, 0, 0);</code></pre>
+
+<h2>4.13.11 行/列前置槽（CR20261121001）</h2>
+<p style="text-align:center"><img src="../assets/controls/listview-slot.png" alt="ListView 列头槽、行前置槽与单元格控件（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>columns[]</code> 与 <code>rows[]</code> 支持 <code>leadingControl</code>（递归控件，宿主拥有并挂树）。列 <code>icon</code> 保持 deferred 警告；列槽替换、删除列、<code>setColumns</code> 重建时统一摘除旧槽。列头槽仅在 <code>multi</code> 且 <code>header-height&gt;8</code>（槽尺寸 &gt; 0）、控件高度/纵向缩放有效时显示，否则隐藏且不产生负尺寸（CR20261229002）。</p>
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
+<h2>4.13.12 表头/数据裁剪与 header-height=0 无表头示例（CR20261229002）</h2>
+<p>默认 28px 原生表头：表头先绘、数据区严格裁剪在表头下方；滚动（含半行偏移）不会覆盖表头。</p>
+<p style="text-align:center"><img src="../assets/controls/listview-header-default.png" alt="ListView 默认 28px 原生表头与数据区（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>header-height=0</code>：同布局仅将表头高度设为 0，不绘制内置表头，数据从 y=0 开始（外部自绘表头可另行放置 Label 行）。</p>
+<p style="text-align:center"><img src="../assets/controls/listview-header-height-0.png" alt="ListView header-height=0 无内置表头（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p>部分滚动（<code>_wheel</code> 注入 <code>scrollY=-0.5</code>，1.5 行偏移）：数据行在表头下沿正确截断。</p>
+<p style="text-align:center"><img src="../assets/controls/listview-header-clip.png" alt="ListView 半行滚动时表头/数据裁剪效果（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p>外部自绘表头完整示例（与 <code>layouts/cr_listview_header_external.json</code> 逐键一致，可直接通过 <code>validate_layout --strict</code> / <code>LoadLayout</code> 加载）：顶部三个 Label 作为列标题，下方 ListView <code>header-height:0</code>，含主题/颜色/网格线/选中行与 6 行数据。</p>
+<pre><code>{
+  "version": "1.0",
+  "theme": {
+    "styles": [
+      {
+        "selector": "panel#root",
+        "declarations": {
+          "background": "#10151E"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "rect": { "x": 0, "y": 0, "w": 720, "h": 340 },
+      "children": [
+        {
+          "type": "label",
+          "id": "extHeadName",
+          "rect": { "x": 24, "y": 24, "w": 280, "h": 28 },
+          "caption": "Name",
+          "colors": { "text": { "normal": "#E6EDF7" } }
+        },
+        {
+          "type": "label",
+          "id": "extHeadType",
+          "rect": { "x": 304, "y": 24, "w": 220, "h": 28 },
+          "caption": "Type",
+          "colors": { "text": { "normal": "#E6EDF7" } }
+        },
+        {
+          "type": "label",
+          "id": "extHeadSize",
+          "rect": { "x": 524, "y": 24, "w": 172, "h": 28 },
+          "caption": "Size",
+          "colors": { "text": { "normal": "#E6EDF7" } }
+        },
+        {
+          "type": "list-view",
+          "id": "headerExternalListView",
+          "rect": { "x": 24, "y": 52, "w": 672, "h": 264 },
+          "header-height": 0,
+          "row-height": 30,
+          "gridlines": true,
+          "horizontal-gridlines": true,
+          "colors": {
+            "background": { "normal": "#1A202A" },
+            "border": { "normal": "#3A4454" },
+            "text": { "normal": "#DCE5F2" }
+          },
+          "columns": [
+            { "title": "Name", "width": 280 },
+            { "title": "Type", "width": 220 },
+            { "title": "Size", "width": 172 }
+          ],
+          "rows": [
+            { "id": "r1", "cells": [{ "text": "main.cpp" }, { "text": "C++ source" }, { "text": "2.1 KB" }] },
+            { "id": "r2", "cells": [{ "text": "build.bat" }, { "text": "Batch script" }, { "text": "512 B" }] },
+            { "id": "r3", "cells": [{ "text": "logo.svg" }, { "text": "Vector image" }, { "text": "8 KB" }] },
+            { "id": "r4", "cells": [{ "text": "readme.md" }, { "text": "Document" }, { "text": "3 KB" }] },
+            { "id": "r5", "cells": [{ "text": "app.exe" }, { "text": "Executable" }, { "text": "96 KB" }] },
+            { "id": "r6", "cells": [{ "text": "config.json" }, { "text": "JSON data" }, { "text": "1.2 KB" }] }
+          ],
+          "selected-index": 0
+        }
+      ]
+    }
+  ]
+}</code></pre>
+<pre><code>/* C++ */
+auto lv = std::make_shared&lt;ListView&gt;(nullptr, SRect(24, 52, 672, 264));
+lv-&gt;addColumn("Name", 280.f);
+lv-&gt;addRow("r1", {"main.cpp"});
+lv-&gt;setHeaderHeight(0.f);   // 0=无内置表头；负值/NaN/Inf 忽略并保持原值
+
+/* C ABI */
+UIControlHandle lv = UICornerstone_CreateListView(instance, 24, 52, 672, 264, 1.0f, 1.0f);
+UICornerstone_SetFloat(instance, lv, "header-height", 0.0f);
+UICornerstone_ListViewAddColumn(instance, lv, "Name", 280.0f, 0);
+const char* cells[] = { "main.cpp" };
+UICornerstone_ListViewAddRow(instance, lv, "r1", 1, cells);
+
+/* C++ Binding */
+Control lv = ui-&gt;CreateListView(24.0f, 52.0f, 672.0f, 264.0f);
+lv.SetFloat(PropertyNames::kHeaderHeight, 0.0f);
+ui-&gt;ListViewAddColumn(lv, "Name", 280.0f);</code></pre>
+<p>可复现布局：<code>layouts/cr_listview_header_default.json</code> / <code>layouts/cr_listview_header_height_0.json</code>（仅 <code>header-height</code> 28 vs 0 差异，无外部 Label）；外部自绘表头示例 <code>layouts/cr_listview_header_external.json</code>；部分滚动截图布局 <code>testing_scripts/shot_layouts/cr_listview_header_clip.json</code>（<code>_wheel</code> 元数据由 <code>manual_shots</code> 剥除并经真实 UI 滚轮事件注入）。</p>
+<p>截图复现命令（在 <code>testing_scripts/shot_layouts/</code> 目录下运行已编译的 <code>manual_shots</code>；输出 BMP 转 PNG 后覆盖 <code>docs/assets/controls/</code>）：</p>
+<pre><code>manual_shots ../../layouts/cr_listview_header_default.json listview-header-default.bmp 720 340
+manual_shots ../../layouts/cr_listview_header_height_0.json listview-header-height-0.bmp 720 340
+manual_shots cr_listview_header_clip.json listview-header-clip.bmp 720 340</code></pre>
+<div class="chapter-nav">
+  <a href="label.html">← 4.12 Label</a>
+  <a href="luotiani.html">下一节：4.14 LuotiAni（动画） →</a>
+</div>
+
+</div>
+</body>
+</html>

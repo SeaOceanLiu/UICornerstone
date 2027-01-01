@@ -150,7 +150,7 @@ int main(int argc, char* argv[]) {
         std::set<std::string> seenControlTypes;
         static const std::set<std::string> kKnownControlTypes = {
             "Label","Button","Panel","CheckBox","EditBox","Image","Animation","Shape",
-            "Slider","NumericUpDown","ComboBox","TextArea","CodeEditor","ProgressBar","ColorPicker"
+            "Slider","NumericUpDown","ComboBox","TextArea","CodeEditor","ProgressBar","ColorPicker","ScrollBar"
         };
         if (perr.empty()) {
             for (const auto& t : partTypes["types"]) {

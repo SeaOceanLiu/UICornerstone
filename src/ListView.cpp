@@ -16,6 +16,9 @@
 #include "FocusManager.h"
 #include "PlatformUtils.h"
 #include "Cursor.h"
+#include "UIContext.h"
+#include "ThemeStyle.h"
+#include "EmbeddedConfig.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +32,6 @@ void parseIdSet(const std::string& s, std::set<std::string>& out);
 }
 
 namespace {
-constexpr float kScrollbarW = 14.0f;     // 与 ConstDef::SCROLLBAR_WIDTH 对齐的兜底
 constexpr float kTextLeftPad   = 6.0f;   // 单元格/表头文字左距
 constexpr float kSortArrowW    = 10.0f;  // 排序箭头宽
 constexpr float kSortArrowHalf = 5.0f;   // 排序箭头半高/半宽
@@ -104,6 +106,28 @@ SharedFont ListView::fontFor(FontName name, int size) {
     return f;
 }
 
+static constexpr float kMinScrollbarThickness = 1.0f;
+static constexpr float kDefaultScrollbarThickness = 14.0f;
+
+void ListView::applyScrollbarThickness(float v, bool fromTheme) {
+    if (!std::isfinite(v) || v <= 0.0f) return;
+    if (fromTheme) { m_scrollbarThicknessThemeSet = true; m_scrollbarThicknessTheme = v; }
+    else { m_scrollbarThicknessExplicitSet = true; m_scrollbarThicknessExplicit = v; }
+    if (m_isCreated) rebuildLayout();
+}
+
+float ListView::getStoredScrollbarThickness() const {
+    if (m_scrollbarThicknessExplicitSet) return m_scrollbarThicknessExplicit;
+    if (m_scrollbarThicknessThemeSet) return m_scrollbarThicknessTheme;
+    return kDefaultScrollbarThickness;
+}
+
+float ListView::getEffectiveScrollbarThickness() const {
+    const float stored = getStoredScrollbarThickness();
+    const float maxV = std::max(kMinScrollbarThickness, std::min(m_rect.width, m_rect.height));
+    return std::clamp(stored, kMinScrollbarThickness, maxV);
+}
+
 // ── 引擎：创建（滚动条，仿 TreeView::create）──
 void ListView::create(void) {
     if (m_isCreated) return;
@@ -111,7 +135,7 @@ void ListView::create(void) {
 
     if (m_scrollBarV) removeControl(m_scrollBarV);
     m_scrollBarV = ScrollBarBuilder(this,
-        SRect(m_rect.width - kScrollbarW, 0, kScrollbarW, m_rect.height),
+        SRect(m_rect.width - getEffectiveScrollbarThickness(), 0, getEffectiveScrollbarThickness(), m_rect.height),
         ScrollBarOrientation::Vertical, 1.0f, 1.0f)
         .setStepSize(m_rowHeight)
         .setPageSize(m_rect.height)
@@ -128,7 +152,7 @@ void ListView::create(void) {
 
     if (m_scrollBarH) removeControl(m_scrollBarH);
     m_scrollBarH = ScrollBarBuilder(this,
-        SRect(0, m_rect.height - kScrollbarW, m_rect.width, kScrollbarW),
+        SRect(0, m_rect.height - getEffectiveScrollbarThickness(), m_rect.width, getEffectiveScrollbarThickness()),
         ScrollBarOrientation::Horizontal, 1.0f, 1.0f)
         .setStepSize(kScrollbarStep)
         .setPageSize(m_rect.width)
@@ -143,8 +167,20 @@ void ListView::create(void) {
         .build();
     addControl(m_scrollBarH);
 
+    auto lockBar = [](std::shared_ptr<ScrollBar>& bar) {
+        if (!bar) return;
+        auto classes = bar->getThemeClasses();
+        classes.push_back(ScrollBarThemeClass::kListView);
+        bar->setThemeClasses(classes);
+        bar->setOwnerManaged(true);
+    };
+    lockBar(m_scrollBarV);
+    lockBar(m_scrollBarH);
+    if (m_scrollBarV) m_scrollBarV->setOnThicknessRequest([this](float v, bool fromTheme) { applyScrollbarThickness(v, fromTheme); });
+    if (m_scrollBarH) m_scrollBarH->setOnThicknessRequest([this](float v, bool fromTheme) { applyScrollbarThickness(v, fromTheme); });
     ensureFont();
     rebuildLayout();
+    applyEmbeddedConfigs();   // CR20261230002：create 后回放内嵌滚动条部件
 }
 
 // ── 布局 ──
@@ -165,33 +201,51 @@ int ListView::visibleStartRow() const {
 
 int ListView::visibleEndRow() const {
     const float dataY = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
-    const float dataH = max(0.f, m_rect.height - dataY);
+    const float sb = getEffectiveScrollbarThickness();
+    const float hSb = (m_scrollBarH && m_scrollBarH->getVisible()) ? sb : 0.f;
+    const float dataH = max(0.f, m_rect.height - dataY - hSb);
     if (m_rowHeight <= 0.f) return 0;
     const int n = static_cast<int>(std::ceil(dataH / m_rowHeight)) + 1;
     return min(getRowCount(), visibleStartRow() + n);
 }
 
 void ListView::updateScrollBars() {
+    const float sb = getEffectiveScrollbarThickness();
+    if (m_scrollBarV) m_scrollBarV->setThickness(sb);
+    if (m_scrollBarH) m_scrollBarH->setThickness(sb);
+    const float viewW = m_rect.width;
+    const float viewH = m_rect.height;
     const float dataY = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
-    const float dataH = max(0.f, m_rect.height - dataY);
-    // 垂直滚动条：仅内容超高时显示
-    if (m_scrollBarV) {
-        const float range = max(0.f, getRowCount() * m_rowHeight - dataH);
-        m_scrollBarV->setRange(0.f, range);
-        m_scrollBarV->setPageSize(dataH);
-        m_scrollBarV->setVisible(range > 0.f);          // 内容不超高 → 隐藏
-        m_scrollOffsetV = static_cast<int>(std::clamp(
-            static_cast<float>(m_scrollOffsetV), 0.f, range));
-        m_scrollBarV->setValue(static_cast<float>(m_scrollOffsetV));
+    const float dataHFull = max(0.f, viewH - dataY);
+    const float contentH = getRowCount() * m_rowHeight;
+    const float contentW = totalContentWidth();
+    bool vVis = contentH > dataHFull;
+    bool hVis = contentW > max(0.f, viewW - (vVis ? sb : 0.f));
+    for (int i = 0; i < 3; ++i) {
+        vVis = contentH > max(0.f, dataHFull - (hVis ? sb : 0.f));
+        hVis = contentW > max(0.f, viewW - (vVis ? sb : 0.f));
     }
-    // 水平滚动条：仅内容超宽时显示
-    const float hRange = max(0.f, totalContentWidth() - m_rect.width);
+    const bool vShow = vVis && contentH > max(0.f, dataHFull - (hVis ? sb : 0.f));
+    const bool hShow = hVis && contentW > max(0.f, viewW - (vShow ? sb : 0.f));
+    const float vAreaH = max(0.f, dataHFull - (hShow ? sb : 0.f));
+    const float hAreaW = max(0.f, viewW - (vShow ? sb : 0.f));
+    const float rangeV = max(0.f, contentH - vAreaH);
+    const float rangeH = max(0.f, contentW - hAreaW);
+    if (m_scrollBarV) {
+        m_scrollBarV->setRange(0.f, rangeV);
+        m_scrollBarV->setPageSize(vAreaH);
+        m_scrollBarV->setVisible(vShow && rangeV > 0.f);
+        m_scrollOffsetV = static_cast<int>(std::clamp(static_cast<float>(m_scrollOffsetV), 0.f, rangeV));
+        m_scrollBarV->setValue(static_cast<float>(m_scrollOffsetV));
+        m_scrollBarV->setRect({viewW - sb, 0, sb, max(0.f, viewH - (hShow ? sb : 0.f))});
+    }
     if (m_scrollBarH) {
-        m_scrollBarH->setRange(0.f, hRange);
-        m_scrollBarH->setPageSize(m_rect.width);
-        m_scrollBarH->setVisible(hRange > 0.f);          // 内容不超宽 → 隐藏
-        m_hScrollOffset = std::clamp(m_hScrollOffset, 0.f, hRange);
+        m_scrollBarH->setRange(0.f, rangeH);
+        m_scrollBarH->setPageSize(hAreaW);
+        m_scrollBarH->setVisible(hShow && rangeH > 0.f);
+        m_hScrollOffset = std::clamp(m_hScrollOffset, 0.f, rangeH);
         m_scrollBarH->setValue(m_hScrollOffset);
+        m_scrollBarH->setRect({0, viewH - sb, max(0.f, viewW - (vShow ? sb : 0.f)), sb});
     }
 }
 
@@ -218,6 +272,11 @@ void ListView::rebuildLayout() {
 // 子控件挂树管理（防重复 addControl；定位随滚动/布局更新）
 void ListView::syncChildControls() {
     const float dataY = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
+    const float sb = getEffectiveScrollbarThickness();
+    const float vSb = (m_scrollBarV && m_scrollBarV->getVisible()) ? sb : 0.f;
+    const float hSb = (m_scrollBarH && m_scrollBarH->getVisible()) ? sb : 0.f;
+    const float contentRight = max(0.f, m_rect.width - vSb);
+    const float contentBottom = max(0.f, m_rect.height - hSb);
     for (int i = 0; i < getRowCount(); ++i) {
         ListRow& row = m_rows[i];
         const float y = dataY + (i * m_rowHeight - m_scrollOffsetV);
@@ -233,7 +292,12 @@ void ListView::syncChildControls() {
                 ctl->create();
                 m_attachedChildren.insert(ctl.get());
             }
-            ctl->setVisible(y2 >= dataY - h && y2 < m_rect.height);   // 视口外隐藏
+            // CR20261230002：行子控件可见性/命中与数据裁剪同口径——不出数据视口、不压滚动条带
+            const bool inDataView = (y2 + h > dataY) && (y2 < contentBottom) &&
+                                    (x + w > 0.f) && (x < contentRight);
+            const bool overlapsBand = (vSb > 0.f && x + w > contentRight + 0.01f) ||
+                                      (hSb > 0.f && y2 + h > contentBottom + 0.01f);
+            ctl->setVisible(inDataView && !overlapsBand);
             ctl->setRect(SRect(x, y2, w, h));
         };
 
@@ -691,7 +755,9 @@ void ListView::clampSelectionToCount() {
 void ListView::ensureRowVisible(int index) {
     if (index < 0) return;
     const float dataY = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
-    const float dataH = max(0.f, m_rect.height - dataY);
+    const float sb = getEffectiveScrollbarThickness();
+    const float hSb = (m_scrollBarH && m_scrollBarH->getVisible()) ? sb : 0.f;
+    const float dataH = max(0.f, m_rect.height - dataY - hSb);
     const float top = index * m_rowHeight;
     const float bottom = top + m_rowHeight;
     if (top < m_scrollOffsetV) { m_scrollOffsetV = static_cast<int>(top); }
@@ -741,8 +807,14 @@ void ListView::draw(void) {
     const float headerRawH = multi ? m_headerHeight * sy : 0.f;
     const float headerScreenH = std::clamp(headerRawH, 0.f, std::max(0.f, dr.height));
     const SRect fullClip(ox, oy, dr.width, dr.height);
-    const SRect headerClip(ox, oy, dr.width, headerScreenH);
-    const SRect dataClip(ox, oy + headerScreenH, dr.width, std::max(0.f, dr.height - headerScreenH));
+    const float sb = getEffectiveScrollbarThickness();
+    const bool vVis = m_scrollBarV && m_scrollBarV->getVisible();
+    const bool hVis = m_scrollBarH && m_scrollBarH->getVisible();
+    const float rightBand = vVis ? sb * sx : 0.f;
+    const float bottomBand = hVis ? sb * sy : 0.f;
+    const SRect headerClip(ox, oy, std::max(0.f, dr.width - rightBand), headerScreenH);
+    const SRect dataClip(ox, oy + headerScreenH, std::max(0.f, dr.width - rightBand),
+                         std::max(0.f, dr.height - headerScreenH - bottomBand));
     const float headerSlotSize = std::max(0.f, m_headerHeight - 2.f * kIconSlotInset);
     TooltipManager* tooltip = (m_context && m_context->tooltip) ? m_context->tooltip.get() : nullptr;
 
@@ -999,7 +1071,63 @@ bool ListView::handleEvent(shared_ptr<Event> event) {
     }
     if (!m_enable || !m_visible) return false;
     // P0-114：子控件统一派发（EditBox/滚动条/cell control；含 captured）
-    if (dispatchToChild(event)) return true;
+    // CR20261230002 检视修复：指针位于表头/滚动条带时仅派发给滚动条与表头槽控件，
+    // 行子控件（leading/cell）不得越过数据视口裁剪抢占滚动条命中；捕获目标仍优先。
+    bool childConsumed = false;
+    {
+        const EventType et = event->m_type;
+        bool hasPos = false;
+        float mx = 0.f, my = 0.f;
+        if (et == EventType::MouseMove) { mx = event->mousePos.x; my = event->mousePos.y; hasPos = true; }
+        else if (et == EventType::MouseDown || et == EventType::MouseUp) { mx = event->mouseButton.x; my = event->mouseButton.y; hasPos = true; }
+        else if (et == EventType::MouseWheel) { mx = event->mouseWheel.x; my = event->mouseWheel.y; hasPos = true; }
+        else if (et == EventType::FingerDown || et == EventType::FingerUp || et == EventType::FingerMotion) {
+            mx = event->mousePos.x; my = event->mousePos.y; hasPos = true;
+        }
+        if (!hasPos) {
+            childConsumed = dispatchToChild(event);
+        } else {
+            const SRect gdr = getDrawRect();
+            const float gsx = getScaleXX() != 0.f ? getScaleXX() : 1.f;
+            const float gsy = getScaleYY() != 0.f ? getScaleYY() : 1.f;
+            const float lx0 = (mx - gdr.left) / gsx;
+            const float ly0 = (my - gdr.top) / gsy;
+            const bool insideLocal = (lx0 >= 0.f && ly0 >= 0.f && lx0 < m_rect.width && ly0 < m_rect.height);
+            if (!insideLocal) {
+                childConsumed = dispatchToChild(event);
+            } else {
+                const float dataY0 = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
+                const float sb0 = getEffectiveScrollbarThickness();
+                const bool vVis0 = m_scrollBarV && m_scrollBarV->getVisible();
+                const bool hVis0 = m_scrollBarH && m_scrollBarH->getVisible();
+                const float contentRight0 = max(0.f, m_rect.width - (vVis0 ? sb0 : 0.f));
+                const float contentBottom0 = max(0.f, m_rect.height - (hVis0 ? sb0 : 0.f));
+                const bool inData0 = (lx0 < contentRight0 && ly0 >= dataY0 && ly0 < contentBottom0);
+                if (inData0) {
+                    childConsumed = dispatchToChild(event);
+                } else {
+                    if (Control* cap = getMouseCapturedChild()) {
+                        if (dispatchToChild(event, nullptr, cap)) childConsumed = true;
+                    }
+                    if (!childConsumed) {
+                        Control* target = nullptr;
+                        if (vVis0 && m_scrollBarV && m_scrollBarV->isContainsPoint(mx, my))
+                            target = m_scrollBarV.get();
+                        if (!target && hVis0 && m_scrollBarH && m_scrollBarH->isContainsPoint(mx, my))
+                            target = m_scrollBarH.get();
+                        if (!target) {
+                            for (int c = getColumnCount() - 1; c >= 0 && !target; --c) {
+                                auto& lc = m_columns[c].leadingControl;
+                                if (lc && lc->getVisible() && lc->isContainsPoint(mx, my)) target = lc.get();
+                            }
+                        }
+                        if (target) childConsumed = dispatchToChild(event, nullptr, target);
+                    }
+                }
+            }
+        }
+    }
+    if (childConsumed) return true;
 
     // 命中测试：屏幕坐标逆变换到本地布局空间（scale 生效）
     const SRect hitDr = getDrawRect();
@@ -1168,9 +1296,10 @@ bool ListView::handleEvent(shared_ptr<Event> event) {
     if (event->m_type == EventType::MouseWheel && inside) {
         cancelEditForMutation();
         cancelColumnResizeInternal(m_apiResizeActive);
-        const float vMax = max(0.f, getRowCount() * m_rowHeight -
-            (m_rect.height - ((m_viewMode == Mode::Multi) ? m_headerHeight : 0.f)));
-        const float hMax = max(0.f, totalContentWidth() - m_rect.width);
+        // CR20261230002 设计 §5.1：滚轮范围与 updateScrollBars() 唯一口径（rangeV/rangeH，
+        // 已扣除表头与双滚动条有效厚度 sb）；直接读取滚动条 max 值避免双条同显时少滚 sb 像素。
+        const float vMax = m_scrollBarV ? max(0.f, m_scrollBarV->getMaxValue()) : 0.f;
+        const float hMax = m_scrollBarH ? max(0.f, m_scrollBarH->getMaxValue()) : 0.f;
         if (vMax <= 0.f && hMax <= 0.f) return false;
         if (event->mouseWheel.scrollY != 0.f && m_scrollBarV) {
             const float nv = std::clamp(
@@ -1571,8 +1700,9 @@ SRect ListView::cellRectLocal(int row, int col) const {
 }
 
 bool ListView::cellFullyVisible(int row, int col) const {
-    const float hSb = (m_scrollBarH && m_scrollBarH->getVisible()) ? kScrollbarW : 0.f;
-    const float vSb = (m_scrollBarV && m_scrollBarV->getVisible()) ? kScrollbarW : 0.f;
+    const float sb = getEffectiveScrollbarThickness();
+    const float hSb = (m_scrollBarH && m_scrollBarH->getVisible()) ? sb : 0.f;
+    const float vSb = (m_scrollBarV && m_scrollBarV->getVisible()) ? sb : 0.f;
     const float availW = m_rect.width - vSb;
     const float availH = m_rect.height - hSb;
     const float dataY = (m_viewMode == Mode::Multi) ? m_headerHeight : 0.f;
@@ -1649,7 +1779,7 @@ int ListView::hitTestColumnDivider(float localX, float localY) const {
     if (!m_visible || !m_enable || !m_isCreated || m_viewMode != Mode::Multi) return -1;
     if (m_headerHeight <= 0.f) return -1;
     if (localY < 0.f || localY >= m_headerHeight) return -1;
-    const float vSb = (m_scrollBarV && m_scrollBarV->getVisible()) ? kScrollbarW : 0.f;
+    const float vSb = (m_scrollBarV && m_scrollBarV->getVisible()) ? getEffectiveScrollbarThickness() : 0.f;
     const float contentRight = m_rect.width - vSb;
     if (localX < 0.f || localX >= contentRight) return -1;
     const int last = getColumnCount() - 1;
@@ -1842,4 +1972,17 @@ shared_ptr<Control> ListView::getCellControl(int row, int col) const {
     if (row < 0 || row >= getRowCount()) return nullptr;
     auto it = m_rows[row].cellControls.find(col);
     return it != m_rows[row].cellControls.end() ? it->second : nullptr;
+}
+
+
+int ListView::getPtrProperty(const char* prop, void*& out) {
+    if (prop && strcmp(prop, PropertyNames::kScrollBarProp) == 0) {
+        out = m_scrollBarV ? static_cast<Control*>(m_scrollBarV.get()) : nullptr;
+        return 1;
+    }
+    if (prop && strcmp(prop, PropertyNames::kHScrollBarProp) == 0) {
+        out = m_scrollBarH ? static_cast<Control*>(m_scrollBarH.get()) : nullptr;
+        return 1;
+    }
+    return ControlImpl::getPtrProperty(prop, out);
 }

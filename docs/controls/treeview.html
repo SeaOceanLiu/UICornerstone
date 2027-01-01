@@ -1,323 +1,324 @@
-﻿<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.26 TreeView - UICornerstone v1.3.0 用户手册</title>
-<link rel="stylesheet" href="../css/style.css">
-<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/treeview.html"></script>
-</head>
-<body>
-<div id="sidebar"></div>
-<div id="content">
-
-<h1>4.26 TreeView（树形视图）</h1>
-
-<p>TreeView 是层级数据展示控件：节点（TreeNode）支持展开/折叠、选中、滚动（垂直 + 水平）、键盘环行导航与选中项滚动定位。
-继承链：<code>TreeView → ControlImpl → Control</code>。字号随复合缩放重建；行高独立不随字号（见 <a href="../advanced/canvas-scale.html">5.6.6</a>）。</p>
-
-<figure>
-  <img src="../assets/controls/treeview-overview.png" alt="TreeView 展开的层级节点" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>展开的 Project → src/docs 节点，展示缩进、箭头和子项。</figcaption>
-</figure>
-
-<h2>4.26.1 控件的创建</h2>
-
-<pre><code>// C++
-TreeView(Control* parent, const SRect& rect, float xScale = 1.0f, float yScale = 1.0f);
-auto tree = TreeViewBuilder(BENCH.get(), {20, 20, 240, 300})
-    .setItems({ makeNode("root", "Root", true, { makeNode("child1", "Child 1") }) })
-    .setOnSelect([](shared_ptr&lt;TreeView&gt;, const string&amp; id) { ... })
-    .build();
-
-// C ABI
-UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.0f, 1.0f);
-// 节点数据经 SetString(PropertyNames::kItems, json) 填充
-
-// JSON
-{ "id": "tree", "type": "tree-view",
-  "rect": { "x": 20, "y": 20, "w": 240, "h": 300 },
-  "font": { "size": 16, "name": "harmonyos-sans-sc-regular" },   // v1.1.1 通用字体键（亦可 "font-size":16）
-  "items": [ { "id": "root", "label": "Root", "expanded": true,
-               "children": [ { "id": "child1", "label": "Child 1" } ] } ],
-  "events": { "onSelect": "onTreeSelect" } }</code></pre>
-
-<div class="note">字体（v1.1.1）：<code>font</code>（对象 <code>{name,size,style}</code>）/ <code>font-size</code> 为通用键；未声明时沿父控件链继承最近显式字体（如父 Panel 设 <code>font:{size:20}</code> 则树默认 20）。</div>
-
-
-<h2>4.26.2 控件的属性</h2>
-
-<table>
-<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>arrow-gap</code></td><td><code>kArrowGap</code></td><td>Float</td><td>6</td><td>箭头与文本间距</td></tr>
-<tr><td><code>background</code></td><td><code>kBackground</code></td><td>StateColor</td><td>主题</td><td>背景 / 边框 / 文本颜色</td></tr>
-<tr><td><code>border</code></td><td><code>kBorder</code></td><td>StateColor</td><td>主题</td><td>背景 / 边框 / 文本颜色</td></tr>
-<tr><td><code>text</code></td><td><code>kText</code></td><td>StateColor</td><td>主题</td><td>背景 / 边框 / 文本颜色</td></tr>
-<tr><td><code>cycle-navigation</code></td><td><code>kCycleNavigation</code></td><td>Bool</td><td>true</td><td>Tab 环是否包含树节点</td></tr>
-<tr><td><code>default-expand</code></td><td><code>kDefaultExpand</code></td><td>Bool</td><td>false</td><td>缺省展开全部节点</td></tr>
-<tr><td><code>expand-all</code></td><td><code>kExpandAll</code></td><td>Bool（命令式）</td><td>—</td><td>展开 / 折叠全部</td></tr>
-<tr><td><code>collapse-all</code></td><td><code>kCollapseAll</code></td><td>Bool（命令式）</td><td>—</td><td>展开 / 折叠全部</td></tr>
-<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>14</td><td>节点文本字号（随复合缩放重建）</td></tr>
-<tr><td><code>indent-width</code></td><td><code>kIndentWidth</code></td><td>Float</td><td>16</td><td>子节点缩进宽度</td></tr>
-<tr><td><code>line-spacing</code></td><td><code>kLineSpacing</code></td><td>Int</td><td>0</td><td>行距（0 = 继承字体行高）</td></tr>
-<tr><td><code>row-height</code></td><td><code>kRowHeight</code></td><td>Float</td><td>24</td><td>行高（不随字号缩放）</td></tr>
-<tr><td><code>selected</code></td><td><code>kTreeSelected</code></td><td>Color</td><td>主题</td><td>行选中底色（P0-74②：JSON 键 + 属性读写；单色）</td></tr>
-<tr><td><code>hover</code></td><td><code>kTreeHover</code></td><td>Color</td><td>主题</td><td>行悬停底色（P0-74②：JSON 键 + 属性读写；单色）</td></tr>
-<tr><td><code>selected-id</code></td><td><code>kSelectedId</code></td><td>String（只读）</td><td>—</td><td>当前选中节点 id</td></tr>
-<tr><td><code>selected-user-data</code></td><td><code>kSelectedUserData</code></td><td>Ptr</td><td>—</td><td>选中节点 userData 读写（借用语义，生命周期调用方保证）</td></tr>
-<tr><td><code>expand</code></td><td><code>kExpand</code></td><td>String（命令式）</td><td>—</td><td>按节点 id 展开 / 折叠</td></tr>
-<tr><td><code>collapse</code></td><td><code>kTreeCollapse</code></td><td>String（命令式）</td><td>—</td><td>按节点 id 展开 / 折叠</td></tr>
-</table>
-<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
-
-<h3>4.26.2.1 item 级属性（C ABI，item-id 定位模式）</h3>
-
-<p>TreeNode 不是 Control，item 级属性经 TreeView 按 <code>item-id</code> 定位目标节点后再读写
-（先 <code>SetString("item-id", id)</code>，随后 set/get 作用于该节点）：</p>
-
-<table>
-<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>item-font</code></td><td><code>kTreeItemFont</code></td><td>Enum</td><td>继承 TreeView</td><td>逐 Item 字体枚举（如 <code>maplemono-nf-cn-regular</code> 粗体）</td></tr>
-<tr><td><code>item-font-size</code></td><td><code>kTreeItemFontSize</code></td><td>Int</td><td>0</td><td>逐 Item 字号（0 = 继承 TreeView 级）</td></tr>
-<tr><td><code>item-id</code></td><td><code>kTreeItemId</code></td><td>String</td><td>—</td><td>定位目标节点（后续 item 级属性的作用对象）</td></tr>
-<tr><td><code>item-leading-control</code></td><td><code>kTreeItemLeadingControl</code></td><td>Ptr</td><td>—</td><td>行前置控件容器句柄（<strong>借用语义</strong>，生命周期由调用方保证；类型经 <code>UICornerstone_GetControlType</code> / Binding <code>Control::GetType()</code> 查询，如 <code>"check-box"</code> / <code>"image"</code>，再经通用属性系统操作：<code>GetBool(ctl, "checked")</code> / <code>SetCallback(ctl, "check-changed", ...)</code>；C++ Binding 用 <code>ui-&gt;FromHandle(lc)</code> 包装代理）。<strong>运行时 SetPtr 立即挂树</strong>（结构变更之外无需等待重建），传 <code>NULL</code> 解除容器并摘树</td></tr>
-<tr><td><code>item-leading-gap</code></td><td><code>kTreeItemLeadingGap</code></td><td>Float</td><td>6</td><td>行前置控件容器与文本之间的间隔（局部 px）</td></tr>
-<tr><td><code>item-leading-align</code></td><td><code>kTreeItemLeadingAlign</code></td><td>Enum</td><td><code>kAlignLowerMidLeft</code></td><td>槽位对齐（复用 Label 9 宫格：<code>kAlignLowerTopLeft</code>/<code>kAlignLowerMidLeft</code>/<code>kAlignLowerBottomLeft</code> ...；水平分量忽略，槽位贴文本起点；垂直：顶/中/底）</td></tr>
-<tr><td><code>item-background</code></td><td><code>kItemBackground</code></td><td>StateColor</td><td>—</td><td>item 背景四态（normal/hover/pressed/disabled；设置即启用，行绘制改用 item 样式）</td></tr>
-<tr><td>items[].<code>hover-background-color</code></td><td>—</td><td>Color</td><td>—</td><td>节点独立悬停背景（P0-75；与 <code>TreeViewSetNodeHoverBackgroundColor</code> 同语义——hasHoverBg 解耦，不影响常态背景）</td></tr>
-<tr><td><code>item-border</code></td><td><code>kItemBorder</code></td><td>StateColor</td><td>—</td><td>item 边框四态（配合 <code>item-border-visible</code>）</td></tr>
-<tr><td><code>item-text</code></td><td><code>kItemText</code></td><td>StateColor</td><td>—</td><td>item 文本四态</td></tr>
-<tr><td><code>item-text-shadow</code></td><td><code>kTreeItemTextShadow</code></td><td>StateColor</td><td>—</td><td>item 文本阴影四态（兼容单色字符串，设置即启用）</td></tr>
-<tr><td><code>item-shadow</code></td><td><code>kItemShadow</code></td><td>Bool</td><td>false</td><td>item 阴影开关</td></tr>
-<tr><td><code>item-shadow-offset-x</code> / <code>item-shadow-offset-y</code></td><td><code>kTreeItemShadowOffsetX</code> / <code>kTreeItemShadowOffsetY</code></td><td>Float</td><td>1</td><td>item 阴影偏移</td></tr>
-<tr><td><code>item-border-visible</code></td><td><code>kItemBorderVisible</code></td><td>Bool</td><td>false</td><td>item 边框可见</td></tr>
-<tr><td><code>item-disabled</code></td><td><code>kItemDisabled</code></td><td>Bool</td><td>false</td><td>item 禁用（disabled 态可达）</td></tr>
-<tr><td><code>item-text</code> / <code>item-background</code> / <code>item-border</code> / <code>item-text-shadow</code></td><td>StateColor</td><td>—</td><td>节点级四态色（P0-32；设置即 hasStyle）</td></tr>
-<tr><td><code>TreeViewSetNodeTextColor/SetNodeBackgroundColor/SetNodeShadow</code></td><td>API</td><td>—</td><td>节点着色专用（P0-62②；稀疏 + 未设态回退；等价 item-id 链，免共享定位）</td></tr>
-<tr><td><code>TreeViewSetNodeFont(tree,id,name,size)</code></td><td>API</td><td>—</td><td>逐节点字体（P0-63④；size<=0 继承控件级字号；仅设字体名亦生效）</td></tr>
-<tr><td><code>TreeViewSetNodeHoverBackgroundColor(tree,id,rgba)</code></td><td>API</td><td>—</td><td>节点显式悬停背景（P0-64④；悬停原色不叠加；selected 仍叠加）。<b>hover-only</b> 常态透明、与单色 API 合并使用常态单色保留（P0-65②，hasHoverBg 解耦）</td></tr>
-<tr><td><code>background-color</code> 对象四态 / <code>hover</code>/<code>selected</code> 控件级键</td><td>—</td><td>—</td><td>P0-64：节点背景对象四态（显式 hover/pressed 经 bgMask 豁免叠加）+ 控件级高亮色可配</td></tr>
-</table>
-
-
-<h2>4.26.3 控件的回调</h2>
-
-<table>
-<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>collapse</code></td><td><code>kEventCollapse</code></td><td>节点折叠</td><td>同上（nodeId）</td></tr>
-<tr><td><code>expand</code></td><td><code>kEventExpand</code></td><td>节点展开</td><td>同上（nodeId）</td></tr>
-<tr><td><code>select</code></td><td><code>kEventSelect</code></td><td>节点选中（点击/键盘）</td><td><code>(shared_ptr&lt;TreeView&gt;, const string&amp; nodeId)</code> / <code>UIEventData</code></td></tr>
-<tr><td><code>node-removed</code></td><td><code>kEventNodeRemoved</code></td><td>节点被移除 / 清空（RemoveNode/ClearItems；含子树递归）</td><td>nodeId（<code>UIEventData.data.treeNode.id</code>）</td></tr>
-</table>
-<p class="note">JSON 事件键当前仅 <code>events.onSelect</code>（<code>kEventKeySelect</code>）；<code>expand</code> / <code>collapse</code> / <code>node-removed</code> 经 C++（<code>setOnExpand/setOnCollapse</code>）或 C ABI/Binding <code>SetCallback("expand"/"collapse"/"node-removed")</code> 注册。</p>
-
-<p>行内前置控件的状态回调（如 CheckBox 的 <code>check-changed</code>）走该控件的通用回调通道：
-经 <code>item-leading-control</code> 取句柄后 <code>SetCallback(ctl, "check-changed", ...)</code>
-（负载 <code>UIEventData.data.intVal</code> 为新状态）。</p>
-
-
-<h2>4.26.4 JSON 语法</h2>
-
-<pre><code>{
-  "id": "tree",
-  "type": "tree-view",
-  "rect": { "x": 20, "y": 20, "w": 240, "h": 300 },
-  "indent-width": 16, "row-height": 22,
-  "cycle-navigation": false, "default-expand": true,
-  "items": [ { "id": "root", "label": "Root", "expanded": true, "userData": "extra",
-               "children": [ { "id": "child1", "label": "Child 1" } ] } ],
-  "colors": { "background": { "normal": "#2A2A2AFF" },
-              "selected": { "normal": "#1F5FA8FF" },
-              "text": { "normal": "#E8E8E8FF" } },
-  "events": { "onSelect": "onTreeSelect",
-              "onExpand": "onTreeExpand",
-              "onCollapse": "onTreeCollapse" }
-}</code></pre>
-
-<h3>4.26.4.25 item 增强（行前置控件容器 + 逐 Item 字体）</h3>
-
-<pre><code>"items": [
-  { "id": "cb1", "label": "带勾选框的行",
-    "leadingControl": { "type": "check-box", "check-state": "checked", "id": "cb_n2" },
-    "leadingGap": 10 },
-  { "id": "img1", "label": "带图标的行",
-    "leadingControl": { "type": "image", "image": "assets/images/cross_down.png" },
-    "font": "maplemono-nf-cn-regular", "size": 16 }
-]</code></pre>
-
-<ul>
-<li><code>leadingControl</code>：行前置控件容器（控件 JSON，复用 <code>type</code> + 控件属性，如
-check-box / image）。rect 由 TreeView 自适应（高 = 行内文字高度，宽按原始宽高比等比，
-行内垂直居中）；文字缩进 = 无容器时文本的缩进，文字被容器让位右移；有箭头行箭头在容器
-左侧不重叠。给容器指定 <code>id</code> 后可直接 <code>FindControl(inst, id)</code> 拿到句柄
-（通用属性系统操作任意控件）。</li>
-<li><code>leadingGap</code>：容器与文本之间的间隔（局部 px，默认 6）。</li>
-<li><code>font</code> / <code>size</code>：逐 Item 字体枚举（如 <code>maplemono-nf-cn-regular</code>
-粗体）/ 字号（0 = 继承 TreeView 级）。</li>
-</ul>
-
-
-<h2>4.26.5 C++ Binding 样例</h2>
-
-<pre><code>Control tree = ui-&gt;CreateTreeView(20, 20, 240, 300);
-tree.SetString(PropertyNames::kItems,
-    R"([{"id":"root","label":"Root","expanded":true,
-         "children":[{"id":"child1","label":"Child 1"}]}])");
-tree.SetCallback(PropertyNames::kEventSelect, [](const Event&amp; e) {
-    printf("select: %s\n", e.GetNodeId().c_str());
-});</code></pre>
-
-
-<h2>4.26.6 C ABI 调用样例</h2>
-
-<pre><code>UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.0f, 1.0f);
-
-UICornerstone_SetString(g_inst, tree, "items",
-    "[{\"id\":\"root\",\"label\":\"Root\",\"expanded\":true,"
-    "\"children\":[{\"id\":\"child1\",\"label\":\"Child 1\"}]}]");
-
-static void onSelect(UIControlHandle ctl, const UIEventData* ev, void* ud) {
-    /* ev 负载含选中节点 id */
-}
-UICornerstone_SetCallback(g_inst, tree, "select", onSelect, NULL);
-
-// item 级属性：item-id 定位 → 读写
-UICornerstone_SetString(g_inst, tree, "item-id", "img1");
-UICornerstone_SetFloat( g_inst, tree, "item-leading-gap", 10.0f);   // 容器与文本间隔
-UICornerstone_SetInt(   g_inst, tree, "item-font-size", 18);
-UICornerstone_SetEnum(  g_inst, tree, "item-font", "maplemono-nf-cn-regular");  // 粗体
-UICornerstone_SetEnum(  g_inst, tree, "item-leading-align", "bottom-left");    // 槽位贴行底
-float gap = 0;
-UICornerstone_GetFloat( g_inst, tree, "item-leading-gap", &amp;gap);
-
-// 读取行内 CheckBox 状态（经容器句柄 + 通用属性系统）
-void* lc = NULL;
-UICornerstone_SetString(g_inst, tree, "item-id", "cb1");
-UICornerstone_GetPtr(   g_inst, tree, "item-leading-control", &amp;lc);
-char ctype[64] = {0};
-UICornerstone_GetControlType(g_inst, lc, ctype, (int)sizeof(ctype));  // "check-box" / "image" ...
-int checked = 0;
-UICornerstone_GetBool(  g_inst, lc, "checked", &amp;checked);           // 1 = 勾选
-UICornerstone_SetBool(  g_inst, lc, "checked", 1);                   // 反向设置
-// 或 JSON 里容器带 id 时直接全局查找：
-void* cb = UICornerstone_FindControl(g_inst, "cb_n2");</code></pre>
-
-<details class="methods">
-<summary>4.26.7 控件的方法（核心引擎内部 API，点击展开）</summary>
-
-<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
-<table>
-<tr><th>方法</th><th>参数</th></tr>
-<tr><td><code>addChild(parentId, node) / removeNode(id) / clearItems()</code></td><td>节点增删</td></tr>
-<tr><td><code>hitTestRowInContent(x, y)</code>（C ABI/Binding <code>TreeViewGetNodeAt</code>）</td><td>窗口坐标→行命中（P0-107）：内容区扣除滚动条；空白/滚动条/越界返回未命中；纯查询不改选中；C ABI 缓冲为 snprintf 语义（返回所需长度）</td></tr>
-<tr><td><code>expandNode(id) / collapseNode(id) / expandAll() / collapseAll()</code></td><td>展开 / 折叠</td></tr>
-<tr><td><code>getScrollBar() / getHScrollBar() / getFlatRowCount() / getSelectedRow()</code></td><td>滚动条 / 展开后行数 / 选中行号</td></tr>
-<tr><td><code>selectNode(id) / getSelectedId()</code></td><td>选中 / 查询</td></tr>
-<tr><td><code>setCycleNavigation(bool) / setDefaultExpand(bool)</code></td><td>键盘环行 / 缺省展开</td></tr>
-<tr><td><code>setFont(FontName) / setFontSize(int) / getFontSize() / getFont()</code></td><td>字体（字号随复合缩放重建）</td></tr>
-<tr><td><code>setIndentWidth / setRowHeight / setLineSpacing / setArrowGap</code></td><td>几何参数（行高不随字号）</td></tr>
-<tr><td><code>setItems(vector&lt;shared_ptr&lt;TreeNode&gt;&gt;) / getItems()</code></td><td>整树替换 / 根节点列表（<code>makeNode(id, label, expanded, children)</code> / <code>cloneNode</code> 辅助）</td></tr>
-<tr><td><code>setNodeLabel(id, label) / setNodeUserData(id, void*) / findNodeById(id)</code></td><td>节点编辑 / 查找</td></tr>
-<tr><td><code>setOnSelect / setOnSelectData / setOnExpand / setOnCollapse / setOnClearNode</code></td><td>回调注册（SelectData 携带节点 userData）</td></tr>
-<tr><td><code>TreeNode::leadingControl / leadingGap / fontName / fontSize</code></td><td>行前置控件容器（shared_ptr&lt;Control&gt;，行绘制时自适应 rect）+ 容器与文本间隔 + 逐 Item 字体（C++ 集成直接赋值；C ABI 走 <code>item-*</code> 属性，见 4.26.2.1）</td></tr>
-</table>
-
-</details>
-
-
-
-
-<h2>4.26.7 节点标签就地编辑（P0-112 / CR20261101002）</h2>
-<table>
-<tr><th>属性键</th><th>类型</th><th>默认</th><th>说明</th></tr>
-<tr><td><code>label-editing</code></td><td>Bool</td><td>false</td><td>开启双击节点标签就地编辑</td></tr>
-<tr><td><code>read-only-ids</code></td><td>String</td><td>""</td><td>只读节点 id 逗号串；仍可进入编辑，EditBox 只读（可全选/复制）</td></tr>
-<tr><td><code>edit-old-text</code> / <code>edit-new-text</code></td><td>String（只读）</td><td>—</td><td>编辑会话前值/新值；begin/cancel 时 new 为空</td></tr>
-</table>
-<p>交互：双击节点标签（节点行<strong>纵向完整可见</strong>且<strong>文本 rect 横向完整</strong>）进入编辑；Enter/失焦提交；Esc 取消；滚动、展开/折叠、节点增删移/重排、刷新、隐藏/禁用/销毁时取消（销毁不回调）。只读节点仍可进入编辑（EditBox 只读），Enter/失焦记为 <code>cancel</code>（<code>readOnly=1</code>）。空节点 id 不允许进入编辑；Tab=失焦提交并继续焦点遍历。</p>
-<table>
-<tr><th>事件名</th><th>载荷</th><th>说明</th></tr>
-<tr><td><code>node-edit-begin</code></td><td>treeNode{id} + oldText</td><td>进入编辑（newText 为空）</td></tr>
-<tr><td><code>node-edited</code></td><td>treeNode{id} + oldText + newText</td><td>可写会话提交（label 已更新）</td></tr>
-<tr><td><code>node-edit-cancel</code></td><td>treeNode{id} + oldText</td><td>Esc / 只读提交 / 生命周期取消</td></tr>
-</table>
-<pre><code>{ "type": "tree-view", "id": "tv", "rect": { "x": 20, "y": 20, "w": 300, "h": 240 },
-  "label-editing": true, "read-only-ids": "group1",
-  "items": [ { "id": "group1", "label": "Group" },
-             { "id": "leaf1", "label": "Leaf" } ],
-  "events": { "onNodeEdited": "onNodeEdited" } }</code></pre>
-<pre><code>/* C ABI */
-UICornerstone_SetBool(g_inst, tv, "label-editing", 1);
-UICornerstone_SetCallback(g_inst, tv, "node-edited", onNodeEdited, NULL);
-UICornerstone_TreeViewBeginEditNode(g_inst, tv, "leaf1");
-UICornerstone_TreeViewCommitEdit(g_inst, tv);
-/* Binding */
-tv.SetBool(PropertyNames::kLabelEditing, true);
-tv.SetCallback(PropertyNames::kEventNodeEdited, [](const Event& e) {
-    e.GetEditNodeId(); e.GetEditOldText(); e.GetEditNewText(); e.IsEditReadOnly();
-});
-ui->TreeViewBeginEditNode(tv, "leaf1");
-ui->TreeViewGetEditingId(tv, id, &readOnly);</code></pre>
-
-<h2>4.26.8 行内编辑器与逐节点行高（CR20261117002）</h2>
-<figure>
-  <img src="../assets/controls/treeview-inline-editor.png" alt="TreeView 行内编辑器：跨层级编辑列对齐、TextArea 行使用逐节点行高" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>行内编辑器跨层级对齐；TextArea 行使用逐节点行高（70）。</figcaption>
-</figure>
-<p>TreeNode 支持 <code>editorControl</code>（行内编辑控件，借用语义、树不拥有）与 <code>rowHeight</code>（0=继承树级）。TreeView 级 <code>label-width</code> 为标签文本列宽（逻辑 px，0=逐行自适应）：固定列时所有行共用同一编辑列，最深行仍有完整标签空间。</p>
-<pre><code>{ "type": "tree-view", "id": "tv", "rect": { "x": 20, "y": 20, "w": 320, "h": 300 },
-  "row-height": 26, "indent-width": 16, "label-width": 120, "items": [ ... ] }</code></pre>
-<pre><code>// C ABI：挂接编辑器 + 布局
-UICornerstone_TreeViewSetNodeEditorControl(g_inst, tv, "field", editor);
-UICornerstone_TreeViewSetNodeEditorLayout(g_inst, tv, "field", 120.0f, 6.0f);
-UICornerstone_TreeViewSetNodeEditorAlign(g_inst, tv, "field", "right");
-UICornerstone_TreeViewSetNodeRowHeight(g_inst, tv, "textarea", 70.0f);
-float x,y,w,h; UICornerstone_TreeViewGetNodeRect(g_inst, tv, "field", &amp;x,&amp;y,&amp;w,&amp;h);</code></pre>
-<ul>
-<li>编辑器位于标签右侧、垂直居中，受树内容区裁剪；点击编辑器不选中行/不展开/不进入双击编辑。</li>
-<li>折叠/隐藏时摘除编辑器（不销毁），展开恢复；滚出视口仅裁剪，不摘除。</li>
-<li>逐节点行高参与绘制、命中、滚动与 <code>ensureSelectedVisible</code>。</li>
-<li>属性别名：<code>item-editor-control/width/gap/align</code>、<code>item-row-height</code>、<code>label-width</code>（运行时键，不进入声明式持久化）。</li>
-</ul>
-<h2>4.26.9 声明式编辑器槽（CR20261121001）</h2>
-<p style="text-align:center"><img src="../assets/controls/treeview-slot.png" alt="TreeView 声明式编辑器槽与行前置槽（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
-<p><code>items[]</code> 新增 <code>editorControl</code>（对象，递归控件）、<code>editorWidth</code>/<code>editorGap</code>（number）、<code>editorAlign</code>（align9）、<code>rowHeight</code>（number，0=继承）。编辑器由树拥有并在 <code>setItems</code> 后挂树；CABI <code>item-editor-control</code> 仍为借用语义。</p>
-<pre><code>{ "id": "n1", "label": "Node", "rowHeight": 30,
-  "editorWidth": 160, "editorGap": 6, "editorAlign": "mid-left",
-  "editorControl": { "type": "edit-box", "textContent": "value" },
-  "leadingControl": { "type": "check-box" } }</code></pre>
-
-<h2>4.26.10 节点标签换行（CR20261127005 / CR20261128002）</h2>
-<figure>
-  <img src="../assets/controls/treeview-label-wrap-spacing.png" alt="label-wrap 间距：单行保持 26px，多行 pad-y=1/line-gap=2（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>单行保持原行高；多行使用 pad-y=1、line-gap=2 的紧凑间距（实际引擎渲染）。</figcaption>
-</figure>
-<figure>
-  <img src="../assets/controls/tooltip-overview.png" alt="TreeView 截断标签悬停显示完整文本（CR20261127004）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>截断标签悬停后显示完整文本（Tooltip 默认开启；实际引擎渲染）。</figcaption>
-</figure>
-<pre><code>{ "type":"tree-view", "id":"tv", "rect":{"x":20,"y":20,"w":360,"h":300},
-  "row-height":24, "label-width":120,
-  "label-wrap":true, "label-wrap-max-lines":3,
-  "label-wrap-pad-y":1, "label-wrap-line-gap":2, "items":[ ... ] }</code></pre>
-<pre><code>// C ABI / Binding（通用属性通道）
-UICornerstone_SetBool(g_inst, tv, "label-wrap", 1);
-UICornerstone_SetInt (g_inst, tv, "label-wrap-max-lines", 3);
-bool wrap = tv.GetBool(PropertyNames::kLabelWrap);</code></pre>
-<ul>
-<li><code>label-wrap</code> 默认 false，既有布局零变化。开启后节点标签按标签列可用宽换行，行高按实际行数增长；箭头/leading 槽按首行对齐，行内编辑器整行垂直居中。</li>
-<li><code>label-width&gt;0</code> 时可用宽 = <code>m_maxLabelStart + labelWidth - labelX</code>（浅层行额外空间更大，最深行恰好 labelWidth）；<code>label-width=0</code> 时按内容视口宽（保守预留滚动条）换行。</li>
-<li><code>label-wrap-max-lines</code> 默认 0=不限；&gt;0 时超限最后一行显示省略号，完整文本由 CR20261127004 Tooltip 兜底。</li>
-<li><code>label-wrap-pad-y</code> / <code>label-wrap-line-gap</code>（CR20261128002）：多行文本块上下留白/行间距，默认 3/3，范围 0..128 逻辑 px；单行不叠加 pad，短行不因开启 wrap 变高。设计器属性树可设 1/2 收紧观感。</li>
-<li>标签不贡献横向内容宽；列/编辑器超宽时仍可横向滚动。列宽/字体/缩放/leading/content-padding 变化会重算行高。</li>
-</ul>
-<div class="chapter-nav">
-  <a href="textarea.html">← 4.25 TextArea</a>
-  <a href="winframe.html">下一节：4.27 WinFrame →</a>
-</div>
-
-</div>
-</body>
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.26 TreeView - UICornerstone v1.4.0 用户手册</title>
+<link rel="stylesheet" href="../css/style.css">
+<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/treeview.html"></script>
+</head>
+<body>
+<div id="sidebar"></div>
+<div id="content">
+
+<h1>4.26 TreeView（树形视图）</h1>
+
+<p>TreeView 是层级数据展示控件：节点（TreeNode）支持展开/折叠、选中、滚动（垂直 + 水平）、键盘环行导航与选中项滚动定位。
+继承链：<code>TreeView → ControlImpl → Control</code>。字号随复合缩放重建；行高独立不随字号（见 <a href="../advanced/canvas-scale.html">5.6.6</a>）。</p>
+
+<figure>
+  <img src="../assets/controls/treeview-overview.png" alt="TreeView 展开的层级节点" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>展开的 Project → src/docs 节点，展示缩进、箭头和子项。</figcaption>
+</figure>
+
+<h2>4.26.1 控件的创建</h2>
+
+<pre><code>// C++
+TreeView(Control* parent, const SRect& rect, float xScale = 1.0f, float yScale = 1.0f);
+auto tree = TreeViewBuilder(BENCH.get(), {20, 20, 240, 300})
+    .setItems({ makeNode("root", "Root", true, { makeNode("child1", "Child 1") }) })
+    .setOnSelect([](shared_ptr&lt;TreeView&gt;, const string&amp; id) { ... })
+    .build();
+
+// C ABI
+UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.0f, 1.0f);
+// 节点数据经 SetString(PropertyNames::kItems, json) 填充
+
+// JSON
+{ "id": "tree", "type": "tree-view",
+  "rect": { "x": 20, "y": 20, "w": 240, "h": 300 },
+  "font": { "size": 16, "name": "harmonyos-sans-sc-regular" },   // v1.1.1 通用字体键（亦可 "font-size":16）
+  "items": [ { "id": "root", "label": "Root", "expanded": true,
+               "children": [ { "id": "child1", "label": "Child 1" } ] } ],
+  "events": { "onSelect": "onTreeSelect" } }</code></pre>
+
+<div class="note">字体（v1.1.1）：<code>font</code>（对象 <code>{name,size,style}</code>）/ <code>font-size</code> 为通用键；未声明时沿父控件链继承最近显式字体（如父 Panel 设 <code>font:{size:20}</code> 则树默认 20）。</div>
+
+
+<h2>4.26.2 控件的属性</h2>
+
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>arrow-gap</code></td><td><code>kArrowGap</code></td><td>Float</td><td>6</td><td>箭头与文本间距</td></tr>
+<tr><td><code>background</code></td><td><code>kBackground</code></td><td>StateColor</td><td>主题</td><td>背景 / 边框 / 文本颜色</td></tr>
+<tr><td><code>border</code></td><td><code>kBorder</code></td><td>StateColor</td><td>主题</td><td>背景 / 边框 / 文本颜色</td></tr>
+<tr><td><code>text</code></td><td><code>kText</code></td><td>StateColor</td><td>主题</td><td>背景 / 边框 / 文本颜色</td></tr>
+<tr><td><code>cycle-navigation</code></td><td><code>kCycleNavigation</code></td><td>Bool</td><td>true</td><td>Tab 环是否包含树节点</td></tr>
+<tr><td><code>default-expand</code></td><td><code>kDefaultExpand</code></td><td>Bool</td><td>false</td><td>缺省展开全部节点</td></tr>
+<tr><td><code>expand-all</code></td><td><code>kExpandAll</code></td><td>Bool（命令式）</td><td>—</td><td>展开 / 折叠全部</td></tr>
+<tr><td><code>collapse-all</code></td><td><code>kCollapseAll</code></td><td>Bool（命令式）</td><td>—</td><td>展开 / 折叠全部</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>14</td><td>节点文本字号（随复合缩放重建）</td></tr>
+<tr><td><code>indent-width</code></td><td><code>kIndentWidth</code></td><td>Float</td><td>16</td><td>子节点缩进宽度</td></tr>
+<tr><td><code>line-spacing</code></td><td><code>kLineSpacing</code></td><td>Int</td><td>0</td><td>行距（0 = 继承字体行高）</td></tr>
+<tr><td><code>row-height</code></td><td><code>kRowHeight</code></td><td>Float</td><td>24</td><td>行高（不随字号缩放）</td></tr>
+<tr><td><code>selected</code></td><td><code>kTreeSelected</code></td><td>Color</td><td>主题</td><td>行选中底色（P0-74②：JSON 键 + 属性读写；单色）</td></tr>
+<tr><td><code>hover</code></td><td><code>kTreeHover</code></td><td>Color</td><td>主题</td><td>行悬停底色（P0-74②：JSON 键 + 属性读写；单色）</td></tr>
+<tr><td><code>selected-id</code></td><td><code>kSelectedId</code></td><td>String（只读）</td><td>—</td><td>当前选中节点 id</td></tr>
+<tr><td><code>selected-user-data</code></td><td><code>kSelectedUserData</code></td><td>Ptr</td><td>—</td><td>选中节点 userData 读写（借用语义，生命周期调用方保证）</td></tr>
+<tr><td><code>expand</code></td><td><code>kExpand</code></td><td>String（命令式）</td><td>—</td><td>按节点 id 展开 / 折叠</td></tr>
+<tr><td><code>collapse</code></td><td><code>kTreeCollapse</code></td><td>String（命令式）</td><td>—</td><td>按节点 id 展开 / 折叠</td></tr>
+</table>
+<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<div class="note"><b>内建滚动条（CR20261230002）</b>：默认厚度 16；内嵌部件 <code>"scroll-bar": {"thickness": n, "track": ..., "thumb": ..., "thumb-hover": ..., "thumb-pressed": ...}</code> 与 <code>"h-scroll-bar": {"track": ..., ...}</code>（横向仅 4 色不含 thickness）。GetPtr 键 <code>scroll-bar</code>/<code>h-scroll-bar</code> 可读写 <code>thickness</code> 与颜色；主题 <code>scroll-bar { thickness / 颜色 }</code> 及 <code>scroll-bar.treeview-scrollbar</code> 生效，显式（embedded/GetPtr）优先、主题未声明不重置；无宿主顶层 <code>scrollbar-thickness</code> 属性（旧键 strict 拒绝并提示迁移，运行期不迁移）。</div>
+
+<h3>4.26.2.1 item 级属性（C ABI，item-id 定位模式）</h3>
+
+<p>TreeNode 不是 Control，item 级属性经 TreeView 按 <code>item-id</code> 定位目标节点后再读写
+（先 <code>SetString("item-id", id)</code>，随后 set/get 作用于该节点）：</p>
+
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>item-font</code></td><td><code>kTreeItemFont</code></td><td>Enum</td><td>继承 TreeView</td><td>逐 Item 字体枚举（如 <code>maplemono-nf-cn-regular</code> 粗体）</td></tr>
+<tr><td><code>item-font-size</code></td><td><code>kTreeItemFontSize</code></td><td>Int</td><td>0</td><td>逐 Item 字号（0 = 继承 TreeView 级）</td></tr>
+<tr><td><code>item-id</code></td><td><code>kTreeItemId</code></td><td>String</td><td>—</td><td>定位目标节点（后续 item 级属性的作用对象）</td></tr>
+<tr><td><code>item-leading-control</code></td><td><code>kTreeItemLeadingControl</code></td><td>Ptr</td><td>—</td><td>行前置控件容器句柄（<strong>借用语义</strong>，生命周期由调用方保证；类型经 <code>UICornerstone_GetControlType</code> / Binding <code>Control::GetType()</code> 查询，如 <code>"check-box"</code> / <code>"image"</code>，再经通用属性系统操作：<code>GetBool(ctl, "checked")</code> / <code>SetCallback(ctl, "check-changed", ...)</code>；C++ Binding 用 <code>ui-&gt;FromHandle(lc)</code> 包装代理）。<strong>运行时 SetPtr 立即挂树</strong>（结构变更之外无需等待重建），传 <code>NULL</code> 解除容器并摘树</td></tr>
+<tr><td><code>item-leading-gap</code></td><td><code>kTreeItemLeadingGap</code></td><td>Float</td><td>6</td><td>行前置控件容器与文本之间的间隔（局部 px）</td></tr>
+<tr><td><code>item-leading-align</code></td><td><code>kTreeItemLeadingAlign</code></td><td>Enum</td><td><code>kAlignLowerMidLeft</code></td><td>槽位对齐（复用 Label 9 宫格：<code>kAlignLowerTopLeft</code>/<code>kAlignLowerMidLeft</code>/<code>kAlignLowerBottomLeft</code> ...；水平分量忽略，槽位贴文本起点；垂直：顶/中/底）</td></tr>
+<tr><td><code>item-background</code></td><td><code>kItemBackground</code></td><td>StateColor</td><td>—</td><td>item 背景四态（normal/hover/pressed/disabled；设置即启用，行绘制改用 item 样式）</td></tr>
+<tr><td>items[].<code>hover-background-color</code></td><td>—</td><td>Color</td><td>—</td><td>节点独立悬停背景（P0-75；与 <code>TreeViewSetNodeHoverBackgroundColor</code> 同语义——hasHoverBg 解耦，不影响常态背景）</td></tr>
+<tr><td><code>item-border</code></td><td><code>kItemBorder</code></td><td>StateColor</td><td>—</td><td>item 边框四态（配合 <code>item-border-visible</code>）</td></tr>
+<tr><td><code>item-text</code></td><td><code>kItemText</code></td><td>StateColor</td><td>—</td><td>item 文本四态</td></tr>
+<tr><td><code>item-text-shadow</code></td><td><code>kTreeItemTextShadow</code></td><td>StateColor</td><td>—</td><td>item 文本阴影四态（兼容单色字符串，设置即启用）</td></tr>
+<tr><td><code>item-shadow</code></td><td><code>kItemShadow</code></td><td>Bool</td><td>false</td><td>item 阴影开关</td></tr>
+<tr><td><code>item-shadow-offset-x</code> / <code>item-shadow-offset-y</code></td><td><code>kTreeItemShadowOffsetX</code> / <code>kTreeItemShadowOffsetY</code></td><td>Float</td><td>1</td><td>item 阴影偏移</td></tr>
+<tr><td><code>item-border-visible</code></td><td><code>kItemBorderVisible</code></td><td>Bool</td><td>false</td><td>item 边框可见</td></tr>
+<tr><td><code>item-disabled</code></td><td><code>kItemDisabled</code></td><td>Bool</td><td>false</td><td>item 禁用（disabled 态可达）</td></tr>
+<tr><td><code>item-text</code> / <code>item-background</code> / <code>item-border</code> / <code>item-text-shadow</code></td><td>StateColor</td><td>—</td><td>节点级四态色（P0-32；设置即 hasStyle）</td></tr>
+<tr><td><code>TreeViewSetNodeTextColor/SetNodeBackgroundColor/SetNodeShadow</code></td><td>API</td><td>—</td><td>节点着色专用（P0-62②；稀疏 + 未设态回退；等价 item-id 链，免共享定位）</td></tr>
+<tr><td><code>TreeViewSetNodeFont(tree,id,name,size)</code></td><td>API</td><td>—</td><td>逐节点字体（P0-63④；size<=0 继承控件级字号；仅设字体名亦生效）</td></tr>
+<tr><td><code>TreeViewSetNodeHoverBackgroundColor(tree,id,rgba)</code></td><td>API</td><td>—</td><td>节点显式悬停背景（P0-64④；悬停原色不叠加；selected 仍叠加）。<b>hover-only</b> 常态透明、与单色 API 合并使用常态单色保留（P0-65②，hasHoverBg 解耦）</td></tr>
+<tr><td><code>background-color</code> 对象四态 / <code>hover</code>/<code>selected</code> 控件级键</td><td>—</td><td>—</td><td>P0-64：节点背景对象四态（显式 hover/pressed 经 bgMask 豁免叠加）+ 控件级高亮色可配</td></tr>
+</table>
+
+
+<h2>4.26.3 控件的回调</h2>
+
+<table>
+<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>collapse</code></td><td><code>kEventCollapse</code></td><td>节点折叠</td><td>同上（nodeId）</td></tr>
+<tr><td><code>expand</code></td><td><code>kEventExpand</code></td><td>节点展开</td><td>同上（nodeId）</td></tr>
+<tr><td><code>select</code></td><td><code>kEventSelect</code></td><td>节点选中（点击/键盘）</td><td><code>(shared_ptr&lt;TreeView&gt;, const string&amp; nodeId)</code> / <code>UIEventData</code></td></tr>
+<tr><td><code>node-removed</code></td><td><code>kEventNodeRemoved</code></td><td>节点被移除 / 清空（RemoveNode/ClearItems；含子树递归）</td><td>nodeId（<code>UIEventData.data.treeNode.id</code>）</td></tr>
+</table>
+<p class="note">JSON 事件键当前仅 <code>events.onSelect</code>（<code>kEventKeySelect</code>）；<code>expand</code> / <code>collapse</code> / <code>node-removed</code> 经 C++（<code>setOnExpand/setOnCollapse</code>）或 C ABI/Binding <code>SetCallback("expand"/"collapse"/"node-removed")</code> 注册。</p>
+
+<p>行内前置控件的状态回调（如 CheckBox 的 <code>check-changed</code>）走该控件的通用回调通道：
+经 <code>item-leading-control</code> 取句柄后 <code>SetCallback(ctl, "check-changed", ...)</code>
+（负载 <code>UIEventData.data.intVal</code> 为新状态）。</p>
+
+
+<h2>4.26.4 JSON 语法</h2>
+
+<pre><code>{
+  "id": "tree",
+  "type": "tree-view",
+  "rect": { "x": 20, "y": 20, "w": 240, "h": 300 },
+  "indent-width": 16, "row-height": 22,
+  "cycle-navigation": false, "default-expand": true,
+  "items": [ { "id": "root", "label": "Root", "expanded": true, "userData": "extra",
+               "children": [ { "id": "child1", "label": "Child 1" } ] } ],
+  "colors": { "background": { "normal": "#2A2A2AFF" },
+              "selected": { "normal": "#1F5FA8FF" },
+              "text": { "normal": "#E8E8E8FF" } },
+  "events": { "onSelect": "onTreeSelect",
+              "onExpand": "onTreeExpand",
+              "onCollapse": "onTreeCollapse" }
+}</code></pre>
+
+<h3>4.26.4.25 item 增强（行前置控件容器 + 逐 Item 字体）</h3>
+
+<pre><code>"items": [
+  { "id": "cb1", "label": "带勾选框的行",
+    "leadingControl": { "type": "check-box", "check-state": "checked", "id": "cb_n2" },
+    "leadingGap": 10 },
+  { "id": "img1", "label": "带图标的行",
+    "leadingControl": { "type": "image", "image": "assets/images/cross_down.png" },
+    "font": "maplemono-nf-cn-regular", "size": 16 }
+]</code></pre>
+
+<ul>
+<li><code>leadingControl</code>：行前置控件容器（控件 JSON，复用 <code>type</code> + 控件属性，如
+check-box / image）。rect 由 TreeView 自适应（高 = 行内文字高度，宽按原始宽高比等比，
+行内垂直居中）；文字缩进 = 无容器时文本的缩进，文字被容器让位右移；有箭头行箭头在容器
+左侧不重叠。给容器指定 <code>id</code> 后可直接 <code>FindControl(inst, id)</code> 拿到句柄
+（通用属性系统操作任意控件）。</li>
+<li><code>leadingGap</code>：容器与文本之间的间隔（局部 px，默认 6）。</li>
+<li><code>font</code> / <code>size</code>：逐 Item 字体枚举（如 <code>maplemono-nf-cn-regular</code>
+粗体）/ 字号（0 = 继承 TreeView 级）。</li>
+</ul>
+
+
+<h2>4.26.5 C++ Binding 样例</h2>
+
+<pre><code>Control tree = ui-&gt;CreateTreeView(20, 20, 240, 300);
+tree.SetString(PropertyNames::kItems,
+    R"([{"id":"root","label":"Root","expanded":true,
+         "children":[{"id":"child1","label":"Child 1"}]}])");
+tree.SetCallback(PropertyNames::kEventSelect, [](const Event&amp; e) {
+    printf("select: %s\n", e.GetNodeId().c_str());
+});</code></pre>
+
+
+<h2>4.26.6 C ABI 调用样例</h2>
+
+<pre><code>UIControlHandle tree = UICornerstone_CreateTreeView(g_inst, 20, 20, 240, 300, 1.0f, 1.0f);
+
+UICornerstone_SetString(g_inst, tree, "items",
+    "[{\"id\":\"root\",\"label\":\"Root\",\"expanded\":true,"
+    "\"children\":[{\"id\":\"child1\",\"label\":\"Child 1\"}]}]");
+
+static void onSelect(UIControlHandle ctl, const UIEventData* ev, void* ud) {
+    /* ev 负载含选中节点 id */
+}
+UICornerstone_SetCallback(g_inst, tree, "select", onSelect, NULL);
+
+// item 级属性：item-id 定位 → 读写
+UICornerstone_SetString(g_inst, tree, "item-id", "img1");
+UICornerstone_SetFloat( g_inst, tree, "item-leading-gap", 10.0f);   // 容器与文本间隔
+UICornerstone_SetInt(   g_inst, tree, "item-font-size", 18);
+UICornerstone_SetEnum(  g_inst, tree, "item-font", "maplemono-nf-cn-regular");  // 粗体
+UICornerstone_SetEnum(  g_inst, tree, "item-leading-align", "bottom-left");    // 槽位贴行底
+float gap = 0;
+UICornerstone_GetFloat( g_inst, tree, "item-leading-gap", &amp;gap);
+
+// 读取行内 CheckBox 状态（经容器句柄 + 通用属性系统）
+void* lc = NULL;
+UICornerstone_SetString(g_inst, tree, "item-id", "cb1");
+UICornerstone_GetPtr(   g_inst, tree, "item-leading-control", &amp;lc);
+char ctype[64] = {0};
+UICornerstone_GetControlType(g_inst, lc, ctype, (int)sizeof(ctype));  // "check-box" / "image" ...
+int checked = 0;
+UICornerstone_GetBool(  g_inst, lc, "checked", &amp;checked);           // 1 = 勾选
+UICornerstone_SetBool(  g_inst, lc, "checked", 1);                   // 反向设置
+// 或 JSON 里容器带 id 时直接全局查找：
+void* cb = UICornerstone_FindControl(g_inst, "cb_n2");</code></pre>
+
+<details class="methods">
+<summary>4.26.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+
+<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
+<table>
+<tr><th>方法</th><th>参数</th></tr>
+<tr><td><code>addChild(parentId, node) / removeNode(id) / clearItems()</code></td><td>节点增删</td></tr>
+<tr><td><code>hitTestRowInContent(x, y)</code>（C ABI/Binding <code>TreeViewGetNodeAt</code>）</td><td>窗口坐标→行命中（P0-107）：内容区扣除滚动条；空白/滚动条/越界返回未命中；纯查询不改选中；C ABI 缓冲为 snprintf 语义（返回所需长度）</td></tr>
+<tr><td><code>expandNode(id) / collapseNode(id) / expandAll() / collapseAll()</code></td><td>展开 / 折叠</td></tr>
+<tr><td><code>getScrollBar() / getHScrollBar() / getFlatRowCount() / getSelectedRow()</code></td><td>滚动条 / 展开后行数 / 选中行号</td></tr>
+<tr><td><code>selectNode(id) / getSelectedId()</code></td><td>选中 / 查询</td></tr>
+<tr><td><code>setCycleNavigation(bool) / setDefaultExpand(bool)</code></td><td>键盘环行 / 缺省展开</td></tr>
+<tr><td><code>setFont(FontName) / setFontSize(int) / getFontSize() / getFont()</code></td><td>字体（字号随复合缩放重建）</td></tr>
+<tr><td><code>setIndentWidth / setRowHeight / setLineSpacing / setArrowGap</code></td><td>几何参数（行高不随字号）</td></tr>
+<tr><td><code>setItems(vector&lt;shared_ptr&lt;TreeNode&gt;&gt;) / getItems()</code></td><td>整树替换 / 根节点列表（<code>makeNode(id, label, expanded, children)</code> / <code>cloneNode</code> 辅助）</td></tr>
+<tr><td><code>setNodeLabel(id, label) / setNodeUserData(id, void*) / findNodeById(id)</code></td><td>节点编辑 / 查找</td></tr>
+<tr><td><code>setOnSelect / setOnSelectData / setOnExpand / setOnCollapse / setOnClearNode</code></td><td>回调注册（SelectData 携带节点 userData）</td></tr>
+<tr><td><code>TreeNode::leadingControl / leadingGap / fontName / fontSize</code></td><td>行前置控件容器（shared_ptr&lt;Control&gt;，行绘制时自适应 rect）+ 容器与文本间隔 + 逐 Item 字体（C++ 集成直接赋值；C ABI 走 <code>item-*</code> 属性，见 4.26.2.1）</td></tr>
+</table>
+
+</details>
+
+
+
+
+<h2>4.26.7 节点标签就地编辑（P0-112 / CR20261101002）</h2>
+<table>
+<tr><th>属性键</th><th>类型</th><th>默认</th><th>说明</th></tr>
+<tr><td><code>label-editing</code></td><td>Bool</td><td>false</td><td>开启双击节点标签就地编辑</td></tr>
+<tr><td><code>read-only-ids</code></td><td>String</td><td>""</td><td>只读节点 id 逗号串；仍可进入编辑，EditBox 只读（可全选/复制）</td></tr>
+<tr><td><code>edit-old-text</code> / <code>edit-new-text</code></td><td>String（只读）</td><td>—</td><td>编辑会话前值/新值；begin/cancel 时 new 为空</td></tr>
+</table>
+<p>交互：双击节点标签（节点行<strong>纵向完整可见</strong>且<strong>文本 rect 横向完整</strong>）进入编辑；Enter/失焦提交；Esc 取消；滚动、展开/折叠、节点增删移/重排、刷新、隐藏/禁用/销毁时取消（销毁不回调）。只读节点仍可进入编辑（EditBox 只读），Enter/失焦记为 <code>cancel</code>（<code>readOnly=1</code>）。空节点 id 不允许进入编辑；Tab=失焦提交并继续焦点遍历。</p>
+<table>
+<tr><th>事件名</th><th>载荷</th><th>说明</th></tr>
+<tr><td><code>node-edit-begin</code></td><td>treeNode{id} + oldText</td><td>进入编辑（newText 为空）</td></tr>
+<tr><td><code>node-edited</code></td><td>treeNode{id} + oldText + newText</td><td>可写会话提交（label 已更新）</td></tr>
+<tr><td><code>node-edit-cancel</code></td><td>treeNode{id} + oldText</td><td>Esc / 只读提交 / 生命周期取消</td></tr>
+</table>
+<pre><code>{ "type": "tree-view", "id": "tv", "rect": { "x": 20, "y": 20, "w": 300, "h": 240 },
+  "label-editing": true, "read-only-ids": "group1",
+  "items": [ { "id": "group1", "label": "Group" },
+             { "id": "leaf1", "label": "Leaf" } ],
+  "events": { "onNodeEdited": "onNodeEdited" } }</code></pre>
+<pre><code>/* C ABI */
+UICornerstone_SetBool(g_inst, tv, "label-editing", 1);
+UICornerstone_SetCallback(g_inst, tv, "node-edited", onNodeEdited, NULL);
+UICornerstone_TreeViewBeginEditNode(g_inst, tv, "leaf1");
+UICornerstone_TreeViewCommitEdit(g_inst, tv);
+/* Binding */
+tv.SetBool(PropertyNames::kLabelEditing, true);
+tv.SetCallback(PropertyNames::kEventNodeEdited, [](const Event& e) {
+    e.GetEditNodeId(); e.GetEditOldText(); e.GetEditNewText(); e.IsEditReadOnly();
+});
+ui->TreeViewBeginEditNode(tv, "leaf1");
+ui->TreeViewGetEditingId(tv, id, &readOnly);</code></pre>
+
+<h2>4.26.8 行内编辑器与逐节点行高（CR20261117002）</h2>
+<figure>
+  <img src="../assets/controls/treeview-inline-editor.png" alt="TreeView 行内编辑器：跨层级编辑列对齐、TextArea 行使用逐节点行高" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>行内编辑器跨层级对齐；TextArea 行使用逐节点行高（70）。</figcaption>
+</figure>
+<p>TreeNode 支持 <code>editorControl</code>（行内编辑控件，借用语义、树不拥有）与 <code>rowHeight</code>（0=继承树级）。TreeView 级 <code>label-width</code> 为标签文本列宽（逻辑 px，0=逐行自适应）：固定列时所有行共用同一编辑列，最深行仍有完整标签空间。</p>
+<pre><code>{ "type": "tree-view", "id": "tv", "rect": { "x": 20, "y": 20, "w": 320, "h": 300 },
+  "row-height": 26, "indent-width": 16, "label-width": 120, "items": [ ... ] }</code></pre>
+<pre><code>// C ABI：挂接编辑器 + 布局
+UICornerstone_TreeViewSetNodeEditorControl(g_inst, tv, "field", editor);
+UICornerstone_TreeViewSetNodeEditorLayout(g_inst, tv, "field", 120.0f, 6.0f);
+UICornerstone_TreeViewSetNodeEditorAlign(g_inst, tv, "field", "right");
+UICornerstone_TreeViewSetNodeRowHeight(g_inst, tv, "textarea", 70.0f);
+float x,y,w,h; UICornerstone_TreeViewGetNodeRect(g_inst, tv, "field", &amp;x,&amp;y,&amp;w,&amp;h);</code></pre>
+<ul>
+<li>编辑器位于标签右侧、垂直居中，受树内容区裁剪；点击编辑器不选中行/不展开/不进入双击编辑。</li>
+<li>折叠/隐藏时摘除编辑器（不销毁），展开恢复；滚出视口仅裁剪，不摘除。</li>
+<li>逐节点行高参与绘制、命中、滚动与 <code>ensureSelectedVisible</code>。</li>
+<li>属性别名：<code>item-editor-control/width/gap/align</code>、<code>item-row-height</code>、<code>label-width</code>（运行时键，不进入声明式持久化）。</li>
+</ul>
+<h2>4.26.9 声明式编辑器槽（CR20261121001）</h2>
+<p style="text-align:center"><img src="../assets/controls/treeview-slot.png" alt="TreeView 声明式编辑器槽与行前置槽（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;"></p>
+<p><code>items[]</code> 新增 <code>editorControl</code>（对象，递归控件）、<code>editorWidth</code>/<code>editorGap</code>（number）、<code>editorAlign</code>（align9）、<code>rowHeight</code>（number，0=继承）。编辑器由树拥有并在 <code>setItems</code> 后挂树；CABI <code>item-editor-control</code> 仍为借用语义。</p>
+<pre><code>{ "id": "n1", "label": "Node", "rowHeight": 30,
+  "editorWidth": 160, "editorGap": 6, "editorAlign": "mid-left",
+  "editorControl": { "type": "edit-box", "textContent": "value" },
+  "leadingControl": { "type": "check-box" } }</code></pre>
+
+<h2>4.26.10 节点标签换行（CR20261127005 / CR20261128002）</h2>
+<figure>
+  <img src="../assets/controls/treeview-label-wrap-spacing.png" alt="label-wrap 间距：单行保持 26px，多行 pad-y=1/line-gap=2（实际引擎渲染）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>单行保持原行高；多行使用 pad-y=1、line-gap=2 的紧凑间距（实际引擎渲染）。</figcaption>
+</figure>
+<figure>
+  <img src="../assets/controls/tooltip-overview.png" alt="TreeView 截断标签悬停显示完整文本（CR20261127004）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>截断标签悬停后显示完整文本（Tooltip 默认开启；实际引擎渲染）。</figcaption>
+</figure>
+<pre><code>{ "type":"tree-view", "id":"tv", "rect":{"x":20,"y":20,"w":360,"h":300},
+  "row-height":24, "label-width":120,
+  "label-wrap":true, "label-wrap-max-lines":3,
+  "label-wrap-pad-y":1, "label-wrap-line-gap":2, "items":[ ... ] }</code></pre>
+<pre><code>// C ABI / Binding（通用属性通道）
+UICornerstone_SetBool(g_inst, tv, "label-wrap", 1);
+UICornerstone_SetInt (g_inst, tv, "label-wrap-max-lines", 3);
+bool wrap = tv.GetBool(PropertyNames::kLabelWrap);</code></pre>
+<ul>
+<li><code>label-wrap</code> 默认 false，既有布局零变化。开启后节点标签按标签列可用宽换行，行高按实际行数增长；箭头/leading 槽按首行对齐，行内编辑器整行垂直居中。</li>
+<li><code>label-width&gt;0</code> 时可用宽 = <code>m_maxLabelStart + labelWidth - labelX</code>（浅层行额外空间更大，最深行恰好 labelWidth）；<code>label-width=0</code> 时按内容视口宽（保守预留滚动条）换行。</li>
+<li><code>label-wrap-max-lines</code> 默认 0=不限；&gt;0 时超限最后一行显示省略号，完整文本由 CR20261127004 Tooltip 兜底。</li>
+<li><code>label-wrap-pad-y</code> / <code>label-wrap-line-gap</code>（CR20261128002）：多行文本块上下留白/行间距，默认 3/3，范围 0..128 逻辑 px；单行不叠加 pad，短行不因开启 wrap 变高。设计器属性树可设 1/2 收紧观感。</li>
+<li>标签不贡献横向内容宽；列/编辑器超宽时仍可横向滚动。列宽/字体/缩放/leading/content-padding 变化会重算行高。</li>
+</ul>
+<div class="chapter-nav">
+  <a href="textarea.html">← 4.25 TextArea</a>
+  <a href="winframe.html">下一节：4.27 WinFrame →</a>
+</div>
+
+</div>
+</body>
 </html>

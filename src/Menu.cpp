@@ -10,7 +10,11 @@
 #include "Bench.h"
 #include "ShadowRenderer.h"
 #include "PlatformUtils.h"
+#include "UIContext.h"
+#include "ThemeStyle.h"
+#include <algorithm>
 #include <cmath>
+#include <unordered_set>
 
 // ==================== VSCode Dark主题颜色 ====================
 namespace MenuColors {
@@ -51,6 +55,8 @@ namespace MenuColors {
     constexpr float PANEL_SHADOW_OFFSET = 0.0f;   // 居中柔光，避免菜单下方出现独立矩形阴影
     constexpr float PANEL_SHADOW_BLUR   = 8.0f;
     constexpr FontName MENU_FONT        = FontName::MapleMono_NF_CN_Regular;
+    // CR20261230004：菜单项快捷键派生比例（mix(itemColor, bgColor, ratio)）
+    constexpr float SHORTCUT_MUTE_RATIO = 0.425f;
 }
 
 namespace {
@@ -70,6 +76,15 @@ SharedFont loadMenuFont(Control* ctl, FontName fontName, float fontSize) {
 
     int scaledSize = static_cast<int>(fontSize * ctl->getScaleXX());
     return renderer->loadFontFromMemoryWithText(data->data(), data->size(), scaledSize, "W");
+}
+
+SColor mixColors(const SColor& fg, const SColor& bg, float t) {
+    auto mixCh = [t](float f, float b) -> float {
+        const float v = f + (b - f) * t;
+        return std::max(0.0f, std::min(1.0f, v));
+    };
+    return SColor(mixCh(fg.red(), bg.red()), mixCh(fg.green(), bg.green()),
+                  mixCh(fg.blue(), bg.blue()), fg.alpha());
 }
 
 } // namespace
@@ -127,6 +142,8 @@ void MenuItem::setSubMenu(shared_ptr<MenuPanel> panel) {
     if (panel) {
         panel->setParent(this);
         if (getContext()) panel->setContext(getContext());
+        if (auto* parentPanel = dynamic_cast<MenuPanel*>(getParent()))
+            panel->onAttachedToParentPanel(parentPanel);
     }
 }
 
@@ -145,6 +162,33 @@ void MenuItem::draw() {
     TextRenderer* renderer = getTextRenderer();
     int fontHeight = (renderer && m_font) ? renderer->getFontHeight(m_font.get()) : 0;
 
+    // CR20261230004：统一解析当前态文本/可见背景并派生次要色（快捷键/箭头/勾选）
+    const bool hovered = panel && panel->isItemHovered(this);
+    const bool disabled = !getEnable();
+    SColor itemColor;
+    if (m_hasTextColor) {
+        itemColor = disabled ? m_itemTextColor.getDisabled()
+                  : (hovered ? m_itemTextColor.getHover() : m_itemTextColor.getNormal());
+    } else {
+        itemColor = disabled
+            ? (panel ? panel->getItemDisabledTextColor() : MenuColors::ITEM_DISABLED)
+            : (hovered && panel ? panel->getItemHoverTextColor()
+                                : (panel ? panel->getItemTextColor() : MenuColors::ITEM_TEXT));
+    }
+    SColor bgColor;
+    if (disabled) {
+        bgColor = panel ? panel->getItemDisabledBgColor() : MenuColors::PANEL_BG;
+    } else if (hovered) {
+        bgColor = hasHoverBackground() ? getHoverBackgroundColor()
+            : (panel ? panel->getItemHoverBgColor() : MenuColors::ITEM_HOVER_BG);
+    } else {
+        bgColor = hasBackground() ? getBackgroundColor()
+            : (panel ? panel->getItemBackgroundColor() : MenuColors::PANEL_BG);
+    }
+    const SColor shortcutColor = mixColors(itemColor, bgColor, MenuColors::SHORTCUT_MUTE_RATIO);
+    const SColor arrowColor = itemColor;
+    const SColor checkColor = itemColor;
+
     // 前置控件容器（icon 区）：正方形边长 = 字体高度（无字体回退 icon 区宽），
     // icon 区内水平居中、行内垂直居中（各行独立，行高不同则中心线自然错开）。
     // 几何/对齐/命中统一由 LeadingControlSlot 组件承载（见 LeadingControlSlot.h）
@@ -156,7 +200,7 @@ void MenuItem::draw() {
         ctl->draw();
     } else if (m_checked) {
         // 勾选标记：icon 区中心（有容器时不绘制，勾选视觉由容器内 CheckBox 承担）；行内垂直居中
-        GET_RENDERDEVICE->setDrawColor(MenuColors::ITEM_TEXT);
+        GET_RENDERDEVICE->setDrawColor(checkColor);
         float cx = drawRect.left + (MenuColors::ITEM_LEFT_PADDING + iconAreaW / 2.0f) * getScaleXX();
         float cy = drawRect.top + drawRect.height / 2.0f;
         GET_RENDERDEVICE->drawLine(cx - 4, cy, cx - 1, cy + 3);
@@ -170,17 +214,6 @@ void MenuItem::draw() {
         if (panel && !getEnable()) {   // P0-33③：禁用项底色（三态之 disabled）
             GET_RENDERDEVICE->setDrawColor(panel->getItemDisabledBgColor());
             GET_RENDERDEVICE->fillRect(drawRect);
-        }
-        const bool hovered = panel && panel->isItemHovered(this);
-        SColor itemColor;
-        if (m_hasTextColor) {   // P0-72④：item 显式文本四态 → 面板级回退
-            itemColor = !getEnable() ? m_itemTextColor.getDisabled()
-                      : (hovered ? m_itemTextColor.getHover() : m_itemTextColor.getNormal());
-        } else {
-            itemColor = (!getEnable())
-                ? (panel ? panel->getItemDisabledTextColor() : MenuColors::ITEM_DISABLED)
-                : (hovered && panel ? panel->getItemHoverTextColor()
-                                    : (panel ? panel->getItemTextColor() : MenuColors::ITEM_TEXT));
         }
         SColor shadowColor = panel
             ? (!getEnable() ? panel->getItemTextShadowState().getDisabled()
@@ -222,7 +255,7 @@ void MenuItem::draw() {
             float textX = right - MenuColors::ITEM_RIGHT_PADDING - shortcutWidth;
             TextDraw::withShadow(renderer, m_font.get(), m_shortcut,
                                  textX, textY, textX + shadowOffset.x * sx, textY + shadowOffset.y * sx,
-                                 MenuColors::SHORTCUT_TEXT, shadowEnabled, shadowColor);
+                                 shortcutColor, shadowEnabled, shadowColor);
         }
     }
 
@@ -235,7 +268,7 @@ void MenuItem::draw() {
             cx - size * 0.577f, cy - size,
             cx - size * 0.577f, cy + size,
             cx + size * 0.577f * 2, cy,
-            MenuColors::ARROW_COLOR);
+            arrowColor);
     }
 }
 
@@ -495,36 +528,50 @@ void MenuPanel::updateItemsFont() {
     }
 }
 
-void MenuPanel::setFontSize(float size) {
-    if (m_fontSize == size) return;
-    m_fontSize = size;
-    m_itemHeight = m_fontSize * m_heightRatio;
-    m_font.reset();
-    if (m_isCreated) {
-        ensureFont();
-        updateItemsFont();
+void MenuPanel::forEachChildPanel(const std::function<void(MenuPanel*)>& fn) {
+    if (!fn) return;
+    for (auto& item : m_items) {
+        if (item && item->getSubMenu()) fn(item->getSubMenu().get());
     }
-    recalculateSize();
+}
+
+void MenuPanel::setFontSize(float size) {
+    const bool changed = (m_fontSize != size);
+    if (changed) {
+        m_fontSize = size;
+        m_itemHeight = m_fontSize * m_heightRatio;
+        m_font.reset();
+        if (m_isCreated) {
+            ensureFont();
+            updateItemsFont();
+        }
+        recalculateSize();
+    }
+    forEachChildPanel([size](MenuPanel* child) { child->setFontSize(size); });
 }
 
 void MenuPanel::setItemHeightRatio(float ratio) {
     if (ratio < MenuColors::MIN_HEIGHT_RATIO) ratio = MenuColors::MIN_HEIGHT_RATIO;
     if (ratio > MenuColors::MAX_HEIGHT_RATIO) ratio = MenuColors::MAX_HEIGHT_RATIO;
-    if (m_heightRatio == ratio) return;
-    m_heightRatio = ratio;
-    m_itemHeight = m_fontSize * m_heightRatio;
-    recalculateSize();
+    if (m_heightRatio != ratio) {
+        m_heightRatio = ratio;
+        m_itemHeight = m_fontSize * m_heightRatio;
+        recalculateSize();
+    }
+    forEachChildPanel([ratio](MenuPanel* child) { child->setItemHeightRatio(ratio); });
 }
 
 void MenuPanel::setFontName(FontName fontName) {
-    if (m_fontName == fontName && m_font) return;
-    m_fontName = fontName;
-    m_font.reset();
-    if (m_isCreated) {
-        ensureFont();
-        updateItemsFont();
-        recalculateSize();   // CR20261112002：字体名影响字宽，创建后须重算
+    if (!(m_fontName == fontName && m_font)) {
+        m_fontName = fontName;
+        m_font.reset();
+        if (m_isCreated) {
+            ensureFont();
+            updateItemsFont();
+            recalculateSize();   // CR20261112002：字体名影响字宽，创建后须重算
+        }
     }
+    forEachChildPanel([fontName](MenuPanel* child) { child->setFontName(fontName); });
 }
 
 void MenuPanel::addItem(shared_ptr<MenuItem> item) {
@@ -536,7 +583,10 @@ void MenuPanel::addItem(shared_ptr<MenuItem> item) {
     else item->setMenuFont(m_font, m_fontSize);
     m_items.push_back(item);
     if (getContext()) item->setContext(getContext());
-    if (item->getSubMenu()) item->getSubMenu()->setOwnerBar(ownerBar());   // P0-88：先建后挂兜底
+    if (item->getSubMenu()) {
+        item->getSubMenu()->setOwnerBar(ownerBar());   // P0-88：先建后挂兜底
+        item->getSubMenu()->onAttachedToParentPanel(this);   // CR20261230004：挂接样式继承 + 主题
+    }
     recalculateSize();
 }
 
@@ -763,6 +813,7 @@ void MenuPanel::setHoveredIndex(int index) {
 
 int MenuPanel::setIntProperty(const char* prop, int value) {
     if (strcmp(prop, PropertyNames::kHoveredIndex) == 0) { setHoveredIndex(value); return 1; }
+    if (strcmp(prop, PropertyNames::kFontSize) == 0) { setFontSize((float)value); return 1; }
     if (strcmp(prop, PropertyNames::kLabelFontSize) == 0) { setFontSize((float)value); return 1; }
     if (strcmp(prop, PropertyNames::kTreeItemFontSize) == 0) {
         auto item = getItemById(m_itemTargetId);
@@ -778,7 +829,8 @@ int MenuPanel::setIntProperty(const char* prop, int value) {
 
 int MenuPanel::getIntProperty(const char* prop, int& out) {
     if (strcmp(prop, PropertyNames::kHoveredIndex) == 0) { out = m_hoveredIndex; return 1; }
-    if (strcmp(prop, PropertyNames::kLabelFontSize) == 0) { out = (int)m_fontSize; return 1; }
+    if (strcmp(prop, PropertyNames::kFontSize) == 0 ||
+        strcmp(prop, PropertyNames::kLabelFontSize) == 0) { out = (int)m_fontSize; return 1; }
     if (strcmp(prop, PropertyNames::kTreeItemFontSize) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
@@ -803,12 +855,14 @@ void MenuPanel::setBackgroundStateColor(StateColor stateColor) {
     m_bgColor = stateColor.getNormal();
     m_hoverColor = stateColor.getHover();
     m_disabledBgColor = stateColor.getDisabled();
+    forEachChildPanel([stateColor](MenuPanel* child) { child->setBackgroundStateColor(stateColor); });
 }
 void MenuPanel::setBorderStateColor(StateColor stateColor) {
     m_borderColor = stateColor.getNormal();
     m_hoverBorderColor = stateColor.getHover();
     m_disabledBorderColor = stateColor.getDisabled();
     setBorderVisible(true);
+    forEachChildPanel([stateColor](MenuPanel* child) { child->setBorderStateColor(stateColor); });
 }
 
 // P0-26：JSON colors.text 三态（normal/hover/disabled）→ 面板 item 角色色
@@ -816,9 +870,94 @@ void MenuPanel::setTextStateColor(StateColor stateColor) {
     m_textColor = stateColor.getNormal();
     m_hoverTextColor = stateColor.getHover();
     m_disabledTextColor = stateColor.getDisabled();
+    forEachChildPanel([stateColor](MenuPanel* child) { child->setTextStateColor(stateColor); });
 }
 void MenuPanel::setTextShadowStateColor(StateColor stateColor) {
     m_textShadowColor = stateColor;
+    forEachChildPanel([stateColor](MenuPanel* child) { child->setTextShadowStateColor(stateColor); });
+}
+
+void MenuPanel::applyItemColorByIdRecursive(const char* prop, const std::string& id, SColor color) {
+    forEachChildPanel([&](MenuPanel* child) {
+        if (auto target = child->getItemById(id)) {
+            if (strcmp(prop, PropertyNames::kItemText) == 0) {
+                StateColor sc = target->getTextStateColor();
+                sc.setNormal(color);
+                target->setTextStateColor(sc);
+            } else if (strcmp(prop, PropertyNames::kItemBackground) == 0) {
+                target->setBackgroundColor(color);
+            } else if (strcmp(prop, PropertyNames::kItemHoverBackground) == 0) {
+                target->setHoverBackgroundColor(color);
+            }
+        }
+        child->applyItemColorByIdRecursive(prop, id, color);
+    });
+}
+
+void MenuPanel::applyItemStateColorByIdRecursive(const char* prop, const std::string& id, StateColor sc) {
+    forEachChildPanel([&](MenuPanel* child) {
+        if (strcmp(prop, PropertyNames::kItemText) == 0) {
+            if (auto target = child->getItemById(id)) target->setTextStateColor(sc);
+        }
+        child->applyItemStateColorByIdRecursive(prop, id, sc);
+    });
+}
+
+void MenuPanel::inheritStyleFromParentPanel(MenuPanel* parent) {
+    if (!parent || parent == this) return;
+    m_bgColor = parent->m_bgColor;
+    m_hoverColor = parent->m_hoverColor;
+    m_disabledBgColor = parent->m_disabledBgColor;
+    m_borderColor = parent->m_borderColor;
+    m_hoverBorderColor = parent->m_hoverBorderColor;
+    m_disabledBorderColor = parent->m_disabledBorderColor;
+    m_textColor = parent->m_textColor;
+    m_hoverTextColor = parent->m_hoverTextColor;
+    m_disabledTextColor = parent->m_disabledTextColor;
+    m_textShadowColor = parent->m_textShadowColor;
+    m_separatorColor = parent->m_separatorColor;
+    m_shadowEnabled = parent->m_shadowEnabled;
+    m_shadowOffset = parent->m_shadowOffset;
+    m_shadowRadius = parent->m_shadowRadius;
+    m_shadowSpread = parent->m_shadowSpread;
+    m_shadowColor = parent->m_shadowColor;
+    m_legacyShadowRadiusExplicit = parent->m_legacyShadowRadiusExplicit;
+    m_legacyShadowColorExplicit = parent->m_legacyShadowColorExplicit;
+    m_legacyShadowSpreadExplicit = parent->m_legacyShadowSpreadExplicit;
+    setBorderVisible(parent->getBorderVisible());
+    m_boxShadowColor = parent->m_boxShadowColor;
+    m_boxShadowOffsetX = parent->m_boxShadowOffsetX;
+    m_boxShadowOffsetY = parent->m_boxShadowOffsetY;
+    m_boxShadowRadius = parent->m_boxShadowRadius;
+    m_boxShadowSpread = parent->m_boxShadowSpread;
+    m_boxShadowColorSet = parent->m_boxShadowColorSet;
+    m_boxShadowOffsetXSet = parent->m_boxShadowOffsetXSet;
+    m_boxShadowOffsetYSet = parent->m_boxShadowOffsetYSet;
+    m_boxShadowRadiusSet = parent->m_boxShadowRadiusSet;
+    m_boxShadowSpreadSet = parent->m_boxShadowSpreadSet;
+    for (int i = 0; i < 3; ++i) m_boxShadowState[i] = parent->m_boxShadowState[i];
+    m_fontName = parent->m_fontName;
+    m_fontSize = parent->m_fontSize;
+    m_heightRatio = parent->m_heightRatio;
+    m_itemHeight = m_fontSize * m_heightRatio;
+
+    forEachChildPanel([this](MenuPanel* child) { child->inheritStyleFromParentPanel(this); });
+
+    m_font.reset();
+    if (m_isCreated) {
+        ensureFont();
+        updateItemsFont();
+    }
+    recalculateSize();
+}
+
+void MenuPanel::onAttachedToParentPanel(MenuPanel* parentPanel) {
+    if (!parentPanel) return;
+    if (UIContext* ctx = parentPanel->getContext()) {
+        if (ctx->themeRuntime && ctx->themeRuntime->hasThemableData())
+            ctx->themeRuntime->applySubtree(this);
+    }
+    inheritStyleFromParentPanel(parentPanel);
 }
 
 bool MenuPanel::isItemHovered(const MenuItem* item) const {
@@ -827,46 +966,53 @@ bool MenuPanel::isItemHovered(const MenuItem* item) const {
 }
 
 int MenuPanel::setColorProperty(const char* prop, SColor color) {   // P0-26：面板/条目颜色属性化
-    if (strcmp(prop, PropertyNames::kBackground) == 0)  { m_bgColor = color;        return 1; }
-    if (strcmp(prop, PropertyNames::kStateHover) == 0)  { m_hoverColor = color;     return 1; }
-    if (strcmp(prop, PropertyNames::kStateDisabled) == 0){ m_disabledBgColor = color; return 1; }
-    if (strcmp(prop, PropertyNames::kBorder) == 0)      { m_borderColor = color;    return 1; }
-    if (strcmp(prop, PropertyNames::kBorderHover) == 0) { m_hoverBorderColor = color; return 1; }
-    if (strcmp(prop, PropertyNames::kBorderDisabled) == 0){ m_disabledBorderColor = color; return 1; }
-    if (strcmp(prop, PropertyNames::kText) == 0)        { m_textColor = color;      return 1; }
-    if (strcmp(prop, PropertyNames::kTextHover) == 0)   { m_hoverTextColor = color; return 1; }
-    if (strcmp(prop, PropertyNames::kTextDisabled) == 0){ m_disabledTextColor = color; return 1; }
-    if (strcmp(prop, PropertyNames::kTextShadow) == 0)  { m_textShadowColor.setNormal(color); return 1; }
+    bool localHandled = false;
+    if (strcmp(prop, PropertyNames::kBackground) == 0)  { m_bgColor = color;        localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kStateHover) == 0)  { m_hoverColor = color;     localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kStateDisabled) == 0){ m_disabledBgColor = color; localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kBorder) == 0)      { m_borderColor = color;    localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kBorderHover) == 0) { m_hoverBorderColor = color; localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kBorderDisabled) == 0){ m_disabledBorderColor = color; localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kText) == 0)        { m_textColor = color;      localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kTextHover) == 0)   { m_hoverTextColor = color; localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kTextDisabled) == 0){ m_disabledTextColor = color; localHandled = true; }
+    else if (strcmp(prop, PropertyNames::kTextShadow) == 0)  { m_textShadowColor.setNormal(color); localHandled = true; }
     // CR20261112001：面板柔光阴影颜色（legacy 键）
-    if (strcmp(prop, PropertyNames::kShadowColor) == 0) { m_shadowColor = color; m_legacyShadowColorExplicit = true; return 1; }
+    else if (strcmp(prop, PropertyNames::kShadowColor) == 0) { m_shadowColor = color; m_legacyShadowColorExplicit = true; localHandled = true; }
     // P0-72④：item 级颜色（item-id 定向；item-text 单态=normal）
-    if (strcmp(prop, PropertyNames::kItemText) == 0) {
+    else if (strcmp(prop, PropertyNames::kItemText) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
         StateColor sc = item->getTextStateColor();
         sc.setNormal(color);
         item->setTextStateColor(sc);
+        applyItemColorByIdRecursive(prop, m_itemTargetId, color);
         return 1;
     }
-    if (strcmp(prop, PropertyNames::kItemBackground) == 0) {
+    else if (strcmp(prop, PropertyNames::kItemBackground) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
         item->setBackgroundColor(color);
+        applyItemColorByIdRecursive(prop, m_itemTargetId, color);
         return 1;
     }
-    if (strcmp(prop, PropertyNames::kItemHoverBackground) == 0) {
+    else if (strcmp(prop, PropertyNames::kItemHoverBackground) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
         item->setHoverBackgroundColor(color);
+        applyItemColorByIdRecursive(prop, m_itemTargetId, color);
         return 1;
     }
-    int ok = ControlImpl::setColorProperty(prop, color);
+    int ok = localHandled ? 1 : ControlImpl::setColorProperty(prop, color);
     if (ok) {
-        int si = -1, fi = -1;
-        if (ControlImpl::parseBoxShadowStateKey(prop, si, fi)) {
-            static bool logged = false;
-            if (!logged) { Platform::Log("MenuPanel: box-shadow state keys are ignored (visual follows normal only)"); logged = true; }
+        if (!localHandled) {
+            int si = -1, fi = -1;
+            if (ControlImpl::parseBoxShadowStateKey(prop, si, fi)) {
+                static bool logged = false;
+                if (!logged) { Platform::Log("MenuPanel: box-shadow state keys are ignored (visual follows normal only)"); logged = true; }
+            }
         }
+        forEachChildPanel([&](MenuPanel* child) { child->setColorProperty(prop, color); });
     }
     return ok;
 }
@@ -874,7 +1020,11 @@ int MenuPanel::setColorProperty(const char* prop, SColor color) {   // P0-26：�
 int MenuPanel::setStateColorProperty(const char* prop, StateColor stateColor) {   // P0-72④：item 定向四态
     auto item = getItemById(m_itemTargetId);
     if (!item) return 0;
-    if (strcmp(prop, PropertyNames::kItemText) == 0) { item->setTextStateColor(stateColor); return 1; }
+    if (strcmp(prop, PropertyNames::kItemText) == 0) {
+        item->setTextStateColor(stateColor);
+        applyItemStateColorByIdRecursive(prop, m_itemTargetId, stateColor);
+        return 1;
+    }
     return ControlImpl::setStateColorProperty(prop, stateColor);
 }
 int MenuPanel::getStateColorProperty(const char* prop, StateColor& out) {   // P0-72④
@@ -923,7 +1073,16 @@ int MenuPanel::getColorProperty(const char* prop, SColor& out) {
 }
 
 int MenuPanel::setBoolProperty(const char* prop, int value) {
-    if (strcmp(prop, PropertyNames::kShadow) == 0) { m_shadowEnabled = (value != 0); return 1; }
+    if (strcmp(prop, PropertyNames::kShadow) == 0) {
+        m_shadowEnabled = (value != 0);
+        forEachChildPanel([&](MenuPanel* child) { child->setBoolProperty(prop, value); });
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kBorderVisible) == 0) {
+        int ok = ControlImpl::setBoolProperty(prop, value);
+        if (ok) forEachChildPanel([&](MenuPanel* child) { child->setBoolProperty(prop, value); });
+        return ok;
+    }
     return ControlImpl::setBoolProperty(prop, value);
 }
 
@@ -933,11 +1092,33 @@ int MenuPanel::getBoolProperty(const char* prop, int& out) {
 }
 
 int MenuPanel::setFloatProperty(const char* prop, float value) {
-    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) { m_shadowOffset.x = value; return 1; }
-    if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) { m_shadowOffset.y = value; return 1; }
-    if (strcmp(prop, PropertyNames::kShadowRadius) == 0)  { if (value >= 0.0f) { m_shadowRadius = value; m_legacyShadowRadiusExplicit = true; } return 1; }   // P0-72① / B2
-    if (strcmp(prop, PropertyNames::kShadowSpread) == 0)  { m_shadowSpread = (value >= 0.0f) ? value : 0.0f; m_legacyShadowSpreadExplicit = true; return 1; }
+    if (strcmp(prop, PropertyNames::kShadowOffsetX) == 0) {
+        m_shadowOffset.x = value;
+        forEachChildPanel([&](MenuPanel* child) { child->setFloatProperty(prop, value); });
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kShadowOffsetY) == 0) {
+        m_shadowOffset.y = value;
+        forEachChildPanel([&](MenuPanel* child) { child->setFloatProperty(prop, value); });
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kShadowRadius) == 0) {
+        if (value >= 0.0f) {
+            m_shadowRadius = value;
+            m_legacyShadowRadiusExplicit = true;
+            forEachChildPanel([&](MenuPanel* child) { child->setFloatProperty(prop, value); });
+        }
+        return 1;
+    }
+    if (strcmp(prop, PropertyNames::kShadowSpread) == 0) {
+        m_shadowSpread = (value >= 0.0f) ? value : 0.0f;
+        m_legacyShadowSpreadExplicit = true;
+        forEachChildPanel([&](MenuPanel* child) { child->setFloatProperty(prop, value); });
+        return 1;
+    }
     if (strcmp(prop, PropertyNames::kItemHeightRatio) == 0) { setItemHeightRatio(value); return 1; }
+    if (strcmp(prop, PropertyNames::kFontSize) == 0) { setFontSize(value); return 1; }
+    if (strcmp(prop, PropertyNames::kValue) == 0) { setFontSize(value); return 1; }
     if (strcmp(prop, PropertyNames::kTreeItemLeadingGap) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
@@ -946,9 +1127,17 @@ int MenuPanel::setFloatProperty(const char* prop, float value) {
     int ok = ControlImpl::setFloatProperty(prop, value);
     if (ok) {
         int si = -1, fi = -1;
-        if (ControlImpl::parseBoxShadowStateKey(prop, si, fi)) {
-            static bool logged = false;
-            if (!logged) { Platform::Log("MenuPanel: box-shadow state keys are ignored (visual follows normal only)"); logged = true; }
+        const bool propBox = strcmp(prop, PropertyNames::kBoxShadowOffsetX) == 0 ||
+                             strcmp(prop, PropertyNames::kBoxShadowOffsetY) == 0 ||
+                             strcmp(prop, PropertyNames::kBoxShadowRadius) == 0 ||
+                             strcmp(prop, PropertyNames::kBoxShadowSpread) == 0 ||
+                             ControlImpl::parseBoxShadowStateKey(prop, si, fi);
+        if (propBox) {
+            if (fi >= 1) {
+                static bool logged = false;
+                if (!logged) { Platform::Log("MenuPanel: box-shadow state keys are ignored (visual follows normal only)"); logged = true; }
+            }
+            forEachChildPanel([&](MenuPanel* child) { child->setFloatProperty(prop, value); });
         }
     }
     return ok;
@@ -960,6 +1149,8 @@ int MenuPanel::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kShadowRadius) == 0)  { out = m_shadowRadius; return 1; }   // P0-72①
     if (strcmp(prop, PropertyNames::kShadowSpread) == 0)  { out = m_shadowSpread; return 1; }
     if (strcmp(prop, PropertyNames::kItemHeightRatio) == 0) { out = m_heightRatio; return 1; }
+    if (strcmp(prop, PropertyNames::kFontSize) == 0 ||
+        strcmp(prop, PropertyNames::kValue) == 0) { out = m_fontSize; return 1; }
     if (strcmp(prop, PropertyNames::kTreeItemLeadingGap) == 0) {
         auto item = getItemById(m_itemTargetId);
         if (!item) return 0;
@@ -1068,16 +1259,19 @@ void MenuPanel::drawShadow() {
 void MenuPanel::setLegacyShadowRadius(float radius, bool explicitFlag) {
     m_shadowRadius = (radius >= 0.0f) ? radius : m_shadowRadius;
     m_legacyShadowRadiusExplicit = explicitFlag;
+    forEachChildPanel([&](MenuPanel* child) { child->setLegacyShadowRadius(radius, explicitFlag); });
 }
 
 void MenuPanel::setLegacyShadowColor(const SColor& color, bool explicitFlag) {
     m_shadowColor = color;
     m_legacyShadowColorExplicit = explicitFlag;
+    forEachChildPanel([&](MenuPanel* child) { child->setLegacyShadowColor(color, explicitFlag); });
 }
 
 void MenuPanel::setLegacyShadowSpread(float spread, bool explicitFlag) {
     m_shadowSpread = (spread >= 0.0f) ? spread : 0.0f;
     m_legacyShadowSpreadExplicit = explicitFlag;
+    forEachChildPanel([&](MenuPanel* child) { child->setLegacyShadowSpread(spread, explicitFlag); });
 }
 
 void MenuPanel::draw() {
@@ -1570,22 +1764,23 @@ void MenuBar::setBarHeight(float height) {
 void MenuBar::setItemHeightRatio(float ratio) {
     if (ratio < MenuColors::MIN_HEIGHT_RATIO) ratio = MenuColors::MIN_HEIGHT_RATIO;
     if (ratio > MenuColors::MAX_HEIGHT_RATIO) ratio = MenuColors::MAX_HEIGHT_RATIO;
-    if (m_itemHeightRatio == ratio) return;
-    m_itemHeightRatio = ratio;
+    if (m_itemHeightRatio != ratio) m_itemHeightRatio = ratio;
     for (auto& entry : m_entries) {
-        entry.panel->setItemHeightRatio(ratio);
+        if (entry.panel) entry.panel->setItemHeightRatio(ratio);
     }
 }
 
 void MenuBar::setFontSize(float size) {
-    if (m_menuTextSize == size) return;
-    m_menuTextSize = size;
-    m_font.reset();
-    if (m_isCreated) ensureFont();
-    for (auto& entry : m_entries) {
-        entry.panel->setFontSize(size);
+    const bool changed = (m_menuTextSize != size);
+    if (changed) {
+        m_menuTextSize = size;
+        m_font.reset();
+        if (m_isCreated) ensureFont();
     }
-    layoutEntries();
+    for (auto& entry : m_entries) {
+        if (entry.panel) entry.panel->setFontSize(size);
+    }
+    if (changed) layoutEntries();
 }
 
 // P0-33③：对象路径（colors.background/border）→ 专用成员（三态 N/H/D）+ 面板传播
@@ -1734,15 +1929,18 @@ int MenuBar::getBoolProperty(const char* prop, int& out) {
 
 int MenuBar::setEnumProperty(const char* prop, const char* value) {
     if (strcmp(prop, PropertyNames::kFont) == 0) {
+        if (!value) return 0;
         FontName fn = FontNameFromString(value);
-        if (m_fontName == fn) return 1;
-        m_fontName = fn;
-        m_font.reset();
-        if (m_isCreated) ensureFont();
-        for (auto& entry : m_entries) {
-            entry.panel->setFontName(fn);
+        const bool changed = (m_fontName != fn) || (!m_font && m_isCreated);
+        if (changed) {
+            m_fontName = fn;
+            m_font.reset();
+            if (m_isCreated) ensureFont();
         }
-        layoutEntries();
+        for (auto& entry : m_entries) {
+            if (entry.panel) entry.panel->setFontName(fn);
+        }
+        if (changed) layoutEntries();
         return 1;
     }
     return ControlImpl::setEnumProperty(prop, value);

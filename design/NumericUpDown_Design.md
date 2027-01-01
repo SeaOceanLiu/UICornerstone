@@ -1,5 +1,8 @@
 ﻿## 1. 概述
 
+> **CR20261230001 实施同步说明（2027-01-01）**：本文档为早期设计快照；当前实现以 `design/CR20261230001_NumericUpDown_ArrowTheme_Design.md` v2.5 与源码为准：箭头/箭头区/分隔线改为显式 7 颜色属性（`arrow`/`arrow-hover`/`arrow-pressed`/`arrow-bg`/`arrow-bg-hover`/`arrow-bg-pressed`/`arrow-separator`，默认 `#B4B4B4`/`#FFFFFF`/`#DCDCDC`/`#373737`/`#414141`/`#4B4B4B`/`#282828`，无自动派生），`draw()` 直接读取成员、禁用态使用 `arrow`/`arrow-bg`/`arrow-separator` 并清瞬时标志；支持 LayoutParser/Theme/C ABI/Binding/Builder `setArrowStyleColors` 与严格颜色解析（`#RGB`/`#RRGGBB`/`#RRGGBBAA`/`{r,g,b,a}`，拒绝 `#RGBA`）。
+
+
 NumericUpDown（数值微调控件）是一种允许用户通过**直接键入**或**点击步进按钮**在指定范围内调节数值的 UI 控件，类似于 HTML 中的 `<input type="number">` 或 WinForms 的 `NumericUpDown`。支持范围限制、可配置步长、小数精度、占位符、只读模式、长按连续步进等功能。
 
 ### 1.1 视觉结构

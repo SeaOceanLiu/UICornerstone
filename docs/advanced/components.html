@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>5.9 组件系统（Components） - UICornerstone v1.3.0 用户手册</title>
+<title>5.9 组件系统（Components） - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="advanced/components.html"></script>
 </head>
@@ -229,6 +229,7 @@ result id:    topSearch__search</code></pre>
   <li><strong>运行期缩放 API</strong>：C ABI 新增 <code>UICornerstone_SetControlScale</code> / <code>UICornerstone_GetControlScale</code>，Binding 新增 <code>Control::SetScale</code> / <code>SetScaleX</code> / <code>SetScaleY</code> / <code>GetScaleX</code> / <code>GetScaleY</code>（详见 <a href="../appendix/capi.html">8 C ABI 速查表</a>、<a href="../appendix/binding.html">11 C++ Binding 速查表</a>）。两轴原子校验有限且 >0；<code>GetControlScale</code> 返回本地 <code>t</code>，不返回派生 <code>s_d</code>/复合缩放；不新增运行时 <code>scale</code> 属性键或 PropertyNames/schema 字段。</li>
   <li><strong>圆角/边框/阴影</strong>：通用背景圆角、边框线宽与 <code>box-shadow</code> 圆角逻辑值按复合缩放 <code>min(sx,sy)</code> 缩放；radius=0 的方形边框在 <code>minS &gt; 1</code> 时走 <code>drawRoundRect(任意宽 ringBand)</code> 路径；默认 <code>scale=1</code> 视觉与旧版一致。</li>
 </ul>
+<p class="note"><b>缺 <code>rect</code> 回退与诊断（CR20270101001）</b>：模板根/子控件缺 <code>rect</code> 时按 schema 约定缺省默认 <code>{0,0,0,0}</code> 并输出诊断，不再访问未定义对象；<code>rect</code> 出现但非对象/缺字段或百分比非法时仍诊断并回退 0（非法百分目不抛异常）。组件模板三种结果：实例有 <code>rect</code> → 根采用实例 <code>rect</code> 的 legacy 回退（缩放 1）；实例无 <code>rect</code> → 根零矩形 legacy；模板子控件缺 <code>rect</code> → 零矩形。无效 JSON/根缺 <code>type</code>/无有效根布局时 <code>LoadLayout</code> 返回 0 并保留旧布局。<code>splitter</code>/<code>tree-view</code>/<code>menu-bar</code>/<code>context-menu</code> 缺 <code>rect</code> 保留各自既有历史默认（不属全 0）。示例见 <code>layouts/cr_component_missing_rect.json</code>。</p>
 
 <h2>5.9.6 嵌套、顺序与限制</h2>
 

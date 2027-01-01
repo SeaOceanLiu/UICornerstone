@@ -11,6 +11,15 @@ enum class ScrollBarOrientation {
     Horizontal
 };
 
+// CR20261230002 D6：内建受管滚动条主题 class 常量（内部共享，禁止裸字面量散落）
+namespace ScrollBarThemeClass {
+inline constexpr const char* kTreeView = "treeview-scrollbar";
+inline constexpr const char* kListView = "listview-scrollbar";
+inline constexpr const char* kComboBox = "combobox-scrollbar";
+inline constexpr const char* kTextArea = "textarea-scrollbar";
+inline constexpr const char* kCodeEditor = "codeeditor-scrollbar";
+}
+
 class ScrollBar: public ControlImpl {
     friend class ScrollBarBuilder;
 public:
@@ -27,6 +36,9 @@ private:
     SColor m_thumbColor;
     SColor m_thumbHoverColor;
     SColor m_thumbPressedColor;
+
+    bool m_ownerManaged = false;
+    std::function<void(float, bool)> m_onThicknessRequest;
 
     float m_minThumbLength;
 
@@ -75,6 +87,9 @@ public:
 
     float getThickness() const { return m_thickness; }
     void setThickness(float thickness);
+    void setOwnerManaged(bool managed) { m_ownerManaged = managed; }
+    bool isOwnerManaged() const { return m_ownerManaged; }
+    void setOnThicknessRequest(std::function<void(float, bool)> cb) { m_onThicknessRequest = std::move(cb); }
 
     float getMinValue() const { return m_minValue; }
     float getMaxValue() const { return m_maxValue; }

@@ -1,173 +1,173 @@
-﻿<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.12 Label - UICornerstone v1.3.0 用户手册</title>
-<link rel="stylesheet" href="../css/style.css">
-<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/label.html"></script>
-</head>
-<body>
-<div id="sidebar"></div>
-<div id="content">
-
-<h1>4.12 Label（文本标签）</h1>
-
-<p>Label 是文本显示控件：支持单行 / 多行（\n）、9 种对齐、阴影、自动扩展、行高与行距调节，可设为可点击（clickable）。继承链：<code>Label → ControlImpl → Control</code>。</p>
-
-<div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建（显示字号 = 设定字号 × 复合系数）；不可见时延后重建，变为可见的当帧自动补重建。</div>
-
-<figure>
-  <img src="../assets/controls/label-overview.png" alt="Label 默认外观与字体属性对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>默认 16px 文本；修改后为 28px、琥珀色并带文字阴影。</figcaption>
-</figure>
-
-<h2>4.12.1 控件的创建</h2>
-
-<pre><code>// C++
-Label(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
-LabelBuilder(parent, SRect(20, 20, 200, 40)).setCaption("Hello").setAlignmentMode(AM_CENTER).build();
-
-// C ABI
-UIControlHandle label = UICornerstone_CreateLabel(g_inst, "Hello", 24.0f, 20, 20, 240, 40, 1.0f, 1.0f);
-
-// JSON
-{ "type": "label", "id": "titleLabel",
-  "rect": { "x": 0, "y": 52, "w": 800, "h": 40 },
-  "caption": "Layout Configuration Test",
-  "alignment": "center",
-  "font": { "name": "HarmonyOS_Sans_SC_Regular", "size": 28 },
-  "colors": { "text": { "normal": "#FFFFFFFF" } },
-  "shadow": { "enabled": true, "offset": { "x": 2, "y": 2 }, "blur": 8 } }</code></pre>
-
-<div class="note"><b>CR20261116002</b>：Label 的通用 <code>box-shadow</code> 支持 <code>hover/pressed/disabled</code> 状态规格（部分继承 normal）；文字阴影的颜色可按状态生效，但 <code>text-shadow-blur</code> / <code>shadow-offset-x/y</code> 不参与状态（主题状态规则中写入会被忽略并诊断），文字阴影状态另立 CR。</div>
-<div class="note"><b>文字柔光</b>：<code>shadow.blur</code>（或顶层 <code>text-shadow-blur</code>）大于 0 时，阴影按字形轮廓柔化，只跟随文字外观，不会出现控件矩形光晕；与通用 <code>box-shadow</code> 可同时存在。物理/离屏读回可用的后端走预烘焙纹理，callback 等不支持离屏渲染的路径回退为有限层字形绘制，质量略低。</div>
-
-<figure>
-  <img src="../assets/controls/label-shadow-blur.png" alt="Label text-shadow-blur 0/8/12 对比：硬阴影、柔光、彩色字形光晕" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>text-shadow-blur 对比：<code>0</code> 为旧硬偏移阴影，<code>8</code> 为柔光，<code>12 + offset 0/0</code> 为彩色字形光晕。柔光只跟随字形轮廓，不是控件矩形阴影。</figcaption>
-</figure>
-
-
-<h2>4.12.2 控件的属性</h2>
-
-<table>
-<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>align</code></td><td><code>kAlign</code></td><td>Enum</td><td><code>kAlignLowerMidLeft</code></td><td>9 值同 EditBox</td></tr>
-<tr><td><code>caption</code></td><td><code>kCaption</code></td><td>String</td><td>空</td><td>文本内容</td></tr>
-<tr><td><code>clickable</code></td><td><code>kClickable</code></td><td>Bool</td><td>false</td><td>可点击命中</td></tr>
-<tr><td><code>expand</code></td><td><code>kExpand</code></td><td>Bool</td><td>false</td><td>自动扩展尺寸</td></tr>
-<tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum</td><td>HarmonyOS_Sans_SC_Regular</td><td>字体名（内置 6 种，见 ConstDef::fontFiles）</td></tr>
-<tr><td><code>font-file</code></td><td><code>kFontFile</code></td><td>String</td><td>空</td><td>任意字体文件路径（相对 resourceRoot，支持 <code>provider:</code> 前缀）</td></tr>
-<tr><td><code>font-resource</code></td><td><code>kFontResource</code></td><td>String</td><td>空</td><td>内存注册的字体资源 ID（MemoryResourceProvider）</td></tr>
-<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>字号</td></tr>
-<tr><td><code>font-style</code></td><td><code>kFontStyle</code></td><td>Enum</td><td><code>kFontStyleNormal</code></td><td><code>kFontStyleNormal</code> / <code>kFontStyleBold</code> / <code>kFontStyleItalic</code> / <code>kFontStyleUnderline</code> / <code>kFontStyleStrikethrough</code>（单值；组合用 Json <code>font.style</code> 数组或 4 个 Bool 键，见下）</td></tr>
-<tr><td><code>font-bold</code></td><td><code>kFontBold</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
-<tr><td><code>font-italic</code></td><td><code>kFontItalic</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
-<tr><td><code>font-underline</code></td><td><code>kFontUnderline</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
-<tr><td><code>font-strikethrough</code></td><td><code>kFontStrikethrough</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
-<tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>字体默认行高</td><td>行高</td></tr>
-<tr><td><code>line-spacing-ratio</code></td><td><code>kLineSpacingRatio</code></td><td>Float</td><td>默认行距比例</td><td>行距比例</td></tr>
-<tr><td><code>shadow</code></td><td><code>kShadow</code></td><td>Bool</td><td>false</td><td>文字阴影开关（<code>blur=0</code> 时按偏移重绘字形硬阴影）</td></tr>
-<tr><td><code>text-shadow-blur</code></td><td><code>kTextShadowBlur</code></td><td>Float</td><td>0</td><td>CR20261112001：字形柔光半径（0~64）；<code>0</code> 保持旧硬阴影。柔光按字形轮廓生成，不是控件矩形阴影；不支持离屏渲染的后端使用 8 层字形回退</td></tr>
-</table>
-<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
-
-<p>通用：<code>text / text-shadow</code>（StateColor，可带 .hover/.pressed/.disabled）、<code>visible / enabled / transparent / border-visible</code>。</p>
-
-
-<h2>4.12.3 控件的回调</h2>
-
-<table>
-<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>click</code></td><td><code>kEventClick</code></td><td>鼠标左键在文本热区按下 / 抬起（需 <code>setClickable(true)</code>）</td><td>无</td></tr>
-<tr><td><code>property-changed</code></td><td><code>kEventPropertyChanged</code></td><td>recreate() 后（字体 / 文本 / 对齐 / 边距等变化）</td><td>无</td></tr>
-</table>
-<p class="note">JSON 键 <code>events.onPropertyChanged</code>（常量 <code>kEventKeyPropertyChanged</code>）：绑定 Label 属性变化处理器（经 <code>RegisterAction</code> 注册；CheckBox 内部 caption Label 亦经此回调自动刷新布局）。</p>
-
-
-<h2>4.12.4 JSON 语法</h2>
-
-<pre><code>{
-  "type": "label", "id": "titleLabel",
-  "rect": { "x": 0, "y": 52, "w": 800, "h": 40 },
-  "caption": "Layout Configuration Test",
-  "alignment": "center",
-  "font": { "name": "HarmonyOS_Sans_SC_Regular", "size": 28 },
-  "colors": { "text": { "normal": "#FFFFFFFF" } },
-  "shadow": { "enabled": true, "offset": { "x": 2, "y": 2 } }
-}</code></pre>
-
-
-<h2>4.12.5 C++ Binding 样例</h2>
-
-<pre><code>auto label = ui->CreateLabel("Hello", 24.0f, 20, 20, 240, 40);
-label.SetString(PropertyNames::kCaption, "Clicked 0");
-label.SetEnum(PropertyNames::kAlign, "center");
-label.SetBool(PropertyNames::kShadow, true);
-
-// C++ 核心库（多行 + 2x 缩放）
-auto l = LabelBuilder(nullptr, SRect(450, 450, 200, 90), 2.0f, 2.0f)
-    .setCaption(u8"L15: Mid中\n第一行\n第二行\n第三行")
-    .setAlignmentMode(AlignmentMode::AM_CENTER)
-    .setEnableExpand(false)
-    .setBorderStateColor(redBorder)
-    .setId(15)
-    .build();
-BENCH->addControl(l);</code></pre>
-
-
-<h2>4.12.6 C ABI 调用样例</h2>
-
-<pre><code>// fontSize 为创建参数
-UIControlHandle lbl = UICornerstone_CreateLabel(g_inst, "Title", 18, 20, 20, 200, 30, 1.0f, 1.0f);
-
-UICornerstone_SetString(g_inst, lbl, "caption", "新标题");
-UICornerstone_SetInt(g_inst, lbl, "font-size", 22);
-UICornerstone_SetBool(g_inst, lbl, "clickable", 1);
-
-static void onLblClick(UIControlHandle ctl, const UIEventData* ev, void* ud) { }
-UICornerstone_SetCallback(g_inst, lbl, "click", onLblClick, NULL);
-
-// 字体三形态（互斥覆盖）：
-UICornerstone_SetEnum(g_inst, lbl, "font", "maplemono-nf-cn-regular");  // 内置枚举
-UICornerstone_SetString(g_inst, lbl, "font-file", "fonts/MyCustom.ttf"); // 任意路径（相对 resourceRoot，可带 provider:）
-UICornerstone_SetString(g_inst, lbl, "font-resource", "maple-font");     // 内存注册的资源 ID</code></pre>
-<details class="methods">
-<summary>4.12.7 控件的方法（核心引擎内部 API，点击展开）</summary>
-
-<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
-<table>
-<tr><th>方法</th><th>参数</th></tr>
-<tr><td><code>getHotRect()</code></td><td>文本热区（未缩放）</td></tr>
-<tr><td><code>loadFromFile(fs::path)</code> / <code>loadFromResource(string)</code></td><td>任意字体文件 / 内存资源加载</td></tr>
-<tr><td><code>setAlignmentMode(AlignmentMode)</code> / <code>getAlignmentMode()</code></td><td>对齐（默认 AM_MID_LEFT）</td></tr>
-<tr><td><code>setCaption(string)</code> / <code>getCaption()</code></td><td>文本内容</td></tr>
-<tr><td><code>setClickable(bool)</code></td><td>可点击（事件命中）开关</td></tr>
-<tr><td><code>setDebugDraw(bool)</code> / <code>getDebugDraw()</code></td><td>调试热区绘制</td></tr>
-<tr><td><code>setEnableExpand(bool)</code> / <code>getEnableExpand()</code></td><td>自动扩展尺寸</td></tr>
-<tr><td><code>setFont(FontName)</code> / <code>getFont()</code></td><td>字体（枚举内置 6 种；任意字体见 <code>font-file</code> / <code>font-resource</code> 属性）</td></tr>
-<tr><td><code>SetFontStyle(int)</code></td><td>字体样式（normal/bold/italic/underline/strikethrough）</td></tr>
-<tr><td><code>setLineHeight(int)</code> / <code>getLineHeight()</code> / <code>setLineSpacingRatio(float)</code> / <code>getLineSpacingRatio()</code></td><td>行高 / 行距比例</td></tr>
-<tr><td><code>setMargin(Margin)</code> / <code>setFontSize(int)</code> / <code>getFontSize()</code></td><td>边距 / 字号（默认 16）</td></tr>
-<tr><td><code>setOnClick(OnClickHandler)</code> / <code>setOnPropertyChanged(OnPropertyChangedHandler)</code></td><td>点击（需 clickable）/ 属性变化回调</td></tr>
-<tr><td><code>setShadow(bool)</code> / <code>setShadowOffset(SPoint)</code></td><td>阴影与偏移</td></tr>
-<tr><td><code>setXxxProperty / getXxxProperty</code>、<code>setCallbackProperty</code></td><td>属性分发</td></tr>
-</table>
-
-</details>
-
-
-
-
-<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
-<div class="chapter-nav">
-  <a href="handlecontrol.html">← 4.11 HandleControl</a>
-  <a href="listview.html">下一节：4.13 ListView（列表） →</a>
-</div>
-
-</div>
-</body>
-</html>
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.12 Label - UICornerstone v1.4.0 用户手册</title>
+<link rel="stylesheet" href="../css/style.css">
+<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/label.html"></script>
+</head>
+<body>
+<div id="sidebar"></div>
+<div id="content">
+
+<h1>4.12 Label（文本标签）</h1>
+
+<p>Label 是文本显示控件：支持单行 / 多行（\n）、9 种对齐、阴影、自动扩展、行高与行距调节，可设为可点击（clickable）。继承链：<code>Label → ControlImpl → Control</code>。</p>
+
+<div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建（显示字号 = 设定字号 × 复合系数）；不可见时延后重建，变为可见的当帧自动补重建。</div>
+
+<figure>
+  <img src="../assets/controls/label-overview.png" alt="Label 默认外观与字体属性对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>默认 16px 文本；修改后为 28px、琥珀色并带文字阴影。</figcaption>
+</figure>
+
+<h2>4.12.1 控件的创建</h2>
+
+<pre><code>// C++
+Label(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
+LabelBuilder(parent, SRect(20, 20, 200, 40)).setCaption("Hello").setAlignmentMode(AM_CENTER).build();
+
+// C ABI
+UIControlHandle label = UICornerstone_CreateLabel(g_inst, "Hello", 24.0f, 20, 20, 240, 40, 1.0f, 1.0f);
+
+// JSON
+{ "type": "label", "id": "titleLabel",
+  "rect": { "x": 0, "y": 52, "w": 800, "h": 40 },
+  "caption": "Layout Configuration Test",
+  "alignment": "center",
+  "font": { "name": "HarmonyOS_Sans_SC_Regular", "size": 28 },
+  "colors": { "text": { "normal": "#FFFFFFFF" } },
+  "shadow": { "enabled": true, "offset": { "x": 2, "y": 2 }, "blur": 8 } }</code></pre>
+
+<div class="note"><b>CR20261116002</b>：Label 的通用 <code>box-shadow</code> 支持 <code>hover/pressed/disabled</code> 状态规格（部分继承 normal）；文字阴影的颜色可按状态生效，但 <code>text-shadow-blur</code> / <code>shadow-offset-x/y</code> 不参与状态（主题状态规则中写入会被忽略并诊断），文字阴影状态另立 CR。</div>
+<div class="note"><b>文字柔光</b>：<code>shadow.blur</code>（或顶层 <code>text-shadow-blur</code>）大于 0 时，阴影按字形轮廓柔化，只跟随文字外观，不会出现控件矩形光晕；与通用 <code>box-shadow</code> 可同时存在。物理/离屏读回可用的后端走预烘焙纹理，callback 等不支持离屏渲染的路径回退为有限层字形绘制，质量略低。</div>
+
+<figure>
+  <img src="../assets/controls/label-shadow-blur.png" alt="Label text-shadow-blur 0/8/12 对比：硬阴影、柔光、彩色字形光晕" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>text-shadow-blur 对比：<code>0</code> 为旧硬偏移阴影，<code>8</code> 为柔光，<code>12 + offset 0/0</code> 为彩色字形光晕。柔光只跟随字形轮廓，不是控件矩形阴影。</figcaption>
+</figure>
+
+
+<h2>4.12.2 控件的属性</h2>
+
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>align</code></td><td><code>kAlign</code></td><td>Enum</td><td><code>kAlignLowerMidLeft</code></td><td>9 值同 EditBox</td></tr>
+<tr><td><code>caption</code></td><td><code>kCaption</code></td><td>String</td><td>空</td><td>文本内容</td></tr>
+<tr><td><code>clickable</code></td><td><code>kClickable</code></td><td>Bool</td><td>false</td><td>可点击命中</td></tr>
+<tr><td><code>expand</code></td><td><code>kExpand</code></td><td>Bool</td><td>false</td><td>自动扩展尺寸</td></tr>
+<tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum</td><td>HarmonyOS_Sans_SC_Regular</td><td>字体名（内置 6 种，见 ConstDef::fontFiles）</td></tr>
+<tr><td><code>font-file</code></td><td><code>kFontFile</code></td><td>String</td><td>空</td><td>任意字体文件路径（相对 resourceRoot，支持 <code>provider:</code> 前缀）</td></tr>
+<tr><td><code>font-resource</code></td><td><code>kFontResource</code></td><td>String</td><td>空</td><td>内存注册的字体资源 ID（MemoryResourceProvider）</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>字号</td></tr>
+<tr><td><code>font-style</code></td><td><code>kFontStyle</code></td><td>Enum</td><td><code>kFontStyleNormal</code></td><td><code>kFontStyleNormal</code> / <code>kFontStyleBold</code> / <code>kFontStyleItalic</code> / <code>kFontStyleUnderline</code> / <code>kFontStyleStrikethrough</code>（单值；组合用 Json <code>font.style</code> 数组或 4 个 Bool 键，见下）</td></tr>
+<tr><td><code>font-bold</code></td><td><code>kFontBold</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
+<tr><td><code>font-italic</code></td><td><code>kFontItalic</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
+<tr><td><code>font-underline</code></td><td><code>kFontUnderline</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
+<tr><td><code>font-strikethrough</code></td><td><code>kFontStrikethrough</code></td><td>Bool</td><td>false</td><td>字体样式分位开关（可组合，如 bold+italic 都设 true）——属性系统组合通道；粗体/斜体依赖后端字体引擎：SDL3 <code>TTF_SetFontStyle</code>、SFML <code>setStyle</code>；raylib 不支持样式，静默无效果</td></tr>
+<tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>字体默认行高</td><td>行高</td></tr>
+<tr><td><code>line-spacing-ratio</code></td><td><code>kLineSpacingRatio</code></td><td>Float</td><td>默认行距比例</td><td>行距比例</td></tr>
+<tr><td><code>shadow</code></td><td><code>kShadow</code></td><td>Bool</td><td>false</td><td>文字阴影开关（<code>blur=0</code> 时按偏移重绘字形硬阴影）</td></tr>
+<tr><td><code>text-shadow-blur</code></td><td><code>kTextShadowBlur</code></td><td>Float</td><td>0</td><td>CR20261112001：字形柔光半径（0~64）；<code>0</code> 保持旧硬阴影。柔光按字形轮廓生成，不是控件矩形阴影；不支持离屏渲染的后端使用 8 层字形回退</td></tr>
+</table>
+<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+
+<p>通用：<code>text / text-shadow</code>（StateColor，可带 .hover/.pressed/.disabled）、<code>visible / enabled / transparent / border-visible</code>。</p>
+
+
+<h2>4.12.3 控件的回调</h2>
+
+<table>
+<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>click</code></td><td><code>kEventClick</code></td><td>鼠标左键在文本热区按下 / 抬起（需 <code>setClickable(true)</code>）</td><td>无</td></tr>
+<tr><td><code>property-changed</code></td><td><code>kEventPropertyChanged</code></td><td>recreate() 后（字体 / 文本 / 对齐 / 边距等变化）</td><td>无</td></tr>
+</table>
+<p class="note">JSON 键 <code>events.onPropertyChanged</code>（常量 <code>kEventKeyPropertyChanged</code>）：绑定 Label 属性变化处理器（经 <code>RegisterAction</code> 注册；CheckBox 内部 caption Label 亦经此回调自动刷新布局）。</p>
+
+
+<h2>4.12.4 JSON 语法</h2>
+
+<pre><code>{
+  "type": "label", "id": "titleLabel",
+  "rect": { "x": 0, "y": 52, "w": 800, "h": 40 },
+  "caption": "Layout Configuration Test",
+  "alignment": "center",
+  "font": { "name": "HarmonyOS_Sans_SC_Regular", "size": 28 },
+  "colors": { "text": { "normal": "#FFFFFFFF" } },
+  "shadow": { "enabled": true, "offset": { "x": 2, "y": 2 } }
+}</code></pre>
+
+
+<h2>4.12.5 C++ Binding 样例</h2>
+
+<pre><code>auto label = ui->CreateLabel("Hello", 24.0f, 20, 20, 240, 40);
+label.SetString(PropertyNames::kCaption, "Clicked 0");
+label.SetEnum(PropertyNames::kAlign, "center");
+label.SetBool(PropertyNames::kShadow, true);
+
+// C++ 核心库（多行 + 2x 缩放）
+auto l = LabelBuilder(nullptr, SRect(450, 450, 200, 90), 2.0f, 2.0f)
+    .setCaption(u8"L15: Mid中\n第一行\n第二行\n第三行")
+    .setAlignmentMode(AlignmentMode::AM_CENTER)
+    .setEnableExpand(false)
+    .setBorderStateColor(redBorder)
+    .setId(15)
+    .build();
+BENCH->addControl(l);</code></pre>
+
+
+<h2>4.12.6 C ABI 调用样例</h2>
+
+<pre><code>// fontSize 为创建参数
+UIControlHandle lbl = UICornerstone_CreateLabel(g_inst, "Title", 18, 20, 20, 200, 30, 1.0f, 1.0f);
+
+UICornerstone_SetString(g_inst, lbl, "caption", "新标题");
+UICornerstone_SetInt(g_inst, lbl, "font-size", 22);
+UICornerstone_SetBool(g_inst, lbl, "clickable", 1);
+
+static void onLblClick(UIControlHandle ctl, const UIEventData* ev, void* ud) { }
+UICornerstone_SetCallback(g_inst, lbl, "click", onLblClick, NULL);
+
+// 字体三形态（互斥覆盖）：
+UICornerstone_SetEnum(g_inst, lbl, "font", "maplemono-nf-cn-regular");  // 内置枚举
+UICornerstone_SetString(g_inst, lbl, "font-file", "fonts/MyCustom.ttf"); // 任意路径（相对 resourceRoot，可带 provider:）
+UICornerstone_SetString(g_inst, lbl, "font-resource", "maple-font");     // 内存注册的资源 ID</code></pre>
+<details class="methods">
+<summary>4.12.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+
+<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
+<table>
+<tr><th>方法</th><th>参数</th></tr>
+<tr><td><code>getHotRect()</code></td><td>文本热区（未缩放）</td></tr>
+<tr><td><code>loadFromFile(fs::path)</code> / <code>loadFromResource(string)</code></td><td>任意字体文件 / 内存资源加载</td></tr>
+<tr><td><code>setAlignmentMode(AlignmentMode)</code> / <code>getAlignmentMode()</code></td><td>对齐（默认 AM_MID_LEFT）</td></tr>
+<tr><td><code>setCaption(string)</code> / <code>getCaption()</code></td><td>文本内容</td></tr>
+<tr><td><code>setClickable(bool)</code></td><td>可点击（事件命中）开关</td></tr>
+<tr><td><code>setDebugDraw(bool)</code> / <code>getDebugDraw()</code></td><td>调试热区绘制</td></tr>
+<tr><td><code>setEnableExpand(bool)</code> / <code>getEnableExpand()</code></td><td>自动扩展尺寸</td></tr>
+<tr><td><code>setFont(FontName)</code> / <code>getFont()</code></td><td>字体（枚举内置 6 种；任意字体见 <code>font-file</code> / <code>font-resource</code> 属性）</td></tr>
+<tr><td><code>SetFontStyle(int)</code></td><td>字体样式（normal/bold/italic/underline/strikethrough）</td></tr>
+<tr><td><code>setLineHeight(int)</code> / <code>getLineHeight()</code> / <code>setLineSpacingRatio(float)</code> / <code>getLineSpacingRatio()</code></td><td>行高 / 行距比例</td></tr>
+<tr><td><code>setMargin(Margin)</code> / <code>setFontSize(int)</code> / <code>getFontSize()</code></td><td>边距 / 字号（默认 16）</td></tr>
+<tr><td><code>setOnClick(OnClickHandler)</code> / <code>setOnPropertyChanged(OnPropertyChangedHandler)</code></td><td>点击（需 clickable）/ 属性变化回调</td></tr>
+<tr><td><code>setShadow(bool)</code> / <code>setShadowOffset(SPoint)</code></td><td>阴影与偏移</td></tr>
+<tr><td><code>setXxxProperty / getXxxProperty</code>、<code>setCallbackProperty</code></td><td>属性分发</td></tr>
+</table>
+
+</details>
+
+
+
+
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
+<div class="chapter-nav">
+  <a href="handlecontrol.html">← 4.11 HandleControl</a>
+  <a href="listview.html">下一节：4.13 ListView（列表） →</a>
+</div>
+
+</div>
+</body>
+</html>

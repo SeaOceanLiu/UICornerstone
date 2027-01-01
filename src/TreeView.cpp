@@ -5,6 +5,10 @@
 #include "Texture.h"
 #include "PropertyNames.h"
 #include "PlatformUtils.h"
+#include "UIContext.h"
+#include "ThemeStyle.h"
+#include "EmbeddedConfig.h"
+#include <cmath>
 #include "EventQueue.h"
 #include "LeadingControlSlot.h"
 #include "InlineEditBox.h"
@@ -72,6 +76,30 @@ void TreeView::clearNodeRecursive(const shared_ptr<TreeNode>& node) {
         clearNodeRecursive(child);
 }
 
+static constexpr float kMinScrollbarThickness = 1.0f;
+
+void TreeView::applyScrollbarThickness(float v, bool fromTheme) {
+    if (!std::isfinite(v) || v <= 0.0f) return;
+    if (fromTheme) { m_scrollbarThicknessThemeSet = true; m_scrollbarThicknessTheme = v; }
+    else { m_scrollbarThicknessExplicitSet = true; m_scrollbarThicknessExplicit = v; }
+    const float eff = getEffectiveScrollbarThickness();
+    if (m_scrollBar) { m_scrollBar->setThickness(eff); }
+    if (m_hScrollBar) { m_hScrollBar->setThickness(eff); }
+    if (m_isCreated) updateScrollBar();
+}
+
+float TreeView::getStoredScrollbarThickness() const {
+    if (m_scrollbarThicknessExplicitSet) return m_scrollbarThicknessExplicit;
+    if (m_scrollbarThicknessThemeSet) return m_scrollbarThicknessTheme;
+    return ConstDef::SCROLLBAR_WIDTH;
+}
+
+float TreeView::getEffectiveScrollbarThickness() const {
+    const float stored = getStoredScrollbarThickness();
+    const float maxV = std::max(kMinScrollbarThickness, std::min(m_rect.width, m_rect.height));
+    return std::clamp(stored, kMinScrollbarThickness, maxV);
+}
+
 void TreeView::create() {
     if (m_isCreated) return;
     if (GET_CONTEXT == nullptr) return;  // 未挂入实例上下文：延迟创建
@@ -79,8 +107,8 @@ void TreeView::create() {
 
     if (m_scrollBar) removeControl(m_scrollBar);
     m_scrollBar = ScrollBarBuilder(this,
-        {m_rect.width - ConstDef::SCROLLBAR_WIDTH, 0,
-         ConstDef::SCROLLBAR_WIDTH, m_rect.height},
+        {m_rect.width - getEffectiveScrollbarThickness(), 0,
+         getEffectiveScrollbarThickness(), m_rect.height},
         ScrollBarOrientation::Vertical, 1.0f, 1.0f)
         .setStepSize(getStride())
         .setPageSize(m_rect.height)
@@ -96,8 +124,8 @@ void TreeView::create() {
 
     if (m_hScrollBar) removeControl(m_hScrollBar);
     m_hScrollBar = ScrollBarBuilder(this,
-        {0, m_rect.height - ConstDef::SCROLLBAR_WIDTH,
-         m_rect.width, ConstDef::SCROLLBAR_WIDTH},
+        {0, m_rect.height - getEffectiveScrollbarThickness(),
+         m_rect.width, getEffectiveScrollbarThickness()},
         ScrollBarOrientation::Horizontal, 1.0f, 1.0f)
         .setStepSize(m_indentWidth)
         .setOnPositionChanged([this](shared_ptr<ScrollBar>, float, float, float, float) {
@@ -110,8 +138,25 @@ void TreeView::create() {
         .build();
     addControl(m_hScrollBar);
 
+    auto lockBar = [](std::shared_ptr<ScrollBar>& bar, const char* cls) {
+        if (!bar) return;
+        auto classes = bar->getThemeClasses();
+        classes.push_back(cls);
+        bar->setThemeClasses(classes);
+    };
+    lockBar(m_scrollBar, ScrollBarThemeClass::kTreeView);
+    lockBar(m_hScrollBar, ScrollBarThemeClass::kTreeView);
+    if (m_scrollBar) {
+        m_scrollBar->setOwnerManaged(true);
+        m_scrollBar->setOnThicknessRequest([this](float v, bool fromTheme) { applyScrollbarThickness(v, fromTheme); });
+    }
+    if (m_hScrollBar) {
+        m_hScrollBar->setOwnerManaged(true);
+        m_hScrollBar->setOnThicknessRequest([this](float v, bool fromTheme) { applyScrollbarThickness(v, fromTheme); });
+    }
     ensureFont();
     m_isCreated = true;
+    applyEmbeddedConfigs();   // CR20261230002：create 后回放内嵌滚动条部件
 }
 
 void TreeView::ensureFont() {
@@ -231,7 +276,7 @@ TreeView::TreeRowLabelGeom TreeView::rowLabelGeom(int row, float scaleX, float s
         g.availableW = std::max(0.0f, g.columnRight - g.labelX);
     } else {
         // 保守预留竖滚动条，避免行高↔滚动条循环
-        g.columnRight = std::max(0.0f, m_rect.width - ConstDef::SCROLLBAR_WIDTH);
+        g.columnRight = std::max(0.0f, m_rect.width - getEffectiveScrollbarThickness());
         g.availableW = std::max(0.0f, g.columnRight - g.labelX - RIGHT_GAP);
     }
     return g;
@@ -456,8 +501,8 @@ void TreeView::draw() {
 
     float scaleX = getScaleXX();
     float scaleY = getScaleYY();
-    float hSb = (m_hScrollBar && m_hScrollBar->getVisible()) ? ConstDef::SCROLLBAR_WIDTH * scaleX : 0;
-    float vSb = (m_scrollBar && m_scrollBar->getVisible()) ? ConstDef::SCROLLBAR_WIDTH * scaleX : 0;
+    float hSb = (m_hScrollBar && m_hScrollBar->getVisible()) ? getEffectiveScrollbarThickness() * scaleX : 0;
+    float vSb = (m_scrollBar && m_scrollBar->getVisible()) ? getEffectiveScrollbarThickness() * scaleX : 0;
 
     SRect cr = m_frameDrawRect;
     cr.width -= vSb;
@@ -887,8 +932,8 @@ int TreeView::hitTestRowInContent(float mx, float my) {
     SRect dr = getDrawRect();
     float sx = getScaleXX();
     if (sx == 0.0f) sx = 1.0f;
-    float hSb = (m_hScrollBar && m_hScrollBar->getVisible()) ? ConstDef::SCROLLBAR_WIDTH * sx : 0.0f;
-    float vSb = (m_scrollBar && m_scrollBar->getVisible()) ? ConstDef::SCROLLBAR_WIDTH * sx : 0.0f;
+    float hSb = (m_hScrollBar && m_hScrollBar->getVisible()) ? getEffectiveScrollbarThickness() * sx : 0.0f;
+    float vSb = (m_scrollBar && m_scrollBar->getVisible()) ? getEffectiveScrollbarThickness() * sx : 0.0f;
     SRect cr(dr.left, dr.top, dr.width - vSb, dr.height - hSb);
     if (mx < cr.left || mx >= cr.left + cr.width || my < cr.top || my >= cr.top + cr.height)
         return -1;
@@ -1413,7 +1458,7 @@ bool TreeView::getNodeRect(const std::string& id, SRect& outRect) const {
     int row = flatRowIndexById(id);
     if (row < 0 || row >= (int)m_rowTops.size()) return false;
     const float vSb = (m_scrollBar && m_scrollBar->getVisible())
-        ? ConstDef::SCROLLBAR_WIDTH : 0.0f;
+        ? getEffectiveScrollbarThickness() : 0.0f;
     outRect.left = -m_hScrollOffset;
     outRect.top = m_rowTops[row] - m_scrollOffset;
     outRect.width = std::max(0.0f, m_rect.width - vSb);
@@ -1429,7 +1474,9 @@ void TreeView::updateScrollBar() {
     float viewH = m_rect.height;
     float viewW = m_rect.width;
 
-    float sb = ConstDef::SCROLLBAR_WIDTH;
+    const float sb = getEffectiveScrollbarThickness();
+    m_scrollBar->setThickness(sb);
+    m_hScrollBar->setThickness(sb);
 
     // Two-pass layout: scrollbar mutual exclusion
     bool vVis = contentH > viewH;
@@ -1993,8 +2040,8 @@ bool TreeView::nodeLabelRect(const std::string& id, SRect& outRect, bool& fullyV
     const auto& node = m_flatRows[row].node;
     const float scaleX = getScaleXX() != 0.f ? getScaleXX() : 1.f;
     const float scaleY = getScaleYY() != 0.f ? getScaleYY() : 1.f;
-    const float hSb = (m_hScrollBar && m_hScrollBar->getVisible()) ? ConstDef::SCROLLBAR_WIDTH : 0.f;
-    const float vSb = (m_scrollBar && m_scrollBar->getVisible()) ? ConstDef::SCROLLBAR_WIDTH : 0.f;
+    const float hSb = (m_hScrollBar && m_hScrollBar->getVisible()) ? getEffectiveScrollbarThickness() : 0.f;
+    const float vSb = (m_scrollBar && m_scrollBar->getVisible()) ? getEffectiveScrollbarThickness() : 0.f;
     const float contentW = m_rect.width - vSb;
     const float contentH = m_rect.height - hSb;
     if (row >= (int)m_rowTops.size()) return false;

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://uicornerstone.dev/schema/declarative-ui.schema.json",
   "title": "UICornerstone Declarative UI",
-  "description": "声明式 UI 布局语法限定表。扩展约定：x-default=默认值（生成器/补全用）、x-required=语义必选说明、x-color=颜色类型（#RRGGBB[AA] 或 {r,g,b,a}）。动态机制（components/template/bind 与 {{}} 占位符值）由校验器跳过放行。键序约定：$defs 与各 def 的 properties 按字母序排列；习惯性顺序保留（rect 的 x/y/w/h、margin 的 left/top/right/bottom、range 的 min/max 等）。",
+  "description": "声明式 UI 布局语法限定表。扩展约定：x-default=默认值（生成器/补全用）、x-required=语义必选说明、x-color=颜色类型（#RGB/#RRGGBB/#RRGGBBAA 或 {r,g,b,a}）。动态机制（components/template/bind 与 {{}} 占位符值）由校验器跳过放行。键序约定：$defs 与各 def 的 properties 按字母序排列；习惯性顺序保留（rect 的 x/y/w/h、margin 的 left/top/right/bottom、range 的 min/max 等）。",
   "oneOf": [
     {
       "$ref": "#/$defs/layout-root"
@@ -413,7 +413,7 @@
     },
     "color": {
       "x-color": true,
-      "description": "#RRGGBB[AA] 字符串 或 {r,g,b,a} 整数对象"
+      "description": "#RGB/#RRGGBB/#RRGGBBAA 字符串或 {r,g,b,a} 整数对象"
     },
     "code-editor": {
       "type": "object",
@@ -498,9 +498,6 @@
         "line-height": {
           "type": "integer"
         },
-        "scrollbar-thickness": {
-          "type": "number"
-        },
         "font": {
           "$ref": "#/$defs/font-spec"
         },
@@ -514,6 +511,84 @@
         "border-visible": {
           "type": "boolean",
           "x-default": "true"
+        },
+        "scroll-bar": {
+          "type": "object",
+          "description": "内嵌竖向滚动条（CR20261230002；thickness+4 色，受管）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "scroll-bar",
+            "persist": "scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "thickness",
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
+        },
+        "h-scroll-bar": {
+          "type": "object",
+          "description": "内嵌横向滚动条（仅 4 色，不含厚度）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "h-scroll-bar",
+            "persist": "h-scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness",
+              "thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         }
       },
       "required": [
@@ -670,6 +745,45 @@
         "font-size": {
           "type": "integer",
           "description": "字号；font.size 的便捷形式（v1.1.1）"
+        },
+        "list-scroll-bar": {
+          "type": "object",
+          "description": "内嵌下拉滚动条（thickness+4 色，受管）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "list-scroll-bar",
+            "persist": "list-scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "thickness",
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         }
       },
       "required": [
@@ -993,7 +1107,10 @@
             },
             "lazy": true,
             "owned": true,
-            "serializable": true
+            "serializable": true,
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": []
           }
         },
         "centered": {
@@ -1034,7 +1151,10 @@
             },
             "lazy": true,
             "owned": true,
-            "serializable": true
+            "serializable": true,
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": []
           }
         },
         "padding": {
@@ -1425,6 +1545,84 @@
         "font-size": {
           "type": "integer",
           "description": "字号；font.size 的便捷形式（v1.1.1）"
+        },
+        "scroll-bar": {
+          "type": "object",
+          "description": "内嵌竖向滚动条（CR20261230002；thickness+4 色，受管）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "scroll-bar",
+            "persist": "scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "thickness",
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
+        },
+        "h-scroll-bar": {
+          "type": "object",
+          "description": "内嵌横向滚动条（仅 4 色，不含厚度）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "h-scroll-bar",
+            "persist": "h-scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness",
+              "thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         }
       },
       "required": [
@@ -1593,7 +1791,7 @@
         },
         "viewport": {
           "type": "object",
-          "description": "{width,height,scale-mode,background,id}（内部宽松校验）；background 为 #RRGGBB[AA] 或 {r,g,b,a}，alpha=0 表示不填充/不清屏（UI 透出底层画面，P0-74①）；id 为画布代码引用（宿主 FindControl 可定位根画布，P0-74⑥）"
+          "description": "{width,height,scale-mode,background,id}（内部宽松校验）；background 为 #RGB/#RRGGBB/#RRGGBBAA 或 {r,g,b,a}，alpha=0 表示不填充/不清屏（UI 透出底层画面，P0-74①）；id 为画布代码引用（宿主 FindControl 可定位根画布，P0-74⑥）"
         }
       },
       "additionalProperties": false
@@ -1748,6 +1946,41 @@
         "font-size": {
           "type": "integer",
           "description": "字号；font.size 的便捷形式（v1.1.1）"
+        },
+        "arrow": {
+          "$ref": "#/$defs/color",
+          "x-default": "#B4B4B4FF",
+          "description": "normal 三角色/禁用三角色（CR20261230001 显式色）"
+        },
+        "arrow-hover": {
+          "$ref": "#/$defs/color",
+          "x-default": "#FFFFFFFF",
+          "description": "悬停三角色"
+        },
+        "arrow-pressed": {
+          "$ref": "#/$defs/color",
+          "x-default": "#DCDCDCFF",
+          "description": "按下三角色"
+        },
+        "arrow-bg": {
+          "$ref": "#/$defs/color",
+          "x-default": "#373737FF",
+          "description": "箭头区背景正常色/禁用背景"
+        },
+        "arrow-bg-hover": {
+          "$ref": "#/$defs/color",
+          "x-default": "#414141FF",
+          "description": "箭头区背景悬停色"
+        },
+        "arrow-bg-pressed": {
+          "$ref": "#/$defs/color",
+          "x-default": "#4B4B4BFF",
+          "description": "箭头区背景按下色"
+        },
+        "arrow-separator": {
+          "$ref": "#/$defs/color",
+          "x-default": "#282828FF",
+          "description": "竖/横 1px 分隔线色"
         }
       },
       "required": [
@@ -2017,7 +2250,10 @@
             },
             "lazy": true,
             "owned": true,
-            "serializable": true
+            "serializable": true,
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": []
           }
         },
         "padding": {
@@ -2567,7 +2803,7 @@
                 "description": "legacy 图标（Actor 资源引用；与 leadingControl 并存时 leading 优先）"
               },
               "text-color": {
-                "description": "#RRGGBB[AA] 字符串（=normal）或 {normal,hover,pressed,disabled} 对象",
+                "description": "#RGB/#RRGGBB/#RRGGBBAA 字符串（=normal）或 {normal,hover,pressed,disabled} 对象",
                 "oneOf": [
                   {
                     "$ref": "#/$defs/color"
@@ -2725,7 +2961,7 @@
           "description": "内容区底色（P0-92；默认 50,50,56）"
         },
         "page-background": {
-          "description": "页背景（P0-92）：#RRGGBB[AA] 字符串（=normal）或 {normal,hover,pressed,disabled} 对象（合并语义；转发所有页）",
+          "description": "页背景（P0-92）：#RGB/#RRGGBB/#RRGGBBAA 字符串（=normal）或 {normal,hover,pressed,disabled} 对象（合并语义；转发所有页）",
           "oneOf": [
             {
               "$ref": "#/$defs/color"
@@ -2764,9 +3000,6 @@
         },
         "placeholder": {
           "type": "string"
-        },
-        "scrollbar-thickness": {
-          "type": "number"
         },
         "size": {
           "type": "integer",
@@ -2811,6 +3044,84 @@
         "font-size": {
           "type": "integer",
           "description": "字号；font.size 的便捷形式（v1.1.1）"
+        },
+        "scroll-bar": {
+          "type": "object",
+          "description": "内嵌竖向滚动条（CR20261230002；thickness+4 色，受管）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "scroll-bar",
+            "persist": "scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "thickness",
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
+        },
+        "h-scroll-bar": {
+          "type": "object",
+          "description": "内嵌横向滚动条（仅 4 色，不含厚度）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "h-scroll-bar",
+            "persist": "h-scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness",
+              "thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         }
       },
       "required": [
@@ -2963,6 +3274,84 @@
         "font-size": {
           "type": "integer",
           "description": "字号；font.size 的便捷形式（v1.1.1）"
+        },
+        "scroll-bar": {
+          "type": "object",
+          "description": "内嵌竖向滚动条（CR20261230002；thickness+4 色，受管）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "scroll-bar",
+            "persist": "scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "thickness",
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
+        },
+        "h-scroll-bar": {
+          "type": "object",
+          "description": "内嵌横向滚动条（仅 4 色，不含厚度）",
+          "x-embedded-control": {
+            "schema": "part-scroll-bar",
+            "handle": "h-scroll-bar",
+            "persist": "h-scroll-bar",
+            "group": "内嵌滚动条",
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "include": [
+              "track",
+              "thumb",
+              "thumb-hover",
+              "thumb-pressed"
+            ],
+            "exclude": [
+              "events",
+              "rect",
+              "visible",
+              "orientation",
+              "value",
+              "range",
+              "page-size",
+              "step-size",
+              "enabled",
+              "type",
+              "id",
+              "classes",
+              "scrollbar-thickness",
+              "thickness"
+            ],
+            "propertyMap": {},
+            "lazy": true,
+            "owned": true,
+            "serializable": true
+          }
         }
       },
       "required": [
@@ -3049,7 +3438,9 @@
             },
             "lazy": true,
             "owned": true,
-            "serializable": true
+            "serializable": true,
+            "ownership": "host",
+            "apply": "after-create"
           }
         },
         "close-button": {
@@ -3071,7 +3462,11 @@
             ],
             "lazy": false,
             "owned": true,
-            "serializable": true
+            "serializable": true,
+            "ownership": "host",
+            "apply": "after-create",
+            "hostForwarded": [],
+            "propertyMap": {}
           }
         },
         "colors": {
@@ -3308,7 +3703,31 @@
       },
       "additionalProperties": false,
       "description": "两态 bg/border（dialog/popup/confirm-popup）"
+    },
+    "part-scroll-bar": {
+      "type": "object",
+      "description": "内嵌滚动条部件字段（CR20261230002：仅单一规范键 thickness + 4 色）",
+      "properties": {
+        "thickness": {
+          "type": "number",
+          "minimum": 1,
+          "description": "滚动条厚度（逻辑 px）；唯一规范键"
+        },
+        "track": {
+          "$ref": "#/$defs/color"
+        },
+        "thumb": {
+          "$ref": "#/$defs/color"
+        },
+        "thumb-hover": {
+          "$ref": "#/$defs/color"
+        },
+        "thumb-pressed": {
+          "$ref": "#/$defs/color"
+        }
+      },
+      "additionalProperties": false
     }
   },
-  "version": "1.3.0"
+  "version": "1.4.0"
 }

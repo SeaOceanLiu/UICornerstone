@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>7 属性速查表 - UICornerstone v1.3.0 用户手册</title>
+<title>7 属性速查表 - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/properties.html"></script>
 </head>
@@ -131,7 +131,6 @@
 <tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum / FontSpec</td><td><code>maplemono-nf-cn-regular</code>（主题 <code>code-editor</code> 类别缺省回退等宽）</td></tr>
 <tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>自动（初始约 20）；显式设 22 可保持现有观感</td></tr>
 <tr><td><code>scroll-x</code> / <code>scroll-y</code></td><td><code>kScrollX</code> / <code>kScrollY</code></td><td>Int</td><td>0（逻辑 px）</td></tr>
-<tr><td><code>scrollbar-thickness</code></td><td><code>kJsonScrollBarThickness</code></td><td>Float</td><td>继承默认</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；<code>setText</code> 清 span 保留样式定义表、不触发 <code>text-changed</code>；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
 <tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false；禁全部自由文本编辑入口（含 IME 提交/粘贴/剪切/Del/undo/redo/Tab 缩进），程序化 <code>setText</code> 仍允许并清历史</td></tr>
 <tr><td><code>tab-indent</code></td><td><code>kTabIndent</code></td><td>Bool</td><td>true（CR20261226002；可编辑聚焦时 Tab/Shift+Tab 按等宽显示列空格制表位缩进，显式 false 恢复焦点遍历；列宽口径 CR20261227001）</td></tr>
@@ -157,7 +156,7 @@
 <tr><td><code>closed-font-size</code></td><td><code>kClosedFontSize</code></td><td>Int</td><td>12</td></tr>
 <tr><td><code>closed-swatch-size</code></td><td><code>kClosedSwatchSize</code></td><td>Float</td><td>16</td></tr>
 <tr><td><code>closed-text</code></td><td><code>kClosedText</code></td><td>Color</td><td>#DBDBDB</td></tr>
-<tr><td><code>popup-bg</code></td><td><code>kPopupBG</code></td><td>Color</td><td>#3C3C41</td></tr>
+<tr><td><code>popup-bg</code></td><td><code>kPopupBG</code></td><td>Color</td><td>#3C3C41（支持字符串/对象显式；优先于 dialog 主题背景）</td></tr>
 <tr><td><code>color</code></td><td><code>kColor</code></td><td>String</td><td>—（当前颜色 hex，读写；表达式非空时仅作回退色）</td></tr>
 <tr><td><code>allow-expression</code></td><td><code>kAllowExpression</code></td><td>Bool</td><td>false（P0-110：允许文本域输入任意表达式）</td></tr>
 <tr><td><code>color-expression</code></td><td><code>kColorExpression</code></td><td>String</td><td>—（P0-110：当前表达式；空=无；外部设置同步已提交基线）</td></tr>
@@ -338,9 +337,13 @@
 <h3>NumericUpDown（类型 <code>numeric-up-down</code>）</h3>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
-<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见 4.14 属性表</td></tr>
-<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见 4.14 属性表</td></tr>
-<tr><td><code>arrow-pressed</code></td><td><code>kArrowPressed</code></td><td>Color</td><td>见 4.14 属性表</td></tr>
+<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td><code>#B4B4B4FF</code>（正常与禁用三角）</td></tr>
+<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td><code>#FFFFFFFF</code></td></tr>
+<tr><td><code>arrow-pressed</code></td><td><code>kArrowPressed</code></td><td>Color</td><td><code>#DCDCDCFF</code></td></tr>
+<tr><td><code>arrow-bg</code></td><td><code>kArrowBg</code></td><td>Color</td><td><code>#373737FF</code>（正常与禁用背景）</td></tr>
+<tr><td><code>arrow-bg-hover</code></td><td><code>kArrowBgHover</code></td><td>Color</td><td><code>#414141FF</code></td></tr>
+<tr><td><code>arrow-bg-pressed</code></td><td><code>kArrowBgPressed</code></td><td>Color</td><td><code>#4B4B4BFF</code></td></tr>
+<tr><td><code>arrow-separator</code></td><td><code>kArrowSeparator</code></td><td>Color</td><td><code>#282828FF</code></td></tr>
 <tr><td><code>button-width</code></td><td><code>kButtonWidth</code></td><td>Float</td><td>28</td></tr>
 <tr><td><code>decimals</code></td><td><code>kDecimals</code></td><td>Int</td><td>0</td></tr>
 <tr><td><code>range-min</code></td><td><code>kRangeMin</code></td><td>Float</td><td>0 / 100</td></tr>
@@ -378,6 +381,7 @@
 </table>
 
 <h3>ScrollBar（类型 <code>scroll-bar</code>）</h3>
+<p class="note"><b>CR20261230002</b>：<code>kScrollbarThickness</code>/<code>kJsonScrollBarThickness</code> 两键已删除（批次 PropertyNames 805）；宿主内嵌受管条改用 <code>part-scroll-bar</code> 部件对象（<code>thickness</code>+4 色），GetPtr 键 <code>scroll-bar</code>/<code>h-scroll-bar</code>/<code>list-scroll-bar</code>；主题 <code>scroll-bar { thickness/颜色 }</code> 与 D6 class（treeview/listview/combobox/textarea/codeeditor-scrollbar）生效；旧 <code>scrollbar-thickness</code> 键 strict 拒绝并提示迁移。</p>
 <table>
 <tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值 / 说明</th></tr>
 <tr><td><code>orientation</code></td><td><code>kOrientation</code></td><td>Enum</td><td><code>kOrientVertical</code> / <code>kOrientHorizontal</code></td></tr>
@@ -490,7 +494,6 @@
 <tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>—</td></tr>
 <tr><td><code>scroll-x</code></td><td><code>kScrollX</code></td><td>Int</td><td>0</td></tr>
 <tr><td><code>scroll-y</code></td><td><code>kScrollY</code></td><td>Int</td><td>0</td></tr>
-<tr><td><code>scrollbar-thickness</code></td><td><code>kScrollbarThickness</code></td><td>Float</td><td>16</td></tr>
 <tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空；与颜色键 <code>kText</code> 同名字、按通道区分；内容不随主题重应用回放</td></tr>
 <tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空（多行：<code>\n</code> 分行、<code>\r\n</code> 去 <code>\r</code>、保留空行；首版不 word-wrap；颜色规则见 7.1 注）</td></tr>
 <tr><td><code>word-wrap</code></td><td><code>kWordWrap</code></td><td>Bool</td><td>—</td></tr>

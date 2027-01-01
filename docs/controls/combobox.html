@@ -1,187 +1,188 @@
-﻿<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.7 ComboBox - UICornerstone v1.3.0 用户手册</title>
-<link rel="stylesheet" href="../css/style.css">
-<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/combobox.html"></script>
-</head>
-<body>
-<div id="sidebar"></div>
-<div id="content">
-
-<h1>4.7 ComboBox（下拉选择框）</h1>
-
-<p>ComboBox 是支持<strong>只读 / 可编辑</strong>双模式的下拉选择控件：闭合时显示当前选中项，展开时下拉列表（超出显示滚动条），支持循环切换（↑/↓/滚轮）。继承链：<code>ComboBox → EditBox → ControlImpl → Control</code>。</p>
-<p class="note">P0-85：只读模式对文本输入的拦截**仅在本控件聚焦时生效**（防只读显示文本被写）；未聚焦时放行事件链——同容器内其它聚焦输入框（如属性面板 EditBox）不受影响。</p>
-<p class="note">文本历史（CR20261226001）：可编辑模式下用户自由文本键入/退格/删除可撤销/重做（继承 EditBox 统一历史）；选项选择/程序化回填（<code>selectItem</code>/<code>setSelectedIndex</code>/<code>setSelectedValue</code>/Up/Down/滚轮/下拉点击/可编辑 Return 命中项等）不是撤销步骤，写入文本或触发 <code>selection-changed</code> 前清空文本历史并断开合并组；<code>setEditable</code> 状态变化双向清空历史。非可编辑或只读下自由文本编辑/undo/redo 及 C ABI <code>EditBoxCut/Paste/DeleteSelectedText</code> 均被拒绝，选项选择仍可用。</p>
-
-<div class="note">缩放联动：主框文本与下拉列表项共用同一字体（继承 EditBox），置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时字号随复合缩放系数重建。</div>
-
-<figure>
-  <img src="../assets/controls/combobox-overview.png" alt="ComboBox 未选择、已选择与可编辑" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>placeholder、selected-index 和 editable 三种状态。</figcaption>
-</figure>
-
-<figure>
-  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>ComboBox placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（<code>#RRGGBB8C</code>）。</figcaption>
-</figure>
-
-<h2>4.7.1 控件的创建</h2>
-
-<pre><code>// C++
-ComboBox(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
-ComboBoxBuilder(parent, SRect(20, 56, 300, 32))
-    .setItems({ {"Beijing", "beijing"}, {"Shanghai", "shanghai"} })
-    .setSelectedIndex(0).build();
-
-// C ABI
-UIControlHandle combo = UICornerstone_CreateComboBox(g_inst, 20, 56, 300, 32, 1.0f, 1.0f);
-
-// JSON
-{ "id": "comboMain", "type": "combo-box",
-  "rect": { "x": 20, "y": 56, "w": 300, "h": 32 },
-  "editable": false, "placeholder": "Select a city...",
-  "items": [
-    { "label": "Beijing", "value": "beijing" },
-    { "label": "Wuhan", "value": "wuhan", "disabled": true }
-  ],
-  "selected-index": 0, "max-visible-items": 6, "cycle-enabled": true,
-  "events": { "onSelectionChanged": "onSelectionChanged" } }</code></pre>
-
-
-<h2>4.7.2 控件的属性</h2>
-
-<table>
-<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>item-selected</code></td><td><code>kItemSelected</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>item-hover</code></td><td><code>kItemHover</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>item-disabled</code></td><td><code>kItemDisabled</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>list-bg</code></td><td><code>kListBg</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>list-border</code></td><td><code>kListBorder</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
-<tr><td><code>arrow-width</code></td><td><code>kArrowWidth</code></td><td>Float</td><td>20</td><td>箭头区宽度</td></tr>
-<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int（Float 别名）</td><td>16</td><td>闭合文本/下拉项字号；Int 主类型，<code>SetFloat</code> 四舍五入到整数；<code>item-height</code> 不自动联动</td></tr>
-<tr><td><code>cycle-enabled</code></td><td><code>kCycleEnabled</code></td><td>Bool</td><td>true</td><td>闭合态循环选择</td></tr>
-<tr><td><code>editable</code></td><td><code>kEditable</code></td><td>Bool</td><td>false</td><td>双模式开关</td></tr>
-<tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>24</td><td>单项高度</td></tr>
-<tr><td><code>items</code></td><td><code>kItems</code></td><td>String(JSON)</td><td>—</td><td>以 JSON 数组设置 items</td></tr>
-<tr><td><code>max-visible-items</code></td><td><code>kMaxVisibleItems</code></td><td>Int</td><td>6</td><td>最多可见项</td></tr>
-<tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td><td>选中索引（-1 = 无匹配）</td></tr>
-<tr><td><code>selected-value</code></td><td><code>kSelectedValue</code></td><td>String</td><td>—</td><td>选中项 value；未匹配返回输入内容</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>编辑框内容</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.7.2.1）</td></tr>
-</table>
-<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
-<p class="note"><b>CR20261127001</b>：<code>SetInt/SetFloat("font-size", ...)</code> 与 JSON <code>font-size</code> 同效；ComboBox 未命中自有键的 int/float/bool/string 属性回退 <code>EditBox</code>。下拉列表空白区/滚动条外侧已吸收鼠标/触摸事件（CR20261127002）。</p>
-
-<h3>4.7.2.1 placeholder 颜色规则（CR20261215003）</h3>
-<p>ComboBox 继承 <code>EditBox::draw()</code>，placeholder 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值等于默认色时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>，例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#22C55EFF</code> → <code>#22C55E8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受主题显式值保护；<code>combo-box</code> 叶 part 的 <code>colors.text</code> + <code>placeholder</code> 同样生效。完整规则与舍入表见 <a href="editbox.html">4.10.2.2 EditBox placeholder 颜色规则</a>。</p>
-
-
-<h2>4.7.3 控件的回调</h2>
-
-<table>
-<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>selection-changed</code></td>（回调名 onSelectionChanged）</td><td><code>kEventSelectionChanged</code></td><td>点击列表项、Enter 选中、闭合态 ↑/↓/滚轮切换时；ESC / 外部点击取消不触发；<code>selected-index</code> 程序化写入在<b>索引实际变更</b>时同样触发（同值写入不触发，P0-48）</td><td><code>(shared_ptr&lt;ComboBox&gt;, int index, const string&amp; value)</code> / <code>UIEventData.data.selection{idx, val}</code></td></tr>
-</table>
-
-
-<h2>4.7.4 JSON 语法</h2>
-
-<pre><code>{
-  "id": "comboMain",
-  "type": "combo-box",
-  "rect": { "x": 20, "y": 56, "w": 300, "h": 32 },
-  "font-size": 16,
-  "editable": false,
-  "placeholder": "Select a city...",
-  "items": [
-    { "label": "Beijing", "value": "beijing" },
-    { "label": "Wuhan", "value": "wuhan", "disabled": true }
-  ],
-  "selected-index": 0,
-  "max-visible-items": 6,
-  "cycle-enabled": true,
-  "events": { "onSelectionChanged": "onSelectionChanged" }
-}</code></pre>
-
-
-<h2>4.7.5 C++ Binding 样例</h2>
-
-<pre><code>Control combo = ui->CreateComboBox(20, 56, 300, 32);
-// items 用 JSON 数组字符串设置
-combo.SetString(PropertyNames::kItems, R"([{"label":"Beijing","value":"beijing"},
-                             {"label":"Shanghai","value":"shanghai"}])");
-combo.SetBool(PropertyNames::kEditable, false);
-combo.SetCallback(PropertyNames::kEventSelectionChanged, [](const Event& e) {
-    printf("selected index=%d value=%s\n", e.GetSelectedIndex(), e.GetSelectedValue().c_str());
-});
-
-// C++ 核心库
-vector<ComboBoxItem> items = { {"Option A", "val_a"}, {"Option B", "val_b"} };
-auto combo2 = ComboBoxBuilder(nullptr, SRect(CX, 40, CW, HH))
-    .setItems(items).setSelectedIndex(0).setPlaceholder("Select an option...")
-    .setOnSelectionChanged([](shared_ptr<ComboBox>, int idx, const string& value) {
-        cout << "index=" << idx << " value=" << value << endl;
-    })
-    .build();
-BENCH->addControl(combo2);</code></pre>
-
-
-<h2>4.7.6 C ABI 调用样例</h2>
-
-<pre><code>UIControlHandle box = UICornerstone_CreateComboBox(g_inst, 20, 20, 160, 26, 1.0f, 1.0f);
-
-UICornerstone_SetString(g_inst, box, "items", "Red,Green,Blue");  // 逗号分隔
-UICornerstone_SetInt(g_inst, box, "selected-index", 1);
-UICornerstone_SetBool(g_inst, box, "editable", 0);
-
-static void onSelectionChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) {
-    /* ev->data.selection.idx = 选中下标；ev->data.selection.val = 选中项文本 */
-}
-UICornerstone_SetCallback(g_inst, box, "selection-changed", onSelectionChanged, NULL);</code></pre>
-<details class="methods">
-<summary>4.7.7 控件的方法（核心引擎内部 API，点击展开）</summary>
-
-<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
-<table>
-<tr><th>方法</th><th>参数</th></tr>
-<tr><td><code>addItem(label, value, disabled = false)</code> / <code>clearItems()</code> / <code>removeItem(int)</code></td><td>追加 / 清空 / 删除选项</td></tr>
-<tr><td><code>getItems()</code> / <code>getItemCount()</code></td><td>读取选项</td></tr>
-<tr><td><code>getListPanel() / getListScrollBar() / openPopupForTest()</code></td><td>测试辅助</td></tr>
-<tr><td><code>getSelectedLabel()</code></td><td>读取选中项 label</td></tr>
-<tr><td><code>setArrowColor / setArrowHoverColor / setItemSelectedColor / setItemHoverColor / setItemDisabledColor / setListBgColor / setListBorderColor(SColor)</code></td><td>视觉颜色配置</td></tr>
-<tr><td><code>setArrowWidth(float)</code> / <code>getArrowWidth()</code></td><td>箭头区宽度</td></tr>
-<tr><td><code>setCycleEnabled(bool)</code> / <code>isCycleEnabled()</code></td><td>闭合态 ↑/↓/滚轮循环切换（默认 true）</td></tr>
-<tr><td><code>setEditable(bool)</code> / <code>isEditable()</code></td><td>双模式开关（默认 false=只读；true=可编辑 + type-ahead 匹配）</td></tr>
-<tr><td><code>setItemHeight(float)</code> / <code>getItemHeight()</code></td><td>列表单项高度</td></tr>
-<tr><td><code>setItems(const vector&lt;ComboBoxItem&gt;&amp;)</code></td><td>整体设置选项（ComboBoxItem = {label, value, disabled}）</td></tr>
-<tr><td><code>setMaxVisibleItems(int)</code> / <code>getMaxVisibleItems()</code></td><td>最多可见项数（超出显示滚动条）</td></tr>
-<tr><td><code>setOnSelectionChanged(handler)</code></td><td>选中回调</td></tr>
-<tr><td><code>setPlaceholder(string)</code> / <code>getPlaceholder()</code></td><td>占位文本</td></tr>
-<tr><td><code>setSelectedIndex(int)</code> / <code>getSelectedIndex()</code></td><td>按索引选中（-1 = 无选中）</td></tr>
-<tr><td><code>setSelectedValue(string)</code> / <code>getSelectedValue()</code></td><td>按 value 选中 / 读取</td></tr>
-</table>
-
-<p>继承 EditBox：<code>setText/getText</code>、<code>setFont/setFontSize</code>、<code>setAlignmentMode</code> 等。</p>
-
-</details>
-
-
-
-
-<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
-<div class="chapter-nav">
-  <a href="colorpicker.html">← 4.6 ColorPicker</a>
-  <a href="contextmenu.html">下一节：4.8 ContextMenu（右键菜单） →</a>
-</div>
-
-</div>
-</body>
-</html>
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.7 ComboBox - UICornerstone v1.4.0 用户手册</title>
+<link rel="stylesheet" href="../css/style.css">
+<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/combobox.html"></script>
+</head>
+<body>
+<div id="sidebar"></div>
+<div id="content">
+
+<h1>4.7 ComboBox（下拉选择框）</h1>
+
+<p>ComboBox 是支持<strong>只读 / 可编辑</strong>双模式的下拉选择控件：闭合时显示当前选中项，展开时下拉列表（超出显示滚动条），支持循环切换（↑/↓/滚轮）。继承链：<code>ComboBox → EditBox → ControlImpl → Control</code>。</p>
+<p class="note">P0-85：只读模式对文本输入的拦截**仅在本控件聚焦时生效**（防只读显示文本被写）；未聚焦时放行事件链——同容器内其它聚焦输入框（如属性面板 EditBox）不受影响。</p>
+<p class="note">文本历史（CR20261226001）：可编辑模式下用户自由文本键入/退格/删除可撤销/重做（继承 EditBox 统一历史）；选项选择/程序化回填（<code>selectItem</code>/<code>setSelectedIndex</code>/<code>setSelectedValue</code>/Up/Down/滚轮/下拉点击/可编辑 Return 命中项等）不是撤销步骤，写入文本或触发 <code>selection-changed</code> 前清空文本历史并断开合并组；<code>setEditable</code> 状态变化双向清空历史。非可编辑或只读下自由文本编辑/undo/redo 及 C ABI <code>EditBoxCut/Paste/DeleteSelectedText</code> 均被拒绝，选项选择仍可用。</p>
+
+<div class="note">缩放联动：主框文本与下拉列表项共用同一字体（继承 EditBox），置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时字号随复合缩放系数重建。</div>
+
+<figure>
+  <img src="../assets/controls/combobox-overview.png" alt="ComboBox 未选择、已选择与可编辑" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>placeholder、selected-index 和 editable 三种状态。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>ComboBox placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（<code>#RRGGBB8C</code>）。</figcaption>
+</figure>
+
+<h2>4.7.1 控件的创建</h2>
+
+<pre><code>// C++
+ComboBox(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
+ComboBoxBuilder(parent, SRect(20, 56, 300, 32))
+    .setItems({ {"Beijing", "beijing"}, {"Shanghai", "shanghai"} })
+    .setSelectedIndex(0).build();
+
+// C ABI
+UIControlHandle combo = UICornerstone_CreateComboBox(g_inst, 20, 56, 300, 32, 1.0f, 1.0f);
+
+// JSON
+{ "id": "comboMain", "type": "combo-box",
+  "rect": { "x": 20, "y": 56, "w": 300, "h": 32 },
+  "editable": false, "placeholder": "Select a city...",
+  "items": [
+    { "label": "Beijing", "value": "beijing" },
+    { "label": "Wuhan", "value": "wuhan", "disabled": true }
+  ],
+  "selected-index": 0, "max-visible-items": 6, "cycle-enabled": true,
+  "events": { "onSelectionChanged": "onSelectionChanged" } }</code></pre>
+
+
+<h2>4.7.2 控件的属性</h2>
+
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>arrow</code></td><td><code>kArrow</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>arrow-hover</code></td><td><code>kArrowHover</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>item-selected</code></td><td><code>kItemSelected</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>item-hover</code></td><td><code>kItemHover</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>item-disabled</code></td><td><code>kItemDisabled</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>list-bg</code></td><td><code>kListBg</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>list-border</code></td><td><code>kListBorder</code></td><td>Color</td><td>见右</td><td>箭头(180,180,180) / 悬停白 / 选中(0,120,215) / 悬停项(50,50,50) / 禁用(80,80,80) / 列表底(37,37,38) / 列表边(60,60,60)</td></tr>
+<tr><td><code>arrow-width</code></td><td><code>kArrowWidth</code></td><td>Float</td><td>20</td><td>箭头区宽度</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int（Float 别名）</td><td>16</td><td>闭合文本/下拉项字号；Int 主类型，<code>SetFloat</code> 四舍五入到整数；<code>item-height</code> 不自动联动</td></tr>
+<tr><td><code>cycle-enabled</code></td><td><code>kCycleEnabled</code></td><td>Bool</td><td>true</td><td>闭合态循环选择</td></tr>
+<tr><td><code>editable</code></td><td><code>kEditable</code></td><td>Bool</td><td>false</td><td>双模式开关</td></tr>
+<tr><td><code>item-height</code></td><td><code>kItemHeight</code></td><td>Float</td><td>24</td><td>单项高度</td></tr>
+<tr><td><code>items</code></td><td><code>kItems</code></td><td>String(JSON)</td><td>—</td><td>以 JSON 数组设置 items</td></tr>
+<tr><td><code>max-visible-items</code></td><td><code>kMaxVisibleItems</code></td><td>Int</td><td>6</td><td>最多可见项</td></tr>
+<tr><td><code>selected-index</code></td><td><code>kSelectedIndex</code></td><td>Int</td><td>-1</td><td>选中索引（-1 = 无匹配）</td></tr>
+<tr><td><code>selected-value</code></td><td><code>kSelectedValue</code></td><td>String</td><td>—</td><td>选中项 value；未匹配返回输入内容</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>编辑框内容</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.7.2.1）</td></tr>
+</table>
+<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<p class="note"><b>CR20261127001</b>：<code>SetInt/SetFloat("font-size", ...)</code> 与 JSON <code>font-size</code> 同效；ComboBox 未命中自有键的 int/float/bool/string 属性回退 <code>EditBox</code>。下拉列表空白区/滚动条外侧已吸收鼠标/触摸事件（CR20261127002）。</p>
+<div class="note"><b>内建滚动条（CR20261230002）</b>：下拉滚动条默认厚度 16；内嵌部件 <code>"list-scroll-bar": {"thickness": n, "track": ..., "thumb": ..., "thumb-hover": ..., "thumb-pressed": ...}</code>；GetPtr 键 <code>list-scroll-bar</code> 可读写 thickness 与颜色（首次打开前也可经实例归属校验）；主题 <code>scroll-bar { thickness / 颜色 }</code> 及 <code>scroll-bar.combobox-scrollbar</code> 生效，显式（embedded/GetPtr）优先；无宿主顶层 <code>scrollbar-thickness</code> 属性（旧键 strict 拒绝并提示迁移）。</div>
+
+<h3>4.7.2.1 placeholder 颜色规则（CR20261215003）</h3>
+<p>ComboBox 继承 <code>EditBox::draw()</code>，placeholder 复用 <code>colors.text.normal</code>（不新增 <code>placeholder-color</code> 字段）：默认正文色 <code>#DBDBDBFF</code> 未定制/按值等于默认色时显示默认灰 <code>#808080FF</code>；显式正文色取 RGB + alpha 55%（字节域整数舍入 <code>(alphaByte*55+50)/100</code>，不透明 → alpha 140 / <code>0x8C</code>，例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#22C55EFF</code> → <code>#22C55E8C</code>；<code>#DBDBDBFE</code> → <code>#DBDBDB8C</code>；显式透明保持透明）。主题非默认正文色跟随、显式 <code>colors.text</code> 受主题显式值保护；<code>combo-box</code> 叶 part 的 <code>colors.text</code> + <code>placeholder</code> 同样生效。完整规则与舍入表见 <a href="editbox.html">4.10.2.2 EditBox placeholder 颜色规则</a>。</p>
+
+
+<h2>4.7.3 控件的回调</h2>
+
+<table>
+<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>selection-changed</code></td>（回调名 onSelectionChanged）</td><td><code>kEventSelectionChanged</code></td><td>点击列表项、Enter 选中、闭合态 ↑/↓/滚轮切换时；ESC / 外部点击取消不触发；<code>selected-index</code> 程序化写入在<b>索引实际变更</b>时同样触发（同值写入不触发，P0-48）</td><td><code>(shared_ptr&lt;ComboBox&gt;, int index, const string&amp; value)</code> / <code>UIEventData.data.selection{idx, val}</code></td></tr>
+</table>
+
+
+<h2>4.7.4 JSON 语法</h2>
+
+<pre><code>{
+  "id": "comboMain",
+  "type": "combo-box",
+  "rect": { "x": 20, "y": 56, "w": 300, "h": 32 },
+  "font-size": 16,
+  "editable": false,
+  "placeholder": "Select a city...",
+  "items": [
+    { "label": "Beijing", "value": "beijing" },
+    { "label": "Wuhan", "value": "wuhan", "disabled": true }
+  ],
+  "selected-index": 0,
+  "max-visible-items": 6,
+  "cycle-enabled": true,
+  "events": { "onSelectionChanged": "onSelectionChanged" }
+}</code></pre>
+
+
+<h2>4.7.5 C++ Binding 样例</h2>
+
+<pre><code>Control combo = ui->CreateComboBox(20, 56, 300, 32);
+// items 用 JSON 数组字符串设置
+combo.SetString(PropertyNames::kItems, R"([{"label":"Beijing","value":"beijing"},
+                             {"label":"Shanghai","value":"shanghai"}])");
+combo.SetBool(PropertyNames::kEditable, false);
+combo.SetCallback(PropertyNames::kEventSelectionChanged, [](const Event& e) {
+    printf("selected index=%d value=%s\n", e.GetSelectedIndex(), e.GetSelectedValue().c_str());
+});
+
+// C++ 核心库
+vector<ComboBoxItem> items = { {"Option A", "val_a"}, {"Option B", "val_b"} };
+auto combo2 = ComboBoxBuilder(nullptr, SRect(CX, 40, CW, HH))
+    .setItems(items).setSelectedIndex(0).setPlaceholder("Select an option...")
+    .setOnSelectionChanged([](shared_ptr<ComboBox>, int idx, const string& value) {
+        cout << "index=" << idx << " value=" << value << endl;
+    })
+    .build();
+BENCH->addControl(combo2);</code></pre>
+
+
+<h2>4.7.6 C ABI 调用样例</h2>
+
+<pre><code>UIControlHandle box = UICornerstone_CreateComboBox(g_inst, 20, 20, 160, 26, 1.0f, 1.0f);
+
+UICornerstone_SetString(g_inst, box, "items", "Red,Green,Blue");  // 逗号分隔
+UICornerstone_SetInt(g_inst, box, "selected-index", 1);
+UICornerstone_SetBool(g_inst, box, "editable", 0);
+
+static void onSelectionChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) {
+    /* ev->data.selection.idx = 选中下标；ev->data.selection.val = 选中项文本 */
+}
+UICornerstone_SetCallback(g_inst, box, "selection-changed", onSelectionChanged, NULL);</code></pre>
+<details class="methods">
+<summary>4.7.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+
+<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
+<table>
+<tr><th>方法</th><th>参数</th></tr>
+<tr><td><code>addItem(label, value, disabled = false)</code> / <code>clearItems()</code> / <code>removeItem(int)</code></td><td>追加 / 清空 / 删除选项</td></tr>
+<tr><td><code>getItems()</code> / <code>getItemCount()</code></td><td>读取选项</td></tr>
+<tr><td><code>getListPanel() / getListScrollBar() / openPopupForTest()</code></td><td>测试辅助</td></tr>
+<tr><td><code>getSelectedLabel()</code></td><td>读取选中项 label</td></tr>
+<tr><td><code>setArrowColor / setArrowHoverColor / setItemSelectedColor / setItemHoverColor / setItemDisabledColor / setListBgColor / setListBorderColor(SColor)</code></td><td>视觉颜色配置</td></tr>
+<tr><td><code>setArrowWidth(float)</code> / <code>getArrowWidth()</code></td><td>箭头区宽度</td></tr>
+<tr><td><code>setCycleEnabled(bool)</code> / <code>isCycleEnabled()</code></td><td>闭合态 ↑/↓/滚轮循环切换（默认 true）</td></tr>
+<tr><td><code>setEditable(bool)</code> / <code>isEditable()</code></td><td>双模式开关（默认 false=只读；true=可编辑 + type-ahead 匹配）</td></tr>
+<tr><td><code>setItemHeight(float)</code> / <code>getItemHeight()</code></td><td>列表单项高度</td></tr>
+<tr><td><code>setItems(const vector&lt;ComboBoxItem&gt;&amp;)</code></td><td>整体设置选项（ComboBoxItem = {label, value, disabled}）</td></tr>
+<tr><td><code>setMaxVisibleItems(int)</code> / <code>getMaxVisibleItems()</code></td><td>最多可见项数（超出显示滚动条）</td></tr>
+<tr><td><code>setOnSelectionChanged(handler)</code></td><td>选中回调</td></tr>
+<tr><td><code>setPlaceholder(string)</code> / <code>getPlaceholder()</code></td><td>占位文本</td></tr>
+<tr><td><code>setSelectedIndex(int)</code> / <code>getSelectedIndex()</code></td><td>按索引选中（-1 = 无选中）</td></tr>
+<tr><td><code>setSelectedValue(string)</code> / <code>getSelectedValue()</code></td><td>按 value 选中 / 读取</td></tr>
+</table>
+
+<p>继承 EditBox：<code>setText/getText</code>、<code>setFont/setFontSize</code>、<code>setAlignmentMode</code> 等。</p>
+
+</details>
+
+
+
+
+<p class="note"><b>CR20261127004 截断文本 Tooltip</b>：文本被列/单元格/控件宽度实际裁剪时，悬停显示完整文本；默认开启，实例级 <code>SetTooltipEnabled/Delay/MaxWidth</code> 可配置；浮层不参与命中/焦点。</p>
+<div class="chapter-nav">
+  <a href="colorpicker.html">← 4.6 ColorPicker</a>
+  <a href="contextmenu.html">下一节：4.8 ContextMenu（右键菜单） →</a>
+</div>
+
+</div>
+</body>
+</html>

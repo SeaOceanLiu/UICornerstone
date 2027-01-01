@@ -145,13 +145,16 @@ void runChecks() {
           enumOf(cmb, PropertyNames::kAlign) == "mid-left",
           "P10 combo-box fields");
 
+    void* txtBar = nullptr;
+    auto* txtBarImpl = (txt && txt->getPtrProperty(PropertyNames::kScrollBarProp, txtBar) && txtBar)
+        ? dynamic_cast<ControlImpl*>(static_cast<Control*>(txtBar)) : nullptr;
     CHECK(strOf(txt, PropertyNames::kTextContent) == "multi" &&
           boolOf(txt, PropertyNames::kAutoScroll) &&
           boolOf(txt, PropertyNames::kWordWrap) &&
           intOf(txt, PropertyNames::kLineHeight) == 18 &&
-          floatOf(txt, PropertyNames::kScrollbarThickness) > 7.9f &&
-          enumOf(txt, PropertyNames::kAlign) == "top-left",
-          "P11 text-area fields");
+          enumOf(txt, PropertyNames::kAlign) == "top-left" &&
+          txtBarImpl && floatOf(txtBarImpl, PropertyNames::kThickness) > 15.9f,
+          "P11 text-area fields + managed scrollbar default 16");
 
     SColor prgBg(0, 0, 0, 0), prgFg(0, 0, 0, 0);
     if (prg) {

@@ -1,0 +1,20 @@
+{
+  "controls": [
+    { "type": "text-area", "id": "taCorner0", "rect": { "x": 20, "y": 20, "w": 220, "h": 120 },
+      "corner-radius": 0, "word-wrap": false, "line-height": 18,
+      "text": "long line 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10",
+      "scroll-bar": { "thickness": 16 }, "h-scroll-bar": {} },
+    { "type": "text-area", "id": "taCorner28", "rect": { "x": 260, "y": 20, "w": 220, "h": 120 },
+      "corner-radius": 28, "word-wrap": false, "line-height": 18,
+      "text": "long line 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10",
+      "scroll-bar": { "thickness": 16 }, "h-scroll-bar": {} },
+    { "type": "code-editor", "id": "ceCorner0", "rect": { "x": 20, "y": 170, "w": 220, "h": 120 },
+      "corner-radius": 0, "line-height": 18,
+      "text": "long line 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10",
+      "scroll-bar": { "thickness": 12 }, "h-scroll-bar": {} },
+    { "type": "code-editor", "id": "ceCorner24", "rect": { "x": 260, "y": 170, "w": 220, "h": 120 },
+      "corner-radius": 24, "line-height": 18,
+      "text": "long line 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10",
+      "scroll-bar": { "thickness": 12 }, "h-scroll-bar": {} }
+  ]
+}

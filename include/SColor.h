@@ -52,6 +52,15 @@ public:
                 return false;
         }
         if (h.empty()) return false;
+        // CR20261230001：声明式颜色契约允许 #RGB（逐位双写 #RRGGBB）；避免左侧补零解析成错误颜色
+        if (h.length() == 3) {
+            auto d = [](char c) -> char {
+                if (c >= 'a' && c <= 'f') return static_cast<char>(c - 'a' + 'A');
+                return c;
+            };
+            char r = d(h[0]), g = d(h[1]), b = d(h[2]);
+            h = std::string() + r + r + g + g + b + b;
+        }
         while (h.length() < 6) h = "0" + h;
         if (h.length() > 8) h = h.substr(0, 8);
         auto hexVal = [](char c) -> int {

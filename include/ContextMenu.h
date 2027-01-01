@@ -21,6 +21,11 @@ public:
     void create() override;                     // Popup::create 后恢复 chrome 抑制
     void beforeDraw() override;                 // CR20261112001：禁止 Popup 自身矩形阴影，视觉全权由 MenuPanel 负责
     void setCentered() override;                // CR20261113001：ContextMenu 不支持运行时改定位模式
+    // CR20261230004：打开态主题遍历的 popup 规则不重开外层 chrome
+    void setTransparent(bool isTransparent) override;
+    void setBorderVisible(bool isVisible) override;
+    void setShowFocusRing(bool show) override;
+    int setBoolProperty(const char* prop, int value) override;
     void setAnchored(Control* anchor, const SRect& offset = {0, 0, 0, 0}) override;
     // CR20261116002：ContextMenu 不绘制 Popup box-shadow，设置时给出一次性诊断
     int setColorProperty(const char* prop, SColor color) override;
@@ -54,6 +59,12 @@ protected:
 private:
     void ensureSizeCallback();
     void applySyncedSize(float w, float h);
+    void applyThemeIfStale();
+    bool m_themeApplied = false;
+    const void* m_themeRuntime = nullptr;
+    uint32_t m_themeGeneration = 0;
+    std::string m_themeActiveMedia;
+    std::string m_themeVariant;
     shared_ptr<MenuPanel> m_menuPanel;
     bool m_sizeCallbackRegistered = false;
     bool m_hasExplicitRect = false;             // CR20261113001：外部显式位置

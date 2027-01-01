@@ -129,6 +129,7 @@ struct UIContext {
     // ── 弹窗 / 菜单生命周期池 ──
     std::vector<std::shared_ptr<Popup>> popupPool;
     std::vector<std::shared_ptr<Control>> menuPool;
+    std::vector<std::weak_ptr<Control>> auxiliaryOwnedControls;
     // CR20261211001：布局创建的 Popup 子类与顶层布局根分开保活；reload 只清这两个池
     std::vector<std::shared_ptr<Popup>> layoutPopupPool;
     std::vector<std::shared_ptr<Control>> layoutRootPool;
@@ -162,6 +163,8 @@ struct UIContext {
     // ── CR20261203005：内嵌部件配置注册/回放/清理 ──
     void registerEmbeddedConfig(Control* host,
                                 const std::shared_ptr<const EmbeddedConfig>& config);
+    // CR20261230002：未挂树惰性内部控件（如 ComboBox popup/scrollbar）弱引用归属登记
+    void registerAuxiliaryControl(const std::shared_ptr<Control>& ctl);
     void applyEmbeddedConfigs(Control* host);
     // CR20261211003：组件实例 parts 解析期目标已由 parser 解析，显式应用一次。
     bool applyEmbeddedConfigTo(Control* host,

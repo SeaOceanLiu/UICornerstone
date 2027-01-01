@@ -135,6 +135,7 @@ set(UI_TEST_EXECUTABLES
     test_cr_embedded_dialog
     test_cr_component_parts
     test_cr_component_package
+    test_cr_component_template_missing_rect
     test_cr_checkbox_caption
     test_cr_nested_component_parts
     test_cr_box_shadow_part
@@ -152,6 +153,11 @@ set(UI_TEST_EXECUTABLES
     test_cr_contextmenu_first_open
     test_cr_context_menu_id
     test_cr_textarea_cursor_newline
+    test_cr_embedded_scrollbar
+    test_cr_numericupdown_arrow_theme
+    test_cr_editor_corner_scrollbar
+    test_cr_colorpicker_popup_theme
+    test_cr_menu_submenu_theme
     test_cr_code_editor
     test_cr_edit_undo_redo
     test_cr_text_tab_indent

@@ -1,4 +1,4 @@
-{
+﻿{
   "components": {
     "Types": {
       "template": {
@@ -29,7 +29,7 @@
         "sld": { "id": "sld", "schema": "slider", "include": [ "value", "interval", "length", "thickness", "size", "thumb-shape", "style", "track", "track-fill", "thumb", "thumb-border", "thumb-hover", "tick", "label", "border", "colors", "shadow" ] },
         "nud": { "id": "nud", "schema": "numeric-up-down", "include": [ "value", "step", "page-step", "decimals", "button-width", "placeholder", "read-only", "colors", "font-size", "border-visible" ] },
         "cmb": { "id": "cmb", "schema": "combo-box", "include": [ "text", "editable", "placeholder", "selected-index", "arrow-width", "item-height", "max-visible-items", "cycle-enabled", "alignment", "colors", "font-size", "border-visible" ] },
-        "txt": { "id": "txt", "schema": "text-area", "include": [ "text", "placeholder", "read-only", "auto-scroll", "word-wrap", "line-height", "scrollbar-thickness", "alignment", "colors", "font-size", "border-visible" ] },
+        "txt": { "id": "txt", "schema": "text-area", "include": [ "text", "placeholder", "read-only", "auto-scroll", "word-wrap", "line-height", "alignment", "colors", "font-size", "border-visible" ] },
         "prg": { "id": "prg", "schema": "progress-bar", "include": [ "value", "text", "custom-text", "style", "text-mode", "alignment", "animation-speed", "background", "progress", "colors", "font-size", "border-visible", "shadow" ] },
         "cp": { "id": "cp", "schema": "color-picker", "include": [ "color", "closed-font-size", "closed-swatch-size", "closed-text-color", "popup-bg", "allow-expression", "color-expression", "colors", "border-visible", "shadow", "font-size" ] },
         "btn": { "id": "btn", "schema": "button", "include": [ "caption", "alignment" ] },
@@ -51,7 +51,7 @@
         "sld": { "value": 42, "interval": 5, "length": 8, "thickness": 3, "size": 14, "thumb-shape": "circle", "style": "vertical", "track": "#556677FF", "track-fill": "#667788FF", "thumb": "#778899FF", "thumb-border": "#8899AAFF", "thumb-hover": "#99AABBFF", "tick": "#AABBCCFF", "label": "#BBCCDDFF", "border": "#CCDDEEFF", "colors": { "background": { "normal": "#151515FF" } }, "shadow": { "enabled": false } },
         "nud": { "value": 7, "step": 2, "page-step": 10, "decimals": 2, "button-width": 22, "placeholder": "n", "read-only": false, "colors": { "background": { "normal": "#161616FF" } }, "font-size": 12, "border-visible": true },
         "cmb": { "text": "item", "editable": true, "placeholder": "choose", "selected-index": 0, "arrow-width": 18, "item-height": 22, "max-visible-items": 6, "cycle-enabled": false, "alignment": "mid-left", "colors": { "text": { "normal": "#DDDDDDFF" } }, "font-size": 12, "border-visible": true },
-        "txt": { "text": "multi", "placeholder": "area", "read-only": false, "auto-scroll": true, "word-wrap": true, "line-height": 18, "scrollbar-thickness": 8, "alignment": "top-left", "colors": { "background": { "normal": "#171717FF" } }, "font-size": 12, "border-visible": true },
+        "txt": { "text": "multi", "placeholder": "area", "read-only": false, "auto-scroll": true, "word-wrap": true, "line-height": 18, "alignment": "top-left", "colors": { "background": { "normal": "#171717FF" } }, "font-size": 12, "border-visible": true },
         "prg": { "value": 60, "text": "ignored", "custom-text": "Custom", "style": "vertical", "text-mode": "custom", "alignment": "center", "animation-speed": 2, "background": "#181818FF", "progress": "#FF8800FF", "colors": { "background": { "normal": "#181818FF" } }, "font-size": 12, "border-visible": true, "shadow": { "enabled": false } },
         "cp": { "color": "#112233", "closed-font-size": 11, "closed-swatch-size": 18, "closed-text-color": "#ABCDEFFF", "popup-bg": "#202020FF", "allow-expression": false, "color-expression": "", "colors": { "background": { "normal": "#1A1A1AFF" } }, "border-visible": true, "shadow": { "enabled": false }, "font-size": 11 },
         "btn": { "caption": "Go2", "alignment": "top-center" },

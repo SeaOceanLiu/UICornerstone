@@ -229,7 +229,7 @@
 | setDecimals | decimals | decimals | SetInt | SetInt | ✅ |  |
 | setReadOnly | read-only | read-only | SetBool | SetBool | ✅ |  |
 | setButtonWidth | button-width | button-width | SetFloat | SetFloat | ✅ |  |
-| setArrowColor | arrow+… | arrow/arrow-hover/arrow-pressed | SetColor | SetColor | ✅ |  |
+| setArrowColor + 显式 7 色（CR20261230001） | arrow+…/arrow-bg* / arrow-separator | arrow/arrow-hover/arrow-pressed/arrow-bg/arrow-bg-hover/arrow-bg-pressed/arrow-separator | SetColor | SetColor | ✅ | Builder `setArrowStyleColors`（无新 C ABI/Binding 函数） |
 | stepValue | — | — | NumericUpDownStep(dir) | NumericUpDownStep(dir) | 🔧专用CABI | CABI/Binding |
 | setOnValueChanged | onValueChanged | value-changed | SetCallback | SetCallback | ✅ |  |
 
@@ -328,7 +328,7 @@
 | scrollToBottom | — | — | — | — | ⚠️命令式 | 属性 |
 | setWordWrap | word-wrap | word-wrap | SetBool | SetBool | ✅ |  |
 | setLineHeight | line-height | line-height | SetInt | SetInt | ✅ |  |
-| setScrollBarThickness | scrollbar-thickness | scrollbar-thickness | SetFloat | SetFloat | ✅ |  |
+| ~~setScrollBarThickness~~（CR20261230002 移除） | — | —（旧 `scrollbar-thickness` 已删；改用内嵌 `scroll-bar.thickness` / GetPtr `scroll-bar` `SetFloat("thickness")`） | GetPtr + SetFloat | GetPtr + SetFloat | ✅ | 内嵌/GetPtr |
 | setOnTextChanged | onTextChanged | text-changed | SetCallback | SetCallback | ✅ |  |
 | setTabIndent/setTabWidth（继承 TextArea 语义） | tab-indent/tab-width | tab-indent/tab-width | SetBool/SetInt | SetBool/SetInt | ✅ | 属性（CR20261226002；主题显式优先，非法值拒绝；Tab 缩进列宽按等宽显示列 CR20261227001） |
 | undo/redo/历史快照（继承 EditBox 统一历史） | — | — | EditBoxCanUndo/CanRedo/Undo/Redo/ClearUndoHistory/SaveHistoryState/RestoreHistoryState/DestroyHistoryState；GetFocusedEditInfo | 同 EditBox | 🔧专用CABI+Bind | CR20261226001（继承） |
@@ -636,3 +636,13 @@
 |---|---|---|
 | Binding 句柄缓存失效复用修复/回调槽生命周期/回调内自毁边界 | Binding 内部行为修正（`(UIInstance, handle)` 复合键、`BindingCallbackSlot` 活跃计数延迟回收、`MakeControlWithInstance` alive/`DebugValidateHandle`）；核心最小修复 `dispatchToChild` 目标保活/附着校验、`ControlImpl::clearAllCallbacks()` + `DestroyControl` 清 `m_cCallbacks` | 已实施（无新公共 C ABI/Binding 签名/PropertyNames；`binding/include/Control.h` 布局不变） |
 | ListView 表头/数据分层裁剪、`header-height=0` 无内置表头 | 行为修正（无新 C ABI/Binding/属性键；`header-height` 仍 Float 有限非负、0 合法；`ListViewHitTestColumnDivider` 0 高度返回 -1，程序化列宽 API 保持）；schema 补 `header-height` 说明 | 已实施（手册/截图/schema/release 同步；无 PropertyNames 新增） |
+
+## 26. CR20261230001~31001 索引补充
+
+| CR | 变更 | ABI/Binding/PropertyNames |
+|---|---|---|
+| CR20261230001 | NumericUpDown 7 个箭头/箭头区/分隔线显式颜色（默认常量），严格颜色解析，`captureExplicitFromJson` 7 键字符串/对象 | 新增 `kArrowBg`/`kArrowBgHover`/`kArrowBgPressed`/`kArrowSeparator`（+4，通用 Set/GetColor 可用；无新函数） |
+| CR20261230002 | 五宿主内嵌受管滚动条（`part-scroll-bar` `thickness`+4 色；GetPtr `scroll-bar`/`h-scroll-bar`/`list-scroll-bar`；theme class D6；`h-scroll-bar` 无 thickness；移除宿主/独立条 `scrollbar-thickness`） | 删除 `kScrollbarThickness`/`kJsonScrollBarThickness`（-2）；批次最终 805；strict 拒绝旧键并提示迁移 |
+| CR20261230003 | ColorPicker 弹窗自动主题化/缓存戳/内部显式 `popup-bg` 覆盖（字符串/对象）；Slider 深色 track 兜底；内部控件仅主题（无内嵌部件） | 无新 PropertyNames/ABI/Binding/schema 键 |
+| CR20261230004 | MenuPanel 递归属性/挂接继承/菜单感知主题遍历；MenuItem 次要色派生；ContextMenu 主题缓存戳 + chrome 强制抑制 | 无新键/ABI/Binding |
+| CR20261231001 | TextArea/CodeEditor 圆角内缩滚动条 rect、极端隐藏、惰性同步；与 CR30002 D4 合并 | 无新键/ABI/Binding |

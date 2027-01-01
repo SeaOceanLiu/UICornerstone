@@ -83,6 +83,12 @@ public:
     void applyAll(Control* root, const ActiveConditions& active);
     void applyControl(Control* ctl);
     void applyControl(Control* ctl, const ActiveConditions& active);
+    // CR20261230002/30003/30004：子树主题应用/规则应用来源/内部显式覆盖
+    void applySubtree(Control* root);
+    void applySubtree(Control* root, const ActiveConditions& active);
+    bool isApplyingThemeRule() const { return m_applyingThemeRuleDepth > 0; }
+    void setInternalExplicitColor(Control* ctl, const char* prop, SColor color);
+    void eraseExplicit(Control* ctl);
     ActiveConditions evaluateConditions(Control* root, float viewportW, float viewportH, float viewportScale = 1.0f) const;
     void setBenchActive(const ActiveConditions& active) { m_benchActive = active; m_activeMedia = active.mediaIds; if (!active.containerIds.empty()) { if (!m_activeMedia.empty()) m_activeMedia += ","; m_activeMedia += active.containerIds; } }
     bool hasThemableData() const;
@@ -127,6 +133,10 @@ private:
     void applyValue(Control* ctl, const std::string& key, const std::string& value, bool isBool = false);
     void replayExplicit(Control* ctl);
     void clearThemeShadowStates(Control* root);   // CR20261116002：清主题写入的阴影状态槽
+    void inheritPassImpl(Control* ctl, bool parentEligible,
+                         const std::unordered_map<std::string, std::string>& parentFont,
+                         bool parentTextValid, SColor parentText,
+                         std::unordered_set<Control*>& visited);
     bool explicitValueMatches(Control* ctl, const std::string& key, const json& value);
     void inheritPass(Control* ctl, bool parentEligible,
                      const std::unordered_map<std::string, std::string>& parentFont,
@@ -138,6 +148,7 @@ private:
     std::string m_variant;
     bool m_responsiveDirty = false;
     uint32_t m_generation = 1;   // CR20261129002：主题变更代际
+    int m_applyingThemeRuleDepth = 0;   // CR20261230002：规则声明 applyValue 期间 >0
     float m_lastViewportW = 0, m_lastViewportH = 0;
     std::string m_activeMedia;
     ActiveConditions m_benchActive;

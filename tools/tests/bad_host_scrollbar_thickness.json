@@ -1,0 +1,79 @@
+{
+  "controls": [
+    {
+      "type": "tree-view",
+      "id": "tvOld",
+      "rect": {
+        "x": 10,
+        "y": 10,
+        "w": 160,
+        "h": 80
+      },
+      "items": [],
+      "scrollbar-thickness": 8
+    },
+    {
+      "type": "list-view",
+      "id": "lvOld",
+      "rect": {
+        "x": 180,
+        "y": 10,
+        "w": 160,
+        "h": 80
+      },
+      "columns": [
+        {
+          "title": "A",
+          "width": 80
+        }
+      ],
+      "rows": [],
+      "scrollbar-thickness": 8
+    },
+    {
+      "type": "combo-box",
+      "id": "cbOld",
+      "rect": {
+        "x": 350,
+        "y": 10,
+        "w": 160,
+        "h": 28
+      },
+      "items": [],
+      "scrollbar-thickness": 8
+    },
+    {
+      "type": "text-area",
+      "id": "taOld",
+      "rect": {
+        "x": 10,
+        "y": 110,
+        "w": 160,
+        "h": 80
+      },
+      "scrollbar-thickness": 8
+    },
+    {
+      "type": "code-editor",
+      "id": "ceOld",
+      "rect": {
+        "x": 180,
+        "y": 110,
+        "w": 160,
+        "h": 80
+      },
+      "scrollbar-thickness": 8
+    },
+    {
+      "type": "scroll-bar",
+      "id": "sbOld",
+      "rect": {
+        "x": 350,
+        "y": 110,
+        "w": 16,
+        "h": 80
+      },
+      "scrollbar-thickness": 8
+    }
+  ]
+}

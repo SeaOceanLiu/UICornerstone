@@ -128,7 +128,7 @@ bool isColorValue(const json& v) {
     if (isPlaceholderValue(v)) return true;
     if (v.is_string()) {
         const std::string s = v.get<std::string>();
-        if (s.size() != 7 && s.size() != 9) return false;
+        if (s.size() != 4 && s.size() != 7 && s.size() != 9) return false;
         if (s[0] != '#') return false;
         for (std::size_t i = 1; i < s.size(); ++i) {
             const char c = s[i];
@@ -139,8 +139,19 @@ bool isColorValue(const json& v) {
     }
     if (v.is_object()) {
         for (const char* k : {"r", "g", "b"}) {
-            if (!v.contains(k) || !(v[k].is_number_integer() || v[k].is_number_unsigned()))
-                return false;
+            if (!v.contains(k)) return false;
+            const auto& x = v[k];
+            if (!(x.is_number_integer() || x.is_number_unsigned())) return false;
+            const long long n = x.is_number_unsigned()
+                ? static_cast<long long>(x.get<unsigned long long>()) : x.get<long long>();
+            if (n < 0 || n > 255) return false;
+        }
+        if (v.contains("a")) {
+            const auto& x = v["a"];
+            if (!(x.is_number_integer() || x.is_number_unsigned())) return false;
+            const long long n = x.is_number_unsigned()
+                ? static_cast<long long>(x.get<unsigned long long>()) : x.get<long long>();
+            if (n < 0 || n > 255) return false;
         }
         return true;
     }

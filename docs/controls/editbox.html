@@ -1,169 +1,169 @@
-﻿<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
-<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.10 EditBox - UICornerstone v1.3.0 用户手册</title>
-<link rel="stylesheet" href="../css/style.css">
-<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/editbox.html"></script>
-</head>
-<body>
-<div id="sidebar"></div>
-<div id="content">
-
-<h1>4.10 EditBox（单行输入框）</h1>
-
-<p>EditBox 是单行文本输入控件：支持光标、选区、剪贴板（Ctrl+C/X/V）、密码模式、占位符与焦点管理。多行输入请用 <a href="textarea.html">TextArea</a>（4.10）。继承链：<code>EditBox → ControlImpl → Control</code>。</p>
-
-<div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建；不可见时延后重建，变为可见的当帧自动补重建。</div>
-
-<figure>
-  <img src="../assets/controls/editbox-overview.png" alt="EditBox 占位、内边距与字体变化" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>placeholder、content-padding 与 font-size / text-color 修改效果。</figcaption>
-</figure>
-
-<figure>
-  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
-  <figcaption>placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；TextArea 支持多行 placeholder；NumericUpDown 清空文本时同样生效。</figcaption>
-</figure>
-
-<h2>4.10.1 控件的创建</h2>
-
-<pre><code>// C++
-EditBox(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
-EditBoxBuilder(parent, SRect(50, 50, 300, 40)).setPlaceholder("Type here...").build();
-
-// C ABI
-UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0f, 1.0f);
-
-// JSON
-{ "type": "edit-box", "id": "nameEdit",
-  "rect": { "x": 110, "y": 20, "w": 250, "h": 30 },
-  "placeholder": "Please input your name",
-  "font": { "size": 16 },
-  "colors": { "background": { "normal": "#404040FF" }, "border": { "normal": "#606060FF" } } }</code></pre>
-
-
-<h2>4.10.2 控件的属性</h2>
-
-<table>
-<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
-<tr><td><code>align</code></td><td><code>kAlign</code></td><td>Enum</td><td><code>kAlignLowerMidLeft</code></td><td>9 值：<code><code>kAlignLowerTopLeft</code> / <code>kAlignLowerMidLeft</code> / <code>kAlignLowerBottomLeft</code> / <code>kAlignLowerTopRight</code> / <code>kAlignLowerMidRight</code> / <code>kAlignLowerBottomRight</code> / <code>kAlignLowerTopCenter</code> / <code>kAlignLowerCenter</code> / <code>kAlignLowerBottomCenter</code></code></td></tr>
-<tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum</td><td>HarmonyOS_Sans_SC_Regular</td><td>字体名（如 <code>harmonyos-sans-sc-regular</code>）</td></tr>
-<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>字号</td></tr>
-<tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>Bool</td><td>false</td><td>密码模式开关</td></tr>
-<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读（P0-83）：禁编辑/插入，保留选择/复制/滚动/光标/焦点（TextArea 继承生效）</td></tr>
-<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.10.2.2）</td></tr>
-<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>文本内容</td></tr>
-</table>
-<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
-
-<p>通用：<code>background / border / text</code>（StateColor）、<code>visible / enabled / transparent / border-visible</code>。</p>
-
-<h3>4.10.2.1 文本撤销/重做（Undo/Redo，CR20261226001）</h3>
-<ul>
-<li><strong>范围</strong>：<code>EditBox</code> 层共享增量历史，<code>EditBox</code>/<code>TextArea</code>/<code>CodeEditor</code> 及可编辑派生控件（可编辑 <code>ComboBox</code>、<code>NumericUpDown</code>、<code>InlineEditBox</code>）统一支持。</li>
-<li><strong>快捷键</strong>：聚焦可编辑控件消费 <code>Ctrl+Z</code>（撤销）、<code>Ctrl+Y</code> / <code>Ctrl+Shift+Z</code>（重做）；只读/不可编辑/禁用/隐藏不消费（返回 false）且无副作用，宿主可用 <code>EditBoxCanUndo/CanRedo/Undo/Redo</code>、<code>GetFocusedEditInfo</code> 路由菜单/全局快捷键。</li>
-<li><strong>合并与上限</strong>：连续单码点键入合并为一步、连续单码点 Backspace 合并为一步；多码点 IME/粘贴/剪切/删除/回车/程序化 <code>insertText</code> 独立单步；步数上限 256、总预算（文本片段 + 元数据估计）8MiB。</li>
-<li><strong>边界/只读</strong>：<code>setText</code>/打开/外部重载清空历史且不入栈、不回调；保存不清历史。只读/不可编辑/禁用/隐藏下除 <code>setText</code> 外的编辑入口拒绝（<code>EditBoxCut/Paste/DeleteSelectedText</code> 返回 0 且不写剪贴板）。</li>
-<li><strong>API</strong>：C++ <code>canUndo()/canRedo()/undo()/redo()/clearUndoHistory()/isUndoRedoAllowed()</code>、<code>saveHistoryState()/restoreHistoryState()</code>；C ABI <code>UICornerstone_EditBoxCanUndo/CanRedo/Undo/Redo/ClearUndoHistory/SaveHistoryState/RestoreHistoryState/DestroyHistoryState</code> 与 <code>UICornerstone_GetFocusedEditInfo(UIEditFocusInfo*)</code>；Binding RAII <code>EditHistoryState</code>（默认构造/noexcept 移动/<code>Reset()</code>）与 <code>FocusedEditInfo</code>；旧 DLL 缺新符号安全降级。</li>
-</ul>
-
-<h3>4.10.2.2 placeholder 颜色规则（CR20261215003）</h3>
-<p>placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段；颜色在每次 draw 时实时读取，修改 <code>colors.text</code> 或清空/输入文本后立即生效（无需 recreate）。</p>
-<ul>
-<li><strong>默认灰</strong>：正文色未定制（默认正文色 <code>#DBDBDBFF</code>）时，placeholder 保持默认灰 <code>#808080FF</code>。</li>
-<li><strong>显式正文色</strong>：保留正文 RGB，将 alpha 按 55% 做字节域整数舍入 <code>(alphaByte * 55 + 50) / 100</code>；不透明正文（alpha 255）→ alpha 140（<code>0x8C</code>），例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#FF0000FF</code> → <code>#FF00008C</code>、<code>#000000FF</code> → <code>#0000008C</code>。</li>
-<li><strong>舍入表</strong>：alphaByte <code>0→0</code>、<code>1→1</code>、<code>128→70(0x46)</code>、<code>129→71(0x47)</code>、<code>254→140(0x8C)</code>、<code>255→140(0x8C)</code>；显式透明正文（alpha 0）placeholder 同样透明，不设置最小 alpha。</li>
-<li><strong>默认色按值等值</strong>：按字节值（<code>toRRGGBBAA()</code> 等价比较）判断；显式 <code>colors.text.normal = #DBDBDBFF</code> 或主题设为 <code>#DBDBDBFF</code> 时仍回落默认灰 <code>#808080FF</code>；<code>#DBDBDBFE</code> 不等值，按公式得到 <code>#DBDBDB8C</code>。</li>
-<li><strong>主题</strong>：主题/样式规则把正文色设为非默认值时 placeholder 跟随该 RGB + alpha 55%；主题改回默认正文色后回落默认灰；显式 <code>colors.text</code>（普通控件/组件 part）仍受主题显式值保护，晚应用主题不被覆盖。</li>
-<li><strong>继承</strong>：<code>ComboBox</code> / <code>NumericUpDown</code> 继承同一规则；<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> 叶 part 的 <code>placeholder</code> + <code>colors.text</code> 同样生效。</li>
-</ul>
-<p class="note">已知折中：首版不引入内部显式标志或独立 <code>placeholder-color</code> 字段，显式设为默认正文色时按值回落默认灰。</p>
-
-
-<h2>4.10.3 控件的回调</h2>
-
-<table>
-<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
-<tr><td><code>enter</code></td><td><code>kEventEnter</code></td><td>焦点态按 Enter</td><td>无</td></tr>
-<tr><td><code>text-changed</code></td><td><code>kEventTextChanged</code></td><td>每次实际文本编辑/删除/粘贴/剪切/回车换行/undo/redo/Tab 缩进恰一次；<code>setText</code> 不触发</td><td>String（strVal 指向全文）</td></tr>
-</table>
-
-
-<h2>4.10.4 JSON 语法</h2>
-
-<pre><code>{
-  "type": "edit-box", "id": "nameEdit",
-  "rect": { "x": 110, "y": 20, "w": 250, "h": 30 },
-  "placeholder": "Please input your name",
-  "text": "Default text",
-  "font": { "size": 16 },
-  "colors": { "background": { "normal": "#404040FF" }, "border": { "normal": "#606060FF" } },
-  "events": { "onTextChanged": "onNameChanged", "onEnter": "onNameEnter" }
-}</code></pre>
-
-
-<h2>4.10.5 C++ Binding 样例</h2>
-
-<pre><code>auto edit = ui->CreateEditBox(20, 193, 240, 95);
-edit.SetString(PropertyNames::kPlaceholder, "Type here...");
-edit.SetBool(PropertyNames::kPasswordMode, false);
-edit.SetCallback(PropertyNames::kEventTextChanged, [](const Event& e) {
-    printf("text: %s\n", e.GetTextChanged().c_str());
-});
-edit.SetCallback(PropertyNames::kEventEnter, [](const Event&) {
-    printf("Enter pressed\n");
-});</code></pre>
-
-
-<h2>4.10.6 C ABI 调用样例</h2>
-
-<pre><code>UIControlHandle box = UICornerstone_CreateEditBox(g_inst, 20, 20, 200, 30, 1.0f, 1.0f);
-
-UICornerstone_SetString(g_inst, box, "text", "hello");
-UICornerstone_SetString(g_inst, box, "placeholder", "请输入…");
-UICornerstone_SetBool(g_inst, box, "password-mode", 1);
-UICornerstone_SetBool(g_inst, box, "read-only", 1);   // P0-83：只读（禁编辑，可选复制）
-
-static void onTextChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) {
-    /* ev->data.strVal 为当前文本 */
-}
-UICornerstone_SetCallback(g_inst, box, "text-changed", onTextChanged, NULL);</code></pre>
-<details class="methods">
-<summary>4.10.7 控件的方法（核心引擎内部 API，点击展开）</summary>
-
-<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
-<table>
-<tr><th>方法</th><th>参数</th></tr>
-<tr><td><code>copy()</code> / <code>cut()</code> / <code>paste()</code> / <code>deleteSelectedText()</code></td><td>剪贴板（Ctrl+C / X / V）；只读/不可编辑下编辑入口无副作用，<code>cut</code> 不写剪贴板</td></tr>
-<tr><td><code>insertText(string)</code></td><td>程序化插入（单步历史）；<code>insertText("")</code> 带选区删除选区（单步/一次回调），无选区 no-op</td></tr>
-<tr><td><code>canUndo()</code> / <code>canRedo()</code> / <code>undo()</code> / <code>redo()</code> / <code>clearUndoHistory()</code> / <code>isUndoRedoAllowed()</code></td><td>文本撤销/重做、清历史、可编辑查询；<code>undo/redo</code> 成功各触发一次 <code>text-changed</code></td></tr>
-<tr><td><code>saveHistoryState()</code> / <code>restoreHistoryState(state)</code></td><td>不透明历史快照（不含全文，含栈/选区/光标/文本指纹）；指纹匹配才恢复，不修改文本、不回调</td></tr>
-<tr><td><code>selectAll()</code> / <code>setSelection(int,int)</code> / <code>clearSelection()</code> / <code>getSelectedText()</code> / <code>hasSelection()</code></td><td>选区操作</td></tr>
-<tr><td><code>setAlignmentMode(AlignmentMode)</code> / <code>getAlignmentMode()</code></td><td>对齐（默认 AM_MID_LEFT）</td></tr>
-<tr><td><code>setBoolProperty / setIntProperty / setStringProperty / setEnumProperty</code>（+getter）、<code>setCallbackProperty</code></td><td>属性分发</td></tr>
-<tr><td><code>setFocused(bool, bool)</code> / <code>onFocusGained(bool)</code> / <code>onFocusLost()</code> / <code>isFocused()</code></td><td>焦点管理</td></tr>
-<tr><td><code>setFont(FontName)</code> / <code>setFontSize(int)</code> / <code>getFont()</code></td><td>字体（默认字号 16）</td></tr>
-<tr><td><code>setMargin(Margin)</code> / <code>getMargin()</code></td><td>内边距</td></tr>
-<tr><td><code>setOnTextChanged(OnTextChangedHandler)</code> / <code>setOnEnter(OnEnterHandler)</code></td><td>文本变化 / 回车回调</td></tr>
-<tr><td><code>setPasswordMode(bool)</code> / <code>isPasswordMode()</code> / <code>setPasswordChar(char)</code></td><td>密码模式（默认掩码字符 <code>*</code>）</td></tr>
-<tr><td><code>setPlaceholder(string)</code> / <code>getPlaceholder()</code></td><td>占位符文本</td></tr>
-<tr><td><code>setText(string)</code> / <code>getText()</code> / <code>getCursorPosition()</code></td><td>文本与光标位置</td></tr>
-</table>
-
-</details>
-
-
-
-
-<div class="chapter-nav">
-  <a href="dialog.html">← 4.9 Dialog / Popup</a>
-  <a href="handlecontrol.html">下一节：4.11 HandleControl →</a>
-</div>
-
-</div>
-</body>
-</html>
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
+<link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.10 EditBox - UICornerstone v1.4.0 用户手册</title>
+<link rel="stylesheet" href="../css/style.css">
+<script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/editbox.html"></script>
+</head>
+<body>
+<div id="sidebar"></div>
+<div id="content">
+
+<h1>4.10 EditBox（单行输入框）</h1>
+
+<p>EditBox 是单行文本输入控件：支持光标、选区、剪贴板（Ctrl+C/X/V）、密码模式、占位符与焦点管理。多行输入请用 <a href="textarea.html">TextArea</a>（4.10）。继承链：<code>EditBox → ControlImpl → Control</code>。</p>
+
+<div class="note">缩放联动：置于缩放画布（fit / stretch，见 <a href="../advanced/canvas-scale.html">5.6 视口画布缩放</a>）时，字号随复合缩放系数重建；不可见时延后重建，变为可见的当帧自动补重建。</div>
+
+<figure>
+  <img src="../assets/controls/editbox-overview.png" alt="EditBox 占位、内边距与字体变化" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>placeholder、content-padding 与 font-size / text-color 修改效果。</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/controls/placeholder-color.png" alt="EditBox、TextArea、ComboBox 与 NumericUpDown 默认灰色 placeholder 与显式 colors.text 后按正文 RGB + alpha 55% 着色的对比" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>placeholder 颜色对比（CR20261215003）：默认灰 <code>#808080FF</code>；显式 <code>colors.text</code> 使用正文 RGB + alpha 55%（不透明 → <code>#RRGGBB8C</code>）；TextArea 支持多行 placeholder；NumericUpDown 清空文本时同样生效。</figcaption>
+</figure>
+
+<h2>4.10.1 控件的创建</h2>
+
+<pre><code>// C++
+EditBox(Control* parent, SRect rect, float xScale = 1.0f, float yScale = 1.0f);
+EditBoxBuilder(parent, SRect(50, 50, 300, 40)).setPlaceholder("Type here...").build();
+
+// C ABI
+UIControlHandle edit = UICornerstone_CreateEditBox(g_inst, 20, 193, 240, 95, 1.0f, 1.0f);
+
+// JSON
+{ "type": "edit-box", "id": "nameEdit",
+  "rect": { "x": 110, "y": 20, "w": 250, "h": 30 },
+  "placeholder": "Please input your name",
+  "font": { "size": 16 },
+  "colors": { "background": { "normal": "#404040FF" }, "border": { "normal": "#606060FF" } } }</code></pre>
+
+
+<h2>4.10.2 控件的属性</h2>
+
+<table>
+<tr><th>属性</th><th>属性常量</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+<tr><td><code>align</code></td><td><code>kAlign</code></td><td>Enum</td><td><code>kAlignLowerMidLeft</code></td><td>9 值：<code><code>kAlignLowerTopLeft</code> / <code>kAlignLowerMidLeft</code> / <code>kAlignLowerBottomLeft</code> / <code>kAlignLowerTopRight</code> / <code>kAlignLowerMidRight</code> / <code>kAlignLowerBottomRight</code> / <code>kAlignLowerTopCenter</code> / <code>kAlignLowerCenter</code> / <code>kAlignLowerBottomCenter</code></code></td></tr>
+<tr><td><code>font</code></td><td><code>kFont</code></td><td>Enum</td><td>HarmonyOS_Sans_SC_Regular</td><td>字体名（如 <code>harmonyos-sans-sc-regular</code>）</td></tr>
+<tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int</td><td>16</td><td>字号</td></tr>
+<tr><td><code>password-mode</code></td><td><code>kPasswordMode</code></td><td>Bool</td><td>false</td><td>密码模式开关</td></tr>
+<tr><td><code>read-only</code></td><td><code>kReadOnly</code></td><td>Bool</td><td>false</td><td>只读（P0-83）：禁编辑/插入，保留选择/复制/滚动/光标/焦点（TextArea 继承生效）</td></tr>
+<tr><td><code>placeholder</code></td><td><code>kPlaceholder</code></td><td>String</td><td>空</td><td>占位符（颜色跟随 <code>colors.text.normal</code>，见 4.10.2.2）</td></tr>
+<tr><td><code>text</code></td><td><code>kTextContent</code></td><td>String</td><td>空</td><td>文本内容</td></tr>
+</table>
+<p class="note">枚举值与常量对应（如 <code>classic</code> ↔ <code>kStyleClassic</code>）见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+
+<p>通用：<code>background / border / text</code>（StateColor）、<code>visible / enabled / transparent / border-visible</code>。</p>
+
+<h3>4.10.2.1 文本撤销/重做（Undo/Redo，CR20261226001）</h3>
+<ul>
+<li><strong>范围</strong>：<code>EditBox</code> 层共享增量历史，<code>EditBox</code>/<code>TextArea</code>/<code>CodeEditor</code> 及可编辑派生控件（可编辑 <code>ComboBox</code>、<code>NumericUpDown</code>、<code>InlineEditBox</code>）统一支持。</li>
+<li><strong>快捷键</strong>：聚焦可编辑控件消费 <code>Ctrl+Z</code>（撤销）、<code>Ctrl+Y</code> / <code>Ctrl+Shift+Z</code>（重做）；只读/不可编辑/禁用/隐藏不消费（返回 false）且无副作用，宿主可用 <code>EditBoxCanUndo/CanRedo/Undo/Redo</code>、<code>GetFocusedEditInfo</code> 路由菜单/全局快捷键。</li>
+<li><strong>合并与上限</strong>：连续单码点键入合并为一步、连续单码点 Backspace 合并为一步；多码点 IME/粘贴/剪切/删除/回车/程序化 <code>insertText</code> 独立单步；步数上限 256、总预算（文本片段 + 元数据估计）8MiB。</li>
+<li><strong>边界/只读</strong>：<code>setText</code>/打开/外部重载清空历史且不入栈、不回调；保存不清历史。只读/不可编辑/禁用/隐藏下除 <code>setText</code> 外的编辑入口拒绝（<code>EditBoxCut/Paste/DeleteSelectedText</code> 返回 0 且不写剪贴板）。</li>
+<li><strong>API</strong>：C++ <code>canUndo()/canRedo()/undo()/redo()/clearUndoHistory()/isUndoRedoAllowed()</code>、<code>saveHistoryState()/restoreHistoryState()</code>；C ABI <code>UICornerstone_EditBoxCanUndo/CanRedo/Undo/Redo/ClearUndoHistory/SaveHistoryState/RestoreHistoryState/DestroyHistoryState</code> 与 <code>UICornerstone_GetFocusedEditInfo(UIEditFocusInfo*)</code>；Binding RAII <code>EditHistoryState</code>（默认构造/noexcept 移动/<code>Reset()</code>）与 <code>FocusedEditInfo</code>；旧 DLL 缺新符号安全降级。</li>
+</ul>
+
+<h3>4.10.2.2 placeholder 颜色规则（CR20261215003）</h3>
+<p>placeholder 复用 <code>colors.text.normal</code>，不新增 <code>placeholder-color</code> 字段；颜色在每次 draw 时实时读取，修改 <code>colors.text</code> 或清空/输入文本后立即生效（无需 recreate）。</p>
+<ul>
+<li><strong>默认灰</strong>：正文色未定制（默认正文色 <code>#DBDBDBFF</code>）时，placeholder 保持默认灰 <code>#808080FF</code>。</li>
+<li><strong>显式正文色</strong>：保留正文 RGB，将 alpha 按 55% 做字节域整数舍入 <code>(alphaByte * 55 + 50) / 100</code>；不透明正文（alpha 255）→ alpha 140（<code>0x8C</code>），例如 <code>#FFFFFFFF</code> → <code>#FFFFFF8C</code>、<code>#FF0000FF</code> → <code>#FF00008C</code>、<code>#000000FF</code> → <code>#0000008C</code>。</li>
+<li><strong>舍入表</strong>：alphaByte <code>0→0</code>、<code>1→1</code>、<code>128→70(0x46)</code>、<code>129→71(0x47)</code>、<code>254→140(0x8C)</code>、<code>255→140(0x8C)</code>；显式透明正文（alpha 0）placeholder 同样透明，不设置最小 alpha。</li>
+<li><strong>默认色按值等值</strong>：按字节值（<code>toRRGGBBAA()</code> 等价比较）判断；显式 <code>colors.text.normal = #DBDBDBFF</code> 或主题设为 <code>#DBDBDBFF</code> 时仍回落默认灰 <code>#808080FF</code>；<code>#DBDBDBFE</code> 不等值，按公式得到 <code>#DBDBDB8C</code>。</li>
+<li><strong>主题</strong>：主题/样式规则把正文色设为非默认值时 placeholder 跟随该 RGB + alpha 55%；主题改回默认正文色后回落默认灰；显式 <code>colors.text</code>（普通控件/组件 part）仍受主题显式值保护，晚应用主题不被覆盖。</li>
+<li><strong>继承</strong>：<code>ComboBox</code> / <code>NumericUpDown</code> 继承同一规则；<code>edit-box</code> / <code>text-area</code> / <code>combo-box</code> 叶 part 的 <code>placeholder</code> + <code>colors.text</code> 同样生效。</li>
+</ul>
+<p class="note">已知折中：首版不引入内部显式标志或独立 <code>placeholder-color</code> 字段，显式设为默认正文色时按值回落默认灰。</p>
+
+
+<h2>4.10.3 控件的回调</h2>
+
+<table>
+<tr><th>事件名</th><th>事件常量</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>enter</code></td><td><code>kEventEnter</code></td><td>焦点态按 Enter</td><td>无</td></tr>
+<tr><td><code>text-changed</code></td><td><code>kEventTextChanged</code></td><td>每次实际文本编辑/删除/粘贴/剪切/回车换行/undo/redo/Tab 缩进恰一次；<code>setText</code> 不触发</td><td>String（strVal 指向全文）</td></tr>
+</table>
+
+
+<h2>4.10.4 JSON 语法</h2>
+
+<pre><code>{
+  "type": "edit-box", "id": "nameEdit",
+  "rect": { "x": 110, "y": 20, "w": 250, "h": 30 },
+  "placeholder": "Please input your name",
+  "text": "Default text",
+  "font": { "size": 16 },
+  "colors": { "background": { "normal": "#404040FF" }, "border": { "normal": "#606060FF" } },
+  "events": { "onTextChanged": "onNameChanged", "onEnter": "onNameEnter" }
+}</code></pre>
+
+
+<h2>4.10.5 C++ Binding 样例</h2>
+
+<pre><code>auto edit = ui->CreateEditBox(20, 193, 240, 95);
+edit.SetString(PropertyNames::kPlaceholder, "Type here...");
+edit.SetBool(PropertyNames::kPasswordMode, false);
+edit.SetCallback(PropertyNames::kEventTextChanged, [](const Event& e) {
+    printf("text: %s\n", e.GetTextChanged().c_str());
+});
+edit.SetCallback(PropertyNames::kEventEnter, [](const Event&) {
+    printf("Enter pressed\n");
+});</code></pre>
+
+
+<h2>4.10.6 C ABI 调用样例</h2>
+
+<pre><code>UIControlHandle box = UICornerstone_CreateEditBox(g_inst, 20, 20, 200, 30, 1.0f, 1.0f);
+
+UICornerstone_SetString(g_inst, box, "text", "hello");
+UICornerstone_SetString(g_inst, box, "placeholder", "请输入…");
+UICornerstone_SetBool(g_inst, box, "password-mode", 1);
+UICornerstone_SetBool(g_inst, box, "read-only", 1);   // P0-83：只读（禁编辑，可选复制）
+
+static void onTextChanged(UIControlHandle ctl, const UIEventData* ev, void* ud) {
+    /* ev->data.strVal 为当前文本 */
+}
+UICornerstone_SetCallback(g_inst, box, "text-changed", onTextChanged, NULL);</code></pre>
+<details class="methods">
+<summary>4.10.7 控件的方法（核心引擎内部 API，点击展开）</summary>
+
+<div class="note">本节为核心引擎 C++ 类（include/ 头文件）的公开方法，仅源码级集成（直接使用核心类）可调用。只使用 <strong>C ABI / C++ Binding</strong> 的用户请按「控件的属性」键名（Set*/Get*）与「控件的回调」事件名（SetCallback）等价操作。</div>
+<table>
+<tr><th>方法</th><th>参数</th></tr>
+<tr><td><code>copy()</code> / <code>cut()</code> / <code>paste()</code> / <code>deleteSelectedText()</code></td><td>剪贴板（Ctrl+C / X / V）；只读/不可编辑下编辑入口无副作用，<code>cut</code> 不写剪贴板</td></tr>
+<tr><td><code>insertText(string)</code></td><td>程序化插入（单步历史）；<code>insertText("")</code> 带选区删除选区（单步/一次回调），无选区 no-op</td></tr>
+<tr><td><code>canUndo()</code> / <code>canRedo()</code> / <code>undo()</code> / <code>redo()</code> / <code>clearUndoHistory()</code> / <code>isUndoRedoAllowed()</code></td><td>文本撤销/重做、清历史、可编辑查询；<code>undo/redo</code> 成功各触发一次 <code>text-changed</code></td></tr>
+<tr><td><code>saveHistoryState()</code> / <code>restoreHistoryState(state)</code></td><td>不透明历史快照（不含全文，含栈/选区/光标/文本指纹）；指纹匹配才恢复，不修改文本、不回调</td></tr>
+<tr><td><code>selectAll()</code> / <code>setSelection(int,int)</code> / <code>clearSelection()</code> / <code>getSelectedText()</code> / <code>hasSelection()</code></td><td>选区操作</td></tr>
+<tr><td><code>setAlignmentMode(AlignmentMode)</code> / <code>getAlignmentMode()</code></td><td>对齐（默认 AM_MID_LEFT）</td></tr>
+<tr><td><code>setBoolProperty / setIntProperty / setStringProperty / setEnumProperty</code>（+getter）、<code>setCallbackProperty</code></td><td>属性分发</td></tr>
+<tr><td><code>setFocused(bool, bool)</code> / <code>onFocusGained(bool)</code> / <code>onFocusLost()</code> / <code>isFocused()</code></td><td>焦点管理</td></tr>
+<tr><td><code>setFont(FontName)</code> / <code>setFontSize(int)</code> / <code>getFont()</code></td><td>字体（默认字号 16）</td></tr>
+<tr><td><code>setMargin(Margin)</code> / <code>getMargin()</code></td><td>内边距</td></tr>
+<tr><td><code>setOnTextChanged(OnTextChangedHandler)</code> / <code>setOnEnter(OnEnterHandler)</code></td><td>文本变化 / 回车回调</td></tr>
+<tr><td><code>setPasswordMode(bool)</code> / <code>isPasswordMode()</code> / <code>setPasswordChar(char)</code></td><td>密码模式（默认掩码字符 <code>*</code>）</td></tr>
+<tr><td><code>setPlaceholder(string)</code> / <code>getPlaceholder()</code></td><td>占位符文本</td></tr>
+<tr><td><code>setText(string)</code> / <code>getText()</code> / <code>getCursorPosition()</code></td><td>文本与光标位置</td></tr>
+</table>
+
+</details>
+
+
+
+
+<div class="chapter-nav">
+  <a href="dialog.html">← 4.9 Dialog / Popup</a>
+  <a href="handlecontrol.html">下一节：4.11 HandleControl →</a>
+</div>
+
+</div>
+</body>
+</html>

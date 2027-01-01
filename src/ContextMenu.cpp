@@ -6,6 +6,8 @@
 #include "MainWindow.h"
 #include "Bench.h"   // P0-71①：BENCH 宏类型完整（getDrawRect/getScaleXX 换算）
 #include "PlatformUtils.h"
+#include "UIContext.h"
+#include "ThemeStyle.h"
 
 static void logPositionModeIgnored(const char* api) {
     static bool logged = false;
@@ -38,6 +40,47 @@ void ContextMenu::applyChromeSuppression() {
     // focusFirstContent 兜底会聚焦 Popup 自身 → 焦点环方框与圆角边框叠加；
     // 菜单是瞬态浮层，焦点环无意义，关闭
     setShowFocusRing(false);
+}
+
+// CR20261230004：打开态主题遍历（bench 遍历 applyAll）可能对 popup 规则再次写
+// border-visible/background，这里以既有虚槽强制 chrome 恒为抑制态。
+void ContextMenu::setTransparent(bool) {
+    ControlImpl::setTransparent(true);
+}
+void ContextMenu::setBorderVisible(bool) {
+    ControlImpl::setBorderVisible(false);
+}
+void ContextMenu::setShowFocusRing(bool) {
+    ControlImpl::setShowFocusRing(false);
+}
+
+int ContextMenu::setBoolProperty(const char* prop, int value) {
+    if (prop) {
+        if (strcmp(prop, PropertyNames::kTransparent) == 0) { setTransparent(true); return 1; }
+        if (strcmp(prop, PropertyNames::kBorderVisible) == 0) { setBorderVisible(false); return 1; }
+        if (strcmp(prop, PropertyNames::kShowFocusRing) == 0) { setShowFocusRing(false); return 1; }
+    }
+    return Popup::setBoolProperty(prop, value);
+}
+
+void ContextMenu::applyThemeIfStale() {
+    UIContext* ctx = getContext();
+    if (!ctx) ctx = UIContext::getLastInstance();
+    if (!ctx || !ctx->themeRuntime || !ctx->themeRuntime->hasThemableData()) return;
+    ThemeRuntime* rt = ctx->themeRuntime.get();
+    const std::string media = rt->getActiveMedia();
+    const std::string variant = rt->getVariant();
+    if (m_themeApplied && m_themeRuntime == static_cast<const void*>(rt) &&
+        m_themeGeneration == rt->generation() && m_themeActiveMedia == media &&
+        m_themeVariant == variant) {
+        return;
+    }
+    rt->applySubtree(this);
+    m_themeApplied = true;
+    m_themeRuntime = static_cast<const void*>(rt);
+    m_themeGeneration = rt->generation();
+    m_themeActiveMedia = media;
+    m_themeVariant = variant;
 }
 
 ContextMenu::~ContextMenu() {
@@ -118,7 +161,8 @@ void ContextMenu::show(float x, float y) {
     m_menuPanel->recalculateSize();     // 第一遍（可能走兜底估算宽度）
 
     Popup::open();                      // 挂树 + 创建 + 布局 + 显示 + 注册 watcher
-    applyChromeSuppression();           // setContext→recreate→Popup::create 重置后恢复
+    applyThemeIfStale();                // CR20261230004：先套主题（含 popup 规则）
+    applyChromeSuppression();           // 再恢复 chrome 抑制（先主题后抑制避免双框线）
 
     // 第二遍：context 就绪后按真实字体重算尺寸，并据视口钳制
     m_menuPanel->recalculateSize();

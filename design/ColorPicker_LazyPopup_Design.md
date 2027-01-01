@@ -1,5 +1,8 @@
 ﻿# ColorPicker_LazyPopup_Design — ColorPicker 弹窗子树惰性构建
 
+> **CR20261230003 实施同步说明（2027-01-01）**：惰性构建/重建/首次打开后自动按缓存戳 `applySubtree` 套用当前主题（`applyPopupTheme(force)`），弹窗内部 Label/Slider/EditBox/Button/Dialog 按主题规则着色；`popup-bg` 显式/主题优先级与内部 Dialog 显式背景覆盖见 `design/CR20261230003_ColorPicker_PopupTheme_Design.md` v1.6。
+
+
 > 提出方：CornerstoneDesigner（UI 设计器）
 > 需求来源：`requirements/UICornerstone_配合修改清单_第三批.md` §P0 追加（2026-09-20，颜色组补全发现：ColorPicker 构建成本 ~3.5s/实例，15 颜色槽 50+ 秒卡顿）
 > 状态：**已放行，已实施**（复核：`CornerstoneDesigner/Temp/ColorPicker_LazyPopup_Design_复核意见.md`，2026-09-20 通过——5 项确认 + 2 项实施注意）

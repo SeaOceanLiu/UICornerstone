@@ -976,7 +976,7 @@ FontName（28 值）延续现有 `FontNameFromString` 函数，模式一致。
 > | ProgressBar   | `"value"`               | `setValue(float)`                | ✅                  | ✅ |
 > | ProgressBar   | `"range-min"`           | `setRange(min, max) — 拆自双参` | ✅                  | ✅ |
 > | ProgressBar   | `"range-max"`           | `setRange(min, max) — 拆自双参` | ✅                  | ✅ |
-> | TextArea      | `"scrollbar-thickness"` | `setScrollBarThickness(float)`   | ✅                  | ✅ |
+> | ~~TextArea `scrollbar-thickness`~~（CR20261230002 移除） | — | 改用内嵌 `scroll-bar.thickness` / GetPtr `scroll-bar` `SetFloat("thickness")` | ✅ | ✅ |
 > | ScrollBar     | `"value"`               | `setValue(float)`                | ✅                  | ✅ |
 > | ScrollBar     | `"page-size"`           | `setPageSize(float)`             | ✅                  | ✅ |
 > | ScrollBar     | `"step-size"`           | `setStepSize(float)`             | ✅                  | ✅ |
@@ -1134,7 +1134,7 @@ FontName（28 值）延续现有 `FontNameFromString` 函数，模式一致。
 ### Phase 3 — Int/Float/Bool/String/Enum（已完成）
 
 - Phase 2 全部 8 控件（Slider/ComboBox/CheckBox/ProgressBar/Splitter/WinFrame/ColorPicker/NumericUpDown）的 `setIntProperty` / `setFloatProperty` / `setBoolProperty` / `setStringProperty` / `setEnumProperty` override。
-- **ScrollBar**: `setColorProperty`（track/thumb/thumb-hover/thumb-pressed）+ `setFloatProperty`（value/range-min/range-max/page-size/step-size/scrollbar-thickness）+ `setEnumProperty`（orientation: vertical/horizontal）
+- **ScrollBar**（CR20261230002）：`setColorProperty`（track/thumb/thumb-hover/thumb-pressed）+ `setFloatProperty`（value/range-min/range-max/page-size/step-size/thickness）；`scrollbar-thickness` 已移除（受管内建条另经 GetPtr/embedded 管理）+ `setEnumProperty`（orientation: vertical/horizontal）
 - **MenuBar**: `setFloatProperty`（item-height-ratio/value）+ `setEnumProperty`（font）
 
 **注意 — MenuBar 静态方法改造**：

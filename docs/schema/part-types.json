@@ -660,10 +660,6 @@
           "type": "integer"
         },
         {
-          "path": "scrollbar-thickness",
-          "type": "number"
-        },
-        {
           "path": "alignment",
           "typeRef": "#/$defs/align9",
           "runtimeKey": "align"
@@ -757,10 +753,6 @@
         {
           "path": "line-height",
           "type": "integer"
-        },
-        {
-          "path": "scrollbar-thickness",
-          "type": "number"
         },
         {
           "path": "colors",
@@ -916,6 +908,36 @@
         }
       ],
       "doc": "ColorPicker leaf target; direct child; presets/presetLayout deferred"
+    },
+    {
+      "schema": "part-scroll-bar",
+      "controlType": "ScrollBar",
+      "root": false,
+      "child": true,
+      "propertyMap": true,
+      "fields": [
+        {
+          "path": "thickness",
+          "type": "number"
+        },
+        {
+          "path": "track",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "thumb",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "thumb-hover",
+          "typeRef": "#/$defs/color"
+        },
+        {
+          "path": "thumb-pressed",
+          "typeRef": "#/$defs/color"
+        }
+      ],
+      "doc": "ScrollBar embedded part (CR20261230002); single canonical thickness + 4 colors"
     }
   ]
 }

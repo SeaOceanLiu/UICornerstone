@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>6 声明式 UI 语法速查表 - UICornerstone v1.3.0 用户手册</title>
+<title>6 声明式 UI 语法速查表 - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/declarative-syntax.html"></script>
 </head>
@@ -51,7 +51,7 @@
 <tr><td><code>classes</code> / <code>theme-role</code></td><td>string / string[]</td><td>CSS-like 主题类名；<code>theme-role</code> 为兼容别名</td></tr>
 <tr><td><code>theme-eligible</code></td><td>bool</td><td>是否参与主题匹配（内部辅助控件默认 false）</td></tr>
 <tr><td><code>box-shadow</code></td><td>object</td><td><code>{color,offset-x,offset-y,blur,spread,hover,pressed,disabled}</code>；CR20261112001：预烘焙柔和阴影（9-slice 缓存），<code>blur=0</code> 为硬边；CR20261116002：<code>hover/pressed/disabled</code> 为部分覆盖（缺省继承 normal，状态 <code>color</code> alpha=0 关闭该状态阴影）；<code>blur</code> 0~64、<code>spread>=0</code></td></tr>
-<tr><td><code>rect</code></td><td>object</td><td><code>{"x","y","w","h"}</code>；支持百分比字符串 <code>"50%"</code></td></tr>
+<tr><td><code>rect</code></td><td>object</td><td><code>{"x","y","w","h"}</code>；可整体缺省（缺省全 0），出现时 x/y/w/h 必填；支持百分比字符串 <code>"50%"</code>；<code>splitter</code>/<code>tree-view</code>/<code>menu-bar</code>/<code>context-menu</code> 缺省保留各自历史默认（CR20270101001）</td></tr>
 <tr><td><code>scale</code></td><td>object</td><td><code>{"x":1.0,"y":1.0}</code>；内容按复合系数缩放，布局矩形/父布局占位不变；组件模板根自有 <code>t</code> 与 <code>R/D</code> 派生相乘；通用圆角/边框/阴影圆角按 <code>min(sx,sy)</code> 缩放（CR20261216001）</td></tr>
 <tr><td><code>type</code></td><td>string</td><td>必填。kebab 小写，全部 27 种：<code>label / button / image / animation / edit-box / combo-box / text-area / code-editor / check-box / progress-bar / slider / scroll-bar / panel / win-frame / color-picker / popup / confirm-popup / dialog / menu-bar / numeric-up-down / splitter / tree-view / context-menu（控件级 context-menu 键，非独立控件）/ list-view / status-bar / tab-control / shape</code></td></tr>
 <tr><td><code>visible</code> / <code>enabled</code></td><td>bool</td><td>可见 / 启用</td></tr>
@@ -97,6 +97,7 @@
   "colors":{"check-color":{"normal":"#66BB6AFF"},"cross-color":{"normal":"#FF5722FF"},"box-border-color":{"normal":"#53535AFF"}},
   "events":{"onCheckChanged":"onAgreeChanged"} }</code></pre>
 
+<div class="note"><b>CR20261230002 滚动条声明</b>：五宿主内嵌条使用 <code>"scroll-bar": {"thickness": n, "track": ..., "thumb": ..., "thumb-hover": ..., "thumb-pressed": ...}</code> 与 <code>"h-scroll-bar": {4 色}</code>（ComboBox 为 <code>"list-scroll-bar"</code>）；<code>scrollbar-thickness</code> 顶层键已移除（strict 报错并提示改用内嵌 <code>scroll-bar.thickness</code>；运行期忽略不迁移）。<b>CR20261230001</b>：<code>numeric-up-down</code> 支持 7 个顶层颜色键 <code>arrow / arrow-hover / arrow-pressed / arrow-bg / arrow-bg-hover / arrow-bg-pressed / arrow-separator</code>，颜色值严格支持 <code>#RGB</code>/<code>#RRGGBB</code>/<code>#RRGGBBAA</code> 与 <code>{r,g,b,a}</code> 对象。<b>CR20261230003</b>：<code>color-picker</code> 的 <code>popup-bg</code> 同样支持字符串与对象形式。</div>
 <h3>code-editor</h3>
 <pre><code>{ "type":"code-editor", "id":"editor",
   "rect":{"x":28,"y":78,"w":664,"h":236},
@@ -105,7 +106,7 @@
   "gutter-width":0, "gutter-min-width":48, "gutter-padding":8, "gutter-border-width":1,
   "gutter-background":"#1B1F27", "gutter-text-color":"#9AA7B8", "gutter-border-color":"#3C4655",
   "current-line-background":"#212B3A", "selection-background":"#2A4A7A",
-  "line-height":22, "scrollbar-thickness":10, "font-size":16,
+  "line-height":22, "scroll-bar":{"thickness":10}, "font-size":16,
   "tab-indent":true, "tab-width":4,
   "colors":{"background":"#171B22","border":"#3C4655","text":"#DCE5F2"} }</code></pre>
 <p class="note">CodeEditor（CR20261224001）：独立类型 <code>code-editor</code>，固定不换行、无 placeholder；不含 <code>placeholder</code>/<code>word-wrap</code>/<code>auto-scroll</code>/<code>alignment</code> 键。默认等宽字体 <code>maplemono-nf-cn-regular</code>/16、行高自动（初始约 20），暗色默认配色见上；样式定义 JSON 与按字节区间 span 仅走运行时 API（<code>UICornerstone_CodeEditorLoadStyleDefs</code> / <code>CodeEditorSetStyleSpans</code>，C++ <code>loadStyleDefs</code>/<code>setStyleSpans</code>），不进入布局 JSON/schema/part-types；<code>events.onTextChanged</code> 同 EditBox；已支持统一文本撤销/重做（CR20261226001）与 <code>tab-indent</code>/<code>tab-width</code>（CR20261226002，默认 true/4；1..16；Tab 缩进按等宽显示列：EAW W/F=2、组合/零宽=0、其余=1、非法字节=1，emoji/VS16 按码点求和非字形簇，CR20261227001）。主题重应用（resize/ApplyTheme/RefreshResponsiveTheme/变体/classes）不回放 <code>text</code> 内容、不清空已提交 span/选区/光标（CR20261224002）。详见 <a href="../controls/code-editor.html">4.5 CodeEditor</a>。</p>

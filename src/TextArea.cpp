@@ -4,7 +4,10 @@
 #include "MainWindow.h"
 #include "PropertyNames.h"
 #include "UnicodeWidthTable.h"
+#include "UIContext.h"
+#include "ThemeStyle.h"
 #include <algorithm>
+#include <cmath>
 
 TextArea::TextArea(Control *parent, SRect rect, float xScale, float yScale)
     : EditBox(parent, rect, xScale, yScale)
@@ -59,6 +62,17 @@ TextArea::TextArea(Control *parent, SRect rect, float xScale, float yScale)
     });
 
     addControl(m_hScrollBar);
+
+    auto setupManagedBar = [this](const shared_ptr<ScrollBar>& bar) {
+        if (!bar) return;
+        auto classes = bar->getThemeClasses();
+        classes.push_back(ScrollBarThemeClass::kTextArea);
+        bar->setThemeClasses(classes);
+        bar->setOwnerManaged(true);
+        bar->setOnThicknessRequest([this](float v, bool fromTheme) { applyScrollbarThickness(v, fromTheme); });
+    };
+    setupManagedBar(m_vScrollBar);
+    setupManagedBar(m_hScrollBar);
 }
 
 float TextArea::getCharWidth(const std::string& text, int byteIndex) {
@@ -144,7 +158,7 @@ void TextArea::rebuildLines() {
         return;
     }
 
-    float availableWidth = getRect().width - 16.0f - 16.0f * getScaleXX();
+    float availableWidth = getRect().width - getEffectiveScrollbarThickness() - 16.0f * getScaleXX();
 
     size_t start = 0;
     size_t newlinePos;
@@ -235,33 +249,139 @@ void TextArea::rebuildLines() {
     }
 }
 
-void TextArea::updateVScrollBar() {
-    if (!m_vScrollBar) return;
+void TextArea::applyScrollbarThickness(float v, bool fromTheme) {
+    if (!std::isfinite(v) || v <= 0.0f) return;
+    if (fromTheme) {
+        m_scrollbarThicknessThemeSet = true;
+        m_scrollbarThicknessTheme = v;
+    } else {
+        m_scrollbarThicknessExplicitSet = true;
+        m_scrollbarThicknessExplicit = v;
+    }
+    updateVScrollBar();
+    updateHScrollBar();
+}
 
-    SRect rect = getRect();
-    if (rect.height <= 0) return;
+float TextArea::getStoredScrollbarThickness() const {
+    if (m_scrollbarThicknessExplicitSet) return m_scrollbarThicknessExplicit;
+    if (m_scrollbarThicknessThemeSet) return m_scrollbarThicknessTheme;
+    return kDefaultScrollbarThickness;
+}
 
-    float scale = getScaleXX();
-    Margin margin = getMargin();
-    float vThickness = m_vScrollBar->getThickness();
-    float hThickness = m_hScrollBar ? m_hScrollBar->getThickness() : 16.0f;
+float TextArea::getEffectiveScrollbarThickness() {
+    const float stored = getStoredScrollbarThickness();
+    const SRect r = getRect();
+    const float maxV = std::max(kMinScrollbarThickness, std::min(r.width, r.height));
+    return std::clamp(stored, kMinScrollbarThickness, maxV);
+}
 
-    int totalHeight = getTotalLines() * m_lineHeight;
-    int availableHeight = (int)rect.height - (int)(margin.top + margin.bottom);
-    bool hScrollVisible = m_hScrollBar && m_hScrollBar->getVisible();
-    if (hScrollVisible) {
-        availableHeight -= (int)hThickness;
+void TextArea::computeCornerInsets(float& insetX, float& insetY) {
+    insetX = 0.0f;
+    insetY = 0.0f;
+    const SRect rect = getRect();
+    const float sx = getScaleXX() > 0.0f ? getScaleXX() : 1.0f;
+    const float sy = getScaleYY() > 0.0f ? getScaleYY() : 1.0f;
+    const float minS = std::min(sx, sy);
+    const float radiusPx = std::min(getCornerRadius() * minS,
+                                    std::min(rect.width * sx, rect.height * sy) * 0.5f);
+    if (radiusPx <= 0.0f) return;
+    insetX = radiusPx / sx;
+    insetY = radiusPx / sy;
+}
+
+void TextArea::syncCornerScrollBarInsets() {
+    float insetX = 0.0f, insetY = 0.0f;
+    computeCornerInsets(insetX, insetY);
+    if (insetX != m_lastInsetX || insetY != m_lastInsetY) {
+        updateVScrollBar();
+        updateHScrollBar();
+    }
+}
+
+void TextArea::recomputeScrollBars() {
+    if (!m_vScrollBar || !m_hScrollBar) return;
+    const SRect rect = getRect();
+    if (rect.width <= 0.0f || rect.height <= 0.0f) return;
+
+    const float sb = getEffectiveScrollbarThickness();
+    m_vScrollBar->setThickness(sb);
+    m_hScrollBar->setThickness(sb);
+    float insetX = 0.0f, insetY = 0.0f;
+    computeCornerInsets(insetX, insetY);
+    m_lastInsetX = insetX;
+    m_lastInsetY = insetY;
+
+    const Margin margin = getMargin();
+    const float scale = getScaleXX() > 0.0f ? getScaleXX() : 1.0f;
+    const int marginX = (int)(margin.left * scale);
+    const int marginRight = (int)(margin.right * scale);
+    const int totalHeight = getTotalLines() * m_lineHeight;
+    int maxLineWidth = 0;
+    for (const auto& line : m_lines) {
+        int lineWidth = getLinePixelWidth(line);
+        if (lineWidth > maxLineWidth) maxLineWidth = lineWidth;
+    }
+    const int cursorWidth = (int)(2.0f * scale);
+    const SRect drawRect = getDrawRect();
+
+    auto availableHeightFor = [&](bool hVis) {
+        int ah = (int)rect.height - (int)(margin.top + margin.bottom);
+        if (hVis) ah -= (int)sb;
+        return ah;
+    };
+    auto needV = [&](bool hVis) {
+        return totalHeight > availableHeightFor(hVis);
+    };
+    auto availableWidthFor = [&](bool vVis) {
+        int aw = (int)drawRect.width - marginX - marginRight;
+        if (vVis) aw -= (int)(sb * scale);
+        return aw;
+    };
+    auto needH = [&](bool vVis) {
+        const int accumulatedWidth = availableWidthFor(vVis);
+        return !m_wordWrap && (maxLineWidth + cursorWidth > accumulatedWidth);
+    };
+    auto vRectFor = [&](bool hVis) {
+        const float baseBottom = rect.height - (hVis ? sb : 0.0f);
+        const float top = std::max(0.0f, insetY);
+        const float bottom = std::min(baseBottom, rect.height - insetY);
+        const float h = std::max(0.0f, bottom - top);
+        return SRect(rect.width - sb, top, sb, h);
+    };
+    auto hRectFor = [&](bool vVis) {
+        const float baseRight = rect.width - (vVis ? sb : 0.0f);
+        const float left = std::max(0.0f, insetX);
+        const float right = std::min(baseRight, rect.width - insetX);
+        const float w = std::max(0.0f, right - left);
+        return SRect(left, rect.height - sb, w, sb);
+    };
+
+    bool vVis = m_vScrollBar->getVisible();
+    bool hVis = m_hScrollBar->getVisible();
+    for (int i = 0; i < 4; ++i) {
+        const bool nv = needV(hVis);
+        const bool nh = needH(nv);
+        if (nv == vVis && nh == hVis) break;
+        vVis = nv;
+        hVis = nh;
+    }
+    bool vCornerHidden = false;
+    bool hCornerHidden = false;
+    if (vVis && vRectFor(hVis).height <= 0.0f) { vVis = false; vCornerHidden = true; }
+    if (hVis && hRectFor(vVis).width <= 0.0f) { hVis = false; hCornerHidden = true; }
+    if (vCornerHidden) {
+        hVis = needH(false) && hRectFor(false).width > 0.0f;
+    }
+    if (hCornerHidden && !vCornerHidden) {
+        vVis = needV(false) && vRectFor(false).height > 0.0f;
     }
 
-    bool wasVisible = m_vScrollBar->getVisible();
-
-    if (totalHeight > availableHeight) {
+    if (vVis) {
+        const int availableHeight = availableHeightFor(hVis);
         int maxScroll = totalHeight - availableHeight;
         if (maxScroll < 0) maxScroll = 0;
-        if (m_scrollY > maxScroll) {
-            m_scrollY = maxScroll;
-        }
-
+        if (m_scrollY > maxScroll) m_scrollY = maxScroll;
+        if (m_scrollY < 0) m_scrollY = 0;
         m_vScrollBar->setVisible(true);
         m_vScrollBar->setRange(0, maxScroll);
         m_vScrollBar->setPageSize(availableHeight);
@@ -273,84 +393,15 @@ void TextArea::updateVScrollBar() {
         m_scrollY = 0;
     }
 
-    if (m_vScrollBar) {
-        bool hScrollVisible = m_hScrollBar && m_hScrollBar->getVisible();
-        float hThickness = m_hScrollBar ? m_hScrollBar->getThickness() : 16.0f;
-        SRect scrollBarRect = SRect(
-            rect.width - vThickness,
-            0.0f,
-            vThickness,
-            rect.height - (hScrollVisible ? hThickness : 0.0f)
-        );
-        m_vScrollBar->setRect(scrollBarRect);
-    }
-
-    if (m_hScrollBar) {
-        bool vScrollVisible = m_vScrollBar && m_vScrollBar->getVisible();
-        float hThickness = m_hScrollBar->getThickness();
-        SRect hScrollBarRect = SRect(
-            0.0f,
-            rect.height - hThickness,
-            rect.width - (vScrollVisible ? vThickness : 0.0f),
-            hThickness
-        );
-        m_hScrollBar->setRect(hScrollBarRect);
-    }
-
-    if (wasVisible != m_vScrollBar->getVisible() && m_hScrollBar) {
-        updateHScrollBar();
-    }
-}
-
-void TextArea::updateHScrollBar() {
-    if (!m_hScrollBar) return;
-
-    SRect rect = getRect();
-    if (rect.width <= 0) return;
-
-    SRect drawRect = getDrawRect();
-    if (drawRect.width <= 0) return;
-
-    int maxLineWidth = 0;
-    for (const auto& line : m_lines) {
-        int lineWidth = getLinePixelWidth(line);
-        if (lineWidth > maxLineWidth) {
-            maxLineWidth = lineWidth;
-        }
-    }
-
-    float scale = getScaleXX();
-    Margin margin = getMargin();
-    int marginX = (int)(margin.left * scale);
-    int marginRight = (int)(margin.right * scale);
-    float vThickness = m_vScrollBar ? m_vScrollBar->getThickness() : 16.0f;
-    float hThickness = m_hScrollBar ? m_hScrollBar->getThickness() : 16.0f;
-    int availableWidth = (int)drawRect.width - marginX - marginRight;
-
-    bool vScrollVisible = m_vScrollBar && m_vScrollBar->getVisible();
-    if (vScrollVisible) {
-        availableWidth -= (int)(vThickness * scale);
-    }
-
-    bool wasVisible = m_hScrollBar->getVisible();
-
-    int cursorWidth = (int)(2.0f * scale);
-    bool needScrollBar = !m_wordWrap && (maxLineWidth + cursorWidth > availableWidth);
-
-    if (!needScrollBar && m_scrollX > 0) {
-        needScrollBar = maxLineWidth + cursorWidth > availableWidth;
-    }
-
-    if (needScrollBar) {
-        m_hScrollBar->setVisible(true);
-
+    if (hVis) {
+        const int availableWidth = availableWidthFor(vVis);
         int range = maxLineWidth + cursorWidth - availableWidth;
         if (range < 0) range = 0;
+        if (m_scrollX > range) m_scrollX = range;
+        if (m_scrollX < 0) m_scrollX = 0;
+        m_hScrollBar->setVisible(true);
         m_hScrollBar->setRange(0, range);
         m_hScrollBar->setPageSize(availableWidth);
-        if (m_scrollX > range) {
-            m_scrollX = range;
-        }
         m_updatingScrollBar = true;
         m_hScrollBar->setValue((float)m_scrollX);
         m_updatingScrollBar = false;
@@ -359,24 +410,16 @@ void TextArea::updateHScrollBar() {
         m_scrollX = 0;
     }
 
-    if (m_hScrollBar) {
-        SRect rect = getRect();
-        float vThickness = m_vScrollBar ? m_vScrollBar->getThickness() : 16.0f;
-        float hThickness = m_hScrollBar->getThickness();
-        bool vScrollVisible = m_vScrollBar && m_vScrollBar->getVisible();
-        float hWidth = vScrollVisible ? rect.width - vThickness : rect.width;
-        SRect hScrollBarRect = SRect(
-            0.0f,
-            rect.height - hThickness,
-            hWidth,
-            hThickness
-        );
-        m_hScrollBar->setRect(hScrollBarRect);
-    }
+    m_vScrollBar->setRect(vRectFor(hVis));
+    m_hScrollBar->setRect(hRectFor(vVis));
+}
 
-    if (wasVisible != m_hScrollBar->getVisible() && m_vScrollBar) {
-        updateVScrollBar();
-    }
+void TextArea::updateVScrollBar() {
+    recomputeScrollBars();
+}
+
+void TextArea::updateHScrollBar() {
+    recomputeScrollBars();
 }
 
 void TextArea::setScrollX(int x) {
@@ -455,6 +498,7 @@ void TextArea::update(void) {
     } else {
         flushScaleLayout();
     }
+    syncCornerScrollBarInsets();
 
     if (m_text != m_lastTextForRebuild) {
         m_lastTextForRebuild = m_text;
@@ -476,6 +520,7 @@ void TextArea::draw(void) {
     if (!m_visible) return;
 
     flushScaleLayout();
+    syncCornerScrollBarInsets();
     ControlImpl::beforeDraw();
 
     if (m_lines.empty() || m_lineStartPositions.empty()) {
@@ -1743,24 +1788,6 @@ int TextArea::getMaxLinePixelWidth() {
     return maxWidth;
 }
 
-void TextArea::setScrollBarThickness(float thickness) {
-    if (m_vScrollBar) {
-        m_vScrollBar->setThickness(thickness);
-    }
-    if (m_hScrollBar) {
-        m_hScrollBar->setThickness(thickness);
-    }
-    updateVScrollBar();
-    updateHScrollBar();
-}
-
-float TextArea::getScrollBarThickness() const {
-    if (m_vScrollBar) {
-        return m_vScrollBar->getThickness();
-    }
-    return 16.0f;
-}
-
 void TextArea::setOnTextChangedHandler(OnTextChangedHandler handler) {
     m_onTextChanged = handler;
 }
@@ -1780,7 +1807,14 @@ int TextArea::setIntProperty(const char* prop, int value) {
     return EditBox::setIntProperty(prop, value);
 }
 int TextArea::setFloatProperty(const char* prop, float value) {
-    if (strcmp(prop, PropertyNames::kScrollbarThickness) == 0) { setScrollBarThickness(value); return 1; }
+    if (prop && strcmp(prop, PropertyNames::kCornerRadius) == 0) {
+        const int ok = EditBox::setFloatProperty(prop, value);
+        if (ok) {
+            updateVScrollBar();
+            updateHScrollBar();
+        }
+        return ok;
+    }
     return EditBox::setFloatProperty(prop, value);
 }
 int TextArea::getBoolProperty(const char* prop, int& out) {
@@ -1797,8 +1831,19 @@ int TextArea::getIntProperty(const char* prop, int& out) {
     return EditBox::getIntProperty(prop, out);
 }
 int TextArea::getFloatProperty(const char* prop, float& out) {
-    if (strcmp(prop, PropertyNames::kScrollbarThickness) == 0) { out = getScrollBarThickness(); return 1; }
     return EditBox::getFloatProperty(prop, out);
+}
+
+int TextArea::getPtrProperty(const char* prop, void*& out) {
+    if (prop && strcmp(prop, PropertyNames::kScrollBarProp) == 0) {
+        out = m_vScrollBar ? static_cast<Control*>(m_vScrollBar.get()) : nullptr;
+        return 1;
+    }
+    if (prop && strcmp(prop, PropertyNames::kHScrollBarProp) == 0) {
+        out = m_hScrollBar ? static_cast<Control*>(m_hScrollBar.get()) : nullptr;
+        return 1;
+    }
+    return EditBox::getPtrProperty(prop, out);
 }
 int TextArea::setCallbackProperty(const char* event, void (*cb)(void*, const void*, void*), void* userData) {
     if (strcmp(event, PropertyNames::kEventTextChanged) == 0) {

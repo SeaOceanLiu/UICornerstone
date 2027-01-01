@@ -42,8 +42,17 @@ static bool treeContainsControl(Control* root, Control* target) {
     return false;
 }
 
+void UIContext::registerAuxiliaryControl(const std::shared_ptr<Control>& ctl) {
+    if (!ctl) return;
+    auxiliaryOwnedControls.push_back(ctl);
+}
+
 bool UIContext::ownsControl(Control* target) const {
     if (!target || !ControlImpl::isLive(target)) return false;
+    for (const auto& wk : auxiliaryOwnedControls) {
+        auto sp = wk.lock();
+        if (sp && sp.get() == target) return true;
+    }
     for (Control* cur = target; cur != nullptr; ) {
         if (bench && (cur == bench || treeContainsControl(bench, cur))) return true;
         for (auto& sp : popupPool)

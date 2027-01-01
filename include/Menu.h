@@ -151,6 +151,7 @@ class MenuPanel : public ControlImpl {
     friend class MenuPanelBuilder;
     friend class MenuBar;
     friend class ContextMenu;
+    friend class MenuItem;
 public:
     MenuPanel(Control *parent, float xScale = 1.0f, float yScale = 1.0f);
     ~MenuPanel() override;
@@ -226,6 +227,8 @@ public:
 
     // P0-26：item 文本色/阴影访问器（MenuItem::draw 读取）
     SColor getItemTextColor() const { return m_textColor; }
+    SColor getItemBackgroundColor() const { return m_bgColor; }
+    SColor getItemHoverBgColor() const { return m_hoverColor; }
     SColor getItemDisabledBgColor() const { return m_disabledBgColor; }
     SColor getItemHoverTextColor() const { return m_hoverTextColor; }
     SColor getItemDisabledTextColor() const { return m_disabledTextColor; }
@@ -301,6 +304,11 @@ private:
     void updateItemsFont();
     void layoutItems();
     void drawShadow();
+    void forEachChildPanel(const std::function<void(MenuPanel*)>& fn);
+    void inheritStyleFromParentPanel(MenuPanel* parent);
+    void onAttachedToParentPanel(MenuPanel* parentPanel);
+    void applyItemColorByIdRecursive(const char* prop, const std::string& id, SColor color);
+    void applyItemStateColorByIdRecursive(const char* prop, const std::string& id, StateColor sc);
     string m_itemTargetId;  // CABI "item-id" 定位：item 级属性的作用目标
 public:
     // CR20261112001：MenuBar 传播面板阴影参数时区分“默认值”与“用户显式设置”

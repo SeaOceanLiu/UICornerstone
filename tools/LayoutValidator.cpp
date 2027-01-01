@@ -172,12 +172,24 @@ std::string typeName(const json& v) {
 bool isColorValue(const json& v) {
     if (isPlaceholderValue(v)) return true;
     if (v.is_string()) {
-        static const std::regex re("^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
+        static const std::regex re("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
         return std::regex_match(v.get<std::string>(), re);
     }
     if (v.is_object()) {
         for (const char* k : {"r", "g", "b"}) {
-            if (!v.contains(k) || !v.at(k).is_number_integer()) return false;
+            if (!v.contains(k)) return false;
+            const auto& x = v.at(k);
+            if (!(x.is_number_integer() || x.is_number_unsigned())) return false;
+            const long long n = x.is_number_unsigned()
+                ? static_cast<long long>(x.get<unsigned long long>()) : x.get<long long>();
+            if (n < 0 || n > 255) return false;
+        }
+        if (v.contains("a")) {
+            const auto& x = v.at("a");
+            if (!(x.is_number_integer() || x.is_number_unsigned())) return false;
+            const long long n = x.is_number_unsigned()
+                ? static_cast<long long>(x.get<unsigned long long>()) : x.get<long long>();
+            if (n < 0 || n > 255) return false;
         }
         return true; // a 可选
     }
@@ -615,6 +627,10 @@ static void validateEmbeddedPart(const json& v, const json& partRule, const json
         addIssue(issues, Level::SchemaInvalid, ptr, "x-embedded-control.schema 未知: " + schema);
         return;
     }
+    const char* kRemovedHint = "scrollbar-thickness 已移除，请改用内嵌 scroll-bar.thickness（或 GetPtr SetFloat(\"thickness\")）";
+    if (v.contains("scrollbar-thickness")) {
+        addIssue(issues, unknownKeyLevel(strict), ptr + "/scrollbar-thickness", kRemovedHint);
+    }
     if (componentPart) {
         if (!findPartTypeSpec(schema)) {
             addIssue(issues, Level::Error, ptr,
@@ -657,6 +673,7 @@ static void validateEmbeddedPart(const json& v, const json& partRule, const json
         const std::string key = it.key();
         const std::string fptr = ptr + "/" + key;
         const json& fv = it.value();
+        if (key == "scrollbar-thickness") continue;   // 已在入口给出迁移提示
         if (isPlaceholderValue(fv)) continue;   // 模板默认 parts 的 {{prop}} 允许
         if (partSpec && !partTypeHasField(*partSpec, key)) {
             addIssue(issues, Level::Error, fptr,
@@ -981,6 +998,13 @@ static void validateControl(const json& ctrl, const json& defs, const Keys& keys
         if (k == "type") continue;
         if (isDynamicNodeKey(k)) continue;                       // 决策 4.5
         if (isPlaceholderValue(v)) continue;                     // {{占位符}}
+
+        // CR20261230002：旧宿主/独立条 scrollbar-thickness 严格拒绝并给出迁移提示
+        if (k == "scrollbar-thickness") {
+            addIssue(issues, unknownKeyLevel(strict), kPtr,
+                     "scrollbar-thickness 已移除，请改用内嵌 scroll-bar.thickness（或 GetPtr SetFloat(\"thickness\")）");
+            continue;
+        }
 
         // 双层防御第一层：全局未知键
         if (LayoutValidator::isUnknownKey(k, keys)) {

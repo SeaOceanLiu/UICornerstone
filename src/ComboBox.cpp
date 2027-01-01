@@ -7,7 +7,60 @@
 #include "Bench.h"
 #include "Tooltip.h"
 #include "nlohmann/json.hpp"
+#include "UIContext.h"
+#include "ThemeStyle.h"
+#include "EmbeddedConfig.h"
 #include <algorithm>
+#include <cmath>
+
+static constexpr float kMinScrollbarThickness = 1.0f;
+
+void ComboBox::applyScrollbarThickness(float v, bool fromTheme) {
+    if (!std::isfinite(v) || v <= 0.0f) return;
+    if (fromTheme) { m_scrollbarThicknessThemeSet = true; m_scrollbarThicknessTheme = v; }
+    else { m_scrollbarThicknessExplicitSet = true; m_scrollbarThicknessExplicit = v; }
+    const float eff = getEffectiveScrollbarThickness();
+    if (m_scrollBar) {
+        m_scrollBar->setThickness(eff);
+        SRect br = m_scrollBar->getRect();
+        br.width = eff;
+        m_scrollBar->setRect(br);
+    }
+    if (m_isCreated && m_popup && m_popup->getVisible()) rebuildPopupContent();
+}
+
+float ComboBox::getStoredScrollbarThickness() const {
+    if (m_scrollbarThicknessExplicitSet) return m_scrollbarThicknessExplicit;
+    if (m_scrollbarThicknessThemeSet) return m_scrollbarThicknessTheme;
+    return ConstDef::SCROLLBAR_WIDTH;
+}
+
+float ComboBox::getEffectiveScrollbarThickness() const {
+    const float stored = getStoredScrollbarThickness();
+    const float maxV = std::max(kMinScrollbarThickness, std::min(m_rect.width, m_rect.height));
+    return std::clamp(stored, kMinScrollbarThickness, maxV);
+}
+
+void ComboBox::applyPopupTheme(bool force) {
+    if (!m_popup) return;
+    UIContext* ctx = m_popup->getContext();
+    if (!ctx) ctx = getContext();
+    if (!ctx || !ctx->themeRuntime) return;
+    ThemeRuntime* rt = ctx->themeRuntime.get();
+    if (!rt->hasThemableData()) return;
+    const bool same = m_popupThemeApplied &&
+        m_popupThemeRuntime == (const void*)rt &&
+        m_popupThemeGeneration == rt->generation() &&
+        m_popupThemeActiveMedia == rt->getActiveMedia() &&
+        m_popupThemeVariant == rt->getVariant();
+    if (!force && same) return;
+    rt->applySubtree(m_popup.get());
+    m_popupThemeRuntime = (const void*)rt;
+    m_popupThemeGeneration = rt->generation();
+    m_popupThemeActiveMedia = rt->getActiveMedia();
+    m_popupThemeVariant = rt->getVariant();
+    m_popupThemeApplied = true;
+}
 
 // ═══════════════════════════════════════════════════════════════
 // ComboBox 构造函数
@@ -84,7 +137,7 @@ void ComboBox::create()
     m_listPanel->create();
 
     m_scrollBar = make_shared<ScrollBar>(m_popup.get(),
-        SRect(0, 0, ConstDef::SCROLLBAR_WIDTH, 100),
+        SRect(0, 0, getEffectiveScrollbarThickness(), 100),
         ScrollBarOrientation::Vertical, 1.0f, 1.0f);
     m_scrollBar->setRenderDevice(getRenderDevice());
     m_scrollBar->setTextRenderer(getTextRenderer());
@@ -95,6 +148,17 @@ void ComboBox::create()
         syncListFromScroll();
     });
     m_scrollBar->create();
+    {
+        auto cls = m_scrollBar->getThemeClasses();
+        cls.push_back(ScrollBarThemeClass::kComboBox);
+        m_scrollBar->setThemeClasses(cls);
+        m_scrollBar->setOwnerManaged(true);
+        m_scrollBar->setOnThicknessRequest([this](float v, bool fromTheme) { applyScrollbarThickness(v, fromTheme); });
+    }
+    if (UIContext* ctx = getContext()) {
+        ctx->registerAuxiliaryControl(m_popup);
+        ctx->registerAuxiliaryControl(m_scrollBar);
+    }
 
     m_popup->addControl(m_listPanel);
     m_popup->addControl(m_scrollBar);
@@ -107,6 +171,7 @@ void ComboBox::create()
     m_context->eventQueue->addBeforeEventHandlingWatcher(
         EventType::MouseDown, getThis());
     m_watcherRegistered = true;
+    applyEmbeddedConfigs();   // CR20261230002：create 后回放内嵌滚动条部件
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -372,6 +437,7 @@ void ComboBox::openPopup()
     m_savedSelectedIndex = m_selectedIndex;
     m_hoveredIndex = (m_selectedIndex >= 0) ? m_selectedIndex : findFirstEnabled(0);
 
+    applyPopupTheme(false);
     rebuildPopupContent();
 
     SRect popupRect = computePopupRect();
@@ -486,19 +552,25 @@ void ComboBox::rebuildPopupContent()
 
     int totalItems = (int)m_items.size();
     bool needScroll = totalItems > m_maxVisibleItems;
+    // 仅在弹窗打开态重建（如主题厚度切换）保留滚动偏移；关闭后重新打开仍重置 0（保留旧基线）
+    const bool keepOffset = m_popup && m_popup->getVisible();
+    const int prevOffset = keepOffset && m_listPanel ? m_listPanel->getScrollOffset() : 0;
 
     if (needScroll) {
-        float sbW = ConstDef::SCROLLBAR_WIDTH;
+        float sbW = getEffectiveScrollbarThickness();
+        m_scrollBar->setThickness(sbW);
         m_listPanel->setRect(SRect(0, 0, listW - sbW, listH));
         m_scrollBar->setRect(SRect(listW - sbW, 0, sbW, listH));
+        m_listPanel->setScrollOffset(std::clamp(prevOffset, 0, totalItems - m_maxVisibleItems));
         updateScrollBar();
     } else {
+        const float sbW = getEffectiveScrollbarThickness();
         m_listPanel->setRect(SRect(0, 0, listW, listH));
+        m_scrollBar->setThickness(sbW);
         m_scrollBar->setVisible(false);
-        m_scrollBar->setRect(SRect(0, 0, 0, 0));
+        m_scrollBar->setRect(SRect(0, 0, sbW, 0));
+        m_listPanel->setScrollOffset(0);
     }
-
-    m_listPanel->setScrollOffset(0);
 }
 
 void ComboBox::updateScrollBar()
@@ -868,7 +940,7 @@ void ComboBoxListPanel::draw()
     bool needScroll = m_owner->m_scrollBar && m_owner->m_scrollBar->getVisible();
     float textClipRight = dr.right();
     if (needScroll) {
-        textClipRight -= ConstDef::SCROLLBAR_WIDTH * sx;
+        textClipRight -= m_owner->getScrollBarWidth() * sx;
     }
 
     for (int i = start; i < end; ++i) {

@@ -34,6 +34,10 @@ private:
     SColor m_arrowColor;
     SColor m_arrowHoverColor;
     SColor m_arrowPressColor;
+    SColor m_arrowBgColor;
+    SColor m_arrowBgHoverColor;
+    SColor m_arrowBgPressColor;
+    SColor m_arrowSeparatorColor;
 
     SRect  m_lastRect;
 
@@ -111,6 +115,7 @@ public:
     NumericUpDownBuilder& setReadOnly(bool ro);
     NumericUpDownBuilder& setButtonWidth(float w);
     NumericUpDownBuilder& setArrowColor(SColor normal, SColor hover, SColor press);
+    NumericUpDownBuilder& setArrowStyleColors(SColor bg, SColor bgHover, SColor bgPress, SColor separator);
     NumericUpDownBuilder& setBackgroundStateColor(StateColor sc);
     NumericUpDownBuilder& setBorderStateColor(StateColor sc);
     NumericUpDownBuilder& setTextStateColor(StateColor sc);

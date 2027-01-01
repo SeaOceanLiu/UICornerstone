@@ -11,6 +11,7 @@
 #include "Label.h"
 #include "PlatformUtils.h"
 #include "ThemeStyle.h"
+#include "StrictColor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -74,6 +75,70 @@ const std::vector<Descriptor>& descriptors() {
             {{"text", "caption"}},
             true
         },
+        // CR20261230002：内嵌受管滚动条部件（仅单一规范厚度键 thickness + 4 色）
+        {
+            ControlType::TreeView, "scroll-bar", "part-scroll-bar", "scroll-bar",
+            {"thickness", "track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::TreeView, "h-scroll-bar", "part-scroll-bar", "h-scroll-bar",
+            {"track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness", "thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::ListView, "scroll-bar", "part-scroll-bar", "scroll-bar",
+            {"thickness", "track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::ListView, "h-scroll-bar", "part-scroll-bar", "h-scroll-bar",
+            {"track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness", "thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::ComboBox, "list-scroll-bar", "part-scroll-bar", "list-scroll-bar",
+            {"thickness", "track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::TextArea, "scroll-bar", "part-scroll-bar", "scroll-bar",
+            {"thickness", "track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::TextArea, "h-scroll-bar", "part-scroll-bar", "h-scroll-bar",
+            {"track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness", "thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::CodeEditor, "scroll-bar", "part-scroll-bar", "scroll-bar",
+            {"thickness", "track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness"},
+            {}, {}, true
+        },
+        {
+            ControlType::CodeEditor, "h-scroll-bar", "part-scroll-bar", "h-scroll-bar",
+            {"track", "thumb", "thumb-hover", "thumb-pressed"},
+            {"events", "rect", "visible", "orientation", "value", "range", "page-size",
+             "step-size", "enabled", "type", "id", "classes", "scrollbar-thickness", "thickness"},
+            {}, {}, true
+        },
     };
     return kDescriptors;
 }
@@ -83,6 +148,11 @@ const char* hostName(ControlType type) {
     case ControlType::WinFrame: return "win-frame";
     case ControlType::ConfirmPopup: return "confirm-popup";
     case ControlType::Dialog: return "dialog";
+    case ControlType::TreeView: return "tree-view";
+    case ControlType::ListView: return "list-view";
+    case ControlType::ComboBox: return "combo-box";
+    case ControlType::TextArea: return "text-area";
+    case ControlType::CodeEditor: return "code-editor";
     default: return "";
     }
 }
@@ -130,15 +200,8 @@ void warnOnce(EmbeddedConfigStore& store, const EmbeddedConfig& cfg,
 }
 
 bool parseColorValue(const nlohmann::json& v, SColor& out) {
-    if (v.is_string()) return SColor::fromHex(v.get<std::string>(), out);
-    if (!v.is_object()) return false;
-    const int r = v.value("r", 0);
-    const int g = v.value("g", 0);
-    const int b = v.value("b", 0);
-    const int a = v.value("a", 255);
-    if (!v.contains("r") || !v.contains("g") || !v.contains("b")) return false;
-    out = SColor(r, g, b, a);
-    return true;
+    // CR20261230001：统一严格颜色解析（#RGB/#RRGGBB/#RRGGBBAA/{r,g,b,a}，拒绝 #RGBA/非法分量）
+    return StrictColor::parseJson(v, out);
 }
 
 void recordColor(UIContext* ctx, Control* target, const char* prop, SColor c) {

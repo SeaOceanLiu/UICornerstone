@@ -36,6 +36,7 @@ struct CodeEditorPerfCounters {
 };
 
 class CodeEditor : public TextArea {
+    friend struct CodeEditorTestAccess;
 public:
     // 样式上限常量（设计 §4.1/§4.2/§6.1.6）
     static constexpr int kMaxStyleDefs = 1024;
@@ -178,6 +179,7 @@ protected:
     // ── gutter/几何/滚动 ──
     void ceRefreshGutterMetrics(bool countChange = true);
     void ceFlushLayoutDirty();
+    void ceRecomputeScrollBars();
     struct CeViewport {
         float drawLeft = 0.0f, drawTop = 0.0f;
         float scaleX = 1.0f, scaleY = 1.0f;

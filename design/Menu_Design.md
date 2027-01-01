@@ -1,4 +1,4 @@
-# Menu 菜单控件设计文档（VSCode风格）
+﻿# Menu 菜单控件设计文档（VSCode风格）
 
 ## 1. 概述
 
@@ -318,6 +318,9 @@ KeyDown (keyEvent):
 
 ### 4.1 颜色方案与字体（VSCode Dark主题）
 
+> **CR20261230004 实施同步说明（2027-01-01）**：MenuItem 快捷键/箭头/勾选标记颜色按当前项文本态与最终可见背景派生（`shortcut=mix(itemColor,bgColor,0.425)`、`arrow/check=itemColor`，背景优先级 disabled > hover(显式 hover > 面板 hover) > normal(显式 normal > 面板 normal)）；默认暗色 normal 快捷键≈旧 #858585，hover 按实际背景派生。MenuPanel 面板级属性递归传播到子菜单、挂接继承+主题应用、菜单感知主题遍历（entries/items/submenu/ContextMenu）与 MenuBar 同值下发详见 `design/CR20261230004_MenuPanel_SubMenuTheme_Design.md` v1.6。
+
+
 | 元素 | 值 |
 |------|-----|
 | 菜单栏背景 | #3C3C3C |
@@ -331,8 +334,8 @@ KeyDown (keyEvent):
 | 菜单项hover背景 | #094771 |
 | 菜单项禁用文字 | #5A5A5A |
 | 分隔线颜色 | #454545 |
-| 子菜单箭头 | #CCCCCC |
-| 快捷键文字 | #858585 |
+| 子菜单箭头 | 派生：item 文本态色（arrowColor=itemColor） |
+| 快捷键文字 | 派生：mix(itemColor, bgColor, 0.425) |
 | **字体** | MapleMono_NF_CN_Regular（默认，可经 `setEnumProperty("font", ...)` 修改） |
 | **缺省字体大小** | 20px（运行时可通过 `MenuBar::setFontSize()` 修改） |
 

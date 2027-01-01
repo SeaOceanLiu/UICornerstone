@@ -1,0 +1,43 @@
+{
+  "components": {
+    "Leaf": {
+      "template": {
+        "type": "panel",
+        "children": [
+          {
+            "type": "button",
+            "id": "btn1",
+            "caption": "OK"
+          }
+        ]
+      }
+    }
+  },
+  "controls": [
+    {
+      "type": "panel",
+      "id": "root",
+      "children": [
+        {
+          "type": "label",
+          "id": "lab",
+          "caption": "missing rect label"
+        },
+        {
+          "type": "button",
+          "id": "btn",
+          "caption": "missing rect button"
+        },
+        {
+          "type": "Leaf",
+          "id": "leafWithRect",
+          "rect": { "x": 10, "y": 60, "w": 100, "h": 40 }
+        },
+        {
+          "type": "Leaf",
+          "id": "leafNoRect"
+        }
+      ]
+    }
+  ]
+}

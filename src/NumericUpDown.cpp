@@ -22,6 +22,10 @@ NumericUpDown::NumericUpDown(Control* parent, const SRect& rect,
     , m_arrowColor(ConstDef::NUMERICUPDOWN_ARROW_COLOR)
     , m_arrowHoverColor(ConstDef::NUMERICUPDOWN_ARROW_HOVER_COLOR)
     , m_arrowPressColor(ConstDef::NUMERICUPDOWN_ARROW_PRESS_COLOR)
+    , m_arrowBgColor(ConstDef::NUMERICUPDOWN_ARROW_BG)
+    , m_arrowBgHoverColor(ConstDef::NUMERICUPDOWN_ARROW_BG_HOVER)
+    , m_arrowBgPressColor(ConstDef::NUMERICUPDOWN_ARROW_BG_PRESS)
+    , m_arrowSeparatorColor(ConstDef::NUMERICUPDOWN_SEPARATOR_COLOR)
     , m_lastRect(), m_onValueChanged(nullptr)
 {
     m_ctlType = ControlType::NumericUpDown;
@@ -44,7 +48,11 @@ void NumericUpDown::create() {
 }
 
 void NumericUpDown::update() {
-    if (!getEnable()) return;   // enable 守卫（disabled 不响应按住加速）
+    if (!getEnable()) {   // enable 守卫（disabled 不响应按住加速，并清理瞬时态防残影）
+        m_btnUpPressed = m_btnDownPressed = false;
+        m_arrowUpHovered = m_arrowDownHovered = false;
+        return;
+    }
     EditBox::update();
     handleRepeat();
 }
@@ -62,17 +70,22 @@ void NumericUpDown::draw() {
     float cx = dr.right() - aw * 0.5f;
     float cy = dr.top + dr.height / 2.0f;
 
+    const bool disabled = !getEnable() || getState() == ControlState::Disabled;
+    const bool upPressed = !disabled && m_btnUpPressed;
+    const bool downPressed = !disabled && m_btnDownPressed;
+    const bool upHovered = !disabled && m_arrowUpHovered;
+    const bool downHovered = !disabled && m_arrowDownHovered;
+
     // Arrow area background (inset from edges to avoid covering focus ring)
-    SColor arrowBg = m_btnUpPressed || m_btnDownPressed
-        ? ConstDef::NUMERICUPDOWN_ARROW_BG_PRESS
-        : (m_arrowUpHovered || m_arrowDownHovered
-            ? ConstDef::NUMERICUPDOWN_ARROW_BG_HOVER
-            : ConstDef::NUMERICUPDOWN_ARROW_BG);
+    SColor arrowBg = disabled ? m_arrowBgColor
+        : ((upPressed || downPressed)
+            ? m_arrowBgPressColor
+            : ((upHovered || downHovered) ? m_arrowBgHoverColor : m_arrowBgColor));
     dev->setDrawColor(arrowBg);
     dev->fillRect({arrowLeft + 2, dr.top + 3, aw - 5, dr.height - 6});
 
     // Vertical separator
-    dev->setDrawColor(ConstDef::NUMERICUPDOWN_SEPARATOR_COLOR);
+    dev->setDrawColor(m_arrowSeparatorColor);
     dev->drawLine(arrowLeft, dr.top + 3, arrowLeft, dr.bottom() - 3);
 
     // Triangles with gap and horizontal separator
@@ -80,22 +93,14 @@ void NumericUpDown::draw() {
     float halfW = triH * ConstDef::NUMERICUPDOWN_TRIANGLE_WIDTH_RATIO;
     float gap = ConstDef::NUMERICUPDOWN_ARROW_GAP * sx;
 
-    SColor upCol = m_btnUpPressed
-        ? ConstDef::NUMERICUPDOWN_ARROW_PRESS_COLOR
-        : (m_arrowUpHovered
-            ? ConstDef::NUMERICUPDOWN_ARROW_HOVER_COLOR
-            : ConstDef::NUMERICUPDOWN_ARROW_COLOR);
+    SColor upCol = upPressed ? m_arrowPressColor : (upHovered ? m_arrowHoverColor : m_arrowColor);
     dev->drawTriangle(cx, cy - gap - triH, cx - halfW, cy - gap, cx + halfW, cy - gap, upCol);
 
-    SColor dnCol = m_btnDownPressed
-        ? ConstDef::NUMERICUPDOWN_ARROW_PRESS_COLOR
-        : (m_arrowDownHovered
-            ? ConstDef::NUMERICUPDOWN_ARROW_HOVER_COLOR
-            : ConstDef::NUMERICUPDOWN_ARROW_COLOR);
+    SColor dnCol = downPressed ? m_arrowPressColor : (downHovered ? m_arrowHoverColor : m_arrowColor);
     dev->drawTriangle(cx - halfW, cy + gap, cx + halfW, cy + gap, cx, cy + gap + triH, dnCol);
 
     // Horizontal separator between triangles
-    dev->setDrawColor(ConstDef::NUMERICUPDOWN_SEPARATOR_COLOR);
+    dev->setDrawColor(m_arrowSeparatorColor);
     dev->drawLine(arrowLeft + 4, cy, dr.right() - 4, cy);
 }
 
@@ -281,9 +286,13 @@ void NumericUpDown::setOnValueChanged(OnValueChangedHandler handler) { m_onValue
 // ── Property system overrides ──
 
 int NumericUpDown::setColorProperty(const char* prop, SColor color) {
-    if (strcmp(prop, PropertyNames::kArrow) == 0)        { m_arrowColor = color;      return 1; }
-    if (strcmp(prop, PropertyNames::kArrowHover) == 0)   { m_arrowHoverColor = color; return 1; }
-    if (strcmp(prop, PropertyNames::kArrowPressed) == 0) { m_arrowPressColor = color; return 1; }
+    if (strcmp(prop, PropertyNames::kArrow) == 0)           { m_arrowColor = color;          return 1; }
+    if (strcmp(prop, PropertyNames::kArrowHover) == 0)      { m_arrowHoverColor = color;     return 1; }
+    if (strcmp(prop, PropertyNames::kArrowPressed) == 0)    { m_arrowPressColor = color;     return 1; }
+    if (strcmp(prop, PropertyNames::kArrowBg) == 0)         { m_arrowBgColor = color;        return 1; }
+    if (strcmp(prop, PropertyNames::kArrowBgHover) == 0)    { m_arrowBgHoverColor = color;   return 1; }
+    if (strcmp(prop, PropertyNames::kArrowBgPressed) == 0)  { m_arrowBgPressColor = color;   return 1; }
+    if (strcmp(prop, PropertyNames::kArrowSeparator) == 0)  { m_arrowSeparatorColor = color; return 1; }
     return EditBox::setColorProperty(prop, color);
 }
 
@@ -312,9 +321,13 @@ int NumericUpDown::setStringProperty(const char* prop, const char* value) {
 }
 
 int NumericUpDown::getColorProperty(const char* prop, SColor& out) {
-    if (strcmp(prop, PropertyNames::kArrow) == 0)        { out = m_arrowColor;      return 1; }
-    if (strcmp(prop, PropertyNames::kArrowHover) == 0)   { out = m_arrowHoverColor; return 1; }
-    if (strcmp(prop, PropertyNames::kArrowPressed) == 0) { out = m_arrowPressColor; return 1; }
+    if (strcmp(prop, PropertyNames::kArrow) == 0)           { out = m_arrowColor;          return 1; }
+    if (strcmp(prop, PropertyNames::kArrowHover) == 0)      { out = m_arrowHoverColor;     return 1; }
+    if (strcmp(prop, PropertyNames::kArrowPressed) == 0)    { out = m_arrowPressColor;     return 1; }
+    if (strcmp(prop, PropertyNames::kArrowBg) == 0)         { out = m_arrowBgColor;        return 1; }
+    if (strcmp(prop, PropertyNames::kArrowBgHover) == 0)    { out = m_arrowBgHoverColor;   return 1; }
+    if (strcmp(prop, PropertyNames::kArrowBgPressed) == 0)  { out = m_arrowBgPressColor;   return 1; }
+    if (strcmp(prop, PropertyNames::kArrowSeparator) == 0)  { out = m_arrowSeparatorColor; return 1; }
     return EditBox::getColorProperty(prop, out);
 }
 
@@ -359,6 +372,7 @@ NumericUpDownBuilder& NumericUpDownBuilder::setPlaceholder(const string& p) { m_
 NumericUpDownBuilder& NumericUpDownBuilder::setReadOnly(bool ro) { m_ctl->m_readOnly = ro; return *this; }
 NumericUpDownBuilder& NumericUpDownBuilder::setButtonWidth(float w) { m_ctl->m_buttonWidth = w; m_ctl->m_margin.right = 4.0f + w; return *this; }
 NumericUpDownBuilder& NumericUpDownBuilder::setArrowColor(SColor n, SColor h, SColor p) { m_ctl->m_arrowColor = n; m_ctl->m_arrowHoverColor = h; m_ctl->m_arrowPressColor = p; return *this; }
+NumericUpDownBuilder& NumericUpDownBuilder::setArrowStyleColors(SColor bg, SColor bgHover, SColor bgPress, SColor separator) { m_ctl->m_arrowBgColor = bg; m_ctl->m_arrowBgHoverColor = bgHover; m_ctl->m_arrowBgPressColor = bgPress; m_ctl->m_arrowSeparatorColor = separator; return *this; }
 NumericUpDownBuilder& NumericUpDownBuilder::setBackgroundStateColor(StateColor sc) { m_ctl->setBackgroundStateColor(sc); return *this; }
 NumericUpDownBuilder& NumericUpDownBuilder::setBorderStateColor(StateColor sc) { m_ctl->setBorderStateColor(sc); return *this; }
 NumericUpDownBuilder& NumericUpDownBuilder::setTextStateColor(StateColor sc) { m_ctl->setTextStateColor(sc); return *this; }

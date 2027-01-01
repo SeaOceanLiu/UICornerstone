@@ -9,6 +9,7 @@
 
 class TextArea: public EditBox {
     friend class TextAreaBuilder;
+    friend struct TextAreaTestAccess;
 public:
     static constexpr int kDefaultTabWidth = 4;
     static constexpr int kMinTabWidth = 1;
@@ -30,6 +31,22 @@ protected:
     bool m_updatingScrollBar;
     bool m_lineHeightCustom;
     Font* m_lastFontForLineHeight;
+
+    // CR20261230002 D4 + CR20261231001：受管内建滚动条厚度状态与圆角内缩缓存
+    static constexpr float kDefaultScrollbarThickness = 16.0f;
+    static constexpr float kMinScrollbarThickness = 1.0f;
+    float m_scrollbarThicknessExplicit = kDefaultScrollbarThickness;
+    bool  m_scrollbarThicknessExplicitSet = false;
+    float m_scrollbarThicknessTheme = kDefaultScrollbarThickness;
+    bool  m_scrollbarThicknessThemeSet = false;
+    float m_lastInsetX = -1.0f;
+    float m_lastInsetY = -1.0f;
+    void applyScrollbarThickness(float v, bool fromTheme);
+    float getStoredScrollbarThickness() const;
+    float getEffectiveScrollbarThickness();
+    void computeCornerInsets(float& insetX, float& insetY);
+    void syncCornerScrollBarInsets();
+    void recomputeScrollBars();
 
     std::string m_lastTextForRebuild;
     // CR20261216001：缩放后的行缓存/滚动条合并刷新（每帧最多一次）与测试计数
@@ -86,8 +103,6 @@ public:
     bool isAutoScroll() const { return m_autoScroll; }
     void setLineHeight(int height);
     int getLineHeight() const { return m_lineHeight; }
-    void setScrollBarThickness(float thickness);
-    float getScrollBarThickness() const;
 
     void setOnTextChangedHandler(OnTextChangedHandler handler);
 
@@ -95,6 +110,7 @@ public:
     int setBoolProperty(const char* prop, int value) override;
     int setIntProperty(const char* prop, int value) override;
     int setFloatProperty(const char* prop, float value) override;
+    int getPtrProperty(const char* prop, void*& out) override;
     int getBoolProperty(const char* prop, int& out) override;
     int getIntProperty(const char* prop, int& out) override;
     int getFloatProperty(const char* prop, float& out) override;

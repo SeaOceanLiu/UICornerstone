@@ -18,6 +18,7 @@
 
 class ColorPicker : public Panel {
     friend class ColorPickerBuilder;
+    friend struct ColorPickerTestAccess;
 public:
     using OnColorChangedHandler = std::function<void(shared_ptr<ColorPicker>, const SColor& color)>;
     using OnExpressionChangedHandler = std::function<void(shared_ptr<ColorPicker>, const std::string& expr)>;   // P0-110
@@ -77,6 +78,14 @@ private:
     float  m_closedShadowBlur = 0.0f;
     FontName m_closedFontName = FontName::HarmonyOS_Sans_SC_Regular;   // 关闭态字体名（P0-26）
     SColor m_popupBGColor = ConstDef::COLORPICKER_POPUP_BG;
+    bool m_popupBGColorSet = false;
+    bool m_popupThemeApplied = false;
+    const void* m_popupThemeRuntime = nullptr;
+    uint32_t m_popupThemeGeneration = 0;
+    std::string m_popupThemeActiveMedia;
+    std::string m_popupThemeVariant;
+    void applyPopupTheme(bool force);
+    void syncDialogBGOverride();
 
     void createClosedStateControls();
     void recreateClosedState();
@@ -134,7 +143,7 @@ public:
     void setClosedFontSize(int size) { m_closedFontSize = size; recreateClosedState(); }
     void setClosedTextColor(SColor color) { m_closedTextColor = color; recreateClosedState(); }
     void setClosedFont(FontName font) { m_closedFontName = font; if (m_closedLabel) m_closedLabel->setFont(font); }
-    void setPopupBGColor(SColor color) { m_popupBGColor = color; if (m_dialog) m_dialog->setNormalStateBGColor(color); }
+    void setPopupBGColor(SColor color);
 
     // ── Property system overrides ──
     int setColorProperty(const char* prop, SColor color) override;

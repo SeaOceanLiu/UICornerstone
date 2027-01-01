@@ -3,6 +3,7 @@
 > 状态：**已实施**（2026-08-17，决策点 1/2/3/4/5/6 全部定稿，实施前复审修订 v5 已并入）· 与源码核对一致
 > 关联：[Menu_Design.md](Menu_Design.md)、[TreeView_Enhancement_Design.md](TreeView_Enhancement_Design.md)（同型增强，已实施，本文多处复用其结论）
 > 本文档由 Menu_Enhancement_Analysis.md 改写定稿；几何/行为以 `src/Menu.cpp` 实测为准。
+> **CR20261230004 实施同步说明（2027-01-01）**：新增 MenuPanel `getItemBackgroundColor()/getItemHoverBgColor()` 只读 getter；MenuPanel 递归属性传播/挂接继承/菜单感知主题遍历与 MenuItem 派生色见 `design/CR20261230004_MenuPanel_SubMenuTheme_Design.md` v1.6。
 
 ## 1. 需求概述
 

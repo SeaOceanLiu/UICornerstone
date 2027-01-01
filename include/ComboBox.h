@@ -55,6 +55,21 @@ private:
     shared_ptr<ComboBoxListPanel> m_listPanel;
     shared_ptr<ScrollBar> m_scrollBar;
 
+    // CR20261230002：受管内建滚动条厚度状态（无宿主顶层属性）
+    float m_scrollbarThicknessExplicit = ConstDef::SCROLLBAR_WIDTH;
+    bool  m_scrollbarThicknessExplicitSet = false;
+    float m_scrollbarThicknessTheme = ConstDef::SCROLLBAR_WIDTH;
+    bool  m_scrollbarThicknessThemeSet = false;
+    bool  m_popupThemeApplied = false;
+    const void* m_popupThemeRuntime = nullptr;
+    uint32_t m_popupThemeGeneration = 0;
+    std::string m_popupThemeActiveMedia;
+    std::string m_popupThemeVariant;
+    void applyScrollbarThickness(float v, bool fromTheme);
+    float getStoredScrollbarThickness() const;
+    float getEffectiveScrollbarThickness() const;
+    void applyPopupTheme(bool force);
+
     // ── 回调 ──
     OnSelectionChangedHandler m_onSelectionChanged;
 
@@ -99,7 +114,7 @@ public:
     Font* getItemFont() const { return m_font.get(); }
     int getItemFontSize() const { return m_fontSize; }
     bool hasScrollBar() const { return m_scrollBar && m_scrollBar->getVisible(); }
-    float getScrollBarWidth() const { return ConstDef::SCROLLBAR_WIDTH; }
+    float getScrollBarWidth() const { return getEffectiveScrollbarThickness(); }
 
 public:
     ComboBox(Control* parent, SRect rect,
@@ -180,6 +195,7 @@ public:
     shared_ptr<ComboBoxListPanel> getListPanel() { return m_listPanel; }
     shared_ptr<ScrollBar> getListScrollBar() { return m_scrollBar; }
     void openPopupForTest() { openPopup(); }
+    void closePopupForTest() { closePopup(DialogResult::Cancelled); }
 };
 
 

@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.5 CodeEditor - UICornerstone v1.3.0 用户手册</title>
+<title>4.5 CodeEditor - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/code-editor.html"></script>
 </head>
@@ -54,6 +54,11 @@
 </figure>
 <p class="note">列宽口径（CR20261227001）：按等宽显示列计列——EAW W/F 完整码点=2 列；组合/零宽（General_Category Mn/Me/Cf，含与 W/F 重叠的 7 个组合记号及 U+00AD）优先=0 列；ASCII（除 Tab）/歧义/半角/其余=1 列；非法/不完整 UTF-8 每字节 1 列；<code>\t</code> 按当前显示列推进到下一制表位。多码点 emoji/VS16 按码点列宽求和、不做字形簇合并（如 <code>❤\uFE0F</code>=1 列、<code>😀\u200D👍</code>=4 列，实际字形宽可能不同）；U+3000 等全角空白不纳入多行前导 ASCII 空白游程。</p>
 
+<figure>
+  <img src="../assets/controls/editor-corner-scrollbar.png" alt="TextArea 与 CodeEditor 圆角滚动条内缩对比（左 corner-radius=0，右 28/24；CR20261231001）" style="max-width:100%;border:1px solid #333;border-radius:8px;">
+  <figcaption>圆角滚动条内缩（CR20261231001 + CR20261230002 D4；布局 <code>layouts/cr_editor_corner_scrollbar.json</code>）：上排 TextArea 左 0 / 右 28，下排 CodeEditor 左 0 / 右 24；圆角外角区无滚动条像素，文本可用区仍按有效厚度预留。</figcaption>
+</figure>
+
 <h2>4.5.1 控件的创建</h2>
 
 <pre><code>// C++ 核心库（直接构造）
@@ -99,11 +104,11 @@ UICornerstone_SetInt(g_inst, ce, "tab-width", 4);
 <tr><td><code>font</code></td><td><code>kFont</code></td><td>FontSpec</td><td><code>maplemono-nf-cn-regular</code></td><td>默认等宽字体；主题 <code>code-editor</code> 类别缺省回退等宽字体/16</td></tr>
 <tr><td><code>font-size</code></td><td><code>kFontSize</code></td><td>Int / Float 别名</td><td>16</td><td>字号；<code>font.size</code> 兼容</td></tr>
 <tr><td><code>line-height</code></td><td><code>kLineHeight</code></td><td>Int</td><td>自动（初始约 20）</td><td>显式设置后固定；设计器集成可显式设 22 保持现有观感</td></tr>
-<tr><td><code>scrollbar-thickness</code></td><td><code>kJsonScrollBarThickness</code></td><td>Float</td><td>继承默认</td><td>滚动条粗细（gutter 不随水平滚动；水平滚动条位于文本视口底部）</td></tr>
 <tr><td><code>colors</code></td><td><code>colors-input</code></td><td>Object</td><td>背景 <code>#171B22</code>/文字 <code>#DCE5F2</code>/边框 <code>#3C4655</code></td><td>四态背景/文字/边框可覆盖默认暗色（normal/hover/pressed/disabled）</td></tr>
 <tr><td><code>scroll-x</code> / <code>scroll-y</code></td><td><code>kScrollX</code> / <code>kScrollY</code></td><td>Int</td><td>0</td><td>运行时滚动位置（逻辑 px）</td></tr>
 </table>
 <p class="note">声明式 <code>code-editor</code> 不包含 <code>placeholder</code>、<code>word-wrap</code>、<code>auto-scroll</code>、<code>alignment</code> 等 TextArea 键；schema 为 <code>additionalProperties:false</code>，这些键会校验失败。gutter 数值属性要求 &gt;= 0。枚举/常量对应见 <a href="../appendix/properties.html#7-3">7.3 枚举值速查</a>。</p>
+<div class="note"><b>内建滚动条（CR20261230002 D4 + CR20261231001）</b>：顶层 <code>scrollbar-thickness</code>/公开 <code>set/getScrollBarThickness</code> 已移除；使用内嵌 <code>"scroll-bar": {"thickness": 10}</code> / <code>"h-scroll-bar": {"track": ...}</code>（4 色）或 GetPtr <code>scroll-bar</code>/<code>h-scroll-bar</code> 直控；默认厚度 16，主题 <code>scroll-bar</code>/<code>scroll-bar.codeeditor-scrollbar</code> 生效，显式优先；旧键 strict 拒绝。圆角下竖向条在 <code>margin.top</code>~<code>rect.height - margin.bottom</code> 基线两端再按 <code>insetY</code> 内缩、横向条在 <code>margin.left + gutter</code>~<code>rect.width - margin.right</code> 基线两端再按 <code>insetX</code> 内缩；文本 viewport/gutter 裁剪仍按有效厚度预留；<code>corner-radius=0</code> 保持旧几何；圆角过大轨道长度≤0 时隐藏并重置偏移；文本视口/光标/选区/代码高亮逻辑不变。</div>
 
 <h3>4.5.2.1 样式定义与样式区间 API</h3>
 
@@ -187,7 +192,7 @@ UICornerstone_CodeEditorSetStyleSpans(g_inst, ce, NULL, 0);   // 清空 span</co
   "tab-indent": true,
   "tab-width": 4,
   "line-height": 22,
-  "scrollbar-thickness": 10,
+  "scroll-bar": { "thickness": 10 },
   "font-size": 16,
   "colors": { "background": "#171B22", "border": "#3C4655", "text": "#DCE5F2" },
   "events": { "onTextChanged": "onCodeChanged" }

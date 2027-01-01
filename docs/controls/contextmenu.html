@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4.8 ContextMenu（右键菜单） - UICornerstone v1.3.0 用户手册</title>
+<title>4.8 ContextMenu（右键菜单） - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="controls/contextmenu.html"></script>
 </head>
@@ -50,7 +50,7 @@ UICornerstone_ContextMenuShow(g_inst, m, 140, 160);
 <tr><td><code>onClick</code></td><td><code>kEventKeyClick</code></td><td>点击菜单项（回调后自动关闭）</td><td>无</td></tr>
 </table>
 
-<div class="note">菜单视觉由 MenuPanel 全权负责（圆角边框+阴影），ContextMenu 外层 Popup 不绘制自身背景/边框/矩形阴影；弹出位置自动视口钳制；点击子菜单区域不误判为外部点击。CR20261112001：MenuPanel/MenuBar 支持通用 <code>box-shadow</code> 与预烘焙柔光缓存；<b>通用 <code>box-shadow</code> 与 legacy <code>shadow-radius</code> 互斥</b>——声明任意 <code>box-shadow</code> 字段后完全走通用阴影，不再叠加/回退 legacy；<b>MenuItem 不单独支持 box-shadow</b>（逐项阴影不在 V1 范围），设置后静默保留但不绘制。CR20261116002：ContextMenu 外层 Popup 的 <code>box-shadow</code>（含 hover/pressed/disabled 状态键）也不绘制，设置时一次性诊断；菜单视觉的普通阴影请配置 MenuPanel/MenuBar。</div>
+<div class="note">菜单视觉由 MenuPanel 全权负责（圆角边框+阴影），ContextMenu 外层 Popup 不绘制自身背景/边框/矩形阴影；弹出位置自动视口钳制；点击子菜单区域不误判为外部点击。CR20261112001：MenuPanel/MenuBar 支持通用 <code>box-shadow</code> 与预烘焙柔光缓存；<b>通用 <code>box-shadow</code> 与 legacy <code>shadow-radius</code> 互斥</b>——声明任意 <code>box-shadow</code> 字段后完全走通用阴影，不再叠加/回退 legacy；<b>MenuItem 不单独支持 box-shadow</b>（逐项阴影不在 V1 范围），设置后静默保留但不绘制。CR20261116002：ContextMenu 外层 Popup 的 <code>box-shadow</code>（含 hover/pressed/disabled 状态键）也不绘制，设置时一次性诊断；菜单视觉的普通阴影请配置 MenuPanel/MenuBar。CR20261230004：控件级 <code>contextMenu</code> 经主题遍历覆盖（隐藏期已主题化）；C++ 直接构造/未挂池的 ContextMenu 在 <code>show()</code> 内固定按“<code>Popup::open()</code> → <code>applyThemeIfStale()</code>（缓存戳 runtime+generation+activeMedia+variant）→ <code>applyChromeSuppression()</code> → 二次 <code>recalculateSize()</code>”执行，首次/隐藏期切主题后打开即按当前主题绘制且无 Popup 双框线；打开态切主题时覆盖既有虚接口 <code>setTransparent/setBorderVisible/setShowFocusRing</code> 并在 <code>setBoolProperty</code> 拦截 <code>transparent/border-visible/show-focus-ring</code>，外层恒保持 <code>transparent=true</code>/<code>border-visible=false</code>/<code>show-focus-ring=false</code>，仅 MenuPanel 内容按 <code>menu-panel</code> 规则更新。</div>
 
 <h2>4.8.3.1 外框尺寸与位置（CR20261112002 / CR20261113001）</h2>
 <p>ContextMenu 内部维护不变量：<b>items 非空时，外框宽高 = MenuPanel 内容尺寸</b>。增删 item、separator、字体/行高/缩放变化后自动同步，<b>只改 w/h，x/y 永远保持</b>；不触发 show/焦点/watcher。</p>

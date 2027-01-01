@@ -59,6 +59,19 @@ CodeEditor::CodeEditor(Control* parent, SRect rect, float xScale, float yScale)
     : TextArea(parent, rect, xScale, yScale)
 {
     m_ctlType = ControlType::CodeEditor;
+    {
+        auto swapBarClass = [](const shared_ptr<ScrollBar>& bar) {
+            if (!bar) return;
+            auto classes = bar->getThemeClasses();
+            bool changed = false;
+            for (auto& cls : classes) {
+                if (cls == ScrollBarThemeClass::kTextArea) { cls = ScrollBarThemeClass::kCodeEditor; changed = true; }
+            }
+            if (changed) bar->setThemeClasses(classes);
+        };
+        swapBarClass(m_vScrollBar);
+        swapBarClass(m_hScrollBar);
+    }
     m_fontName = FontName::MapleMono_NF_CN_Regular;
     m_fontSize = 16;
     m_lineHeight = kDefaultLineHeight;
@@ -121,6 +134,7 @@ void CodeEditor::create(void) {
     m_ceFontLayoutDirty = true;
     InputBackend* ib = getInputBackend();
     if (ib) ib->startTextInput();
+    applyEmbeddedConfigs();   // CR20261230002：create 后回放内嵌滚动条部件
 }
 
 // ============================================================
@@ -1307,6 +1321,7 @@ void CodeEditor::update(void) {
         (getFont() != nullptr && getFont() != m_lastFontForLineHeight)) {
         ceFlushLayoutDirty();
     }
+    syncCornerScrollBarInsets();
     ControlImpl::update();
 }
 
@@ -1515,22 +1530,88 @@ void CodeEditor::ceHitTestText(float mouseX, float mouseY, int& outLine, int& ou
     outByteInLine = col;
 }
 
-void CodeEditor::updateVScrollBar() {
-    if (!m_vScrollBar) return;
+void CodeEditor::ceRecomputeScrollBars() {
+    if (!m_vScrollBar || !m_hScrollBar) return;
     const SRect rect = getRect();
-    if (rect.height <= 0.0f) return;
+    if (rect.width <= 0.0f || rect.height <= 0.0f) return;
+
+    const float sb = getEffectiveScrollbarThickness();
+    m_vScrollBar->setThickness(sb);
+    m_hScrollBar->setThickness(sb);
+    float insetX = 0.0f, insetY = 0.0f;
+    computeCornerInsets(insetX, insetY);
+    m_lastInsetX = insetX;
+    m_lastInsetY = insetY;
+
     const Margin margin = getMargin();
-    const float vThickness = m_vScrollBar->getThickness();
-    const float hThickness = m_hScrollBar ? m_hScrollBar->getThickness() : kDefaultScrollBarThickness;
-    const bool hVisible = m_hScrollBar && m_hScrollBar->getVisible();
-    float availableHeight = rect.height - margin.top - margin.bottom;
-    if (hVisible) availableHeight -= hThickness;
-    if (availableHeight < 0.0f) availableHeight = 0.0f;
+    const float gutterLogical = m_showLineNumbers ? m_ceEffectiveGutterWidth : 0.0f;
     const float totalHeight = static_cast<float>(m_ceLineCount) * static_cast<float>(m_lineHeight);
-    const bool wasVisible = m_vScrollBar->getVisible();
-    if (availableHeight > 0.0f && totalHeight > availableHeight) {
+    const int maxLineWidth = ceGetMaxMeasuredWidth();
+    m_ceLastHScrollMaxWidth = maxLineWidth;
+    const float cursorWidth = kCursorWidthLogical;
+
+    auto availableHeightFor = [&](bool hVis) {
+        float ah = rect.height - margin.top - margin.bottom - (hVis ? sb : 0.0f);
+        if (ah < 0.0f) ah = 0.0f;
+        return ah;
+    };
+    auto needV = [&](bool hVis) {
+        const float ah = availableHeightFor(hVis);
+        return ah > 0.0f && totalHeight > ah;
+    };
+    auto availableWidthFor = [&](bool vVis) {
+        float aw = rect.width - margin.left - margin.right - gutterLogical - (vVis ? sb : 0.0f);
+        if (aw < 0.0f) aw = 0.0f;
+        return aw;
+    };
+    auto needH = [&](bool vVis) {
+        const float aw = availableWidthFor(vVis);
+        return aw > 0.0f && (static_cast<float>(maxLineWidth) + cursorWidth > aw);
+    };
+    auto vRectFor = [&](bool hVis) {
+        const float vLeft = rect.width - margin.right - sb;
+        const float baseTop = margin.top;
+        const float baseBottom = rect.height - margin.bottom - (hVis ? sb : 0.0f);
+        const float top = std::max(baseTop, insetY);
+        const float bottom = std::min(baseBottom, rect.height - insetY);
+        const float h = std::max(0.0f, bottom - top);
+        return SRect(vLeft, top, sb, h);
+    };
+    auto hRectFor = [&](bool vVis) {
+        const float baseLeft = margin.left + gutterLogical;
+        const float baseRight = rect.width - margin.right - (vVis ? sb : 0.0f);
+        const float left = std::max(baseLeft, insetX);
+        const float right = std::min(baseRight, rect.width - insetX);
+        const float w = std::max(0.0f, right - left);
+        const float hTop = rect.height - margin.bottom - sb;
+        return SRect(left, hTop, w, sb);
+    };
+
+    bool vVis = m_vScrollBar->getVisible();
+    bool hVis = m_hScrollBar->getVisible();
+    for (int i = 0; i < 4; ++i) {
+        const bool nv = needV(hVis);
+        const bool nh = needH(nv);
+        if (nv == vVis && nh == hVis) break;
+        vVis = nv;
+        hVis = nh;
+    }
+    bool vCornerHidden = false;
+    bool hCornerHidden = false;
+    if (vVis && vRectFor(hVis).height <= 0.0f) { vVis = false; vCornerHidden = true; }
+    if (hVis && hRectFor(vVis).width <= 0.0f) { hVis = false; hCornerHidden = true; }
+    if (vCornerHidden) {
+        hVis = needH(false) && hRectFor(false).width > 0.0f;
+    }
+    if (hCornerHidden && !vCornerHidden) {
+        vVis = needV(false) && vRectFor(false).height > 0.0f;
+    }
+
+    if (vVis) {
+        const float availableHeight = availableHeightFor(hVis);
         const float maxScroll = totalHeight - availableHeight;
-        if (static_cast<float>(m_scrollY) > maxScroll) m_scrollY = static_cast<int>(std::floor(maxScroll));
+        if (static_cast<float>(m_scrollY) > maxScroll)
+            m_scrollY = static_cast<int>(std::floor(maxScroll));
         if (m_scrollY < 0) m_scrollY = 0;
         m_vScrollBar->setVisible(true);
         m_vScrollBar->setRange(0.0f, maxScroll);
@@ -1542,39 +1623,17 @@ void CodeEditor::updateVScrollBar() {
         m_vScrollBar->setVisible(false);
         m_scrollY = 0;
     }
-    const float vLeft = rect.width - margin.right - vThickness;
-    const float vHeight = std::max(0.0f, rect.height - margin.top - margin.bottom - (hVisible ? hThickness : 0.0f));
-    m_vScrollBar->setRect(SRect(vLeft, margin.top, vThickness, vHeight));
 
-    if (wasVisible != m_vScrollBar->getVisible() && m_hScrollBar) {
-        updateHScrollBar();
-    }
-}
-
-void CodeEditor::updateHScrollBar() {
-    if (!m_hScrollBar) return;
-    const SRect rect = getRect();
-    if (rect.width <= 0.0f) return;
-    const Margin margin = getMargin();
-    const float gutterLogical = m_showLineNumbers ? m_ceEffectiveGutterWidth : 0.0f;
-    const bool vVisible = m_vScrollBar && m_vScrollBar->getVisible();
-    const float vThickness = m_vScrollBar ? m_vScrollBar->getThickness() : kDefaultScrollBarThickness;
-    float availableWidth = rect.width - margin.left - margin.right - gutterLogical - (vVisible ? vThickness : 0.0f);
-    if (availableWidth < 0.0f) availableWidth = 0.0f;
-    const int maxLineWidth = ceGetMaxMeasuredWidth();
-    m_ceLastHScrollMaxWidth = maxLineWidth;
-    const float cursorWidth = kCursorWidthLogical;
-    const bool needScrollBar = availableWidth > 0.0f &&
-        (static_cast<float>(maxLineWidth) + cursorWidth > availableWidth);
-    const bool wasVisible = m_hScrollBar->getVisible();
-    if (needScrollBar) {
+    if (hVis) {
+        const float availableWidth = availableWidthFor(vVis);
         float range = static_cast<float>(maxLineWidth) + cursorWidth - availableWidth;
         if (range < 0.0f) range = 0.0f;
+        if (static_cast<float>(m_scrollX) > range)
+            m_scrollX = static_cast<int>(std::floor(range));
+        if (m_scrollX < 0) m_scrollX = 0;
         m_hScrollBar->setVisible(true);
         m_hScrollBar->setRange(0.0f, range);
         m_hScrollBar->setPageSize(availableWidth);
-        if (static_cast<float>(m_scrollX) > range) m_scrollX = static_cast<int>(std::floor(range));
-        if (m_scrollX < 0) m_scrollX = 0;
         m_updatingScrollBar = true;
         m_hScrollBar->setValue(static_cast<float>(m_scrollX));
         m_updatingScrollBar = false;
@@ -1582,13 +1641,17 @@ void CodeEditor::updateHScrollBar() {
         m_hScrollBar->setVisible(false);
         m_scrollX = 0;
     }
-    const float hThickness = m_hScrollBar->getThickness();
-    const float hLeft = margin.left + gutterLogical;
-    const float hTop = rect.height - margin.bottom - hThickness;
-    m_hScrollBar->setRect(SRect(hLeft, hTop, availableWidth, hThickness));
-    if (wasVisible != m_hScrollBar->getVisible() && m_vScrollBar) {
-        updateVScrollBar();
-    }
+
+    m_vScrollBar->setRect(vRectFor(hVis));
+    m_hScrollBar->setRect(hRectFor(vVis));
+}
+
+void CodeEditor::updateVScrollBar() {
+    ceRecomputeScrollBars();
+}
+
+void CodeEditor::updateHScrollBar() {
+    ceRecomputeScrollBars();
 }
 
 void CodeEditor::ensureCursorVisible() {
@@ -1801,6 +1864,7 @@ void CodeEditor::ceDrawCursor(const CeViewport& vp, int startLine, int endLine) 
 void CodeEditor::draw(void) {
     if (!m_visible) return;
     ceFlushLayoutDirty();
+    syncCornerScrollBarInsets();
     ControlImpl::beforeDraw();
     RenderDevice* rd = getRenderDevice();
     if (!rd) return;
@@ -2299,9 +2363,13 @@ int CodeEditor::setFloatProperty(const char* prop, float value) {
         setLineHeight(static_cast<int>(std::lround(d)));
         return 1;
     }
-    if (strcmp(prop, PropertyNames::kJsonScrollBarThickness) == 0) {
-        setScrollBarThickness(value);
-        return 1;
+    if (strcmp(prop, PropertyNames::kCornerRadius) == 0) {
+        const int ok = EditBox::setFloatProperty(prop, value);
+        if (ok) {
+            updateVScrollBar();
+            updateHScrollBar();
+        }
+        return ok;
     }
     return EditBox::setFloatProperty(prop, value);
 }
@@ -2313,7 +2381,6 @@ int CodeEditor::getFloatProperty(const char* prop, float& out) {
     if (strcmp(prop, PropertyNames::kGutterPadding) == 0) { out = m_gutterPadding; return 1; }
     if (strcmp(prop, PropertyNames::kGutterBorderWidth) == 0) { out = m_gutterBorderWidth; return 1; }
     if (strcmp(prop, PropertyNames::kLineHeight) == 0) { out = static_cast<float>(m_lineHeight); return 1; }
-    if (strcmp(prop, PropertyNames::kJsonScrollBarThickness) == 0) { out = getScrollBarThickness(); return 1; }
     return EditBox::getFloatProperty(prop, out);
 }
 

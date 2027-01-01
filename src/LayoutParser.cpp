@@ -1,5 +1,6 @@
 ﻿// 由AI(DeepSeek V4 Flash)生成，可能不完整或有错误，请自行检查和修改
 #include "LayoutParser.h"
+#include "StrictColor.h"
 #include "ThemeStyle.h"
 #include "ComponentPackageStore.h"
 #include "ComponentValidation.h"
@@ -447,7 +448,7 @@ shared_ptr<Control> LayoutParser::parseSlotControl(const json& slotJson, const s
     return ctl;
 }
 
-shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, int index) {
+shared_ptr<Control> LayoutParser::parseControl(const json& jIn, Control* parent, int index) {
     struct DepthGuard {
         int& d;
         explicit DepthGuard(int& v) : d(v) { ++d; }
@@ -464,13 +465,38 @@ shared_ptr<Control> LayoutParser::parseControl(const json& j, Control* parent, i
     string indexPath = "controls[" + to_string(index) + "]";
     pushJsonPath(indexPath);
 
-    if (!j.contains(PropertyNames::kJsonType) || !j[PropertyNames::kJsonType].is_string()) {
+    if (!jIn.contains(PropertyNames::kJsonType) || !jIn[PropertyNames::kJsonType].is_string()) {
         logError("'type' field is required");
         popJsonPath();
         return nullptr;
     }
 
-    string type = j[PropertyNames::kJsonType].get<string>();
+    string type = jIn[PropertyNames::kJsonType].get<string>();
+
+    // CR20270101001：23 个内建解析器直接读取 j[rect]；缺 rect 键在 nlohmann const
+    // operator[] 下属未定义行为（Debug 断言/Release 偶发访问冲突）。按 schema
+    // $defs/rect 约定（可整体缺省，缺省全 0）在内建分派入口补全；4 类自带缺省行为
+    // 的解析器（menu-bar/context-menu/splitter/tree-view）与组件实例分派保持原语义。
+    json normalized;
+    const json* parseInput = &jIn;
+    const bool isReservedBuiltin = ui_component_validation::isReservedControlType(type);
+    const bool hasOwnRectDefault =
+        type == PropertyNames::kControlTypeMenuBar ||
+        type == PropertyNames::kControlTypeContextMenu ||
+        type == PropertyNames::kControlTypeSplitter ||
+        type == PropertyNames::kControlTypeTreeView;
+    if (isReservedBuiltin && !hasOwnRectDefault && jIn.is_object() &&
+        !jIn.contains(PropertyNames::kJsonRect)) {
+        normalized = jIn;
+        normalized[PropertyNames::kJsonRect] = {
+            { PropertyNames::kJsonX, 0 }, { PropertyNames::kJsonY, 0 },
+            { PropertyNames::kJsonW, 0 }, { PropertyNames::kJsonH, 0 }
+        };
+        parseInput = &normalized;
+        logWarn("control type \"" + type +
+                "\" missing 'rect', defaulting to {x:0, y:0, w:0, h:0}");
+    }
+    const json& j = *parseInput;
 
     shared_ptr<Control> result = nullptr;
     if (type == PropertyNames::kControlTypeLabel) {
@@ -1103,7 +1129,10 @@ shared_ptr<Control> LayoutParser::parseListView(const json& j, Control* parent) 
     if (j.contains(PropertyNames::kId) && j[PropertyNames::kId].is_string())
         m_controlsById[j[PropertyNames::kId].get<std::string>()] = lv;
 
+    registerEmbeddedParts(lv.get(), j, ControlType::ListView,
+        { PropertyNames::kScrollBarProp, PropertyNames::kHScrollBarProp });
     lv->create();
+    if (UIContext* ctx = lv->getContext()) ctx->applyEmbeddedConfigs(lv.get());
     return lv;
 }
 
@@ -1751,7 +1780,9 @@ shared_ptr<ComboBox> LayoutParser::parseComboBox(const json& j, Control* parent)
         m_controlsById[j[PropertyNames::kId].get<string>()] = combo;
     }
 
+    registerEmbeddedParts(combo.get(), j, ControlType::ComboBox, { PropertyNames::kListScrollBar });
     combo->create();
+    if (UIContext* ctx = combo->getContext()) ctx->applyEmbeddedConfigs(combo.get());
     return combo;
 }
 
@@ -2104,8 +2135,13 @@ shared_ptr<ColorPicker> LayoutParser::parseColorPicker(const json& j, Control* p
     if (j.contains(PropertyNames::kJsonClosedTextColor))
         cp->setClosedTextColor(parseColor(j[PropertyNames::kJsonClosedTextColor]));
 
-    if (j.contains(PropertyNames::kJsonPopupBGColor))
-        cp->setPopupBGColor(parseColor(j[PropertyNames::kJsonPopupBGColor]));
+    if (j.contains(PropertyNames::kJsonPopupBGColor)) {
+        SColor c;
+        if (StrictColor::parseJson(j[PropertyNames::kJsonPopupBGColor], c))
+            cp->setColorProperty(PropertyNames::kPopupBG, c);
+        else
+            logWarn("color-picker: invalid popup-bg color, ignored");
+    }
 
     if (j.contains(PropertyNames::kAllowExpression) && j[PropertyNames::kAllowExpression].is_boolean())   // P0-110
         cp->setBoolProperty(PropertyNames::kAllowExpression, j[PropertyNames::kAllowExpression].get<bool>() ? 1 : 0);
@@ -2474,10 +2510,6 @@ shared_ptr<TextArea> LayoutParser::parseTextArea(const json& j, Control* parent)
         textArea->setLineHeight(j[PropertyNames::kLineHeight].get<int>());
     }
 
-    if (j.contains(PropertyNames::kJsonScrollBarThickness) && j[PropertyNames::kJsonScrollBarThickness].is_number()) {
-        textArea->setScrollBarThickness(j[PropertyNames::kJsonScrollBarThickness].get<float>());
-    }
-
     if (j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object()) {
         pushJsonPath(PropertyNames::kFont);
         const json& font = j[PropertyNames::kFont];
@@ -2505,7 +2537,10 @@ shared_ptr<TextArea> LayoutParser::parseTextArea(const json& j, Control* parent)
         m_controlsById[j[PropertyNames::kId].get<string>()] = textArea;
     }
 
+    registerEmbeddedParts(textArea.get(), j, ControlType::TextArea,
+        { PropertyNames::kScrollBarProp, PropertyNames::kHScrollBarProp });
     textArea->create();
+    if (UIContext* ctx = textArea->getContext()) ctx->applyEmbeddedConfigs(textArea.get());
     return textArea;
 }
 
@@ -2548,10 +2583,6 @@ shared_ptr<CodeEditor> LayoutParser::parseCodeEditor(const json& j, Control* par
     if (j.contains(PropertyNames::kLineHeight) && j[PropertyNames::kLineHeight].is_number()) {
         const double lh = j[PropertyNames::kLineHeight].get<double>();
         if (lh >= 1.0 && lh <= 100000.0) editor->setLineHeight(static_cast<int>(std::lround(lh)));
-    }
-
-    if (j.contains(PropertyNames::kJsonScrollBarThickness) && j[PropertyNames::kJsonScrollBarThickness].is_number()) {
-        editor->setScrollBarThickness(j[PropertyNames::kJsonScrollBarThickness].get<float>());
     }
 
     if (j.contains(PropertyNames::kFont) && j[PropertyNames::kFont].is_object()) {
@@ -2601,7 +2632,10 @@ shared_ptr<CodeEditor> LayoutParser::parseCodeEditor(const json& j, Control* par
         m_controlsById[j[PropertyNames::kId].get<string>()] = editor;
     }
 
+    registerEmbeddedParts(editor.get(), j, ControlType::CodeEditor,
+        { PropertyNames::kScrollBarProp, PropertyNames::kHScrollBarProp });
     editor->create();
+    if (UIContext* ctx = editor->getContext()) ctx->applyEmbeddedConfigs(editor.get());
     return editor;
 }
 
@@ -3047,6 +3081,22 @@ shared_ptr<NumericUpDown> LayoutParser::parseNumericUpDown(const json& j, Contro
     if (j.contains(PropertyNames::kButtonWidth))
         nud->setButtonWidth(j[PropertyNames::kButtonWidth].get<float>());
 
+    {
+        const char* colorKeys[] = {
+            PropertyNames::kArrow, PropertyNames::kArrowHover, PropertyNames::kArrowPressed,
+            PropertyNames::kArrowBg, PropertyNames::kArrowBgHover,
+            PropertyNames::kArrowBgPressed, PropertyNames::kArrowSeparator
+        };
+        for (const char* key : colorKeys) {
+            if (!j.contains(key)) continue;
+            SColor c;
+            if (StrictColor::parseJson(j[key], c))
+                nud->setColorProperty(key, c);
+            else
+                logWarn(string("numeric-up-down: invalid color for ") + key + ", ignored");
+        }
+    }
+
     parseEvents(nud, j);
 
     if (j.contains(PropertyNames::kId) && j[PropertyNames::kId].is_string())
@@ -3307,7 +3357,10 @@ shared_ptr<TreeView> LayoutParser::parseTreeView(const json& j, Control* parent)
     if (j.contains(PropertyNames::kId) && j[PropertyNames::kId].is_string())
         m_controlsById[j[PropertyNames::kId].get<string>()] = tv;
 
+    registerEmbeddedParts(tv.get(), j, ControlType::TreeView,
+        { PropertyNames::kScrollBarProp, PropertyNames::kHScrollBarProp });
     tv->create();
+    if (UIContext* ctx = tv->getContext()) ctx->applyEmbeddedConfigs(tv.get());
     return tv;
 }
 
@@ -3702,7 +3755,7 @@ static void applyBoxShadowJson(const shared_ptr<ControlImpl>& ctl, const json& s
         (st == 0 ? PropertyNames::kBoxShadowSpreadHover : st == 1 ? PropertyNames::kBoxShadowSpreadPressed : PropertyNames::kBoxShadowSpreadDisabled);
 
     if (sh.contains(PropertyNames::kColor) && sh[PropertyNames::kColor].is_string()) {
-        SColor c; if (SColor::fromHex(sh[PropertyNames::kColor].get<string>(), c)) ctl->setColorProperty(colorKey, c);
+        SColor c; if (StrictColor::parseString(sh[PropertyNames::kColor].get<string>(), c)) ctl->setColorProperty(colorKey, c);
     }
     if (sh.contains(PropertyNames::kBoxShadowOffsetXKey)) ctl->setFloatProperty(offXKey, sh[PropertyNames::kBoxShadowOffsetXKey].get<float>());
     if (sh.contains(PropertyNames::kBoxShadowOffsetYKey)) ctl->setFloatProperty(offYKey, sh[PropertyNames::kBoxShadowOffsetYKey].get<float>());
@@ -3712,6 +3765,15 @@ static void applyBoxShadowJson(const shared_ptr<ControlImpl>& ctl, const json& s
 
 void LayoutParser::parseCommonProperties(shared_ptr<ControlImpl> ctrl, const json& j) {
     if (!ctrl) return;
+
+    // CR20261230002：旧宿主 scrollbar-thickness 已移除；运行期忽略并仅提示一次
+    if (j.contains("scrollbar-thickness")) {
+        static bool warnedRemovedScrollbarThickness = false;
+        if (!warnedRemovedScrollbarThickness) {
+            warnedRemovedScrollbarThickness = true;
+            logWarn("scrollbar-thickness has been removed; use embedded scroll-bar.thickness (or GetPtr SetFloat(\"thickness\"))");
+        }
+    }
 
     if (j.contains(PropertyNames::kId) && j[PropertyNames::kId].is_string())
         ctrl->setJsonId(j[PropertyNames::kId].get<string>());
@@ -3795,7 +3857,7 @@ void LayoutParser::parseCommonProperties(shared_ptr<ControlImpl> ctrl, const jso
         }
     }
     if (j.contains(PropertyNames::kCornerRadius) && j[PropertyNames::kCornerRadius].is_number())
-        ctrl->setCornerRadius(j[PropertyNames::kCornerRadius].get<float>());
+        ctrl->setFloatProperty(PropertyNames::kCornerRadius, j[PropertyNames::kCornerRadius].get<float>());
     if (j.contains("box-shadow") && j["box-shadow"].is_object()) {
         const json& sh = j["box-shadow"];
         applyBoxShadowJson(ctrl, sh, -1);
@@ -4563,8 +4625,17 @@ SRect LayoutParser::parseRect(const json& j) {
         if (v.is_string()) {
             string s = v.get<string>();
             if (s.size() > 1 && s.back() == '%') {
-                isPct = true;
-                pct = stof(s.substr(0, s.size() - 1));
+                // CR20270101001：非法/非有限百分比不再抛未捕获异常，诊断后默认 0
+                try {
+                    const float val = std::stof(s.substr(0, s.size() - 1));
+                    if (std::isfinite(val)) {
+                        isPct = true;
+                        pct = val;
+                        return;
+                    }
+                } catch (const std::exception&) {
+                }
+                logWarn("invalid rect percentage \"" + s + "\", defaulting to 0");
                 return;
             }
         }
@@ -4614,41 +4685,13 @@ Margin LayoutParser::parseMargin(const json& j) {
 }
 
 SColor LayoutParser::parseColor(const json& j) {
-    if (j.is_string()) {
-        string hex = j.get<string>();
-        if (hex.empty() || hex[0] != '#') {
-            logWarn("invalid color format \"" + hex + "\", using default white");
-            return SColor(255, 255, 255, 255);
-        }
-        hex = hex.substr(1);
-
-        if (hex.length() == 3) {
-            uint8_t r = (uint8_t)stoi(string(2, hex[0]), nullptr, 16);
-            uint8_t g = (uint8_t)stoi(string(2, hex[1]), nullptr, 16);
-            uint8_t b = (uint8_t)stoi(string(2, hex[2]), nullptr, 16);
-            return SColor(r, g, b, 255);
-        } else if (hex.length() == 6) {
-            uint8_t r = (uint8_t)stoi(hex.substr(0, 2), nullptr, 16);
-            uint8_t g = (uint8_t)stoi(hex.substr(2, 2), nullptr, 16);
-            uint8_t b = (uint8_t)stoi(hex.substr(4, 2), nullptr, 16);
-            return SColor(r, g, b, 255);
-        } else if (hex.length() == 8) {
-            uint8_t r = (uint8_t)stoi(hex.substr(0, 2), nullptr, 16);
-            uint8_t g = (uint8_t)stoi(hex.substr(2, 2), nullptr, 16);
-            uint8_t b = (uint8_t)stoi(hex.substr(4, 2), nullptr, 16);
-            uint8_t a = (uint8_t)stoi(hex.substr(6, 2), nullptr, 16);
-            return SColor(r, g, b, a);
-        } else {
-            logWarn("invalid hex color length \"" + hex + "\", using default white");
-        }
-    } else if (j.is_object()) {
-        uint8_t r = (uint8_t)j.value(PropertyNames::kChannelR, 255);
-        uint8_t g = (uint8_t)j.value(PropertyNames::kChannelG, 255);
-        uint8_t b = (uint8_t)j.value(PropertyNames::kChannelB, 255);
-        uint8_t a = (uint8_t)j.value(PropertyNames::kChannelA, 255);
-        return SColor(r, g, b, a);
-    }
-
+    // CR20261230001：统一严格颜色解析（#RGB/#RRGGBB/#RRGGBBAA/{r,g,b,a}；拒绝 #RGBA/非法分量）
+    SColor out;
+    if (StrictColor::parseJson(j, out)) return out;
+    if (j.is_string())
+        logWarn("invalid color format \"" + j.get<string>() + "\", using default white");
+    else
+        logWarn("invalid color value, using default white");
     return SColor(255, 255, 255, 255);
 }
 

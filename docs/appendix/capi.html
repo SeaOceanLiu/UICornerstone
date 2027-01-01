@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="../assets/UICornerstone_Logo.svg">
 <link rel="icon" type="image/png" sizes="256x256" href="../assets/UICornerstone_Logo_256.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>8 C ABI 速查表 - UICornerstone v1.3.0 用户手册</title>
+<title>8 C ABI 速查表 - UICornerstone v1.4.0 用户手册</title>
 <link rel="stylesheet" href="../css/style.css">
 <script id="nav-data" src="../assets/nav.js" data-prefix="../" data-current="appendix/capi.html"></script>
 </head>
@@ -16,6 +16,8 @@
 <h1>8 C ABI 速查表</h1>
 
 <p>头文件：<code>include/UICornerstoneAPI.h</code>。所有函数线程安全要求：UI 调用在主线程。</p>
+<div class="note"><b>CR20261230001~31001 补充</b>：NumericUpDown 7 个显式颜色键（<code>arrow</code>/<code>arrow-hover</code>/<code>arrow-pressed</code>/<code>arrow-bg</code>/<code>arrow-bg-hover</code>/<code>arrow-bg-pressed</code>/<code>arrow-separator</code>）经通用 <code>SetColor/GetColor</code> 读写；五宿主内建滚动条 <code>UICornerstone_GetPtr</code> 键 <code>scroll-bar</code>/<code>h-scroll-bar</code>/<code>list-scroll-bar</code>，对其调用 <code>UICornerstone_SetFloat(bar,"thickness",v)</code>/<code>SetColor</code> 控制受管厚度与 4 色；<code>scrollbar-thickness</code> 顶层/部件旧键已移除并在 strict 校验拒绝提示迁移；ColorPicker <code>popup-bg</code> 支持字符串与对象颜色。</div>
+
 
 <h2>8.1 实例管理</h2>
 

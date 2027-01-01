@@ -1,0 +1,66 @@
+{
+  "controls": [
+    {
+      "type": "tree-view",
+      "id": "tvBad",
+      "rect": {
+        "x": 10,
+        "y": 10,
+        "w": 180,
+        "h": 100
+      },
+      "items": [],
+      "scroll-bar": {
+        "thickness": 0,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        },
+        "orientation": "vertical",
+        "value": 1
+      }
+    },
+    {
+      "type": "list-view",
+      "id": "lvBad",
+      "rect": {
+        "x": 200,
+        "y": 10,
+        "w": 180,
+        "h": 100
+      },
+      "columns": [],
+      "rows": [],
+      "scroll-bar": {
+        "thickness": "8"
+      }
+    },
+    {
+      "type": "text-area",
+      "id": "taBad",
+      "rect": {
+        "x": 10,
+        "y": 120,
+        "w": 180,
+        "h": 100
+      },
+      "scroll-bar": {
+        "thickness": 12,
+        "track": "#ZZZZZZ",
+        "thumb": {
+          "a": 1,
+          "b": 2
+        },
+        "thumb-hover": "#0F08",
+        "thumb-pressed": {
+          "r": 1,
+          "g": 2,
+          "b": 3,
+          "a": 300
+        }
+      }
+    }
+  ]
+}

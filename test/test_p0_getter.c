@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
+extern UIBackendCallbacks* GetUIBackendCallbacks(void);
+
 #ifdef _MSC_VER
 #include <windows.h>
 static int g_gsLen = 0;   // P0-108：GetString 长度查询
